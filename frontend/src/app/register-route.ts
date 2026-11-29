@@ -1,6 +1,7 @@
 // Registration page, GET /users/auth/register. Only the page moves to React: the POST, the
 // validation that decides, the account insert, the confirmation mail and the redirect to the
 // next-steps page stay in the Flask handler. The checks here only guide the visitor.
+import type { AppLocale } from './config';
 export const registerPath = '/users/auth/register';
 export const usernameFreeApi = '/users/auth/api/username_free';
 
@@ -46,6 +47,50 @@ export const registerCopy = {
   privacyLead: 'Lue myös',
   privacyLink: 'tietosuojaseloste',
 };
+
+export const registerCopyEn: Record<keyof typeof registerCopy, string> = {
+  title: 'Create a new account',
+  lead: 'With an account you can manage your notices, follow how they are processed and take part in organizations.',
+  detailsTitle: 'Account details',
+  detailsLead: 'Your username is shown in the service. Your email is used to confirm the account and for important messages.',
+  username: 'Username',
+  usernamePlaceholder: 'Choose a username',
+  usernameHint: '3–30 characters: lowercase letters, numbers, underscores and hyphens. No two underscores or hyphens in a row, and none at the start or end.',
+  email: 'Email',
+  emailPlaceholder: 'name@example.com',
+  emailHint: 'We will send a confirmation link to this address.',
+  passwordTitle: 'Protect your account',
+  passwordLead: 'Use at least 12 characters and three different character types.',
+  password: 'Password',
+  passwordPlaceholder: 'Create a strong password',
+  confirm: 'Confirm password',
+  confirmPlaceholder: 'Enter the password again',
+  showPassword: 'Show password',
+  generate: 'Generate a strong password',
+  generated: 'A password was generated and is shown in the field. Save it in your password manager.',
+  requirements: 'Password requirements',
+  reqLength: 'At least 12 characters long',
+  reqCategories: 'At least 3 of these: lowercase letter, uppercase letter, number, special character',
+  reqIdentity: 'Does not contain your username or email address',
+  met: 'met',
+  notMet: 'not met',
+  mismatch: 'The passwords do not match',
+  match: 'The passwords match',
+  checking: 'Checking availability…',
+  available: 'The username is available',
+  taken: 'The username is taken',
+  invalidUsername: 'The username is not valid',
+  checkFailed: 'Availability could not be checked. You can still continue.',
+  fixErrors: 'Fix the marked fields before continuing.',
+  submit: 'Create account',
+  haveAccount: 'Already have an account?',
+  login: 'Sign in',
+  terms: 'By creating an account, you accept the',
+  termsLink: 'terms of use',
+  privacyLead: 'Please also read the',
+  privacyLink: 'privacy notice',
+};
+export const registerCopyFor = (locale: AppLocale): Record<keyof typeof registerCopy, string> => locale === 'en' ? registerCopyEn : registerCopy;
 
 /** Same normalisation as Flask's normalize_username. */
 export function normalizeUsername(value: string): string {

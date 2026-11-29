@@ -100,6 +100,8 @@ export type SubmitMessages = {
   dateLabel: string;
   datePlaceholder: string;
   dateFormatHelper: string;
+  dateExample: string;
+  timeExample: string;
   startTimeLabel: string;
   endTimeLabel: string;
   endTimeHelper: string;
@@ -204,6 +206,8 @@ export type SubmitPageProps = {
   defaultLanguage: string;
   canEditDemo: boolean;
   messages: SubmitMessages;
+  /** UI locale; selects the calendar language. Defaults to Finnish. */
+  locale?: string;
 };
 
 /** A duplicate warning returned with HTTP 409. */

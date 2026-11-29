@@ -101,13 +101,19 @@
     var bar = document.createElement('div');
     bar.id = 'moso-consent';
     bar.setAttribute('role', 'region');
-    bar.setAttribute('aria-label', 'Evästeet');
-    bar.innerHTML =
-      '<p>Käytämme valinnaisia analytiikkaevästeitä palvelun kehittämiseen. Välttämättömät evästeet ovat aina käytössä. ' +
-      '<a href="/privacy">Lue lisää</a></p>' +
-      '<div class="moso-consent-actions">' +
-      '<button type="button" data-choice="denied">Hylkää</button>' +
-      '<button type="button" data-choice="granted">Hyväksy</button></div>';
+    var en = (document.documentElement.lang || '').toLowerCase().indexOf('en') === 0;
+    bar.setAttribute('aria-label', en ? 'Cookies' : 'Evästeet');
+    bar.innerHTML = en
+      ? '<p>We use optional analytics cookies to improve the service. Necessary cookies are always on. ' +
+        '<a href="/privacy">Read more</a></p>' +
+        '<div class="moso-consent-actions">' +
+        '<button type="button" data-choice="denied">Decline</button>' +
+        '<button type="button" data-choice="granted">Accept</button></div>'
+      : '<p>Käytämme valinnaisia analytiikkaevästeitä palvelun kehittämiseen. Välttämättömät evästeet ovat aina käytössä. ' +
+        '<a href="/privacy">Lue lisää</a></p>' +
+        '<div class="moso-consent-actions">' +
+        '<button type="button" data-choice="denied">Hylkää</button>' +
+        '<button type="button" data-choice="granted">Hyväksy</button></div>';
     bar.addEventListener('click', function (e) {
       var btn = e.target.closest && e.target.closest('button[data-choice]');
       if (btn) choose(btn.getAttribute('data-choice'));

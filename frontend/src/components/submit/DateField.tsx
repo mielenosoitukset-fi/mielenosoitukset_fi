@@ -32,6 +32,8 @@ const FINNISH_LOCALE = {
   },
 };
 
+const ENGLISH_LOCALE = { firstDayOfWeek: 1 };
+
 /** `2026-12-24` -> `24.12.2026` for the visible Finnish field. */
 export function isoToDisplay(iso: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
@@ -83,10 +85,12 @@ type DateFieldProps = {
   describedBy?: string;
   labelledBy?: string;
   label?: string;
+  locale?: string;
+  placeholder?: string;
 };
 
 export function DateField({
-  id, name, value, onChange, required, invalid, mode = 'date', describedBy, labelledBy, label,
+  id, name, value, onChange, required, invalid, mode = 'date', describedBy, labelledBy, label, locale, placeholder,
 }: DateFieldProps) {
   const displayRef = useRef<HTMLInputElement>(null);
   const pickerRef = useRef<Instance | null>(null);
@@ -101,7 +105,7 @@ export function DateField({
           dateFormat: 'd.m.Y',
           allowInput: true,
           disableMobile: true,
-          locale: FINNISH_LOCALE,
+          locale: locale === 'en' ? ENGLISH_LOCALE : FINNISH_LOCALE,
           onChange: (_dates: Date[], text: string) => onChangeRef.current(committedValue(text ?? '', 'date')),
         }
       : {
@@ -133,7 +137,7 @@ export function DateField({
       picker.destroy();
       pickerRef.current = null;
     };
-  }, [mode]);
+  }, [mode, locale]);
 
   // Draft restore and Facebook import set state directly; push it to the widget.
   useEffect(() => {
@@ -151,7 +155,7 @@ export function DateField({
         id={`${id}-display`}
         className="submit-date-display"
         defaultValue={mode === 'date' ? isoToDisplay(value) : value}
-        placeholder={mode === 'date' ? 'esim. 19.12.2026' : 'esim. 18:30'}
+        placeholder={placeholder}
         autoComplete="off"
         required={required}
         aria-invalid={invalid || undefined}

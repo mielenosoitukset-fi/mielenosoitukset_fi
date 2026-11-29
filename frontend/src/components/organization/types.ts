@@ -42,4 +42,5 @@ export type OrganizationPageProps = {
   privateState?: OrganizationPrivateState | null;
   urls: OrganizationUrls;
   listing: PublicListingProps;
+  locale?: string;
 };

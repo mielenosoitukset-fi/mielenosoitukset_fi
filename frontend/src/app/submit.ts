@@ -13,6 +13,6 @@ export function submitProps(config: AppConfig, data: SubmitBootstrap): SubmitPag
     guidesUrl: config.urls.guides, contactUrl: config.urls.contact, infoUrl: config.urls.info,
     token: data.token, cities: cityCatalog.map(city => city.name), locales: data.locales,
     localeNames: LOCALE_NAMES, defaultLanguage: data.defaultLanguage, canEditDemo: data.canEditDemo,
-    messages: submitMessages(config.locale),
+    messages: submitMessages(config.locale), locale: config.locale,
   };
 }

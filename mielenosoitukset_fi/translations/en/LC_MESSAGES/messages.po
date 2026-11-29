@@ -15622,3 +15622,2964 @@ msgstr "Numbered list"
 #: frontend/src/app/submit-copy.ts
 msgid "Luettelomerkitty lista"
 msgstr "Bulleted list"
+
+#: mielenosoitukset_fi/basic_routes.py
+msgid "Olet jo lähettänyt tämän mielenosoituksen. Tarkistamme ilmoituksen parhaillaan."
+msgstr "You have already submitted this demonstration. We are reviewing the submission now."
+
+#: mielenosoitukset_fi/basic_routes.py mielenosoitukset_fi/basic_routes.py
+msgid "Istuntosi on vanhentunut. Päivitä lomake ennen uuden ilmoituksen lähettämistä."
+msgstr "Your session has expired. Refresh the form before sending a new submission."
+
+#: mielenosoitukset_fi/basic_routes.py
+msgid "Tämän järjestäjän ilmoituksia ei oteta vastaan. Lisätietoja saat osoitteesta info@mielenosoitukset.fi."
+msgstr "Submissions from this organizer are not accepted. For more information, contact info@mielenosoitukset.fi."
+
+#: mielenosoitukset_fi/basic_routes.py
+msgid "Löytyi samankaltaisia ilmoituksia tälle päivälle. Ole hyvä ja tarkista ennen julkaisua."
+msgstr "We found similar submissions for this day. Please check them before publishing."
+
+#: mielenosoitukset_fi/basic_routes.py
+msgid "Mielenosoitus ilmoitettu onnistuneesti! Tiimimme tarkistaa sen, jonka jälkeen se tulee näkyviin sivustolle."
+msgstr "Demonstration submitted successfully! Our team will review it, after which it will appear on the site."
+
+#: mielenosoitukset_fi/basic_routes.py
+msgid "Esikatselukuvaa ei löytynyt."
+msgstr "Preview image not found."
+
+#: mielenosoitukset_fi/basic_routes.py
+msgid "Liian monta pyyntöä tunnin aikana. Yritä myöhemmin uudelleen."
+msgstr "Too many requests within an hour. Please try again later."
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py mielenosoitukset_fi/templates/manuals/cases.html mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Muutosehdotus"
+msgstr "Suggested change"
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py mielenosoitukset_fi/admin/admin_case_bp.py mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Kaupunkiadminhakemus"
+msgstr "City admin application"
+
+#: mielenosoitukset_fi/scripts/process_support_tickets.py mielenosoitukset_fi/scripts/process_support_tickets.py
+msgid "Vastaus lisätty lähetysjonoon."
+msgstr "Reply added to the sending queue."
+
+#: mielenosoitukset_fi/templates/admin_V2/demonstrations/magic_tokens.html mielenosoitukset_fi/templates/admin_V2/demonstrations/magic_tokens.html mielenosoitukset_fi/templates/admin_V2/demonstrations/magic_tokens.html
+msgid "Sähköpostilinkit"
+msgstr "Email links"
+
+#: mielenosoitukset_fi/templates/admin_base.html mielenosoitukset_fi/templates/manuals/dashboard.html mielenosoitukset_fi/templates/manuals/index.html
+msgid "Ohje tähän näkymään"
+msgstr "Help for this view"
+
+#: mielenosoitukset_fi/templates/admin_V2/moderation_rules/edit.html mielenosoitukset_fi/templates/admin_V2/moderation_rules/edit.html mielenosoitukset_fi/templates/admin_V2/moderation_rules/edit.html
+msgid "Moderaattoriohjeet"
+msgstr "Moderator guide"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/case.html mielenosoitukset_fi/templates/admin_V2/cases/case.html mielenosoitukset_fi/templates/admin_base.html
+msgid "Kirjaudu ylläpitoon"
+msgstr "Log in to administration"
+
+#: mielenosoitukset_fi/templates/appeal_form.html mielenosoitukset_fi/templates/appeal_form.html mielenosoitukset_fi/templates/terms.html
+msgid "Valitus tai oikaisuvaatimus"
+msgstr "Complaint or request for rectification"
+
+#: mielenosoitukset_fi/templates/appeal_form.html
+msgid "Jos olet eri mieltä palvelun päätöksestä, voit pyytää sen tarkistamista tällä lomakkeella. Kirjoita lyhyesti, mistä päätöksestä on kyse ja miksi se mielestäsi on väärä."
+msgstr "If you disagree with a decision of the service, you can ask for it to be reviewed using this form. Briefly describe which decision it concerns and why you think it is wrong."
+
+#: mielenosoitukset_fi/templates/appeal_form.html
+msgid "Ennen kuin lähetät"
+msgstr "Before you submit"
+
+#: mielenosoitukset_fi/templates/appeal_form.html
+msgid "Jos ilmoituksesi mielenosoituksesta hylättiin, pyydä ensin hylkäyksen uudelleenarviointia vastaamalla hylkäysviestiin. Valitus käsitellään vasta, kun uudelleenarviointi on tehty."
+msgstr "If your demonstration submission was rejected, first ask for a re-review by replying to the rejection message. A complaint is only handled once the re-review has been done."
+
+#: mielenosoitukset_fi/templates/appeal_form.html
+msgid "Kirjallinen päätös lähetetään antamaasi sähköpostiosoitteeseen. Pyrimme antamaan sen 30 vuorokauden kuluessa."
+msgstr "The written decision is sent to the email address you provide. We aim to give it within 30 days."
+
+#: mielenosoitukset_fi/templates/appeal_form.html
+msgid "Päätös kertoo, mikä palvelun toimielin asian ratkaisi, mutta ei yksittäisten ihmisten nimiä."
+msgstr "The decision states which body of the service resolved the matter, but not the names of individual people."
+
+#: mielenosoitukset_fi/templates/appeal_form.html
+msgid "Käytämme nimeäsi ja sähköpostiosoitettasi vain valituksesi käsittelyyn ja vastaamiseen. Osoitetta ei anneta päätöksen tekijöille."
+msgstr "We use your name and email address only to handle and reply to your complaint. The address is not given to those who made the decision."
+
+#: mielenosoitukset_fi/templates/appeal_form.html
+msgid "Valitus"
+msgstr "Complaint"
+
+#: mielenosoitukset_fi/templates/appeal_form.html
+msgid "Oikaisuvaatimus"
+msgstr "Request for rectification"
+
+#: mielenosoitukset_fi/templates/appeal_form.html
+msgid "Mistä päätöksestä on kyse?"
+msgstr "Which decision does this concern?"
+
+#: mielenosoitukset_fi/templates/appeal_form.html
+msgid "Esim. mielenosoituksen nimi"
+msgstr "E.g. the name of the demonstration"
+
+#: mielenosoitukset_fi/templates/appeal_form.html
+msgid "Päätöksen tai asian numero (jos tiedät)"
+msgstr "Decision or case number (if you know it)"
+
+#: mielenosoitukset_fi/templates/appeal_form.html
+msgid "Perustelut"
+msgstr "Grounds"
+
+#: mielenosoitukset_fi/templates/appeal_form.html
+msgid "Nimi (vapaaehtoinen)"
+msgstr "Name (optional)"
+
+#: mielenosoitukset_fi/templates/appeal_form.html
+msgid "Sähköposti, johon päätös lähetetään"
+msgstr "Email address where the decision is sent"
+
+#: mielenosoitukset_fi/templates/appeal_form.html
+msgid "Olen lukenut ohjeen. Jos valitus koskee hylättyä mielenosoitusilmoitusta, olen jo pyytänyt uudelleenarviointia."
+msgstr "I have read the guidance. If the complaint concerns a rejected demonstration submission, I have already asked for a re-review."
+
+#: mielenosoitukset_fi/templates/appeal_status.html
+msgid "Valituksen tila"
+msgstr "Complaint status"
+
+#: mielenosoitukset_fi/templates/appeal_status.html
+msgid "Valituksesi tila"
+msgstr "Your complaint status"
+
+#: mielenosoitukset_fi/templates/appeal_status.html
+msgid "Olemme saaneet valituksesi. Käsittelemme sen ja lähetämme kirjallisen päätöksen sähköpostiisi. Pyrimme siihen 30 vuorokauden kuluessa."
+msgstr "We have received your complaint. We will process it and send a written decision to your email. We aim to do so within 30 days."
+
+#: mielenosoitukset_fi/templates/appeal_status.html
+msgid "Valituksesi on käsittelyssä. Lähetämme päätöksen sähköpostiisi, kun se on valmis."
+msgstr "Your complaint is being processed. We will send the decision to your email when it is ready."
+
+#: mielenosoitukset_fi/templates/appeal_status.html
+msgid "Päätös on tehty ja lähetetty sähköpostiisi."
+msgstr "The decision has been made and sent to your email."
+
+#: mielenosoitukset_fi/templates/appeal_status.html
+msgid "Päätöksen numero"
+msgstr "Decision number"
+
+#: mielenosoitukset_fi/templates/appeal_status.html
+msgid "Päätöksen päivä"
+msgstr "Decision date"
+
+#: mielenosoitukset_fi/templates/appeal_status.html
+msgid "Jos et löydä viestiä, tarkista roskapostikansio tai vastaa vahvistusviestiin."
+msgstr "If you cannot find the message, check your spam folder or reply to the confirmation message."
+
+#: mielenosoitukset_fi/templates/appeal_status.html
+msgid "Kysyttävää? Vastaa saamaasi sähköpostiin tai kirjoita osoitteeseen"
+msgstr "Questions? Reply to the email you received or write to"
+
+#: mielenosoitukset_fi/templates/base.html
+msgid "Sulje ilmoitus"
+msgstr "Close notification"
+
+#: mielenosoitukset_fi/templates/cancel_demonstration.html
+msgid "Koska yhteystieto kuuluu Mielenosoitukset.fi:ssä vahvistetulle organisaatiolle, tällä linkillä tehty peruminen tulee voimaan heti."
+msgstr "Because the contact belongs to an organization verified on Mielenosoitukset.fi, a cancellation made with this link takes effect immediately."
+
+#: mielenosoitukset_fi/templates/cancel_demonstration.html
+msgid "Mielenosoitus ei peruunnu vielä tämän lomakkeen lähettämisellä, vaan vasta jos Mielenosoitukset.fi:n ylläpito hyväksyy pyynnön."
+msgstr "Submitting this form does not cancel the demonstration yet; it is cancelled only if the Mielenosoitukset.fi administrators approve the request."
+
+#: mielenosoitukset_fi/templates/cancel_demonstration.html
+msgid "Tämä lomake lähettää peruutuspyynnön ylläpidolle käsiteltäväksi. Mielenosoitus näkyy normaalisti siihen asti, että pyyntö hyväksytään."
+msgstr "This form sends a cancellation request to the administrators for review. The demonstration is shown as normal until the request is approved."
+
+#: mielenosoitukset_fi/templates/cancel_demonstration.html
+msgid "Kerro lyhyesti, miksi mielenosoitus perutaan…"
+msgstr "Briefly tell us why the demonstration is being cancelled…"
+
+#: mielenosoitukset_fi/templates/case_link.html
+msgid "Paina nappia, niin näet ilmoituksen ja voit päättää siitä. Linkki toimii vain tässä selaimessa."
+msgstr "Press the button to see the notice and decide on it. The link only works in this browser."
+
+#: mielenosoitukset_fi/templates/case_link.html mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Avaa ilmoitus"
+msgstr "Open submission"
+
+#: mielenosoitukset_fi/templates/case_link.html
+msgid "Linkkiä ei voi käyttää"
+msgstr "The link cannot be used"
+
+#: mielenosoitukset_fi/templates/cities.html
+msgid "Selaa mielenosoituksia kaupungeittain ja katso, missä järjestetään mielenosoituksia tänään."
+msgstr "Browse demonstrations by city and see where demonstrations are being held today."
+
+#: mielenosoitukset_fi/templates/cities.html
+msgid "Katso nopeasti, missä kaupungeissa on mielenosoituksia. Tutustu päivän tapahtumiin ja kaupungin tuleviin mielenosoituksiin."
+msgstr "See quickly in which cities there are demonstrations. Explore today's events and each city's upcoming demonstrations."
+
+#: mielenosoitukset_fi/templates/cities.html
+msgid "Jokaisesta kaupungista löytyy oma päivänäkymä sekä laajempi lista tulevista mielenosoituksista."
+msgstr "Each city has its own day view and a longer list of upcoming demonstrations."
+
+#: mielenosoitukset_fi/templates/cities.html
+msgid "Yhteyshenkilöille annetaan kaupungin mielenosoitusten käsittelyyn tarvittavat oikeudet."
+msgstr "Contact persons are given the rights needed to handle a city's demonstrations."
+
+#: mielenosoitukset_fi/templates/cities.html
+msgid "Jos haluat auttaa kaupungissa, jota ei vielä näy listalla, ota yhteyttä ylläpitoon ja kerro paikkakunta sekä miten haluaisit osallistua."
+msgstr "If you want to help in a city that is not yet listed, contact the administrators and tell us the location and how you would like to take part."
+
+#: mielenosoitukset_fi/templates/contact.html
+msgid "Jos sinulla on kysyttävää, ehdotuksia tai haluat ottaa yhteyttä ylläpitäjiin, voit käyttää alla olevia yhteystapoja:"
+msgstr "If you have questions or suggestions, or want to contact the administrators, you can use the contact options below:"
+
+#: mielenosoitukset_fi/templates/demo_taken_down.html mielenosoitukset_fi/templates/demo_taken_down.html
+msgid "Mielenosoitus on poistettu sivustolta"
+msgstr "The demonstration has been removed from the site"
+
+#: mielenosoitukset_fi/templates/demo_taken_down.html
+#, python-format
+msgid "Ylläpito on poistanut mielenosoituksen %(title)s sivustolta."
+msgstr "The administrators have removed the demonstration %(title)s from the site."
+
+#: mielenosoitukset_fi/templates/detail.html mielenosoitukset_fi/templates/siblings.html
+msgid "Menneet ja perutut ajankohdat"
+msgstr "Past and cancelled dates"
+
+#: mielenosoitukset_fi/templates/detail.html
+#, python-format
+msgid "Tapahtuma näytetään oletuskielellä: %(language)s."
+msgstr "The event is shown in the default language: %(language)s."
+
+#: mielenosoitukset_fi/templates/detail.html
+#, python-format
+msgid "Tapahtuman kieli: %(language)s. Oletuskieli on %(default_language)s."
+msgstr "Event language: %(language)s. The default language is %(default_language)s."
+
+#: mielenosoitukset_fi/templates/detail.html
+msgid "Kirjaudu sisään seurataksesi tätä organisaatiota"
+msgstr "Log in to follow this organization"
+
+#: mielenosoitukset_fi/templates/index.html
+msgid "Tutustu Pride näkyväksi -sivuun, katso Pride-mielenosoitukset kartalla ja lisää myös oma tapahtumasi mukaan."
+msgstr "Visit the Pride visible page, see Pride demonstrations on a map, and add your own event too."
+
+#: mielenosoitukset_fi/templates/info.html
+msgid "Tietoa Mielenosoitukset.fi-sivustosta"
+msgstr "About the Mielenosoitukset.fi site"
+
+#: mielenosoitukset_fi/templates/info.html
+msgid "Olemme riippumaton, voittoa tavoittelematon alusta, joka yhdistää kaikki Suomen mielenosoitukset yhteen\n        paikkaan. Edistämme vapaata mielipiteenilmaisua ja helpotamme osallistumista yhteiskunnallisiin tapahtumiin."
+msgstr "We are an independent, non-profit platform that brings all demonstrations in Finland together in one place. We promote freedom of expression and make it easier to take part in public events."
+
+#: mielenosoitukset_fi/templates/info.html
+msgid "Tule mukaan levittämään tietoa mielenosoitukset.fi:stä kaikkialle Suomeen. Rahoita kampanjaa, levitä\n        markkinointimateriaaleja, tule vapaaehtoiseksi tai jaa tietoa sosiaalisessa mediassa."
+msgstr "Join us in spreading the word about mielenosoitukset.fi across Finland. Fund the campaign, share marketing materials, become a volunteer or share information on social media."
+
+#: mielenosoitukset_fi/templates/info.html
+msgid "Mielenosoitukset.fi on sivusto, joka kokoaa yhteen kaikki Suomessa järjestettävät mielenosoitukset ja\n          yhteiskunnalliset tapahtumat. Tavoitteenamme on tarjota kattava ja ajankohtainen tietolähde, jossa voit\n          seurata tulevia tapahtumia ja ilmoittaa omasta mielenosoituksestasi helposti ja nopeasti."
+msgstr "Mielenosoitukset.fi is a site that gathers all demonstrations and public events held in Finland in one place. Our goal is to provide a comprehensive and up-to-date source of information where you can follow upcoming events and announce your own demonstration easily and quickly."
+
+#: mielenosoitukset_fi/templates/info.html
+msgid "Sivustomme toimii riippumattomana alustana, joka tarjoaa avoimen ja neutraalin paikan kaikille\n          mielenosoituksille ja protesteille. Meidän tavoitteemme on auttaa löytämään tietoa, osallistumaan aktiivisesti\n          yhteiskunnallisiin tapahtumiin ja edistämään vapaata mielipiteenilmaisua."
+msgstr "Our site works as an independent platform that offers an open and neutral place for all demonstrations and protests. Our goal is to help people find information, take an active part in public events and promote freedom of expression."
+
+#: mielenosoitukset_fi/templates/info.html
+msgid "Huomasitko, ettei jokin mielenosoitus vielä ole sivustolla? Voit ilmoittaa siitä itse! Se on\n          helppoa! Täytä vain"
+msgstr "Noticed that a demonstration is not on the site yet? You can submit it yourself! It is easy! Just fill in"
+
+#: mielenosoitukset_fi/templates/info.html
+msgid "Varmista, että kaikki tiedot ovat oikein ja ajankohtaisia, jotta osallistujat saavat täydellistä\n          tietoa."
+msgstr "Make sure all the information is correct and up to date so that participants get complete information."
+
+#: mielenosoitukset_fi/templates/info.html
+msgid "Lomakkeen täyttäminen vie vain hetken, ja mielenosoitus näkyy sivustolla heti hyväksynnän jälkeen. Mitä\n          aikaisemmin ilmoitat, sitä helpommin muut löytävät tapahtuman!"
+msgstr "Filling in the form takes only a moment, and the demonstration appears on the site right after approval. The earlier you submit, the easier it is for others to find the event!"
+
+#: mielenosoitukset_fi/templates/info.html
+msgid "Totta kai! Kannustamme kaikkia ilmoittamaan mielenosoituksista, jotta sivusto pysyy mahdollisimman\n          kattavana ja ajantasaisena."
+msgstr "Of course! We encourage everyone to submit demonstrations so that the site stays as comprehensive and up to date as possible."
+
+#: mielenosoitukset_fi/templates/info.html
+msgid "Hyväksyntä kestää yleensä noin yhdestä tunnista 48 tuntiin. Ethän huolestu, jos hyväksynnässä menee kauemmin. Mikäli ilmoitus tarvitsee käsitellä nopeasti, voit ottaa yhteyttä!"
+msgstr "Approval usually takes from about one hour to 48 hours. Do not worry if approval takes longer. If a submission needs to be handled quickly, you can contact us!"
+
+#: mielenosoitukset_fi/templates/info.html
+msgid "Vapaaehtoiset ylläpitävät Mielenosoitukset.fi-palvelua riippumattomana projektina. Emme ole\n            sidoksissa mihinkään poliittiseen puolueeseen tai organisaatioon. Pyrimme tarjoamaan neutraalin alustan,\n            joka tukee monimuotoista ja vapaata mielipiteenilmaisua kaikille."
+msgstr "Volunteers maintain the Mielenosoitukset.fi service as an independent project. We are not affiliated with any political party or organization. We aim to provide a neutral platform that supports diverse and free expression of opinion for everyone."
+
+#: mielenosoitukset_fi/templates/info.html
+msgid "Käytämme evästeitä parantaaksemme käyttäjäkokemusta ja tarjotaksemme sinulle paremman palvelun.\n            Lisätietoa evästeiden käytöstä ja tietosuojasta löydät"
+msgstr "We use cookies to improve the user experience and to offer you a better service. You can find more information about the use of cookies and about privacy"
+
+#: mielenosoitukset_fi/templates/info.html
+msgid "Mielenosoitukset.fi pyörii voittoa tavoittelemattomana ja riippumattomana projektina. Alustan infrakulut,\n        kuten palvelinvuokrat ja verkkotunnus, rahoitetaan yksityishenkilöiden tuella – ihmisten, jotka haluavat tukea\n        avointa ja vapaata mielipiteenilmaisua."
+msgstr "Mielenosoitukset.fi runs as a non-profit and independent project. The platform's infrastructure costs, such as server rental and the domain name, are funded by support from private individuals who want to support open and free expression of opinion."
+
+#: mielenosoitukset_fi/templates/info.html
+msgid "Jos sinulla on kysyttävää, ehdotuksia tai haluat ottaa yhteyttä ylläpitäjiin, voit käyttää alla olevia\n        yhteystapoja:"
+msgstr "If you have questions or suggestions, or want to contact the administrators, you can use the contact options below:"
+
+#: mielenosoitukset_fi/templates/manual_base.html
+msgid "Käyttöohje ylläpitäjille"
+msgstr "User guide for administrators"
+
+#: mielenosoitukset_fi/templates/manual_base.html
+msgid "Hae ohjetta, seuraa vaiheittaisia ohjeita ja avaa oikea näkymä suoraan ohjeesta."
+msgstr "Search the guide, follow step-by-step instructions and open the right view straight from the guide."
+
+#: mielenosoitukset_fi/templates/manual_base.html
+msgid "Hae ohjeesta"
+msgstr "Search the guide"
+
+#: mielenosoitukset_fi/templates/manual_base.html
+msgid "Hae ohjeesta, esim. kaksoiskappale, passkey tai muokkauslinkki"
+msgstr "Search the guide, e.g. duplicate, passkey or edit link"
+
+#: mielenosoitukset_fi/templates/manual_base.html
+msgid "Ei osumia. Kokeile toista sanaa."
+msgstr "No results. Try another word."
+
+#: mielenosoitukset_fi/templates/manual_base.html
+#, python-brace-format
+msgid "{n} osumaa"
+msgstr "{n} results"
+
+#: mielenosoitukset_fi/templates/manual_base.html
+msgid "Valitse osuma nuolinäppäimillä ja avaa Enterillä."
+msgstr "Select a result with the arrow keys and open it with Enter."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/case.html mielenosoitukset_fi/templates/manual_base.html
+msgid "Hakutulokset"
+msgstr "Search results"
+
+#: mielenosoitukset_fi/templates/manual_base.html
+msgid "Sisällysluettelo"
+msgstr "Table of contents"
+
+#: mielenosoitukset_fi/templates/manual_base.html
+msgid "Käyttöohjeen sisällysluettelo"
+msgstr "User guide table of contents"
+
+#: mielenosoitukset_fi/templates/manual_base.html
+msgid "Edellinen ja seuraava sivu"
+msgstr "Previous and next page"
+
+#: mielenosoitukset_fi/templates/paikkakunta-dropdown.html
+msgid "Paikkakunnan valinta"
+msgstr "Select a location"
+
+#: mielenosoitukset_fi/templates/paikkakunta-dropdown.html
+msgid "Hae paikkakuntaa"
+msgstr "Search for a location"
+
+#: mielenosoitukset_fi/templates/privacy.html
+msgid "Tässä selosteessa kerromme, mitä henkilötietoja Mielenosoitukset.fi-palvelu käsittelee, miksi tietoja käsitellään ja miten voit käyttää oikeuksiasi."
+msgstr "This notice explains what personal data the Mielenosoitukset.fi service processes, why the data is processed and how you can exercise your rights."
+
+#: mielenosoitukset_fi/templates/privacy.html
+msgid "Päivitetty: 26.11.2026"
+msgstr "Updated: 26 November 2026"
+
+#: mielenosoitukset_fi/templates/siblings.html
+msgid "Tulevat ajankohdat"
+msgstr "Upcoming dates"
+
+#: mielenosoitukset_fi/templates/siblings.html
+msgid "Sarjassa on enemmän ajankohtia. Tällä sivulla näytetään vain seuraavien kahden vuoden ajankohdat."
+msgstr "The series has more dates. This page only shows dates in the next two years."
+
+#: mielenosoitukset_fi/templates/submit.html mielenosoitukset_fi/templates/submit_react.html
+msgid "Jos valitset yksityishenkilön, voit piilottaa nimesi ja sähköpostisi. Käytämme tietoja silti yhteydenottoja varten."
+msgstr "If you choose a private individual, you can hide your name and email. We still use the details for contacting you."
+
+#: mielenosoitukset_fi/templates/submit.html mielenosoitukset_fi/templates/submit_react.html
+msgid "Lähetystä ei tehty vielä. Tarkista tiedot ja lähetä uudelleen, jos ilmoitus on oikea."
+msgstr "The submission has not been sent yet. Check the details and submit again if the submission is correct."
+
+#: mielenosoitukset_fi/templates/submit.html mielenosoitukset_fi/templates/submit_react.html
+msgid "Ilmoituksen lähetys ei onnistunut vahvistuksen jälkeen. Tarkista tiedot ja yritä uudelleen."
+msgstr "Sending the submission failed after confirmation. Check the details and try again."
+
+#: mielenosoitukset_fi/templates/submit.html
+msgid "Tarkista alla listatut mielenosoitukset varmistaaksesi, ettet luo päällekkäistä ilmoitusta."
+msgstr "Check the demonstrations listed below to make sure you are not creating a duplicate submission."
+
+#: mielenosoitukset_fi/templates/submit.html mielenosoitukset_fi/templates/submit_react.html
+msgid "Ilmoittamalla mielenosoituksesta autat muita löytämään tietoa mielenosoituksista. Mitä useammasta mielenosoituksesta palvelussa on tietoa ja mitä kattavampaa tieto on, sitä useammille palvelusta on hyötyä."
+msgstr "By submitting a demonstration you help others find information about demonstrations. The more demonstrations the service has information about, and the more comprehensive the information, the more people benefit from the service."
+
+#: mielenosoitukset_fi/templates/submit.html
+msgid "Jos järjestelmä ilmoittaa samankaltaisesta tapahtumasta tai lähetys ei mene heti läpi, lue toimintaohjeet tästä:"
+msgstr "If the system reports a similar event or the submission does not go through right away, read the instructions here:"
+
+#: mielenosoitukset_fi/templates/submit.html mielenosoitukset_fi/templates/submit_react.html
+msgid "Kerro meille mielenosoituksesi tärkeimmät tiedot. Tämä auttaa ihmisiä löytämään tapahtumasi!"
+msgstr "Tell us the key details of your demonstration. This helps people find your event!"
+
+#: mielenosoitukset_fi/templates/submit.html mielenosoitukset_fi/templates/submit_react.html
+msgid "Linkitä Facebook-tapahtuma, jos sellainen on"
+msgstr "Link the Facebook event, if there is one"
+
+#: mielenosoitukset_fi/templates/submit.html mielenosoitukset_fi/templates/submit_react.html
+msgid "Valitse, millä kielellä kirjoitat otsikon, tagit ja kuvauksen. Varsinaiset käännökset voi lisätä myöhemmin."
+msgstr "Choose the language in which you write the title, tags and description. Translations can be added later."
+
+#: mielenosoitukset_fi/templates/submit.html mielenosoitukset_fi/templates/submit_react.html
+msgid "Suositus: vaakakuva, vähintään 1200 × 675 px. Pieni kuva voi näyttää tapahtumasivulla pehmeältä."
+msgstr "Recommended: a landscape image, at least 1200 × 675 px. A small image may look soft on the event page."
+
+#: mielenosoitukset_fi/templates/submit.html mielenosoitukset_fi/templates/submit_react.html
+msgid "Milloin ja missä mielenosoitus järjestetään? Tarkat tiedot auttavat osallistujia löytämään perille!"
+msgstr "When and where is the demonstration held? Precise details help participants find the place!"
+
+#: mielenosoitukset_fi/templates/submit.html mielenosoitukset_fi/templates/submit_react.html
+msgid "Anna arvioitu päättymisaika."
+msgstr "Enter an estimated end time."
+
+#: mielenosoitukset_fi/templates/submit.html mielenosoitukset_fi/templates/submit_react.html
+msgid "Kuvaile marssin reitti pilkuilla eroteltuna, esim. Rautatientori, Mannerheimintie, Eduskuntatalo"
+msgstr "Describe the march route separated by commas, e.g. Railway Square, Mannerheimintie, Parliament House"
+
+#: mielenosoitukset_fi/templates/submit.html mielenosoitukset_fi/templates/submit_react.html
+msgid "Kerro marssin reitti osallistujille. Erota kadunnimet pilkuilla, jotta ne näkyvät mielenosoitussivulla luettelona."
+msgstr "Tell participants the march route. Separate street names with commas so they appear as a list on the demonstration page."
+
+#: mielenosoitukset_fi/templates/submit.html mielenosoitukset_fi/templates/submit_react.html
+msgid "Tarkista, että reitti näkyy esikatselussa oikein. Se näkyy samalla tavalla mielenosoituksen sivulla."
+msgstr "Check that the route appears correctly in the preview. It appears the same way on the demonstration page."
+
+#: mielenosoitukset_fi/templates/submit.html
+msgid "Muoto: esim. Mannerheimintie 1, 00100 tai paikka kuten Eduskuntatalo. Älä lisää paikkakuntaa."
+msgstr "Format: e.g. Mannerheimintie 1, 00100 or a place such as Parliament House. Do not add the city."
+
+#: mielenosoitukset_fi/templates/submit.html
+msgid "Anna katuosoite tai pelkkä paikannimi (esim. \"Eduskuntatalo\"). Voit lisätä postinumeron pilkun\n            jälkeen, esim. \"Mannerheimintie 1, 00100\". Älä lisää paikkakuntaa, se lisätään automaattisesti\n            paikkakuntavalinnan perusteella."
+msgstr "Enter a street address or just a place name (e.g. \"Parliament House\"). You can add a postal code after a comma, e.g. \"Mannerheimintie 1, 00100\". Do not add the city; it is added automatically based on the selected location."
+
+#: mielenosoitukset_fi/templates/submit.html mielenosoitukset_fi/templates/submit_react.html
+msgid "Kuka tai ketkä järjestävät tämän mielenosoituksen? Voit lisätä yhden tai useamman järjestäjän."
+msgstr "Who is organizing this demonstration? You can add one or more organizers."
+
+#: mielenosoitukset_fi/templates/submit.html mielenosoitukset_fi/templates/submit_react.html
+msgid "Järjestäjätiedot auttavat osallistujia saamaan lisätietoja ja olemaan yhteydessä"
+msgstr "Organizer details help participants get more information and get in touch"
+
+#: mielenosoitukset_fi/templates/submit.html mielenosoitukset_fi/templates/submit_react.html
+msgid "Viimeinen askel! Kerro meille vielä omat yhteystietosi. Tietojasi käsitellään luottamuksellisesti."
+msgstr "Last step! Tell us your own contact details. Your details are handled confidentially."
+
+#: mielenosoitukset_fi/templates/submit.html mielenosoitukset_fi/templates/submit_react.html
+msgid "Yhteystietojasi käytetään vain tarvittaessa ilmoitustasi koskevaan yhteydenottoon."
+msgstr "Your contact details are used only when needed to contact you about your submission."
+
+#: mielenosoitukset_fi/templates/submit.html
+msgid "Mielenosoitusilmoituksesi on vastaanotettu ja se käsitellään pian. Saat vahvistusviestin\n            sähköpostiisi."
+msgstr "Your demonstration submission has been received and will be processed soon. You will receive a confirmation message by email."
+
+#: mielenosoitukset_fi/templates/submit.html mielenosoitukset_fi/templates/submit_react.html
+msgid "Tarkista osumat alta. Jos tämä on eri tapahtuma, valitse Lähetä silti. Jos olet vahingossa tekemässä samaa ilmoitusta uudelleen, voit palata korjaamaan tietoja."
+msgstr "Check the matches below. If this is a different event, choose Submit anyway. If you are accidentally sending the same submission again, you can go back and correct the details."
+
+#: mielenosoitukset_fi/templates/submit.html
+msgid "Ota yhteyttä, jos sinulla on kysyttävää tai tarvitset apua lomakkeen täyttämisessä."
+msgstr "Contact us if you have questions or need help filling in the form."
+
+#: mielenosoitukset_fi/templates/submit_react.html
+msgid "Jos järjestelmä ilmoittaa samankaltaisesta tapahtumasta tai lähetys ei mene heti läpi, lue toimintaohjeet alta."
+msgstr "If the system reports a similar event or the submission does not go through right away, read the instructions below."
+
+#: mielenosoitukset_fi/templates/submit_react.html
+msgid "Täyttää lomakkeen otsikko-, kuvaus-, aika-, paikka- ja järjestäjätiedot julkisesta Facebook-tapahtumasta, kun olet lisännyt linkin yläpuolelle."
+msgstr "Fills in the title, description, time, place and organizer details from a public Facebook event once you have added the link above."
+
+#: mielenosoitukset_fi/templates/submit_react.html
+msgid "Poista kuva"
+msgstr "Remove image"
+
+#: mielenosoitukset_fi/templates/submit_react.html
+msgid "Valitse päivä kalenterista tai kirjoita muodossa pp.kk.vvvv."
+msgstr "Pick a date from the calendar or type it in the format dd.mm.yyyy."
+
+#: mielenosoitukset_fi/templates/submit_react.html
+msgid "Ei osumia"
+msgstr "No results"
+
+#: mielenosoitukset_fi/templates/submit_react.html
+msgid "Anna katuosoite tai pelkkä paikannimi (esim. \"Eduskuntatalo\"). Voit lisätä postinumeron pilkun jälkeen. Älä lisää paikkakuntaa, se lisätään automaattisesti paikkakuntavalinnan perusteella."
+msgstr "Enter a street address or just a place name (e.g. \"Parliament House\"). You can add a postal code after a comma. Do not add the city; it is added automatically based on the selected location."
+
+#: mielenosoitukset_fi/templates/admin_V2/demonstrations/_organizer_editor.html mielenosoitukset_fi/templates/submit_react.html mielenosoitukset_fi/templates/suggest_change.html
+msgid "Poista järjestäjä"
+msgstr "Remove organizer"
+
+#: mielenosoitukset_fi/templates/submit_react.html
+msgid "Mielenosoitusilmoituksesi on vastaanotettu ja se käsitellään pian. Saat vahvistusviestin sähköpostiisi."
+msgstr "Your demonstration submission has been received and will be processed soon. You will receive a confirmation message by email."
+
+#: mielenosoitukset_fi/templates/submit_react.html
+msgid "Ota yhteyttä, jos sinulla on kysymyksiä tai tarvitset apua lomakkeen täyttämisessä."
+msgstr "Contact us if you have questions or need help filling in the form."
+
+#: mielenosoitukset_fi/templates/submit_react.html
+msgid "Ladataan lomaketta..."
+msgstr "Loading the form..."
+
+#: mielenosoitukset_fi/templates/submit_react.html
+msgid "Ilmoittamalla mielenosoituksesta autat muita löytämään tietoa mielenosoituksista."
+msgstr "By submitting a demonstration you help others find information about demonstrations."
+
+#: mielenosoitukset_fi/templates/suggest_change.html
+msgid "Tällä lomakkeella voit korjata tietoja tai täydentää puuttuvia yksityiskohtia. Kirjoita vain ne asiat, jotka pitäisi muuttaa. HTML-koodia ei tarvitse käyttää missään kohdassa."
+msgstr "With this form you can correct details or add missing information. Write only the things that should be changed. You do not need to use HTML code anywhere."
+
+#: mielenosoitukset_fi/templates/suggest_change.html
+msgid "Voit käyttää halutessasi yksinkertaista muotoilua, kuten lihavointia, listoja ja linkkejä."
+msgstr "You can use simple formatting if you wish, such as bold text, lists and links."
+
+#: mielenosoitukset_fi/templates/suggest_change.html
+msgid "Jos esimerkiksi paikassa, ajassa, kuvauksessa, marssin reitissä tai järjestäjätiedoissa on virheitä tai puutteita, voit korjata ne tässä."
+msgstr "For example, if there are errors or gaps in the place, time, description, march route or organizer details, you can correct them here."
+
+#: mielenosoitukset_fi/templates/suggest_change.html
+msgid "Kuvauskenttä näyttää esikatselun, joten sinun ei tarvitse arvioida lopputulosta koodin perusteella."
+msgstr "The description field shows a preview, so you do not need to judge the result from the code."
+
+#: mielenosoitukset_fi/templates/suggest_change.html
+msgid "Reittipisteet ja aihetunnisteet lisätään yksi kerrallaan, jotta listasta tulee siisti."
+msgstr "Route points and tags are added one at a time to keep the list tidy."
+
+#: mielenosoitukset_fi/templates/suggest_change.html
+msgid "Järjestäjät voi lisätä yksi kerrallaan: nimi riittää, yhteystiedot ovat valinnaisia."
+msgstr "Organizers can be added one at a time: a name is enough, contact details are optional."
+
+#: mielenosoitukset_fi/templates/suggest_change.html
+msgid "Jos et ole varma jostain tiedosta, voit selittää asian “Viesti ylläpidolle” -kentässä."
+msgstr "If you are unsure about something, you can explain it in the \"Message to administrators\" field."
+
+#: mielenosoitukset_fi/templates/suggest_change.html
+msgid "Kerro, missä tapahtuma järjestetään ja mistä löytyy lisätietoa."
+msgstr "Tell us where the event is held and where to find more information."
+
+#: mielenosoitukset_fi/templates/suggest_change.html
+msgid "Voit kirjoittaa esimerkiksi torin, puiston tai kokoontumispaikan osoitteen."
+msgstr "You can enter, for example, the address of a square, park or meeting place."
+
+#: mielenosoitukset_fi/templates/suggest_change.html
+msgid "Lisää marssin pysähdykset tai kadut oikeassa järjestyksessä. Sama katu voi esiintyä useamman kerran."
+msgstr "Add the march stops or streets in the right order. The same street can appear more than once."
+
+#: mielenosoitukset_fi/templates/suggest_change.html
+msgid "Kirjoita tagit ilman #-merkkiä. Jos lisäät sen, poistamme sen automaattisesti."
+msgstr "Write tags without the # sign. If you add it, we remove it automatically."
+
+#: mielenosoitukset_fi/templates/suggest_change.html
+msgid "Kerro, kuka tai ketkä mielenosoituksen järjestävät."
+msgstr "Tell us who is organizing the demonstration."
+
+#: mielenosoitukset_fi/templates/suggest_change.html
+msgid "Kirjoita järjestäjä ja paina Enter"
+msgstr "Type the organizer and press Enter"
+
+#: mielenosoitukset_fi/templates/suggest_change.html
+msgid "Kirjoita järjestäjän nimi. Halutessasi lisää sähköposti tai kotisivu sulkuihin: Yhdistys (yhdistys@example.fi, https://yhdistys.fi)."
+msgstr "Type the organizer's name. If you wish, add an email or website in parentheses: Association (association@example.fi, https://association.fi)."
+
+#: mielenosoitukset_fi/templates/suggest_change.html
+msgid "Voit myös kaksoisnapsauttaa järjestäjää muokataksesi sitä."
+msgstr "You can also double-click an organizer to edit it."
+
+#: mielenosoitukset_fi/templates/suggest_change.html
+msgid "Kerro esimerkiksi, kenelle tapahtuma on tarkoitettu, mikä on teema, mistä kulkue lähtee ja mitä osallistujien kannattaa tietää."
+msgstr "Tell us, for example, who the event is for, what the theme is, where the march starts and what participants should know."
+
+#: mielenosoitukset_fi/templates/suggest_change.html
+msgid "Voit kirjoittaa pelkkää tavallista tekstiä. Halutessasi voit käyttää myös yksinkertaista muotoilua, kuten **lihavointia**, listoja ja linkkejä."
+msgstr "You can write plain text. If you wish, you can also use simple formatting such as **bold**, lists and links."
+
+#: mielenosoitukset_fi/templates/suggest_change.html
+msgid "Esimerkiksi: aika on muuttunut, osoite tarkentui tai kuvaus kaipaa lisätietoja."
+msgstr "For example: the time has changed, the address has been clarified or the description needs more information."
+
+#: mielenosoitukset_fi/templates/suggest_change.html
+msgid "Voit jättää sähköpostiosoitteesi, jos haluat, että voimme kysyä tarkennuksia."
+msgstr "You can leave your email address if you want us to be able to ask for clarifications."
+
+#: mielenosoitukset_fi/templates/suggest_change.html
+msgid "Ei järjestäjiä vielä lisätty."
+msgstr "No organizers added yet."
+
+#: mielenosoitukset_fi/templates/terms.html
+msgid "Jos ilmoituksesi hylättiin, pyydä ensin hylkäyksen uudelleenarviointia vastaamalla hylkäysviestiin. Valitus käsitellään vasta uudelleenarvioinnin jälkeen."
+msgstr "If your submission was rejected, first ask for a re-review by replying to the rejection message. A complaint is only handled after the re-review."
+
+#: mielenosoitukset_fi/templates/terms.html
+msgid "Tee valitus tai oikaisuvaatimus lomakkeella"
+msgstr "Make a complaint or request for rectification with the form"
+
+#: mielenosoitukset_fi/templates/terms.html
+msgid "Voit myös kirjoittaa osoitteeseen"
+msgstr "You can also write to"
+
+#: mielenosoitukset_fi/templates/terms.html
+msgid "Pyrimme käsittelemään valituksesi 30 vuorokauden kuluessa sen vastaanottamisesta. Käsittelyaika voi pidentyä, jos asia vaatii lisäselvityksiä. Kerromme siitä sinulle."
+msgstr "We aim to handle your complaint within 30 days of receiving it. The handling time may be extended if the matter requires further investigation. We will tell you if so."
+
+#: mielenosoitukset_fi/templates/terms.html
+msgid "Saat kirjallisen päätöksen sähköpostilla. Päätös kertoo, mikä palvelun toimielin asian ratkaisi, sekä perustelut. Päätöksessä ei mainita yksittäisiä henkilöitä."
+msgstr "You will receive a written decision by email. The decision states which body of the service resolved the matter, and the grounds. The decision does not mention individual people."
+
+#: mielenosoitukset_fi/templates/terms.html
+msgid "Päätös on palvelun ratkaisu asiassa. Se ei rajoita oikeuksiasi lain mukaan."
+msgstr "The decision is the service's resolution of the matter. It does not limit your rights under the law."
+
+#: mielenosoitukset_fi/templates/today_demos.html
+msgid "Sivun toiminnot"
+msgstr "Page actions"
+
+#: mielenosoitukset_fi/templates/today_demos.html
+msgid "Tälle päivälle ei löytynyt hyväksyttyjä mielenosoituksia tästä kaupungista. Voit silti katsoa kaikki kaupungin tulevat tapahtumat tai palata kaupunkilistaan."
+msgstr "No approved demonstrations were found for this day in this city. You can still see all of the city's upcoming events or return to the list of cities."
+
+#: mielenosoitukset_fi/templates/today_demos.html
+msgid "Tälle päivälle ei löytynyt hyväksyttyjä mielenosoituksia. Voit katsoa kaikki tulevat mielenosoitukset tai selata tapahtumia kaupungeittain."
+msgstr "No approved demonstrations were found for this day. You can see all upcoming demonstrations or browse events by city."
+
+#: mielenosoitukset_fi/templates/_modals/report-error-modal.html
+msgid "Valitse sinulle sopivin tapa korjata tai raportoida virhe. Suosittelemme muokkauslomaketta, jos tiedät tarkalleen, mitä kenttää pitäisi päivittää."
+msgstr "Choose the way that suits you best to correct or report an error. We recommend the edit form if you know exactly which field should be updated."
+
+#: mielenosoitukset_fi/templates/_modals/report-error-modal.html
+msgid "Voit täyttää uudet arvot suoraan niille kentille, joissa huomasit virheen. Ylläpito saa ehdotukset rakenteisina ja ne voidaan hyväksyä muutamalla klikkauksella."
+msgstr "You can enter the new values directly in the fields where you noticed the error. The administrators receive the suggestions in a structured form and can approve them in a few clicks."
+
+#: mielenosoitukset_fi/templates/_modals/report-error-modal.html
+msgid "Jos kyse on teknisestä virheestä, peruutuksesta tai muusta poikkeamasta, voit lähettää viestin ylläpidolle tällä lomakkeella."
+msgstr "If it is a technical error, a cancellation or another irregularity, you can send a message to the administrators with this form."
+
+#: mielenosoitukset_fi/templates/_modals/report-error-modal.html
+msgid "Vinkki: korostamalla virheellisen kohdan sivulta saat sen liitettyä raporttilomakkeeseen automaattisesti."
+msgstr "Tip: if you highlight the incorrect part on the page, it is pasted into the report form automatically."
+
+#: mielenosoitukset_fi/templates/_modals/report-error-modal.html
+msgid "Kerro, mikä tiedoissa on pielessä"
+msgstr "Tell us what is wrong with the details"
+
+#: mielenosoitukset_fi/templates/_modals/report-error-modal.html
+msgid "Jos huomaat virheen mielenosoituksen tiedoissa, ilmoita siitä alla olevalla lomakkeella."
+msgstr "If you notice an error in the demonstration's details, report it using the form below."
+
+#: mielenosoitukset_fi/templates/_modals/report-error-modal.html
+msgid "Valitse tämä vaihtoehto etenkin silloin, kun kyse on peruutuksesta, teknisestä ongelmasta tai muusta havainnosta, jota ei tarvitse täyttää kenttäkohtaisena muokkausehdotuksena."
+msgstr "Choose this option especially when it concerns a cancellation, a technical problem or another observation that does not need to be filled in as a field-specific edit suggestion."
+
+#: mielenosoitukset_fi/templates/_modals/report-error-modal.html
+msgid "Mitä tapahtuu, jos ilmoitat peruutuksesta?"
+msgstr "What happens if you report a cancellation?"
+
+#: mielenosoitukset_fi/templates/_modals/report-error-modal.html
+msgid "Jos rastitat, että mielenosoitus on peruttu, tieto lähtee ylläpidolle tarkistettavaksi. Pelkkä virheilmoitus ei vielä peru tapahtumaa automaattisesti."
+msgstr "If you tick that the demonstration has been cancelled, the information goes to the administrators to be checked. An error report alone does not cancel the event automatically."
+
+#: mielenosoitukset_fi/templates/_modals/report-error-modal.html
+msgid "Kun valitset tämän, lähetämme peruutushavainnon Mielenosoitukset.fi:n ylläpidolle tarkistettavaksi."
+msgstr "When you choose this, we send the cancellation report to the Mielenosoitukset.fi administrators to be checked."
+
+#: mielenosoitukset_fi/templates/_partials/demonstration-listing.html
+msgid "Tagin kansikuva"
+msgstr "Tag cover image"
+
+#: mielenosoitukset_fi/templates/admin/demonstrations/edit_history.html mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Kaikki kirjatut muutokset"
+msgstr "All recorded changes"
+
+#: mielenosoitukset_fi/templates/admin_V2/_analytics_hub.html mielenosoitukset_fi/templates/manuals/stats.html
+msgid "Mielenosoitusten katselut"
+msgstr "Demonstration views"
+
+#: mielenosoitukset_fi/templates/admin_V2/_analytics_hub.html mielenosoitukset_fi/templates/admin_V2/site_analytics.html mielenosoitukset_fi/templates/manuals/stats.html
+msgid "Koko palvelu"
+msgstr "Whole service"
+
+#: mielenosoitukset_fi/templates/admin_V2/dashboard.html mielenosoitukset_fi/templates/manuals/cases.html mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Avaa tapaukset"
+msgstr "Open cases"
+
+#: mielenosoitukset_fi/templates/admin_V2/dashboard.html mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "Julkaistut tulevat"
+msgstr "Published upcoming"
+
+#: mielenosoitukset_fi/templates/admin_V2/dashboard.html mielenosoitukset_fi/templates/manuals/dashboard.html mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "Hätäsulku"
+msgstr "Emergency stop"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/all.html mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Tilaa sähköpostit uusista tapauksista"
+msgstr "Subscribe to emails about new cases"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/case.html mielenosoitukset_fi/templates/admin_V2/demonstrations/command_center.html mielenosoitukset_fi/templates/admin_V2/demonstrations/form.html
+msgid "Poistettu julkaisusta"
+msgstr "Unpublished"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/case.html mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Julkaise uudelleen"
+msgstr "Republish"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/case.html mielenosoitukset_fi/templates/admin_V2/cases/case.html mielenosoitukset_fi/templates/admin_V2/cases/case.html
+msgid "Poista julkaisusta"
+msgstr "Unpublish"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/case.html mielenosoitukset_fi/templates/admin_V2/cases/case.html mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Hyväksy peruutus"
+msgstr "Approve cancellation"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/case.html mielenosoitukset_fi/templates/admin_V2/cases/case.html mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Käsittele ehdotus"
+msgstr "Handle suggestion"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/case.html mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Viestit ilmoittajalle"
+msgstr "Messages to the submitter"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/case.html mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Peruuta vastauslinkki"
+msgstr "Cancel reply link"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/case.html mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Lisää merkintä"
+msgstr "Add entry"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/case.html mielenosoitukset_fi/templates/manuals/cases.html mielenosoitukset_fi/templates/manuals/faq.html
+msgid "Ilmoitetut ylläpitäjät"
+msgstr "Notified administrators"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/case.html mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Alkuperäinen mielenosoitus"
+msgstr "Original demonstration"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/case.html mielenosoitukset_fi/templates/admin_V2/cases/case.html mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Lähetä vahvistettavaksi"
+msgstr "Send for confirmation"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/case.html mielenosoitukset_fi/templates/admin_V2/cases/case.html mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Siirrä eteenpäin"
+msgstr "Forward"
+
+#: mielenosoitukset_fi/templates/admin_V2/demonstrations/form.html mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Julkaisun tila"
+msgstr "Publication status"
+
+#: mielenosoitukset_fi/templates/admin_V2/demonstrations/form.html mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Julkaise heti"
+msgstr "Publish now"
+
+#: mielenosoitukset_fi/templates/admin_V2/organizations/view.html mielenosoitukset_fi/templates/manuals/security.html
+msgid "Roolit ja oikeudet"
+msgstr "Roles and permissions"
+
+#: mielenosoitukset_fi/templates/errors/404.html
+msgid "Ei löydy"
+msgstr "Not found"
+
+#: mielenosoitukset_fi/templates/errors/404.html
+msgid "Anteeksi, etsimääsi sivua ei löytynyt."
+msgstr "Sorry, the page you were looking for was not found."
+
+#: mielenosoitukset_fi/templates/errors/404.html
+msgid "Se on voinut poistua tai olet saattanut syöttää virheellisen URL-osoitteen."
+msgstr "It may have been removed or you may have entered an incorrect URL."
+
+#: mielenosoitukset_fi/templates/errors/404.html
+msgid "Mene takaisin"
+msgstr "Go back"
+
+#: mielenosoitukset_fi/templates/kampanja/index.html
+msgid "Lähetetään…"
+msgstr "Sending…"
+
+#: mielenosoitukset_fi/templates/manuals/_macros.html
+msgid "Vaihe vaiheelta"
+msgstr "Step by step"
+
+#: mielenosoitukset_fi/templates/manuals/_macros.html
+msgid "Avaa näkymä"
+msgstr "Open view"
+
+#: mielenosoitukset_fi/templates/manuals/_macros.html
+#, python-brace-format
+msgid "{done}/{total} vaihetta tehty"
+msgstr "{done}/{total} steps done"
+
+#: mielenosoitukset_fi/templates/manuals/_macros.html
+msgid "Tehty"
+msgstr "Done"
+
+#: mielenosoitukset_fi/templates/manuals/_macros.html
+msgid "Aloita alusta"
+msgstr "Start over"
+
+#: mielenosoitukset_fi/templates/manuals/account.html
+msgid "Suojaa ylläpitotunnuksesi"
+msgstr "Protect your administrator account"
+
+#: mielenosoitukset_fi/templates/manuals/account.html
+msgid "Ylläpitotunnuksella voi julkaista, muokata ja poistaa sisältöä. Jos joku saa salasanasi, hän voi tehdä samoin. Ota siksi käyttöön kaksivaiheinen tunnistus tai passkey. Molemmat löytyvät tilin asetusten"
+msgstr "An administrator account can publish, edit and delete content. If someone gets your password, they can do the same. So turn on two-factor authentication or a passkey. Both are found on the account settings"
+
+#: mielenosoitukset_fi/templates/manuals/account.html
+msgid "-välilehdeltä."
+msgstr "tab."
+
+#: mielenosoitukset_fi/templates/manuals/account.html
+msgid "Passkey on helpoin: kirjaudut sormenjäljellä, kasvoilla tai laitteen PIN-koodilla, eikä huijaussivu voi urkkia sitä sinulta."
+msgstr "A passkey is the easiest: you log in with a fingerprint, your face or the device PIN, and a phishing site cannot steal it from you."
+
+#: mielenosoitukset_fi/templates/manuals/account.html
+msgid "Ota kaksivaiheinen tunnistus käyttöön"
+msgstr "Turn on two-factor authentication"
+
+#: mielenosoitukset_fi/templates/manuals/account.html
+msgid "Tarvitset puhelimeen tunnistussovelluksen, esimerkiksi Google Authenticator, Microsoft Authenticator tai jonkin salasanojen hallintaohjelman."
+msgstr "You need an authenticator app on your phone, for example Google Authenticator, Microsoft Authenticator or a password manager."
+
+#: mielenosoitukset_fi/templates/manuals/account.html mielenosoitukset_fi/templates/manuals/account.html
+msgid "Avaa tilin asetukset"
+msgstr "Open account settings"
+
+#: mielenosoitukset_fi/templates/manuals/account.html mielenosoitukset_fi/templates/manuals/account.html
+msgid "Avaa tilin asetukset ja välilehti"
+msgstr "Open account settings and the tab"
+
+#: mielenosoitukset_fi/templates/manuals/account.html mielenosoitukset_fi/templates/manuals/account.html
+msgid "Valitse kohdassa"
+msgstr "Choose in the section"
+
+#: mielenosoitukset_fi/templates/manuals/account.html
+msgid "tai, jos sinulla on jo laite,"
+msgstr "or, if you already have a device,"
+
+#: mielenosoitukset_fi/templates/manuals/account.html
+msgid "Lisää laite"
+msgstr "Add device"
+
+#: mielenosoitukset_fi/templates/manuals/account.html
+msgid "Vahvista henkilöllisyytesi passkeyllä tai salasanalla, jos sitä kysytään. Katso"
+msgstr "Confirm your identity with a passkey or password if asked. See"
+
+#: mielenosoitukset_fi/templates/manuals/account.html
+msgid "henkilöllisyyden vahvistus"
+msgstr "identity verification"
+
+#: mielenosoitukset_fi/templates/manuals/account.html
+msgid "Skannaa QR-koodi tunnistussovelluksella. Jos et voi skannata, kirjoita koodin alla näkyvä avain sovellukseen."
+msgstr "Scan the QR code with the authenticator app. If you cannot scan, enter the key shown below the code into the app."
+
+#: mielenosoitukset_fi/templates/manuals/account.html
+msgid "Anna laitteelle nimi, kirjoita sovelluksen näyttämä 6-numeroinen koodi ja valitse"
+msgstr "Give the device a name, enter the 6-digit code shown by the app and choose"
+
+#: mielenosoitukset_fi/templates/manuals/account.html
+msgid "Kun MFA on käytössä, kirjautuminen kysyy salasanan jälkeen sovelluksen koodin. Voit lisätä useamman laitteen, nimetä ne uudelleen ja poistaa vanhat. Pidä vähintään kaksi tapaa kirjautua, ettet jää ulos, jos puhelin katoaa."
+msgstr "When MFA is on, logging in asks for the app code after the password. You can add several devices, rename them and remove old ones. Keep at least two ways to log in so you are not locked out if your phone is lost."
+
+#: mielenosoitukset_fi/templates/manuals/account.html
+msgid "Passkey tallentuu laitteeseesi tai salasanojen hallintaan. Lisää se jokaiselle laitteelle, jolla kirjaudut."
+msgstr "A passkey is saved on your device or in a password manager. Add it on every device you log in with."
+
+#: mielenosoitukset_fi/templates/manuals/account.html
+msgid "ja anna sille nimi, esimerkiksi laitteen nimi."
+msgstr "and give it a name, for example the device name."
+
+#: mielenosoitukset_fi/templates/manuals/account.html
+msgid "Vahvista henkilöllisyytesi, jos sitä kysytään."
+msgstr "Confirm your identity if asked."
+
+#: mielenosoitukset_fi/templates/manuals/account.html
+msgid "Hyväksy selaimen tai laitteen kysymys sormenjäljellä, kasvoilla tai PIN-koodilla. Passkey näkyy listalla."
+msgstr "Accept the browser or device prompt with a fingerprint, your face or a PIN. The passkey appears in the list."
+
+#: mielenosoitukset_fi/templates/manuals/account.html
+msgid "Jos selain sanoo, ettei se tue passkeyjä, päivitä selain tai käytä toista laitetta."
+msgstr "If the browser says it does not support passkeys, update the browser or use another device."
+
+#: mielenosoitukset_fi/templates/manuals/account.html
+msgid "Henkilöllisyyden vahvistus"
+msgstr "Identity verification"
+
+#: mielenosoitukset_fi/templates/manuals/account.html
+msgid "Kun lisäät, nimeät uudelleen tai poistat MFA-laitteen tai passkeyn tai vaihdat salasanan, palvelu kysyy"
+msgstr "When you add, rename or remove an MFA device or a passkey, or change your password, the service asks for"
+
+#: mielenosoitukset_fi/templates/manuals/account.html
+msgid "Näin kukaan ei voi muuttaa tilisi suojauksia, vaikka jättäisit koneen hetkeksi auki."
+msgstr "This way no one can change your account's security settings even if you leave the computer open for a moment."
+
+#: mielenosoitukset_fi/templates/manuals/account.html
+msgid "on nopein tapa."
+msgstr "is the fastest way."
+
+#: mielenosoitukset_fi/templates/manuals/account.html
+msgid "kysyy salasanan ja, jos MFA on käytössä, myös MFA-koodin."
+msgstr "asks for your password and, if MFA is on, also the MFA code."
+
+#: mielenosoitukset_fi/templates/manuals/account.html
+msgid "Jos annat väärän salasanan tai koodin monta kertaa, odota hetki ennen kuin yrität uudelleen."
+msgstr "If you enter a wrong password or code several times, wait a moment before trying again."
+
+#: mielenosoitukset_fi/templates/manuals/account.html
+msgid "Kirjautuminen ja paluu sivulle"
+msgstr "Logging in and returning to the page"
+
+#: mielenosoitukset_fi/templates/manuals/account.html
+msgid "Jos avaat hallintapaneelin linkin kirjautumatta tai istunto on vanhentunut, palvelu pyytää kirjautumaan ja vie sen jälkeen takaisin samalle sivulle. Tämä toimii myös passkey-kirjautumisessa."
+msgstr "If you open an admin panel link without being logged in, or the session has expired, the service asks you to log in and then takes you back to the same page. This also works with passkey login."
+
+#: mielenosoitukset_fi/templates/manuals/account.html
+msgid "Paluu toimii vain saman palvelun sivuille. Linkki, joka yrittää ohjata kirjautumisen jälkeen toiselle sivustolle, vie etusivulle."
+msgstr "Returning only works for pages of the same service. A link that tries to redirect to another site after login takes you to the front page."
+
+#: mielenosoitukset_fi/templates/manuals/account.html
+msgid "Tapausilmoitusten linkit avautuvat siis suoraan oikeaan tapaukseen, vaikka joutuisit kirjautumaan välissä."
+msgstr "Links in case notifications therefore open straight to the right case, even if you have to log in on the way."
+
+#: mielenosoitukset_fi/templates/manuals/account.html
+msgid "Älä koskaan anna salasanaa, MFA-koodia tai muokkauslinkkiä sähköpostilla tai puhelimessa kenellekään. Palvelun ylläpito ei kysy niitä."
+msgstr "Never give your password, MFA code or edit link to anyone by email or phone. The service administrators never ask for them."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Mikä on tapaus?"
+msgstr "What is a case?"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Tapaus on yksi käsiteltävä asia. Kaikki, mikä odottaa ylläpitäjän päätöstä, tulee"
+msgstr "A case is one matter to be handled. Everything that is waiting for an administrator's decision goes on the"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "-listalle. Jokaisella tapauksella on numero, esimerkiksi #100123, ja oma sivu, jolla näet tiedot, historian ja käsittelytoiminnot."
+msgstr "list. Each case has a number, for example #100123, and its own page where you see the details, history and handling actions."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Syntyy, kun"
+msgstr "Created when"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Tavallinen käsittely"
+msgstr "Usual handling"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "joku ilmoittaa mielenosoituksen lomakkeella"
+msgstr "someone submits a demonstration with the form"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Hyväksy tai hylkää"
+msgstr "Approve or reject"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "joku ehdottaa korjausta mielenosoituksen tietoihin"
+msgstr "someone suggests a correction to a demonstration's details"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Käsittele ehdotus vertailusivulla"
+msgstr "Handle the suggestion on the comparison page"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "joku ilmoittaa virheestä mielenosoituksen tai organisaation sivulla"
+msgstr "someone reports an error on a demonstration or organization page"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Selvitä, korjaa ja sulje"
+msgstr "Investigate, fix and close"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "järjestäjä pyytää perumaan mielenosoituksen"
+msgstr "an organizer asks to cancel a demonstration"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "joku ehdottaa muutosta organisaation tietoihin"
+msgstr "someone suggests a change to an organization's details"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Tallenna muutokset organisaatioon"
+msgstr "Save the changes to the organization"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "tuen sähköpostiin tulee viesti, esimerkiksi yhteydenottolomakkeelta"
+msgstr "a message arrives in the support email, for example from the contact form"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Vastaa ja sulje"
+msgstr "Reply and close"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "joku hakee kaupunkiadminiksi"
+msgstr "someone applies to become a city admin"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Päätä hakemuksesta"
+msgstr "Decide on the application"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Moni tapaus sulkeutuu itsestään, kun asia on hoidettu: esimerkiksi kun mielenosoitus hyväksytään tai ehdotus käsitellään. Jos asia hoidettiin muualla, taustatyö sulkee tapauksen muutaman minuutin kuluessa. Listan avaaminen ei itse muuta tapauksia."
+msgstr "Many cases close by themselves when the matter has been dealt with: for example when a demonstration is approved or a suggestion is handled. If the matter was dealt with elsewhere, a background job closes the case within a few minutes. Opening the list does not itself change cases."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Lista näyttää ensin avoimet tapaukset, 50 kerrallaan. Valitse yläosan korteista"
+msgstr "The list first shows open cases, 50 at a time. Choose from the cards at the top"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Hakukentällä löydät tapauksen numeron, ilmoittajan, mielenosoituksen tai organisaation nimellä, ja tyyppivalinta rajaa listan yhteen tapaustyyppiin."
+msgstr "With the search field you can find a case by its number, the submitter, or the name of the demonstration or organization, and the type selector narrows the list to one case type."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Tapauslista ja suodattimet"
+msgstr "Case list and filters"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Yläreunan kortit ja suodatinpainikkeet rajaavat listan:"
+msgstr "The cards and filter buttons at the top narrow the list:"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "ja"
+msgstr "and"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Kriittisiä ovat kiireellisiksi merkityt tapaukset, esimerkiksi tukipyynnöt, joiden viestissä on sana URGENT."
+msgstr "Critical cases are those marked urgent, for example support requests whose message contains the word URGENT."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Kaupunkiadmin näkee vain omien kaupunkiensa tapaukset."
+msgstr "A city admin only sees the cases of their own cities."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Ilmoitukset uusista tapauksista"
+msgstr "Notifications about new cases"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Kun uusi tapaus avataan, jokainen ylläpitäjä, jolla on oikeus nähdä se, saa ilmoituksen sivuston kelloon (kellokuvake julkisen sivun yläpalkissa). Ilmoituksesta pääsee suoraan tapaukseen. Ilmoitus katoaa, kun tapaus suljetaan."
+msgstr "When a new case is opened, every administrator who has permission to see it receives a notification in the site's bell (the bell icon in the top bar of the public page). The notification takes you straight to the case. The notification disappears when the case is closed."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Ylläpitäjät, joilla on tapausoikeudet kaikkialla, saavat aina myös sähköpostin."
+msgstr "Administrators who have case permissions everywhere always also receive an email."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Kaupunkiadmin voi tilata sähköpostit Tapaukset-listan painikkeesta"
+msgstr "A city admin can subscribe to emails from the button in the Cases list"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Saman painikkeen kautta tilauksen voi lopettaa."
+msgstr "The same button can be used to end the subscription."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html mielenosoitukset_fi/templates/manuals/faq.html
+msgid "Tapauksen sivun kohta"
+msgstr "The section on the case page"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "näyttää, kenelle ilmoitus meni ja saiko hän myös sähköpostin."
+msgstr "shows who the notification went to and whether they also received an email."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Ilmoitus lähtee vain uusista tapauksista. Kaupunkiadminhakemuksista ilmoitetaan kansalliselle tiimille erikseen."
+msgstr "A notification is only sent for new cases. City admin applications are reported to the national team separately."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Uuden mielenosoituksen käsittely"
+msgstr "Handling a new demonstration"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Käsittele uusi mielenosoitus"
+msgstr "Handle a new demonstration"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Tarkista ilmoitus ja julkaise se tai hylkää se syyn kanssa."
+msgstr "Check the notice and publish it or reject it with a reason."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "ja valitse"
+msgstr "and choose"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html mielenosoitukset_fi/templates/manuals/cases.html mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Avaa tapaus, jonka tyyppi on"
+msgstr "Open a case whose type is"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Tarkista tiedot: otsikko, aika, paikka, järjestäjät ja kuvaus. Avaa tarvittaessa"
+msgstr "Check the details: title, time, place, organizers and description. If needed, open"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Jos kaikki on kunnossa, valitse"
+msgstr "If everything is in order, choose"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Mielenosoitus julkaistaan ja tapaus sulkeutuu itsestään."
+msgstr "The demonstration is published and the case closes by itself."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Jos ilmoitusta ei voi julkaista, valitse"
+msgstr "If the submission cannot be published, choose"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "ja valitse syy listasta. Katso"
+msgstr "and choose a reason from the list. See"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "syyt"
+msgstr "reasons"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Jos et ole varma, valitse"
+msgstr "If you are unsure, choose"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Eskaloidun tapauksen hyväksyy tai hylkää superkäyttäjä."
+msgstr "An escalated case is approved or rejected by a superuser."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Kaksoiskappaleet"
+msgstr "Duplicates"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Hylkää kaksoiskappale"
+msgstr "Reject a duplicate"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Sama mielenosoitus on ilmoitettu kahdesti. Hylkää uudempi ja linkitä se alkuperäiseen."
+msgstr "The same demonstration has been submitted twice. Reject the newer one and link it to the original."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Avaa uudemman ilmoituksen tapaus ja valitse"
+msgstr "Open the case of the newer notice and choose"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Valitse syyksi"
+msgstr "Choose as the reason"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html mielenosoitukset_fi/templates/manuals/cases.html mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Kaksoiskappale"
+msgstr "Duplicate"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Kirjoita kenttään"
+msgstr "In the field"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "osa alkuperäisen otsikosta ja valitse oikea osuma listasta."
+msgstr "type part of the original's title and choose the right match from the list."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Lisää halutessasi lisätieto ja vahvista. Tapauksen historiaan tallentuu syy ja linkki alkuperäiseen."
+msgstr "Add extra information if you wish and confirm. The reason and a link to the original are saved in the case history."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Jos kaksi tapausta koskee samaa asiaa, sulje uudempi tapaus syyllä"
+msgstr "If two cases concern the same matter, close the newer case with the reason"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "ja anna alkuperäisen tapauksen numero, esimerkiksi #100123."
+msgstr "and enter the number of the original case, for example #100123."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Hylkäämisen ja sulkemisen syyt"
+msgstr "Reasons for rejecting and closing"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Kun hylkäät mielenosoituksen tai suljet tapauksen, valitset syyn listasta. Syy näkyy tapauksen historiassa ja auttaa muita ymmärtämään päätöksen."
+msgstr "When you reject a demonstration or close a case, you choose a reason from a list. The reason is shown in the case history and helps others understand the decision."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Käytä, kun"
+msgstr "Use when"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Käsitelty"
+msgstr "Handled"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "asia on hoidettu (vain tapauksen sulkeminen)"
+msgstr "the matter has been dealt with (closing the case only)"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html mielenosoitukset_fi/templates/manuals/cases.html mielenosoitukset_fi/templates/manuals/cases.html
+msgid "vapaaehtoinen"
+msgstr "optional"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "sama asia on jo olemassa"
+msgstr "the same thing already exists"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "alkuperäinen pakollinen"
+msgstr "original required"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Roskaposti"
+msgstr "Spam"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "ilmoitus on roskapostia tai häirintää"
+msgstr "the submission is spam or harassment"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Ei kuulu palveluun"
+msgstr "Does not belong in the service"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "kyse ei ole mielenosoituksesta tai se ei sovi palveluun"
+msgstr "it is not a demonstration or does not fit the service"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Puutteelliset tiedot"
+msgstr "Incomplete details"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "ilmoituksesta puuttuu olennaista tietoa"
+msgstr "the submission is missing essential information"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Muu syy"
+msgstr "Other reason"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "mikään muu ei sovi"
+msgstr "nothing else fits"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "pakollinen"
+msgstr "required"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Mielenosoitukset-listalla ja komentokeskuksessa ei ole omia hyväksy- ja hylkää-painikkeita. Niiden"
+msgstr "The Demonstrations list and the command center have no approve and reject buttons of their own. Their"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "avaa tämän tapauksen, joten syy tallentuu aina."
+msgstr "opens this case, so the reason is always saved."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Muutosehdotukset"
+msgstr "Suggested changes"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Käsittele muutosehdotus"
+msgstr "Handle a suggested change"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Joku on ehdottanut korjausta mielenosoituksen tietoihin."
+msgstr "Someone has suggested a correction to a demonstration's details."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Tapauksen otsikkona on mielenosoituksen nimi, ja kuvaus kertoo, mitä kenttiä ehdotus koskee."
+msgstr "The case title is the name of the demonstration, and the description says which fields the suggestion concerns."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Vertailusivulla näet rinnakkain nykyisen ja ehdotetun arvon."
+msgstr "On the comparison page you see the current and the suggested value side by side."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Valitse kentät, jotka haluat hyväksyä, ja valitse"
+msgstr "Select the fields you want to approve and choose"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Vain valitut kentät muuttuvat."
+msgstr "Only the selected fields change."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Jos ehdotus ei kelpaa, valitse"
+msgstr "If the suggestion is not acceptable, choose"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Tapaus sulkeutuu itsestään, kun ehdotus on käsitelty."
+msgstr "The case closes by itself when the suggestion has been handled."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Ehdottajan sähköpostiosoite ja kommentti näkyvät vain, jos sinulla on oikeus muokata kyseistä mielenosoitusta."
+msgstr "The suggester's email address and comment are only visible if you have permission to edit that demonstration."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Peruutuspyynnöt"
+msgstr "Cancellation requests"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Hyväksy peruutuspyyntö"
+msgstr "Approve a cancellation request"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Järjestäjä on pyytänyt perumaan mielenosoituksen."
+msgstr "An organizer has asked to cancel a demonstration."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Tarkista pyytäjä, lähde ja peruutuksen syy."
+msgstr "Check the requester, the source and the reason for the cancellation."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Varmista tarvittaessa järjestäjältä, että pyyntö on aito. Voit vastata lähettäjälle tapauksen sivulta."
+msgstr "If necessary, confirm with the organizer that the request is genuine. You can reply to the sender from the case page."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "kirjoita halutessasi sisäinen perustelu ja vahvista. Mielenosoitus merkitään perutuksi."
+msgstr "write an internal justification if you wish and confirm. The demonstration is marked as cancelled."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Vastaaminen"
+msgstr "Replying"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Vastaa ilmoittajalle"
+msgstr "Reply to the submitter"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Vastaus lähtee sähköpostina tapauksen lähettäjälle."
+msgstr "The reply is sent by email to the sender of the case."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Avaa tapaus ja etsi kohta"
+msgstr "Open the case and find the section"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Kirjoita vastaus. Voit käyttää Markdown-muotoiluja, kuten lihavointia, listoja ja linkkejä."
+msgstr "Write the reply. You can use Markdown formatting such as bold text, lists and links."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Vastaus näkyy kohdassa"
+msgstr "The reply appears in the section"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Kysy lisätietoa ilmoittajalta"
+msgstr "Ask the submitter for more information"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Jokaisessa tapauksessa, jossa ilmoittajan sähköpostiosoite tiedetään (tukipyyntöjä lukuun ottamatta), voit lähettää ilmoittajalle viestin osiossa"
+msgstr "In every case where the submitter's email address is known (except support requests), you can send the submitter a message in the section"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Viesti lähtee sähköpostilla, ja ilmoittaja vastaa henkilökohtaisella linkillä ilman kirjautumista. Linkki on voimassa 30 päivää, ja uusi viesti korvaa vanhan linkin. Voit perua linkin painikkeella"
+msgstr "The message is sent by email, and the submitter replies using a personal link without logging in. The link is valid for 30 days, and a new message replaces the old link. You can cancel the link with the button"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Vastaus näkyy samassa osiossa, ja käsittelijät saavat siitä ilmoituksen kellossa (sähköpostin saa samoin säännöin kuin uuden tapauksen ilmoituksen)."
+msgstr "The reply appears in the same section, and the handlers get a notification in the bell (the email follows the same rules as for a new case notification)."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Viesti ei muuta kaupunkiarvioinnin määräaikaa: aikaa ei nollata eikä pidennetä."
+msgstr "The message does not change the city review deadline: the time is neither reset nor extended."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Ilmoittaja näkee vain viestit ja vastaukset sekä ilmoituksen yleisen tilan. Sisäiset muistiinpanot ja muiden tiedot eivät näy."
+msgstr "The submitter sees only the messages and replies and the general status of the submission. Internal notes and other people's details are not shown."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Toiminto on pois päältä, kunnes ylläpito ottaa sen käyttöön."
+msgstr "The feature is off until the administrators turn it on."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Sulje tai avaa tapaus uudelleen"
+msgstr "Close or reopen a case"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "kysyy syyn samasta listasta kuin hylkääminen. Valitse"
+msgstr "asks for a reason from the same list as rejecting. Choose"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "kun asia on hoidettu."
+msgstr "when the matter has been dealt with."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "palauttaa tapauksen avoimeksi ja tyhjentää sulkemisen syyn."
+msgstr "returns the case to open and clears the closing reason."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Eskaloi tapaus"
+msgstr "Escalate a case"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Eskalointi nostaa tapauksen kokeneemman ylläpitäjän käsiteltäväksi. Eskaloidun uuden mielenosoituksen voi hyväksyä tai hylätä vain superkäyttäjä. Eskalointi ei muuta mielenosoituksen tilaa, ja sen voi tehdä vain ennen päätöstä: hyväksytyssä tai hylätyssä tapauksessa painiketta ei ole."
+msgstr "Escalation raises the case to be handled by a more experienced administrator. An escalated new demonstration can only be approved or rejected by a superuser. Escalation does not change the demonstration's status, and it can only be done before a decision: in an approved or rejected case there is no button."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "palauttaa tapauksen tavalliseen jonoon."
+msgstr "returns the case to the normal queue."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Merkinnät ja liitokset"
+msgstr "Entries and links"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "kirjaa muistiinpano, seurantatoimi tai tieto siitä, että olet ollut yhteydessä. Merkinnät näkyvät vain ylläpitäjille."
+msgstr "record a note, a follow-up action or the fact that you have been in contact. Entries are visible only to administrators."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "yhdistä tapaus oikeaan kohteeseen hakemalla nimellä."
+msgstr "link the case to the right target by searching by name."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "kertoo, kuka teki mitä ja milloin."
+msgstr "shows who did what and when."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Liitä päätös sääntöön"
+msgstr "Link a decision to a rule"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Sivupalkin"
+msgstr "The sidebar"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "-sivulla ovat säännöt ja linjaukset, joiden mukaan tapaukset ratkaistaan. Ne näkyvät käyttäjille, joilla on yleinen oikeus tapauksiin. Organisaatio- ja kaupunkikohtaisten oikeuksien käyttäjät eivät näe niitä. Vain pääkäyttäjä muokkaa niitä."
+msgstr "page has the rules and guidelines by which cases are resolved. They are visible to users with general permission for cases. Users with organization- or city-specific permissions do not see them. Only a chief administrator edits them."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Jokainen tallennus luo uuden version. Muutosmerkintä kertoo, mitä muutettiin ja miksi. Versiohistoriassa näet kaikki versiot ja voit verrata niitä."
+msgstr "Each save creates a new version. The change note tells what was changed and why. In the version history you see all versions and can compare them."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Liitä sääntöön"
+msgstr "Link to a rule"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "-valinta löytyy merkintälomakkeelta sekä hylkäys- ja sulkemisikkunasta. Tapaukseen tallentuu säännön versio, joka oli voimassa päätöstä tehtäessä, eikä myöhempi muutos muuta sitä."
+msgstr "option is found on the entry form and in the reject and close dialogs. The case stores the version of the rule that was in force when the decision was made, and a later change does not alter it."
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Tukipyyntöjen estolista"
+msgstr "Support request blocklist"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "Jos samasta osoitteesta tulee toistuvasti roskapostia, lisää se"
+msgstr "If spam keeps coming from the same address, add it to the"
+
+#: mielenosoitukset_fi/templates/manuals/cases.html
+msgid "-sivulle. Voit estää yksittäisen osoitteen tai koko verkkotunnuksen (esimerkiksi *@example.com). Estetyistä lähettäjistä ei avata uusia tukipyyntöjä. Poista esto samalta sivulta."
+msgstr "page. You can block a single address or a whole domain (for example *@example.com). No new support requests are opened from blocked senders. Remove the block from the same page."
+
+#: mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "Etusivun näkymä"
+msgstr "Front page view"
+
+#: mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "on ensimmäinen sivu kirjautumisen jälkeen. Se näyttää palvelun tilannekuvan ja oikotiet niihin työkaluihin, joihin sinulla on oikeus."
+msgstr "is the first page after logging in. It shows a snapshot of the service and shortcuts to the tools you have permission for."
+
+#: mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "tulevat mielenosoitukset, joita ei ole hyväksytty eikä hylätty. Menneet ratkaisemattomat näkyvät erikseen kohdassa"
+msgstr "upcoming demonstrations that have been neither approved nor rejected. Past unresolved ones are shown separately under"
+
+#: mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "Vanhentuneet"
+msgstr "Expired"
+
+#: mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "eivätkä kuulu lukuun."
+msgstr "and are not counted."
+
+#: mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "kaikki avoimet tapaukset, eli uudet mielenosoitukset, ilmoitukset, ehdotukset ja hakemukset."
+msgstr "all open cases, that is new demonstrations, reports, suggestions and applications."
+
+#: mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "mitä julkinen sivusto näyttää nyt."
+msgstr "what the public site shows right now."
+
+#: mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "Lisäksi kortit näyttävät käyttäjätilien ja organisaatioiden määrän sekä viimeisen tunnin kirjautumisyritykset. Kortti, joka vie listaan, reagoi osoittimeen. Luvut päivittyvät itsestään, ja ajat näkyvät Helsingin aikaa."
+msgstr "The cards also show the number of user accounts and organizations and the login attempts of the last hour. A card that leads to a list reacts to the pointer. The figures update by themselves, and times are shown in Helsinki time."
+
+#: mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "viimeisimmät kirjautumiset. Sen avulla huomaat epätavallisen toiminnan."
+msgstr "the latest logins. It helps you notice unusual activity."
+
+#: mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "Pikalinkit: tilastot, käyttäjähallinta, lokit ja tämä käyttöohje."
+msgstr "Quick links: statistics, user management, logs and this user guide."
+
+#: mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "Kaupunkiadminin etusivu on käsittelyjono. Siinä ovat omien kaupunkiesi odottavat ilmoitukset aikaisimman määräajan mukaan."
+msgstr "A city admin's front page is a handling queue. It contains the waiting submissions of your own cities in order of the earliest deadline."
+
+#: mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "kertoo, kuinka kauan sinulla on aikaa päättää."
+msgstr "tells you how long you have to decide."
+
+#: mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "Jos määräaika umpeutuu, ilmoitus siirtyy kansalliselle tiimille. Se näkyy merkinnällä"
+msgstr "If the deadline expires, the submission moves to the national team. It is shown with the label"
+
+#: mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "avaa ilmoituksen, jonka voit hyväksyä tai hylätä."
+msgstr "opens the submission, which you can approve or reject."
+
+#: mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "Hätäsulku sulkee julkisen sivuston ja rajapinnan kaikilta vierailijoilta, kunnes se puretaan. Vierailijat näkevät huoltosivun. Hallintapaneeli ja kirjautuminen toimivat, joten sulun voi purkaa. Mitään ei poisteta: tilit, ilmoitukset ja tiedot säilyvät."
+msgstr "The emergency stop closes the public site and the API to all visitors until it is lifted. Visitors see a maintenance page. The admin panel and login still work, so the stop can be lifted. Nothing is deleted: accounts, submissions and data are kept."
+
+#: mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "Etusivun"
+msgstr "The front page"
+
+#: mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "-kortti näyttää, onko sivusto auki vai suljettu. Sulkeminen ja avaaminen tehdään hallinnon turvatoimisivulla:"
+msgstr "card shows whether the site is open or closed. Closing and opening are done on the security measures page in Hallinto:"
+
+#: mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "Sulje julkinen sivusto"
+msgstr "Close the public site"
+
+#: mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "Avaa julkinen sivusto"
+msgstr "Open the public site"
+
+#: mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "Samalla sivulla voi myös keskeyttää yksittäisen käyttäjätilin."
+msgstr "On the same page you can also suspend an individual user account."
+
+#: mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "Sulkeminen ja avaaminen vaativat kaksi eri hallituksen jäsentä tai yhden god-käyttäjän, jonka täysi kirjautuminen on enintään viisi minuuttia vanha. Jokainen päätös kirjataan perusteluineen päätöshistoriaan. Sulku ei pura itseään."
+msgstr "Closing and opening require two different board members or one god user whose full login is at most five minutes old. Every decision is recorded with its justification in the decision history. The stop does not lift itself."
+
+#: mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "Käytä hätäsulkua vain todellisessa hätätilanteessa, esimerkiksi laajan väärinkäytön aikana, ja kerro siitä heti muulle ylläpidolle."
+msgstr "Use the emergency stop only in a real emergency, for example during widespread abuse, and tell the other administrators immediately."
+
+#: mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "Valikko, teema ja uloskirjautuminen"
+msgstr "Menu, theme and logging out"
+
+#: mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "Vasemman reunan valikko näyttää vain ne näkymät, joihin sinulla on oikeus. Puhelimessa valikko avautuu yläpalkin painikkeesta."
+msgstr "The menu on the left shows only the views you have permission for. On a phone the menu opens from a button in the top bar."
+
+#: mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "Valikon alaosan"
+msgstr "At the bottom of the menu, the"
+
+#: mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "avaa sen näkymän ohjeen, jossa olet."
+msgstr "opens the guide for the view you are in."
+
+#: mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "Teemapainike vaihtaa vaalean ja tumman tilan. Valinta tallentuu selaimeen."
+msgstr "The theme button switches between light and dark mode. The choice is saved in the browser."
+
+#: mielenosoitukset_fi/templates/manuals/dashboard.html
+msgid "pyytää vahvistuksen, jotta et kirjaudu ulos vahingossa."
+msgstr "asks for confirmation so you do not log out by accident."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Lista ja suodattimet"
+msgstr "List and filters"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "-näkymä listaa mielenosoitukset, joihin sinulla on oikeus. Kaupunkiadmin näkee vain omat kaupunkinsa."
+msgstr "view lists the demonstrations you have permission for. A city admin only sees their own cities."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Hae nimellä, paikalla, osoitteella tai tunnisteella."
+msgstr "Search by name, place, address or identifier."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "rajaa kaupungin, hyväksyntätilan, toistuvuuden ja tunnisteiden mukaan."
+msgstr "narrows by city, approval status, recurrence and tags."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "näyttää myös päättyneet."
+msgstr "also shows ended ones."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Rivin toiminnot näkyvät vain, jos sinulla on oikeus juuri siihen mielenosoitukseen."
+msgstr "Row actions are shown only if you have permission for that particular demonstration."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Valitse useita rivejä neliöruuduista, niin voit perua ne kerralla tai yhdistää ne."
+msgstr "Select several rows with the checkboxes so you can cancel them at once or merge them."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Uudet ilmoitukset hyväksytään tai hylätään aina"
+msgstr "New submissions are always approved or rejected"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "tapauksessa"
+msgstr "in the case"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid ", joten hylkäämisen syy tallentuu historiaan."
+msgstr ", so the reason for rejecting is saved in the history."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "näkyy listan rivin toiminnoissa ja komentokeskuksessa, kun ilmoitus odottaa päätöstä. Se avaa mielenosoituksen tapauksen. Kaupunkiadmin pääsee samasta painikkeesta tarkistussivulle."
+msgstr "appears in the list row actions and in the command center when a submission is waiting for a decision. It opens the demonstration's case. A city admin gets to the review page from the same button."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "nostaa mielenosoituksen etusivulle."
+msgstr "raises the demonstration to the front page."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "poistaa sen sieltä."
+msgstr "removes it from there."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Mitä päätös tekee"
+msgstr "What a decision does"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Hyväksyminen ja hylkääminen toimivat samoin, teitpä päätöksen tapauksen sivulta tai kaupunkiadminin tarkistussivulta. Myös yhdistäminen ja toistuvan sarjan massapäivitys hyväksyvät saman reitin kautta:"
+msgstr "Approving and rejecting work the same way whether you make the decision from the case page or from the city admin's review page. Merging and bulk-updating a recurring series also approve through the same route:"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "ilmoittaja saa sähköpostin päätöksestä"
+msgstr "the submitter receives an email about the decision"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "mielenosoitukseen liittyvät avoimet tapaukset sulkeutuvat"
+msgstr "open cases related to the demonstration are closed"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "käyttämättömät esikatselu-, hyväksymis-, hylkäämis- ja muokkauslinkit mitätöidään"
+msgstr "unused preview, approve, reject and edit links are invalidated"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "kaupunkiadminin käsittelyjonon määräaika poistuu"
+msgstr "the city admin queue deadline is removed"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Muokkauslomake ei muuta tilaa. Se näyttää kohdassa"
+msgstr "The edit form does not change the status. It shows in the section"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "nykyisen tilan ja linkin"
+msgstr "the current status and the link"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Vain uuden mielenosoituksen luontilomakkeessa on"
+msgstr "Only the form for creating a new demonstration has"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid ", joka hyväksyy tallennettaessa samalla tavalla kuin tapaus."
+msgstr ", which approves on save in the same way as a case."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Jos hyväksyit mielenosoituksen vahingossa, voit perua sen tapauksessa 30 minuutin ajan. Painike"
+msgstr "If you approved a demonstration by mistake, you can undo it in the case for 30 minutes. The button"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "näyttää, mihin kellonaikaan asti peruminen onnistuu. Sen näkee jokainen, jolla on oikeus hyväksyä mielenosoitus."
+msgstr "shows until what time undoing is possible. It is visible to everyone who has permission to approve the demonstration."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "mielenosoitus poistuu heti julkiselta sivustolta ja palaa odottamaan käsittelyä valtakunnalliseen jonoon"
+msgstr "the demonstration is removed from the public site immediately and returns to wait for handling in the national queue"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "tapaus avautuu uudelleen, ja ilmoittajan muokkauslinkki toimii taas"
+msgstr "the case reopens, and the submitter's edit link works again"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "ilmoittajalle ei lähetetä viestiä, eikä uusi hyväksyntä lähetä hyväksyntäviestiä toista kertaa"
+msgstr "no message is sent to the submitter, and a new approval does not send the approval message a second time"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Kun 30 minuuttia on kulunut, käytä"
+msgstr "When 30 minutes have passed, use"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Jos kukaan ei hyväksy tai hylkää ilmoitusta ennen mielenosoituksen päivää, taustatyö sulkee sen tilaan"
+msgstr "If nobody approves or rejects a submission before the day of the demonstration, a background job closes it with the status"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Tapaus sulkeutuu, ja syy näkyy sen historiassa. Jos päivä meni enintään 14 päivää sitten, ilmoittaja saa lyhyen anteeksipyynnön sähköpostilla. Vanhemmat suljetaan ilman viestiä."
+msgstr "The case closes, and the reason is shown in its history. If the day was at most 14 days ago, the submitter receives a short apology by email. Older ones are closed without a message."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Hyväksytyn mielenosoituksen voi ottaa pois sivustolta poistamatta sitä. Valitse tapauksessa"
+msgstr "An approved demonstration can be taken off the site without deleting it. In the case, choose"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "ja kirjoita syy. Syy on pakollinen ja näkyy julkisesti."
+msgstr "and write a reason. The reason is required and is shown publicly."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Poisto vaatii toisen ylläpitäjän vahvistuksen. Valitse jompikumpi:"
+msgstr "Unpublishing requires confirmation from a second administrator. Choose one of:"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "mielenosoitus näkyy sivustolla, kunnes toinen ylläpitäjä valitsee tapauksessa"
+msgstr "the demonstration stays visible on the site until a second administrator chooses in the case"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Kiireellinen"
+msgstr "Urgent"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "mielenosoitus poistuu heti, ja toisen ylläpitäjän pitää vahvistaa poisto 48 tunnin kuluessa. Tapaus näyttää määräajan ja kertoo, jos vahvistus on myöhässä."
+msgstr "the demonstration is removed immediately, and a second administrator must confirm the removal within 48 hours. The case shows the deadline and tells you if the confirmation is late."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Kukaan ei voi vahvistaa omaa pyyntöään. Toinen ylläpitäjä voi myös hylätä pyynnön, ja tekijä voi perua sen. Silloin mielenosoitus pysyy julkisena, ilmoittajalle ei lähetetä viestiä ja merkintä jää tapauksen historiaan."
+msgstr "No one can confirm their own request. A second administrator can also reject the request, and its creator can cancel it. Then the demonstration stays public, no message is sent to the submitter and a note remains in the case history."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Kun poisto on vahvistettu:"
+msgstr "When the removal has been confirmed:"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "mielenosoitus poistuu listoilta, hausta ja kartalta, ja sen sivulla näkyy lyhyt ilmoitus syineen"
+msgstr "the demonstration disappears from lists, search and the map, and its page shows a short notice with the reason"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "ilmoittaja saa sähköpostin, jossa on syy"
+msgstr "the submitter receives an email with the reason"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "tekijä ja aika tallentuvat, ja komentokeskus näyttää tilan"
+msgstr "the person and time are saved, and the command center shows the status"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "samassa tapauksessa palauttaa mielenosoituksen sivustolle"
+msgstr "in the same case restores the demonstration to the site"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Toistaiseksi vain superkäyttäjä voi poistaa julkaisusta tai julkaista uudelleen."
+msgstr "For now only a superuser can unpublish or republish."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Kaupunkiadminin etusivulla on oma käsittelyjono. Katso"
+msgstr "A city admin's front page has its own handling queue. See"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "kaupunkiadminin käsittelyjono"
+msgstr "city admin handling queue"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Komentokeskus"
+msgstr "Command center"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Komentokeskus kokoaa yhden mielenosoituksen kaiken tiedon samalle sivulle: tilan, aikataulun ja sijainnin, järjestäjät, muokkausoikeudet, tapaukset ja pyynnöt, ehdotukset, analytiikan sekä lokit ja historian. Pääset sinne listan toimintovalikosta tai mielenosoituksen nimestä."
+msgstr "The command center gathers all of one demonstration's information on one page: status, schedule and location, organizers, edit permissions, cases and requests, suggestions, analytics, and logs and history. You get there from the list's action menu or from the demonstration's name."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "käsittele (avaa tapauksen, kun ilmoitus odottaa päätöstä), merkitse perutuksi, suosittele, luo esikatselukuva tai kopioi pohjaksi."
+msgstr "handle (opens the case when a submission is waiting for a decision), mark as cancelled, recommend, create a preview image or copy as a template."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "kaikki tähän mielenosoitukseen liittyvät tapaukset linkkeineen."
+msgstr "all cases related to this demonstration, with links."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Muokkaa ja palauta"
+msgstr "Edit and restore"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Jokainen muutos tallentuu muokkaushistoriaan. Historiasta näet, kuka muutti mitä ja milloin. Tallennettujen versioiden alla on"
+msgstr "Every change is saved in the edit history. In the history you see who changed what and when. Under the saved versions there is"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid ": jokainen muutos kentittäin vanhoine ja uusine arvoineen sekä reitti, jota kautta se tehtiin (ylläpito, julkinen lomake, linkki, taustatyö tai skripti). Loki alkaa sen käyttöönotosta 20.11.2026."
+msgstr ": every change field by field with old and new values and the route through which it was made (administration, public form, link, background job or script). The log starts from its introduction on 20 November 2026."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Palauta aiempi versio"
+msgstr "Restore an earlier version"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Joku on muuttanut tietoja väärin, ja haluat palauttaa aiemman version."
+msgstr "Someone has changed details incorrectly, and you want to restore an earlier version."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Avaa mielenosoitukset"
+msgstr "Open demonstrations"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Etsi mielenosoitus listalta ja avaa"
+msgstr "Find the demonstration in the list and open"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Valitse muutos, jota ennen tiedot olivat oikein, ja avaa"
+msgstr "Select the change before which the details were correct and open"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Vertailu näyttää vanhan ja uuden arvon rinnakkain."
+msgstr "The comparison shows the old and the new value side by side."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Palautuskin tallentuu historiaan, joten sen voi tarvittaessa perua samalla tavalla."
+msgstr "A restore is also saved in the history, so it can be undone the same way if needed."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Anna järjestäjälle muokkauslinkki"
+msgstr "Give the organizer an edit link"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Järjestäjä voi korjata oman mielenosoituksensa tiedot ilman tunnuksia."
+msgstr "An organizer can correct their own demonstration's details without an account."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Etsi mielenosoitus listalta ja valitse rivin toiminnoista"
+msgstr "Find the demonstration in the list and choose from the row actions"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Valitse voimassaoloaika: 1 tunti, 24 tuntia tai 7 vuorokautta. Valitse lyhin aika, joka riittää."
+msgstr "Choose the validity period: 1 hour, 24 hours or 7 days. Choose the shortest period that is enough."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Kopioi linkki heti. Turvallisuussyistä linkkiä ei näytetä uudelleen, kun ikkuna suljetaan. Mielenosoituksen muokkauslomakkeelta voit myös lähettää uuden linkin suoraan sähköpostilla."
+msgstr "Copy the link immediately. For security reasons the link is not shown again once the window is closed. From the demonstration's edit form you can also send a new link directly by email."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Lähetä linkki vain järjestäjälle, jonka tiedät oikeaksi."
+msgstr "Send the link only to an organizer you know to be genuine."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Linkin saanut voi muokata mielenosoitusta koko voimassaoloajan, eikä aikaa voi pidentää. Jos linkki joutuu vääriin käsiin, avaa mielenosoituksen muokkauslomake ja mitätöi linkki sen muokkauslinkkien listasta. Voit mitätöidä yhden tai kaikki linkit kerralla. Hyväksyminen ja hylkääminen mitätöivät käyttämättömät linkit itsestään, joten luo linkki vasta päätöksen jälkeen."
+msgstr "Whoever receives the link can edit the demonstration for the whole validity period, and the time cannot be extended. If the link falls into the wrong hands, open the demonstration's edit form and invalidate the link from its list of edit links. You can invalidate one or all links at once. Approving and rejecting invalidate unused links automatically, so create the link only after the decision."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Moderointilinkit ja tokenit"
+msgstr "Moderation links and tokens"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Uudesta mielenosoituksesta lähtevässä ylläpitäjän sähköpostissa on kaksi painiketta:"
+msgstr "The administrator email sent about a new demonstration has two buttons:"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "henkilökohtainen linkki, jolla voit käsitellä juuri tämän mielenosoituksen kirjautumatta. Jos viesti tuli osoitteeseen, jolla ei ole käyttäjätiliä, linkki vie kirjautumisen kautta tapaukseen."
+msgstr "a personal link with which you can handle exactly this demonstration without logging in. If the message came to an address that has no user account, the link takes you to the case via login."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "näyttää ilmoituksen kirjautumatta."
+msgstr "shows the submission without logging in."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Käsittele ilmoitus sähköpostin linkistä"
+msgstr "Handle a submission from the email link"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Hyväksy tai hylkää uusi mielenosoitus puhelimella ilman kirjautumista."
+msgstr "Approve or reject a new demonstration on a phone without logging in."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Avaa sähköpostin"
+msgstr "In the email, open"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "ja paina"
+msgstr "and press"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Linkki toimii sen jälkeen vain tässä selaimessa. Pelkkä avaaminen ei vielä sido linkkiä, joten sähköpostin linkkiesikatselu ei vie sitä."
+msgstr "After that the link works only in this browser. Merely opening it does not yet bind the link, so the email's link preview does not use it up."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Näet saman tapaussivun kuin ylläpidossa. Tarkista tiedot ja valitse"
+msgstr "You see the same case page as in administration. Check the details and choose"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "tai pyydä seuraavaa tasoa päättämään. Sivu näyttää ennen vahvistusta, mitä päätös tekee."
+msgstr "or ask the next level to decide. Before confirmation the page shows what the decision does."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Jos käytät kaksivaiheista tunnistusta, kirjoita sovelluksen koodi. Jos kirjaudut pelkällä passkeyllä, kirjaudu ylläpitoon ja tee päätös siellä."
+msgstr "If you use two-factor authentication, enter the app code. If you log in with a passkey only, log in to administration and make the decision there."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Linkki avaa vain tämän yhden tapauksen. Se ei kirjaa sinua sisään eikä avaa muuta ylläpitoa. Kirjautuneena näet saman sivun Tapaukset-listasta."
+msgstr "The link opens only this one case. It does not log you in or open the rest of administration. When logged in, you see the same page from the Cases list."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Linkki on voimassa 24 tuntia ja lakkaa toimimasta, kun mielenosoituksesta on tehty päätös millä tahansa tavalla."
+msgstr "The link is valid for 24 hours and stops working once a decision about the demonstration has been made in any way."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Kun tapaus on siirretty ylemmälle tasolle, päätöksen tekee se taso."
+msgstr "When a case has been moved to a higher level, that level makes the decision."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Aiemmin lähetettyjen viestien hyväksy- ja hylkää-linkit avaavat vain tapauksen eivätkä päätä mitään."
+msgstr "The approve and reject links in previously sent messages only open the case and do not decide anything."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Esikatselulinkki:"
+msgstr "Preview link:"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Linkki on kertakäyttöinen ja vanhenee 24 tunnissa."
+msgstr "The link is single-use and expires in 24 hours."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Linkki sidotaan ensimmäisen avaajan IP-osoitteeseen."
+msgstr "The link is bound to the IP address of the first person who opens it."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Linkit allekirjoitetaan palvelun omalla salaisella avaimella. Ennen 20.11.2026 lähetetyt linkit eivät enää toimi; pyydä tarvittaessa uusi."
+msgstr "Links are signed with the service's own secret key. Links sent before 20 November 2026 no longer work; request a new one if needed."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Superkäyttäjä näkee kaikki linkit ja voi mitätöidä niitä sivupalkin"
+msgstr "A superuser sees all links and can invalidate them with the sidebar"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "-painikkeesta."
+msgstr "button."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Yhdistä päällekkäiset"
+msgstr "Merge duplicates"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Jos sama mielenosoitus on julkaistu kahdesti, valitse molemmat listalta ja valitse"
+msgstr "If the same demonstration has been published twice, select both from the list and choose"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Valitse päätapahtuma. Sen tunniste ja julkinen osoite säilyvät."
+msgstr "Choose the main event. Its identifier and public address are kept."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Valitse jokaiselle kentälle, mistä mielenosoituksesta arvo säilytetään."
+msgstr "For each field, choose which demonstration the value is kept from."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Tarkista yhteenveto ja vahvista."
+msgstr "Check the summary and confirm."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Hyväksyntä ei ole valittava kenttä. Jos jokin yhdistetyistä oli hyväksytty, säilytettävä mielenosoitus hyväksytään tavallisena päätöksenä. Hylättyä säilytettävää ei julkaista, vaan saat siitä varoituksen. Yöllinen automaattinen yhdistäminen ohittaa ryhmät, joissa päätökset eroavat, ja jättää ne ylläpitäjälle."
+msgstr "Approval is not a selectable field. If one of the merged ones was approved, the demonstration that is kept is approved as a normal decision. A rejected one that is kept is not published, and you get a warning about it. The nightly automatic merge skips groups where the decisions differ and leaves them to an administrator."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Jos toinen ilmoituksista odottaa vielä hyväksyntää, on helpompaa hylätä se kaksoiskappaleena. Katso"
+msgstr "If one of the submissions is still waiting for approval, it is easier to reject it as a duplicate. See"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Käännöstyöjonossa"
+msgstr "In the translation work queue"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "voit kääntää mielenosoituksen tiedot muille kielille tai hyväksyä kääntäjien ehdotuksia. Käyttöliittymän tekstit käännetään omassa näkymässään"
+msgstr "you can translate a demonstration's details into other languages or approve translators' suggestions. The interface texts are translated in their own view"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "Ilmoitusvirheet ja ehdotussivu"
+msgstr "Submission errors and the suggestions page"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "ilmoituslomakkeen lähetykset, jotka epäonnistuivat. Näkymä auttaa selvittämään, miksi ilmoitus ei mennyt perille."
+msgstr "attempts to send the submission form that failed. The view helps find out why a submission did not go through."
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "kaikki muutosehdotukset listana. Ehdotukset tulevat myös tapauksiksi, joten käsittele ne mieluiten"
+msgstr "all suggested changes as a list. Suggestions also become cases, so handle them preferably as"
+
+#: mielenosoitukset_fi/templates/manuals/demos.html
+msgid "tapauksina"
+msgstr "cases"
+
+#: mielenosoitukset_fi/templates/manuals/faq.html
+msgid "Miksi en näe jotain toimintoa?"
+msgstr "Why can't I see some feature?"
+
+#: mielenosoitukset_fi/templates/manuals/faq.html
+msgid "Näet vain ne näkymät ja painikkeet, joihin sinulla on oikeus. Kaupunkiadmin näkee esimerkiksi vain omien kaupunkiensa mielenosoitukset ja tapaukset. Jos tarvitset lisää oikeuksia, pyydä niitä ylläpitäjältä."
+msgstr "You only see the views and buttons you have permission for. A city admin, for example, only sees the demonstrations and cases of their own cities. If you need more permissions, ask an administrator."
+
+#: mielenosoitukset_fi/templates/manuals/faq.html
+msgid "Miksi en saanut ilmoitusta tapauksesta?"
+msgstr "Why didn't I get a notification about a case?"
+
+#: mielenosoitukset_fi/templates/manuals/faq.html
+msgid "Ilmoitus lähtee vain niille, jotka saavat nähdä tapauksen."
+msgstr "The notification is sent only to those who are allowed to see the case."
+
+#: mielenosoitukset_fi/templates/manuals/faq.html
+msgid "Kaupunkiadmin saa sähköpostin vain, jos hän on tilannut sen Tapaukset-listalta."
+msgstr "A city admin only receives the email if they have subscribed to it from the Cases list."
+
+#: mielenosoitukset_fi/templates/manuals/faq.html
+msgid "Kellon ilmoitus katoaa, kun tapaus suljetaan."
+msgstr "The bell notification disappears when the case is closed."
+
+#: mielenosoitukset_fi/templates/manuals/faq.html
+msgid "kertoo, kenelle ilmoitus meni."
+msgstr "tells who the notification went to."
+
+#: mielenosoitukset_fi/templates/manuals/faq.html
+msgid "Lue lisää ilmoituksista"
+msgstr "Read more about notifications"
+
+#: mielenosoitukset_fi/templates/manuals/faq.html
+msgid "Missä muutosehdotukset ovat?"
+msgstr "Where are the suggested changes?"
+
+#: mielenosoitukset_fi/templates/manuals/faq.html
+msgid "Jokaisesta avoimesta muutosehdotuksesta syntyy tapaus. Käsittele ne Tapaukset-listalta: tapauksen"
+msgstr "Each open suggested change becomes a case. Handle them from the Cases list: the case's"
+
+#: mielenosoitukset_fi/templates/manuals/faq.html
+msgid "-painike avaa vertailusivun."
+msgstr "button opens the comparison page."
+
+#: mielenosoitukset_fi/templates/manuals/faq.html
+msgid "Ohje vaihe vaiheelta"
+msgstr "Step-by-step guide"
+
+#: mielenosoitukset_fi/templates/manuals/faq.html
+msgid "Linkki ei toimi"
+msgstr "The link does not work"
+
+#: mielenosoitukset_fi/templates/manuals/faq.html
+msgid "Moderointilinkki toimii kerran ja vanhenee 24 tunnissa. Ennen 20.11.2026 lähetetyt linkit eivät enää toimi."
+msgstr "A moderation link works once and expires in 24 hours. Links sent before 20 November 2026 no longer work."
+
+#: mielenosoitukset_fi/templates/manuals/faq.html
+msgid "Muokkauslinkki lakkaa toimimasta, kun sen voimassaoloaika päättyy tai se mitätöidään. Luo tarvittaessa uusi."
+msgstr "An edit link stops working when its validity period ends or it is invalidated. Create a new one if needed."
+
+#: mielenosoitukset_fi/templates/manuals/faq.html
+msgid "Jos hallintapaneelin linkki vie kirjautumiseen, kirjaudu sisään. Pääset sen jälkeen suoraan oikealle sivulle."
+msgstr "If an admin panel link takes you to login, log in. After that you go straight to the right page."
+
+#: mielenosoitukset_fi/templates/manuals/faq.html
+msgid "Miten tulen superkäyttäjäksi?"
+msgstr "How do I become a superuser?"
+
+#: mielenosoitukset_fi/templates/manuals/faq.html
+msgid "Superkäyttäjän rooli (global_admin) vaatii hallituksen turvaluokituksen. Rajoitus on tarkoituksellinen: se pitää palvelun turvallisena ja toiminnan jäljitettävänä."
+msgstr "The superuser role (global_admin) requires a board security classification. The restriction is intentional: it keeps the service secure and its actions traceable."
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "Yleisimmät tehtävät"
+msgstr "Most common tasks"
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "Jokainen tehtävä on kirjoitettu vaihe vaiheelta. Voit merkitä vaiheet tehdyiksi, ja selain muistaa, mihin jäit."
+msgstr "Each task is written step by step. You can mark steps as done, and the browser remembers where you left off."
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "ei käytössäsi"
+msgstr "not available to you"
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "Paina"
+msgstr "Press"
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "millä tahansa ohjesivulla, niin pääset hakuun. Hallintapaneelin sivupalkin"
+msgstr "on any guide page to go to the search. The admin panel sidebar's"
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "-linkki avaa juuri sen näkymän ohjeen, jossa olet."
+msgstr "link opens the guide for the view you are in."
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "Uutta hallintapaneelissa"
+msgstr "New in the admin panel"
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "Käsittele ilmoitus sähköpostista."
+msgstr "Handle a submission from the email."
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "Avaa tapaus -linkillä voi hyväksyä tai hylätä yhden uuden mielenosoituksen kirjautumatta, kun linkki on avattu omassa selaimessa."
+msgstr "The Open case link lets you approve or reject one new demonstration without logging in, once the link has been opened in your own browser."
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "Sähköposti avaa tapauksen."
+msgstr "The email opens the case."
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "Ylläpitäjän sähköpostissa on nyt Avaa tapaus -painike hyväksy- ja hylkää-linkkien sijaan. Ratkaisematta jääneet ilmoitukset suljetaan päivän jälkeen tilaan Vanhentunut."
+msgstr "The administrator email now has an Open case button instead of approve and reject links. Unresolved submissions are closed after the day with the status Expired."
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "Poisto julkaisusta vaatii toisen ylläpitäjän."
+msgstr "Unpublishing requires a second administrator."
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "Kiireellinen poisto piilottaa heti, ja toinen ylläpitäjä vahvistaa sen 48 tunnin kuluessa. Organisaatioilla ja mielenosoituksilla on nyt kentittäinen muutosloki."
+msgstr "An urgent removal hides immediately, and a second administrator confirms it within 48 hours. Organizations and demonstrations now have a field-by-field change log."
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "Peru hyväksyntä."
+msgstr "Undo an approval."
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "Vahingossa tehdyn hyväksynnän voi perua tapauksessa 30 minuutin ajan."
+msgstr "An approval made by mistake can be undone in the case for 30 minutes."
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "Poista julkaisusta."
+msgstr "Unpublish."
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "Hyväksytyn mielenosoituksen voi ottaa pois sivustolta syyn kanssa poistamatta sitä. Muokkauslomake ei enää muuta hyväksyntää."
+msgstr "An approved demonstration can be taken off the site with a reason without deleting it. The edit form no longer changes the approval."
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "Uudet ilmoitukset päätetään tapauksessa."
+msgstr "New submissions are decided in the case."
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "Mielenosoitukset-listalla ja komentokeskuksessa on hyväksy- ja hylkää-painikkeiden tilalla Käsittele, joka avaa tapauksen. Eskalointi ei enää muuta mielenosoituksen tilaa."
+msgstr "In the Demonstrations list and the command center, the approve and reject buttons are replaced by Handle, which opens the case. Escalation no longer changes the demonstration's status."
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "Hylkäämisen ja sulkemisen syyt."
+msgstr "Reasons for rejecting and closing."
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "Kun hylkäät mielenosoituksen tai suljet tapauksen, valitset syyn listasta. Kaksoiskappale linkitetään alkuperäiseen."
+msgstr "When you reject a demonstration or close a case, you choose a reason from a list. A duplicate is linked to the original."
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "Muutosehdotukset ovat nyt tapauksia."
+msgstr "Suggested changes are now cases."
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "Ehdotukset näkyvät Tapaukset-listalla, ja uudesta tapauksesta tulee ilmoitus kelloon ja sähköpostiin."
+msgstr "Suggestions appear in the Cases list, and a new case produces a notification in the bell and by email."
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "Kirjautuminen palauttaa samaan näkymään."
+msgstr "Logging in returns you to the same view."
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "Jos istunto vanhenee, kirjautuminen vie takaisin sivulle, jolla olit."
+msgstr "If the session expires, logging in takes you back to the page you were on."
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "Kaksivaiheinen tunnistus ja passkeyt uusissa asetuksissa."
+msgstr "Two-factor authentication and passkeys in the new settings."
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "Laitteen lisääminen, nimeäminen ja poistaminen kysyvät ensin henkilöllisyyden vahvistuksen."
+msgstr "Adding, naming and removing a device first asks for identity verification."
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "Sinun työkalusi"
+msgstr "Your tools"
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "Näet hallintapaneelissa vain ne näkymät, joihin sinulla on oikeus. Alla ensin ne, joita voit käyttää."
+msgstr "In the admin panel you only see the views you have permission for. The ones you can use come first below."
+
+#: mielenosoitukset_fi/templates/manuals/index.html
+msgid "Muut ohjeet"
+msgstr "Other guides"
+
+#: mielenosoitukset_fi/templates/manuals/organizations.html mielenosoitukset_fi/templates/manuals/users.html
+msgid "Keskeiset toiminnot"
+msgstr "Key functions"
+
+#: mielenosoitukset_fi/templates/manuals/organizations.html
+msgid "Organisaatiot ovat mielenosoitusten järjestäjiä. Niitä hallitaan näkymässä"
+msgstr "Organizations are the organizers of demonstrations. They are managed in the view"
+
+#: mielenosoitukset_fi/templates/manuals/organizations.html
+msgid "Selaa ja hae organisaatioita."
+msgstr "Browse and search organizations."
+
+#: mielenosoitukset_fi/templates/manuals/organizations.html
+msgid "Luo organisaatio: nimi, sähköposti, kuvaus, verkkosivu, logo ja sosiaalisen median linkit."
+msgstr "Create an organization: name, email, description, website, logo and social media links."
+
+#: mielenosoitukset_fi/templates/manuals/organizations.html
+msgid "Muokkaa organisaation tietoja ja katso sen jäsenet ja kutsut."
+msgstr "Edit the organization's details and see its members and invitations."
+
+#: mielenosoitukset_fi/templates/manuals/organizations.html
+msgid "Poista organisaatio. Poisto pyytää vahvistuksen."
+msgstr "Delete an organization. Deleting asks for confirmation."
+
+#: mielenosoitukset_fi/templates/manuals/organizations.html
+msgid "Tarkista organisaation sähköpostiosoite, kun lisäät organisaation. Kutsut ja yhteydenotot lähtevät siihen."
+msgstr "Check the organization's email address when you add an organization. Invitations and contacts are sent to it."
+
+#: mielenosoitukset_fi/templates/manuals/organizations.html
+msgid "Jäsenet ja kutsut"
+msgstr "Members and invitations"
+
+#: mielenosoitukset_fi/templates/manuals/organizations.html
+msgid "Organisaation sivulla voit kutsua jäseniä sähköpostilla, valita heidän roolinsa, peruuttaa kutsun, poistaa jäsenen ja muuttaa jäsenen roolia. Superkäyttäjä voi hyväksyä kutsun käyttäjän puolesta."
+msgstr "On the organization's page you can invite members by email, choose their role, cancel an invitation, remove a member and change a member's role. A superuser can accept an invitation on the user's behalf."
+
+#: mielenosoitukset_fi/templates/manuals/organizations.html
+msgid "Organisaation sivun"
+msgstr "The organization page's"
+
+#: mielenosoitukset_fi/templates/manuals/organizations.html
+msgid "näyttää, kuka loi organisaation ja kuka on muuttanut sitä, milloin ja mitä kautta. Jokainen muutos näkyy kentittäin vanhoine ja uusine arvoineen. Painike näkyy, jos voit muokata organisaatiota. Historia alkaa muutoslokin käyttöönotosta 20.11.2026."
+msgstr "shows who created the organization and who has changed it, when and through what route. Every change is shown field by field with old and new values. The button is visible if you can edit the organization. The history starts when the change log was introduced on 20 November 2026."
+
+#: mielenosoitukset_fi/templates/manuals/organizations.html
+msgid "Organisaation muutospyynnöt"
+msgstr "Organization change requests"
+
+#: mielenosoitukset_fi/templates/manuals/organizations.html
+msgid "Kuka tahansa voi ehdottaa muutosta organisaation tietoihin. Ehdotuksesta syntyy tapaus"
+msgstr "Anyone can suggest a change to an organization's details. The suggestion becomes a case"
+
+#: mielenosoitukset_fi/templates/manuals/organizations.html
+msgid "Avaa tapaus, tarkista ehdotetut kentät ja tallenna hyväksytyt muutokset organisaatioon. Tapaus sulkeutuu itsestään, kun organisaation tiedot on tallennettu."
+msgstr "Open the case, check the suggested fields and save the approved changes to the organization. The case closes by itself when the organization's details have been saved."
+
+#: mielenosoitukset_fi/templates/manuals/organizations.html
+msgid "Lue lisää tapauksista"
+msgstr "Read more about cases"
+
+#: mielenosoitukset_fi/templates/manuals/recurring.html
+msgid "Toistuva mielenosoitus on sarja, joka järjestetään säännöllisesti, esimerkiksi joka viikko. Sarjasta luodaan jokaiselle päivälle oma mielenosoitus. Sarjoja hallitaan näkymässä"
+msgstr "A recurring demonstration is a series held regularly, for example every week. A separate demonstration is created from the series for each day. Series are managed in the view"
+
+#: mielenosoitukset_fi/templates/manuals/recurring.html
+msgid "anna perustiedot, toistoväli ja mahdolliset tauot. Esikatselu näyttää tulevat päivät ennen tallennusta."
+msgstr "enter the basic details, the repeat interval and any breaks. The preview shows the upcoming dates before saving."
+
+#: mielenosoitukset_fi/templates/manuals/recurring.html
+msgid "Muokkaa sarjaa samasta näkymästä. Poisto pyytää vahvistuksen."
+msgstr "Edit a series from the same view. Deleting asks for confirmation."
+
+#: mielenosoitukset_fi/templates/manuals/recurring.html
+msgid "Tauot"
+msgstr "Breaks"
+
+#: mielenosoitukset_fi/templates/manuals/recurring.html
+msgid "Voit lisätä yksittäisiä taukopäiviä tai jakson, jonka aikana sarjaa ei järjestetä. Yksi jakso voi olla enintään 366 päivää, ja taukopäiviä voi olla yhteensä enintään 800."
+msgstr "You can add individual break days or a period during which the series is not held. One period can be at most 366 days, and there can be at most 800 break days in total."
+
+#: mielenosoitukset_fi/templates/manuals/recurring.html
+msgid "Tauon päivät jäävät pois esikatselusta. Jo luodut mielenosoitukset tauon ajalta perutaan, paitsi lukitut."
+msgstr "The break days are left out of the preview. Demonstrations already created for the break are cancelled, except locked ones."
+
+#: mielenosoitukset_fi/templates/manuals/recurring.html
+msgid "Päivitä tulevat päivät"
+msgstr "Update upcoming dates"
+
+#: mielenosoitukset_fi/templates/manuals/recurring.html
+msgid "Kun muutat sarjan tietoja, jo luodut tulevat mielenosoitukset eivät muutu itsestään."
+msgstr "When you change a series' details, upcoming demonstrations that have already been created do not change by themselves."
+
+#: mielenosoitukset_fi/templates/manuals/recurring.html
+msgid "Massapäivitys kopioi sarjan tiedot valittuihin tai kaikkiin tuleviin mielenosoituksiin."
+msgstr "A bulk update copies the series' details to the selected or all upcoming demonstrations."
+
+#: mielenosoitukset_fi/templates/manuals/recurring.html
+msgid "Jos valitset kentäksi"
+msgstr "If you choose the field"
+
+#: mielenosoitukset_fi/templates/manuals/recurring.html
+msgid ", hyväksytyn sarjan odottavat päivät hyväksytään tavallisena päätöksenä. Massapäivitys ei koskaan peru hyväksyntää eikä kumoa hylkäystä, eikä odottava sarja hyväksy mitään."
+msgstr ", the waiting dates of an approved series are approved as a normal decision. A bulk update never undoes an approval or reverses a rejection, and a waiting series approves nothing."
+
+#: mielenosoitukset_fi/templates/manuals/recurring.html
+msgid "Massaperuutus peruu valitut tai kaikki tulevat mielenosoitukset kerralla. Se vaatii oikeuden muokata sekä toistuvia että tavallisia mielenosoituksia."
+msgstr "A bulk cancellation cancels the selected or all upcoming demonstrations at once. It requires permission to edit both recurring and ordinary demonstrations."
+
+#: mielenosoitukset_fi/templates/manuals/recurring.html
+msgid "Tee massapäivitys aina, kun muutat sarjan aikaa, paikkaa tai kuvausta. Muuten jo luodut päivät näyttävät vanhat tiedot."
+msgstr "Always do a bulk update when you change a series' time, place or description. Otherwise the dates already created show the old details."
+
+#: mielenosoitukset_fi/templates/manuals/security.html
+msgid "Oikeutesi määräytyvät roolin, organisaatiojäsenyyksien ja erikseen myönnettyjen oikeuksien mukaan. Vertailu on sivulla"
+msgstr "Your permissions are determined by your role, organization memberships and separately granted permissions. The comparison is on the page"
+
+#: mielenosoitukset_fi/templates/manuals/security.html mielenosoitukset_fi/templates/manuals/users.html mielenosoitukset_fi/templates/manuals/users/add.html
+msgid "roolit ja oikeudet"
+msgstr "roles and permissions"
+
+#: mielenosoitukset_fi/templates/manuals/security.html
+msgid "Et voi muokata käyttäjää, jolla on sama tai korkeampi taso kuin sinulla."
+msgstr "You cannot edit a user who has the same or a higher level than you."
+
+#: mielenosoitukset_fi/templates/manuals/security.html
+msgid "Kaupunkiadminin oikeudet koskevat vain hänelle myönnettyjä kaupunkeja. Sama raja koskee tapauksia ja tapausilmoituksia."
+msgstr "A city admin's permissions apply only to the cities granted to them. The same limit applies to cases and case notifications."
+
+#: mielenosoitukset_fi/templates/manuals/security.html
+msgid "Hallituksen turvaluokitus"
+msgstr "Board security classification"
+
+#: mielenosoitukset_fi/templates/manuals/security.html
+msgid "Superkäyttäjän rooli (global_admin) vaatii hallituksen hyväksynnän. Turvaluokitukset ja niiden muutokset näkyvät Hallinnossa, ja jokainen muutos kirjataan lokiin."
+msgstr "The superuser role (global_admin) requires board approval. Security classifications and their changes are shown in Hallinto, and every change is recorded in the log."
+
+#: mielenosoitukset_fi/templates/manuals/security.html
+msgid "Samassa näkymässä ovat turvatoimet: käyttäjätilin keskeyttäminen ja julkisen sivuston sulkeminen. Ne kirjataan perusteluineen päätöshistoriaan."
+msgstr "The same view has the security measures: suspending a user account and closing the public site. They are recorded with their justification in the decision history."
+
+#: mielenosoitukset_fi/templates/manuals/security.html
+msgid "Linkkien suojaus"
+msgstr "Link protection"
+
+#: mielenosoitukset_fi/templates/manuals/security.html
+msgid "Moderointilinkit sähköposteissa ovat kertakäyttöisiä, vanhenevat 24 tunnissa ja sidotaan ensimmäisen avaajan IP-osoitteeseen."
+msgstr "Moderation links in emails are single-use, expire in 24 hours and are bound to the IP address of the first person who opens them."
+
+#: mielenosoitukset_fi/templates/manuals/security.html
+msgid "Muokkauslinkit ovat voimassa valitun ajan (1 tunti, 24 tuntia tai 7 vuorokautta), ja ne voi mitätöidä milloin tahansa."
+msgstr "Edit links are valid for the chosen time (1 hour, 24 hours or 7 days), and they can be invalidated at any time."
+
+#: mielenosoitukset_fi/templates/manuals/security.html
+msgid "Molemmat linkit allekirjoitetaan palvelun omalla salaisella avaimella, ja palvelu tallentaa niistä vain tiivisteen."
+msgstr "Both links are signed with the service's own secret key, and the service stores only a hash of them."
+
+#: mielenosoitukset_fi/templates/manuals/security.html
+msgid "Näin annat muokkauslinkin turvallisesti"
+msgstr "How to give an edit link safely"
+
+#: mielenosoitukset_fi/templates/manuals/security.html
+msgid "Loki ja kirjaus"
+msgstr "Log and records"
+
+#: mielenosoitukset_fi/templates/manuals/security.html
+msgid "Ylläpidon pyynnöt kirjataan lokiin: kuka, mitä ja milloin."
+msgstr "Administration requests are recorded in the log: who, what and when."
+
+#: mielenosoitukset_fi/templates/manuals/security.html
+msgid "Lokiin tallentuvat vain peitetyt pyyntötiedot. Salasanat, tunnisteet, evästeet ja muut salaisuudet eivät näy lokissa."
+msgstr "Only masked request details are saved in the log. Passwords, tokens, cookies and other secrets do not appear in the log."
+
+#: mielenosoitukset_fi/templates/manuals/security.html
+msgid "Tapausten ja mielenosoitusten historia näyttää jokaisen muutoksen tekijän."
+msgstr "The history of cases and demonstrations shows who made each change."
+
+#: mielenosoitukset_fi/templates/manuals/security.html
+msgid "Hyvät tavat"
+msgstr "Good practice"
+
+#: mielenosoitukset_fi/templates/manuals/security.html mielenosoitukset_fi/templates/manuals/users/add.html
+msgid "kaksivaiheinen tunnistus tai passkey"
+msgstr "two-factor authentication or a passkey"
+
+#: mielenosoitukset_fi/templates/manuals/security.html
+msgid "Älä jaa tunnuksiasi. Jokaisella ylläpitäjällä on oma tili, jotta loki kertoo, kuka teki mitä."
+msgstr "Do not share your credentials. Every administrator has their own account so the log shows who did what."
+
+#: mielenosoitukset_fi/templates/manuals/security.html
+msgid "Älä lähetä ilmoittajien tietoja ylläpidon ulkopuolelle. Ehdottajan yhteystiedot näkyvät vain niille, jotka saavat muokata kyseistä mielenosoitusta."
+msgstr "Do not send submitters' details outside administration. A suggester's contact details are visible only to those who are allowed to edit that demonstration."
+
+#: mielenosoitukset_fi/templates/manuals/security.html
+msgid "Kirjaudu ulos yhteiskäyttöisellä koneella."
+msgstr "Log out on a shared computer."
+
+#: mielenosoitukset_fi/templates/manuals/stats.html
+msgid "on yksi paikka kaikelle analytiikalle. Näkymä vaatii analytiikkaoikeuden, ja sen välilehdet ovat:"
+msgstr "is one place for all analytics. The view requires analytics permission, and its tabs are:"
+
+#: mielenosoitukset_fi/templates/manuals/stats.html
+msgid "käyttäjien, organisaatioiden ja mielenosoitusten määrät sekä sinulle näkyvien mielenosoitusten katselukerrat. Mielenosoituksen nimestä avautuu sen oma analytiikka."
+msgstr "the numbers of users, organizations and demonstrations, and the view counts of the demonstrations visible to you. The demonstration's name opens its own analytics."
+
+#: mielenosoitukset_fi/templates/manuals/stats.html
+msgid "sivujen katselut ja kävijät koko palvelussa. Näkyy vain, jos oikeutesi kattavat koko palvelun."
+msgstr "page views and visitors across the whole service. Shown only if your permissions cover the whole service."
+
+#: mielenosoitukset_fi/templates/manuals/stats.html
+msgid "kaikkien mielenosoitusten katselut vuorokauden ajalta."
+msgstr "the views of all demonstrations over a day."
+
+#: mielenosoitukset_fi/templates/manuals/stats.html
+msgid "Jokaisella mielenosoituksella on yksi analytiikkasivu. Pääset siihen Analytiikan listalta tai komentokeskuksen kohdasta"
+msgstr "Each demonstration has one analytics page. You get to it from the Analytics list or from the command center section"
+
+#: mielenosoitukset_fi/templates/manuals/support.html
+msgid "näyttää ylläpidon toiminnan. Voit selata eri lähteitä välilehdillä, suodattaa ja hakea tapahtumia sekä viedä lokit JSON-muodossa."
+msgstr "shows administration activity. You can browse different sources on tabs, filter and search events, and export the logs as JSON."
+
+#: mielenosoitukset_fi/templates/manuals/support.html
+msgid "näyttää ajastetut työt, kuten tapausilmoitusten lähetyksen ja tukipyyntöjen haun. Hallintaoikeudella voit:"
+msgstr "shows scheduled jobs, such as sending case notifications and fetching support requests. With management permission you can:"
+
+#: mielenosoitukset_fi/templates/manuals/support.html
+msgid "käynnistää työn heti"
+msgstr "start a job immediately"
+
+#: mielenosoitukset_fi/templates/manuals/support.html
+msgid "ottaa työn käyttöön tai pois käytöstä"
+msgstr "turn a job on or off"
+
+#: mielenosoitukset_fi/templates/manuals/support.html
+msgid "muuttaa ajastusta ja katsoa suoritushistorian"
+msgstr "change the schedule and see the run history"
+
+#: mielenosoitukset_fi/templates/manuals/support.html
+msgid "Jos tapausilmoituksia ei tule, tarkista ensin, että työ"
+msgstr "If case notifications do not arrive, first check that the job"
+
+#: mielenosoitukset_fi/templates/manuals/support.html
+msgid "on käytössä ja sen viimeisin ajo onnistui."
+msgstr "is enabled and its latest run succeeded."
+
+#: mielenosoitukset_fi/templates/manuals/support.html
+msgid "näyttää tietokannan, välimuistin ja tiedostovaraston kunnon, palvelimen tiedot ja viimeisimmät virheet. Käytä sitä, kun jokin ei toimi."
+msgstr "shows the health of the database, cache and file storage, server information and the latest errors. Use it when something does not work."
+
+#: mielenosoitukset_fi/templates/manuals/support.html
+msgid "Kehittäjähallinnassa"
+msgstr "In developer administration"
+
+#: mielenosoitukset_fi/templates/manuals/support.html
+msgid "käsittelet API-avainten ja laajempien oikeuksien hakemukset sekä näet käyttäjien kehittäjäsovellukset."
+msgstr "you handle applications for API keys and wider permissions and see users' developer applications."
+
+#: mielenosoitukset_fi/templates/manuals/support.html
+msgid "Muut hallintaosiot"
+msgstr "Other administration sections"
+
+#: mielenosoitukset_fi/templates/manuals/support.html
+msgid "Kaupungit: ota kaupunkeja käyttöön tai pois käytöstä ja katso niiden mielenosoitus- ja ylläpitäjämäärät. Löytyy Hallinto-näkymästä."
+msgstr "Cities: enable or disable cities and see their demonstration and administrator counts. Found in the Hallinto view."
+
+#: mielenosoitukset_fi/templates/manuals/support.html
+msgid "Hallinto: turvaluokitukset, turvatoimet, audit-loki ja kaupunkien yleiskuva."
+msgstr "Hallinto: security classifications, security measures, the audit log and the cities overview."
+
+#: mielenosoitukset_fi/templates/manuals/support.html
+msgid "Kampanja: kampanjan vapaaehtoisten lista, vahvistus ja CSV-vienti."
+msgstr "Campaign: the campaign volunteer list, confirmation and CSV export."
+
+#: mielenosoitukset_fi/templates/manuals/users.html
+msgid "-näkymässä luot käyttäjiä ja muokkaat heidän tietojaan, roolejaan ja kaupunkiadmin-oikeuksiaan."
+msgstr "view is where you create users and edit their details, roles and city admin permissions."
+
+#: mielenosoitukset_fi/templates/manuals/users.html
+msgid "Selaa, hae ja suodata käyttäjiä."
+msgstr "Browse, search and filter users."
+
+#: mielenosoitukset_fi/templates/manuals/users.html
+msgid "ohje vaihe vaiheelta"
+msgstr "step-by-step guide"
+
+#: mielenosoitukset_fi/templates/manuals/users.html
+msgid "Muokkaa nimeä, sähköpostia, roolia, oikeuksia ja kaupunkeja."
+msgstr "Edit the name, email, role, permissions and cities."
+
+#: mielenosoitukset_fi/templates/manuals/users.html
+msgid "käyttäjän on vaihdettava salasana seuraavalla kirjautumisella."
+msgstr "the user must change their password at the next login."
+
+#: mielenosoitukset_fi/templates/manuals/users.html
+msgid "näe käyttäjän viimeisimmät kirjautumiset."
+msgstr "see the user's latest logins."
+
+#: mielenosoitukset_fi/templates/manuals/users.html
+msgid "poisto vaatii uuden vahvistuksen joka kerta, eikä sitä voi perua."
+msgstr "deleting requires a new confirmation every time and cannot be undone."
+
+#: mielenosoitukset_fi/templates/manuals/users.html
+msgid "Oikeuksia ei yleensä kannata muokata käsin. Ne määräytyvät roolin ja organisaatiojäsenyyksien mukaan. Katso"
+msgstr "It is usually not worth editing permissions by hand. They are determined by the role and organization memberships. See"
+
+#: mielenosoitukset_fi/templates/manuals/users.html
+msgid "Suojaukset"
+msgstr "Safeguards"
+
+#: mielenosoitukset_fi/templates/manuals/users.html
+msgid "Roolihierarkia: et voi muokata käyttäjää, jolla on sama tai korkeampi taso kuin sinulla."
+msgstr "Role hierarchy: you cannot edit a user who has the same or a higher level than you."
+
+#: mielenosoitukset_fi/templates/manuals/users.html
+msgid "Superkäyttäjän rooli (global_admin) vaatii hallituksen turvaluokituksen."
+msgstr "The superuser role (global_admin) requires a board security classification."
+
+#: mielenosoitukset_fi/templates/manuals/users.html
+msgid "Käyttäjä saa sähköpostin, kun hänen tietojaan muutetaan."
+msgstr "The user receives an email when their details are changed."
+
+#: mielenosoitukset_fi/templates/manuals/users/add.html
+msgid "Lisää uusi käyttäjä"
+msgstr "Add a new user"
+
+#: mielenosoitukset_fi/templates/manuals/users/add.html
+msgid "Uusi käyttäjä luodaan yhdellä lomakkeella Käyttäjät-näkymässä. Käyttäjä saa kirjautumistiedot sähköpostiin ja vaihtaa salasanan ensimmäisellä kirjautumisella."
+msgstr "A new user is created with one form in the Users view. The user receives their login details by email and changes the password at the first login."
+
+#: mielenosoitukset_fi/templates/manuals/users/add.html
+msgid "Lisää käyttäjä"
+msgstr "Add user"
+
+#: mielenosoitukset_fi/templates/manuals/users/add.html
+msgid "Avaa käyttäjät"
+msgstr "Open users"
+
+#: mielenosoitukset_fi/templates/manuals/users/add.html
+msgid "ja valitse oikeasta yläkulmasta"
+msgstr "and choose in the top right corner"
+
+#: mielenosoitukset_fi/templates/manuals/users/add.html
+msgid "Kirjoita sähköpostiosoite. Käyttäjänimi ja näyttönimi ehdotetaan osoitteesta, ja voit muuttaa niitä."
+msgstr "Enter the email address. The username and display name are suggested from the address, and you can change them."
+
+#: mielenosoitukset_fi/templates/manuals/users/add.html
+msgid "Valitse rooli: Käyttäjä, Kääntäjä, Kaupunkiadmin tai Admin. Lomake näyttää lyhyen kuvauksen valitusta roolista."
+msgstr "Choose a role: User, Translator, City admin or Admin. The form shows a short description of the selected role."
+
+#: mielenosoitukset_fi/templates/manuals/users/add.html
+msgid "Jos valitsit Kaupunkiadminin, valitse kohdasta"
+msgstr "If you chose City admin, choose under"
+
+#: mielenosoitukset_fi/templates/manuals/users/add.html
+msgid "vähintään yksi paikkakunta."
+msgstr "at least one location."
+
+#: mielenosoitukset_fi/templates/manuals/users/add.html
+msgid "Tarkista tiedot ja valitse"
+msgstr "Check the details and choose"
+
+#: mielenosoitukset_fi/templates/manuals/users/add.html
+msgid "sulkee lomakkeen tallentamatta."
+msgstr "closes the form without saving."
+
+#: mielenosoitukset_fi/templates/manuals/users/add.html
+msgid "Superkäyttäjän roolia (global_admin) ei voi antaa tällä lomakkeella. Se vaatii erillisen hyväksynnän ja hallituksen turvaluokituksen. Katso"
+msgstr "The superuser role (global_admin) cannot be given with this form. It requires separate approval and a board security classification. See"
+
+#: mielenosoitukset_fi/templates/manuals/users/add.html
+msgid "Vinkkejä"
+msgstr "Tips"
+
+#: mielenosoitukset_fi/templates/manuals/users/add.html
+msgid "Tarkista sähköpostiosoite huolella. Kirjautumistiedot lähtevät siihen."
+msgstr "Check the email address carefully. The login details are sent to it."
+
+#: mielenosoitukset_fi/templates/manuals/users/add.html
+msgid "Rooli antaa tarvittavat oikeudet, joten oikeuksia ei yleensä tarvitse muuttaa käsin."
+msgstr "The role gives the necessary permissions, so permissions usually do not need to be changed by hand."
+
+#: mielenosoitukset_fi/templates/manuals/users/add.html
+msgid "Jos viesti ei tule perille, pyydä käyttäjää katsomaan roskapostikansio."
+msgstr "If the message does not arrive, ask the user to check the spam folder."
+
+#: mielenosoitukset_fi/templates/manuals/users/add.html
+msgid "Pyydä uutta ylläpitäjää ottamaan heti käyttöön"
+msgstr "Ask the new administrator to immediately turn on"
+
+#: mielenosoitukset_fi/templates/organizations/details.html
+msgid "Seuraa tätä organisaatiota ja näe sen mielenosoitukset nopeammin etusivulla ja ilmoituksissa."
+msgstr "Follow this organization and see its demonstrations faster on the front page and in notifications."
+
+#: mielenosoitukset_fi/templates/organizations/details.html
+msgid "Kirjaudu sisään seurataksesi organisaatioita ja saadaksesi ehdotuksia niiden tapahtumista."
+msgstr "Log in to follow organizations and get suggestions about their events."
+
+#: mielenosoitukset_fi/templates/organizations/details.html
+msgid "Meillä ei ole tämän organisaation kaikkia tietoja. Voit auttaa meitä parantamaan palvelua täydentämällä puuttuvat tiedot."
+msgstr "We do not have all of this organization's details. You can help us improve the service by filling in the missing information."
+
+#: mielenosoitukset_fi/templates/organizations/fill_info.html
+msgid "Auta täydentämään tämän organisaation profiilia. Ehdotukset tarkistetaan ennen kuin ne näkyvät sivustolla."
+msgstr "Help complete this organization's profile. Suggestions are reviewed before they appear on the site."
+
+#: mielenosoitukset_fi/templates/organizations/fill_info.html
+msgid "Täydennä vain ne kohdat, jotka tiedät. Voit myös korjata vanhentuneita tietoja."
+msgstr "Fill in only the parts you know. You can also correct outdated information."
+
+#: mielenosoitukset_fi/templates/organizations/fill_info.html
+msgid "Lähetä ehdotus organisaation perustiedoista, yhteystiedoista tai sosiaalisen median kanavista."
+msgstr "Submit a suggestion about the organization's basic details, contact details or social media channels."
+
+#: mielenosoitukset_fi/templates/organizations/fill_info.html
+msgid "Logon verkko-osoite"
+msgstr "Logo web address"
+
+#: mielenosoitukset_fi/templates/organizations/fill_info.html
+msgid "Sosiaalisen median kanavat"
+msgstr "Social media channels"
+
+#: mielenosoitukset_fi/templates/upcoming/translations.html
+msgid "Mielenosoitukset.fi-sivustoa käännetään parhaillaan englanniksi ja ruotsiksi. Tavoitteena on, että koko sivusto ja sen perustoiminnot toimivat useilla kielillä, jotta mielenosoitukset olisivat saavutettavampia kaikille Suomessa."
+msgstr "Mielenosoitukset.fi is currently being translated into English and Swedish. The goal is for the whole site and its basic functions to work in several languages so that demonstrations are more accessible to everyone in Finland."
+
+#: mielenosoitukset_fi/templates/upcoming/translations.html
+msgid "Ensimmäisessä vaiheessa käännämme sivuston käyttöliittymän, ohjetekstit ja muut staattiset sisällöt. Tämän jälkeen toteutetaan järjestelmä, jonka avulla myös käyttäjien ilmoittamat mielenosoitukset ja tapahtumat voidaan kääntää useille kielille."
+msgstr "In the first phase we translate the site's interface, help texts and other static content. After that we will build a system through which the demonstrations and events submitted by users can also be translated into several languages."
+
+#: mielenosoitukset_fi/templates/upcoming/translations.html
+msgid "Tämä työ tehdään yhdessä vapaaehtoisten kanssa – ja juuri siksi tarvitsemme sinua mukaan!"
+msgstr "This work is done together with volunteers, and that is exactly why we need you!"
+
+#: mielenosoitukset_fi/templates/upcoming/translations.html
+msgid "Käännöshankkeen tavoitteena on tehdä Mielenosoitukset.fi:stä täysin monikielinen sivusto. Tällä hetkellä keskitymme kääntämään käyttöliittymän, napit, ohjeet ja muun yleisen sisällön."
+msgstr "The goal of the translation project is to make Mielenosoitukset.fi a fully multilingual site. For now we are focusing on translating the interface, buttons, instructions and other general content."
+
+#: mielenosoitukset_fi/templates/upcoming/translations.html
+msgid "Kun tämä vaihe on valmis, seuraava askel on rakentaa käännösjärjestelmä mielenosoitusten ja tapahtumien tiedoille. Näin myös ulkomaalaiset ja monikieliset yhteisöt voivat ilmoittaa ja löytää mielenosoituksia omalla kielellään."
+msgstr "When this phase is done, the next step is to build a translation system for demonstration and event details. That way foreign-language and multilingual communities can also submit and find demonstrations in their own language."
+
+#: mielenosoitukset_fi/templates/upcoming/translations.html
+msgid "Käännöstyötä koordinoi vapaaehtoisista koostuva käännöshanketyöryhmä, joka kokoontuu säännöllisesti suunnittelemaan ja edistämään hanketta. Työryhmään voi liittyä kuka tahansa, joka haluaa osallistua monikielisen yhteiskunnan rakentamiseen."
+msgstr "The translation work is coordinated by a translation project working group made up of volunteers, which meets regularly to plan and advance the project. Anyone who wants to take part in building a multilingual society can join the working group."
+
+#: mielenosoitukset_fi/templates/upcoming/translations.html
+msgid "Sivuston käännösjärjestelmä on jo rakennettu. Kaikki tekstit voidaan näyttää automaattisesti eri kielillä, kun käännökset on lisätty. Seuraavaksi kehitämme tavan, jolla myös käyttäjien ilmoittamat mielenosoitusten tiedot voidaan kääntää turvallisesti ja luotettavasti."
+msgstr "The site's translation system has already been built. All texts can be shown automatically in different languages once translations have been added. Next we will develop a way for the demonstration details submitted by users to be translated safely and reliably."
+
+#: mielenosoitukset_fi/templates/upcoming/translations.html
+msgid "Voit auttaa osallistumalla käännöstyöhön, tarjoamalla oikolukua tai auttamalla testauksessa. Myös kehittäjät, kieliaktivistit ja opiskelijat ovat lämpimästi tervetulleita mukaan!"
+msgstr "You can help by taking part in the translation work, offering proofreading or helping with testing. Developers, language activists and students are also warmly welcome!"
+
+#: mielenosoitukset_fi/templates/users/logout_confirm.html
+msgid "Haluatko kirjautua ulos?"
+msgstr "Do you want to log out?"
+
+#: mielenosoitukset_fi/templates/users/logout_confirm.html
+msgid "Kun kirjaudut ulos, istuntosi päättyy tässä selaimessa."
+msgstr "When you log out, your session ends in this browser."
+
+#: mielenosoitukset_fi/templates/users/auth/forced_identity_change.html
+msgid "Ylläpito edellyttää uuden käyttäjänimen ja näyttönimen valitsemista ennen palvelun käytön jatkamista."
+msgstr "The administrators require you to choose a new username and display name before you continue using the service."
+
+#: mielenosoitukset_fi/templates/users/auth/forced_identity_change.html
+msgid "Admin ja @Admin ovat varattuja palvelun sisäiseen ylläpitokäyttöön."
+msgstr "Admin and @Admin are reserved for the service's internal administrative use."
+
+#: mielenosoitukset_fi/templates/users/auth/login.html
+msgid "Kirjaudu hallitsemaan ilmoituksiasi, organisaatioitasi ja käyttäjätiliäsi."
+msgstr "Log in to manage your submissions, organizations and user account."
+
+#: mielenosoitukset_fi/templates/users/auth/login.html
+msgid "Kirjautumisen edut"
+msgstr "Benefits of logging in"
+
+#: mielenosoitukset_fi/templates/users/auth/login.html
+msgid "Passkey on nopea ja turvallinen tapa kirjautua."
+msgstr "A passkey is a fast and secure way to log in."
+
+#: mielenosoitukset_fi/templates/users/auth/login.html
+msgid "Salasana ja kaksivaiheinen tunnistautuminen toimivat aina varavaihtoehtoina."
+msgstr "A password and two-factor authentication always work as fallback options."
+
+#: mielenosoitukset_fi/templates/users/auth/login.html
+msgid "Valitse sinulle sopivin kirjautumistapa."
+msgstr "Choose the login method that suits you best."
+
+#: mielenosoitukset_fi/templates/users/auth/login.html
+msgid "Jatka passkeyllä"
+msgstr "Continue with a passkey"
+
+#: mielenosoitukset_fi/templates/users/auth/login.html
+msgid "Jos laitteellesi on tallennettu passkey, selain voi ehdottaa sitä myös käyttäjänimikentässä."
+msgstr "If a passkey is saved on your device, the browser may also suggest it in the username field."
+
+#: mielenosoitukset_fi/templates/users/auth/login.html
+msgid "tai salasanalla"
+msgstr "or with a password"
+
+#: mielenosoitukset_fi/templates/users/auth/login.html mielenosoitukset_fi/templates/users/auth/login.html mielenosoitukset_fi/templates/users/auth/register.html
+msgid "Näytä salasana"
+msgstr "Show password"
+
+#: mielenosoitukset_fi/templates/users/auth/login.html
+msgid "Tarvitsetko apua tilillesi pääsyssä?"
+msgstr "Need help getting into your account?"
+
+#: mielenosoitukset_fi/templates/users/auth/login.html
+msgid "Tilin suojaus"
+msgstr "Account security"
+
+#: mielenosoitukset_fi/templates/users/auth/login.html
+msgid "Syötä 6-numeroinen koodi todennussovelluksestasi."
+msgstr "Enter the 6-digit code from your authenticator app."
+
+#: mielenosoitukset_fi/templates/users/auth/login.html
+msgid "Avaa todennussovelluksesi ja syötä näkyvä koodi."
+msgstr "Open your authenticator app and enter the code shown."
+
+#: mielenosoitukset_fi/templates/users/auth/login.html
+msgid "Syötä sähköposti tai käyttäjänimi. Lähetämme uuden vahvistuslinkin, jos tili löytyy."
+msgstr "Enter your email or username. We will send a new verification link if the account is found."
+
+#: mielenosoitukset_fi/templates/users/auth/login.html
+msgid "Kirjautuminen onnistui! Ohjataan…"
+msgstr "Login successful! Redirecting…"
+
+#: mielenosoitukset_fi/templates/users/auth/login.html
+msgid "Liian monta epäonnistunutta kirjautumisyritystä. Yritä uudelleen 15 minuutin kuluttua."
+msgstr "Too many failed login attempts. Try again in 15 minutes."
+
+#: mielenosoitukset_fi/templates/users/auth/login.html mielenosoitukset_fi/templates/users/auth/register.html
+msgid "Piilota salasana"
+msgstr "Hide password"
+
+#: mielenosoitukset_fi/templates/users/auth/password_reset.html
+msgid "Käytä vähintään 12 merkin pituista salasanaa, joka sisältää isoja ja pieniä kirjaimia sekä erikoismerkkejä"
+msgstr "Use a password of at least 12 characters that includes uppercase and lowercase letters and special characters"
+
+#: mielenosoitukset_fi/templates/users/auth/password_reset_request.html
+msgid "Syötä sähköpostiosoitteesi, niin lähetämme sinulle salasanan palautusohjeet"
+msgstr "Enter your email address and we will send you password reset instructions"
+
+#: mielenosoitukset_fi/templates/users/auth/register.html
+msgid "Tervetuloa mukaan"
+msgstr "Welcome aboard"
+
+#: mielenosoitukset_fi/templates/users/auth/register.html
+msgid "Tilillä voit hallita ilmoituksiasi, seurata käsittelyä ja osallistua organisaatioiden toimintaan."
+msgstr "With an account you can manage your submissions, follow their processing and take part in organizations' activities."
+
+#: mielenosoitukset_fi/templates/users/auth/register.html
+msgid "Tilin edut"
+msgstr "Benefits of an account"
+
+#: mielenosoitukset_fi/templates/users/auth/register.html
+msgid "Vahvista sähköpostisi rekisteröitymisen jälkeen."
+msgstr "Verify your email after registering."
+
+#: mielenosoitukset_fi/templates/users/auth/register.html
+msgid "Voit lisätä passkeyn turvallista kirjautumista varten tilin asetuksissa."
+msgstr "You can add a passkey for secure login in the account settings."
+
+#: mielenosoitukset_fi/templates/users/auth/register.html
+msgid "Täytä perustiedot ja valitse turvallinen salasana."
+msgstr "Fill in the basic details and choose a secure password."
+
+#: mielenosoitukset_fi/templates/users/auth/register.html
+msgid "Tilin tiedot"
+msgstr "Account details"
+
+#: mielenosoitukset_fi/templates/users/auth/register.html
+msgid "Käyttäjänimi näkyy palvelussa. Sähköpostia käytetään tilin vahvistamiseen ja tärkeisiin viesteihin."
+msgstr "The username is shown in the service. The email is used to verify the account and for important messages."
+
+#: mielenosoitukset_fi/templates/users/auth/register.html
+msgid "Suojaa tilisi"
+msgstr "Protect your account"
+
+#: mielenosoitukset_fi/templates/users/auth/register.html
+msgid "Käytä vähintään 12 merkkiä ja kolmea eri merkkityyppiä."
+msgstr "Use at least 12 characters and three different character types."
+
+#: mielenosoitukset_fi/templates/users/auth/register.html
+msgid "Salasanan vaatimukset"
+msgstr "Password requirements"
+
+#: mielenosoitukset_fi/templates/users/auth/register.html
+msgid "Näytä merkkityyppien tilanne"
+msgstr "Show character type status"
+
+#: mielenosoitukset_fi/templates/users/auth/register_next_steps.html
+msgid "Olemme lähettäneet sinulle vahvistussähköpostin. Avaa viesti ja klikkaa siinä olevaa\n                        linkkiä aktivoidaksesi tilisi."
+msgstr "We have sent you a verification email. Open the message and click the link in it to activate your account."
+
+#: mielenosoitukset_fi/templates/users/auth/register_next_steps.html
+msgid "Voit täydentää profiilisi tietoja myöhemmin. Tämä ei ole pakollista palvelun käytön\n                        aloittamiseksi."
+msgstr "You can complete your profile details later. This is not required to start using the service."
+
+#: mielenosoitukset_fi/templates/users/auth/register_next_steps.html
+msgid "Jos et saanut vahvistussähköpostia muutaman minuutin kuluessa, tarkista roskapostikansiosi tai\n                lähetä viesti uudelleen."
+msgstr "If you did not receive the verification email within a few minutes, check your spam folder or send the message again."
+
+#: mielenosoitukset_fi/templates/users/auth/register_next_steps.html
+msgid "Emme löytäneet sähköpostiosoitetta. Emme voi lähettää vahvistussähköpostia uudelleen. Tarkista kuitenkin sähköpostisi."
+msgstr "We could not find the email address. We cannot resend the verification email. Please check your email anyway."
+
+#: mielenosoitukset_fi/templates/users/auth/settings.html
+msgid "Näyttönimi näkyy muille käyttäjille profiilissasi ja\n            kommenteissa. Voit käyttää omaa nimeäsi tai\n            lempinimeä."
+msgstr "The display name is shown to other users on your profile and in comments. You can use your own name or a nickname."
+
+#: mielenosoitukset_fi/templates/users/auth/settings.html
+msgid "Sivusto on tällä hetkellä käytettävissä vain suomeksi,\n                mutta englannin ja ruotsin käännökset ovat\n                parhaillaan työn alla."
+msgstr "The site is currently available only in Finnish, but English and Swedish translations are under way."
+
+#: mielenosoitukset_fi/templates/users/auth/settings.html
+msgid "Hallinnoi tilisi turvallisuusasetuksia, kuten kaksivaiheista tunnistautumista (MFA)."
+msgstr "Manage your account's security settings, such as two-factor authentication (MFA)."
+
+#: mielenosoitukset_fi/templates/users/auth/settings.html
+msgid "Kirjaudu ilman salasanaa puhelimen, tietokoneen tai turva-avaimen tunnistuksella."
+msgstr "Log in without a password using your phone, computer or security key."
+
+#: mielenosoitukset_fi/templates/users/auth/settings.html
+msgid "Luo ja hallitse API-avaimia integraatioita varten. Avaimet näytetään vain kerran, tallenna ne turvallisesti."
+msgstr "Create and manage API keys for integrations. Keys are shown only once, so store them securely."
+
+#: mielenosoitukset_fi/templates/users/auth/settings.html
+msgid "Tietoturvan vuoksi ylläpitäjän on hyväksyttävä API-avainten käyttö. Lähetä pyyntö alla."
+msgstr "For security reasons an administrator must approve the use of API keys. Send a request below."
+
+#: mielenosoitukset_fi/templates/users/auth/settings.html
+msgid "Lyhytikäinen (2 h)"
+msgstr "Short-lived (2 h)"
+
+#: mielenosoitukset_fi/templates/users/auth/settings.html
+msgid "MFA:n QR-koodi"
+msgstr "MFA QR code"
+
+#: mielenosoitukset_fi/templates/users/auth/settings.html
+msgid "Kaksivaiheisen tunnistautumisen käyttöönotto epäonnistui: "
+msgstr "Enabling two-factor authentication failed: "
+
+#: mielenosoitukset_fi/templates/users/auth/token_ui.html mielenosoitukset_fi/templates/users/auth/token_ui.html
+msgid "API-tokenit"
+msgstr "API tokens"
+
+#: mielenosoitukset_fi/templates/users/auth/token_ui.html
+msgid "Luo lyhytkestoinen API-token"
+msgstr "Create a short-lived API token"
+
+#: mielenosoitukset_fi/templates/users/auth/token_ui.html
+msgid "Luo token"
+msgstr "Create token"
+
+#: mielenosoitukset_fi/templates/users/auth/token_ui.html
+msgid "Uusi API-token"
+msgstr "New API token"
+
+#: mielenosoitukset_fi/templates/users/profile/messages.html
+msgid "Hyväksytään kutsua…"
+msgstr "Accepting the invitation…"
+
+#: mielenosoitukset_fi/templates/users/profile/messages.html
+msgid "Valitse ensin ystävä."
+msgstr "Choose a friend first."
+
+#: mielenosoitukset_fi/templates/users/profile/profile copy.html mielenosoitukset_fi/templates/users/profile/profile.html
+msgid "Haluatko, että kaverit ja seuraajat löytävät sinut helpommin? Lähetä heille linkkisi ja valmiiksi kirjoitettu viesti:"
+msgstr "Want friends and followers to find you more easily? Send them your link and a ready-written message:"
+
+#: mielenosoitukset_fi/users/BPs/auth.py mielenosoitukset_fi/users/BPs/auth.py mielenosoitukset_fi/users/BPs/orgs.py
+msgid "Kutsu on vanhentunut tai se on jo käytetty."
+msgstr "The invitation has expired or has already been used."
+
+#: mielenosoitukset_fi/users/BPs/auth.py
+#, python-format
+msgid "Kutsu on lähetetty toiselle sähköpostiosoitteelle. Käytä osoitetta %(email)s."
+msgstr "The invitation was sent to a different email address. Use the address %(email)s."
+
+#: mielenosoitukset_fi/users/BPs/auth.py
+msgid "Tili luotiin, mutta organisaatioon liittyminen ei onnistunut. Kutsu on yhä voimassa: kirjaudu sisään ja avaa kutsu uudelleen."
+msgstr "The account was created, but joining the organization failed. The invitation is still valid: log in and open the invitation again."
+
+#: mielenosoitukset_fi/users/BPs/auth.py
+#, python-format
+msgid "Tili luotu ja liityit organisaatioon %(organization)s. Kirjaudu sisään."
+msgstr "Account created and you joined the organization %(organization)s. Please log in."
+
+#: mielenosoitukset_fi/users/BPs/auth.py
+msgid "Virhe vahvistusviestin lähettämisessä."
+msgstr "Error sending the verification message."
+
+#: mielenosoitukset_fi/users/BPs/auth.py
+msgid "Käyttöoikeus on jo hyväksytty."
+msgstr "Access has already been approved."
+
+#: mielenosoitukset_fi/users/BPs/auth.py
+msgid "Pyyntö on jo lähetetty."
+msgstr "The request has already been sent."
+
+#: mielenosoitukset_fi/users/BPs/auth.py
+msgid "Pyynnön lähettäminen epäonnistui."
+msgstr "Sending the request failed."
+
+#: mielenosoitukset_fi/users/BPs/auth.py
+msgid "Pyyntö lähetetty. Ylläpitäjän täytyy hyväksyä API-avainten käyttö tililläsi."
+msgstr "Request sent. An administrator must approve the use of API keys on your account."
+
+#: mielenosoitukset_fi/users/BPs/auth.py
+msgid "Kirjautuminen estetty: vahvista sähköpostiosoitteesi ennen kirjautumista. Tarkista sähköpostisi ja avaa vahvistuslinkki (lähetimme uuden linkin)."
+msgstr "Login blocked: verify your email address before logging in. Check your email and open the verification link (we sent a new link)."
+
+#: mielenosoitukset_fi/users/BPs/auth.py mielenosoitukset_fi/users/BPs/auth.py
+msgid "Salasanan vaihto epäonnistui."
+msgstr "Changing the password failed."
+
+#: mielenosoitukset_fi/users/BPs/auth.py mielenosoitukset_fi/users/BPs/auth.py
+msgid "Virhe asetusten muutosviestin lähettämisessä."
+msgstr "Error sending the settings change message."
+
+#: mielenosoitukset_fi/users/BPs/auth.py
+msgid "Vahvistuskoodi tai salainen avain puuttuu."
+msgstr "The verification code or secret key is missing."
+
+#: mielenosoitukset_fi/users/BPs/auth.py
+msgid "Kaksivaiheisen tunnistautumisen käyttöönotto on virheellinen tai vanhentunut."
+msgstr "The two-factor authentication setup is invalid or has expired."
+
+#: mielenosoitukset_fi/users/BPs/auth.py
+msgid "Jos sähköpostiosoite löytyy järjestelmästämme, salasanan palautuslinkki on lähetetty siihen."
+msgstr "If the email address is found in our system, a password reset link has been sent to it."
+
+#: mielenosoitukset_fi/users/BPs/auth.py
+msgid "Virhe salasanan vaihtoviestin lähettämisessä."
+msgstr "Error sending the password change message."
+
+#: mielenosoitukset_fi/users/BPs/orgs.py
+msgid "Kutsu on lähetetty toiselle sähköpostiosoitteelle. Kirjaudu ulos ja avaa linkki uudelleen."
+msgstr "The invitation was sent to a different email address. Log out and open the link again."
+
+#: mielenosoitukset_fi/users/BPs/orgs.py
+msgid "Osoitteella on jo tili. Kirjaudu sisään liittyäksesi organisaatioon."
+msgstr "The address already has an account. Log in to join the organization."
+
+#: mielenosoitukset_fi/users/BPs/orgs.py
+#, python-format
+msgid "Sinut on kutsuttu organisaatioon %(organization)s. Luo tili osoitteella %(email)s, niin liityt organisaatioon samalla."
+msgstr "You have been invited to the organization %(organization)s. Create an account with the address %(email)s and you will join the organization at the same time."
+
+#: mielenosoitukset_fi/utils/campaign_publication.py
+msgid "Kirjaudu sisään nähdäksesi valmisteilla olevan kampanjan."
+msgstr "Log in to see the campaign being prepared."
+
+#: mielenosoitukset_fi/utils/multi_day.py
+msgid "Päättymispäivän pitää olla muodossa VVVV-KK-PP."
+msgstr "The end date must be in the format YYYY-MM-DD."
+
+#: mielenosoitukset_fi/utils/multi_day.py
+msgid "Anna alkamispäivä ennen päättymispäivää."
+msgstr "Enter a start date before the end date."
+
+#: mielenosoitukset_fi/utils/multi_day.py
+msgid "Päättymispäivä ei voi olla ennen alkamispäivää."
+msgstr "The end date cannot be before the start date."
+
+#: mielenosoitukset_fi/utils/multi_day.py
+#, python-format
+msgid "Monipäiväinen mielenosoitus voi kestää enintään %(days)s päivää."
+msgstr "A multi-day demonstration can last at most %(days)s days."
+
+#: mielenosoitukset_fi/utils/notifications.py
+msgid "Mielenosoitus ei olekaan peruttu: "
+msgstr "The demonstration is not cancelled after all: "
+
+#: mielenosoitukset_fi/utils/notifications.py
+msgid "Uusi kaupunkiadminhakemus: "
+msgstr "New city admin application: "
+
+#: mielenosoitukset_fi/utils/notifications.py
+msgid "Uusi tapaus"
+msgstr "New case"
+
+#: mielenosoitukset_fi/utils/notifications.py
+msgid "Ilmoittaja vastasi tapauksessa"
+msgstr "The submitter replied in the case"
+
+#: mielenosoitukset_fi/utils/react_detail.py
+msgid "Seuraava kerta"
+msgstr "Next time"
+
+#: mielenosoitukset_fi/utils/react_detail.py
+msgid "Muut ajankohdat"
+msgstr "Other dates"
+
+#: mielenosoitukset_fi/utils/react_detail.py
+msgid "Menneet ajankohdat"
+msgstr "Past dates"
+
+#: mielenosoitukset_fi/utils/react_detail.py
+msgid "Ilmoita virheellisistä tiedoista"
+msgstr "Report incorrect details"
+
+#: mielenosoitukset_fi/utils/react_detail.py
+msgid "Seuraaminen on tilapäisesti poissa käytöstä tässä näkymässä. Voit siirtyä organisaation profiiliin ja seurata organisaatiota siellä."
+msgstr "Following is temporarily unavailable in this view. You can go to the organization's profile and follow the organization there."
+
+#: mielenosoitukset_fi/utils/react_detail.py
+msgid "Lähetä sähköpostia"
+msgstr "Send an email"
+
+#: mielenosoitukset_fi/utils/react_detail.py
+msgid "osallistuja"
+msgstr "participant"
+
+#: mielenosoitukset_fi/utils/step_up.py
+msgid "Liian monta yritystä. Yritä hetken kuluttua uudelleen."
+msgstr "Too many attempts. Please try again in a moment."

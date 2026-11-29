@@ -1,5 +1,8 @@
+import { useLocale } from '../locale';
+import { PrivacyContentEn } from './en';
 /** Published Finnish privacy notice. Keep wording and policy dates intact. */
 export function PrivacyContent() {
+  if (useLocale() === 'en') return <PrivacyContentEn />;
   return <>
     <section className="public-prose-card">
       <h2>Lyhyesti</h2>

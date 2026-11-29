@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AppConfig } from './config';
 import { FlashNotices, useFlashNotices } from './flash-notices';
-import { classifyMfaCheck, loginApi, loginCopy as copy, loginFormAction, loginNext, pendingMfa, signInWithPasskey, smsOffered } from './login-route';
+import { classifyMfaCheck, loginApi, loginCopyFor, loginFormAction, loginNext, pendingMfa, signInWithPasskey, smsOffered } from './login-route';
 import './information/information.css';
 import './auth-pages/auth-pages.css';
 
@@ -15,6 +15,7 @@ const quiet = (error: unknown) => error instanceof Error && (error.name === 'Not
  * Without JavaScript the forms still post; Flask's MFA redirect adds mfa=1 for the code step.
  */
 export default function LoginScreen({ config, search }: { config: AppConfig; search: string }) {
+  const copy = loginCopyFor(config.locale);
   const notices = useFlashNotices();
   const action = loginFormAction(search);
   const next = loginNext(search);
@@ -43,7 +44,7 @@ export default function LoginScreen({ config, search }: { config: AppConfig; sea
       const controller = new AbortController();
       conditional.current = controller;
       try {
-        finish(await signInWithPasskey('', next, { mediation: 'conditional', signal: controller.signal }));
+        finish(await signInWithPasskey('', next, { mediation: 'conditional', signal: controller.signal, locale: config.locale }));
       } catch (error) {
         if (!quiet(error)) console.warn('Conditional passkey sign-in unavailable');
       } finally {
@@ -51,7 +52,7 @@ export default function LoginScreen({ config, search }: { config: AppConfig; sea
       }
     }).catch(() => {});
     return () => { active = false; stopConditional(); };
-  }, [step, next]);
+  }, [step, next, config.locale]);
 
   useEffect(() => { if (step === 'mfa') document.getElementById('login-mfa-code')?.focus(); }, [step]);
 
@@ -94,7 +95,7 @@ export default function LoginScreen({ config, search }: { config: AppConfig; sea
     setMessage(null);
     try {
       const username = (loginForm.current?.elements.namedItem('username') as HTMLInputElement | null)?.value.trim() ?? '';
-      finish(await signInWithPasskey(username, next));
+      finish(await signInWithPasskey(username, next, { locale: config.locale }));
     } catch (error) {
       if (!quiet(error)) setMessage({ kind: 'error', text: error instanceof Error && error.message ? error.message : copy.loginError });
       setBusy(null);

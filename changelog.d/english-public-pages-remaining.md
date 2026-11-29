@@ -1,0 +1,1 @@
+- The remaining public pages (information, contact, fundraising, campaign, Pride, organization request, profile, account settings, developer, cancel link, 404 and cookie banner) now show English text when the site language is English, and the English catalog covers 738 more public Flask strings.
