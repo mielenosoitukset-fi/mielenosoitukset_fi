@@ -15595,3 +15595,7 @@ msgstr "Developer request decision"
 
 msgid "Tapauslinkki"
 msgstr "Case link"
+
+#: mielenosoitukset_fi/templates/index.html:2
+msgid "Tulevat mielenosoitukset Suomessa | Mielenosoitukset.fi"
+msgstr "Upcoming demonstrations in Finland | Mielenosoitukset.fi"

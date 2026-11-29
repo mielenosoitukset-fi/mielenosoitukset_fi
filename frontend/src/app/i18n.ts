@@ -40,7 +40,7 @@ export const cityAdminApplyCopy = {
 };
 
 export type Catalog = {
-  meta: { title: string; description: string };
+  meta: { title: string; homeTitle: string; description: string };
   nav: { home: string; demonstrations: string; cities: string; submit: string };
   account: { profile: string; settings: string; admin: string; logout: string; login: string; register: string };
   header: HeaderMessages;
@@ -61,6 +61,7 @@ export type Catalog = {
 const fi: Catalog = {
   meta: {
     title: 'Mielenosoitukset.fi',
+    homeTitle: 'Tulevat mielenosoitukset Suomessa | Mielenosoitukset.fi',
     description: 'Mielenosoitukset.fi - Tietoa mielenosoituksista ja aktivismista Suomessa.',
   },
   nav: { home: 'Etusivu', demonstrations: 'Mielenosoitukset', cities: 'Kaupungit', submit: 'Ilmoita mielenosoituksesta' },
@@ -127,6 +128,7 @@ const en: Catalog = {
   ...fi,
   meta: {
     title: 'Mielenosoitukset.fi',
+    homeTitle: 'Upcoming demonstrations in Finland | Mielenosoitukset.fi',
     description: 'Mielenosoitukset.fi - Information about demonstrations and activism in Finland.',
   },
   nav: { home: 'Home', demonstrations: 'Demonstrations', cities: 'Cities', submit: 'Submit a demonstration' },
@@ -182,6 +184,7 @@ const sv: Catalog = {
   ...fi,
   meta: {
     title: 'Mielenosoitukset.fi',
+    homeTitle: 'Kommande demonstrationer i Finland | Mielenosoitukset.fi',
     description: 'Mielenosoitukset.fi - Information om demonstrationer och aktivism i Finland.',
   },
   nav: { home: 'Framsidan', demonstrations: 'Demonstrationer', cities: 'Städer', submit: 'Anmäl en demonstration' },
