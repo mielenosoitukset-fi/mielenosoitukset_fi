@@ -102,7 +102,7 @@ const copy = {
     how: "How is the application handled?",
     how1: "Fill in the form. You do not need to sign in.",
     how2: "We make sure that the organization is behind the application. The organization can send us a message from its public email address or official social media, confirm our message or meet us. A name alone is not enough.",
-    how3: "The moderators handle the application on the same principles as demonstration notices. We do not open an account for, for example, far-right groups, groups that discriminate or groups that condone violence.",
+    how3: "The moderators handle the application on the same principles as demonstration submissions. We do not open an account for, for example, far-right groups, groups that discriminate or groups that condone violence.",
     how4: "When the application is approved, we send an invitation to start using the account.",
     invited: "You received an invitation",
     invitedText: "We sent the organization an invitation to apply for an account. The invitation does not open an account: we handle the application like any other, and we still make sure that the organization is behind it.",

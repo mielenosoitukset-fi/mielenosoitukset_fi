@@ -105,7 +105,7 @@ const applyFi: ApplyCopy = {
 
 const applyEn: ApplyCopy = {
   title: 'Become a city admin',
-  description: 'City admins review the demonstration notices for their own city and keep the information up to date.',
+  description: 'City admins review the demonstration submissions for their own city and keep the information up to date.',
   choose: 'Choose a city',
   groupNone: 'We need an admin',
   groupSingle: 'We need more admins',
@@ -131,8 +131,8 @@ const applyEn: ApplyCopy = {
   mineTitle: 'Your applications',
   roleTitle: 'What does a city admin do?',
   roleItems: [
-    'Reviews new demonstration notices for their own city and approves them or sends them back.',
-    'Handles corrections and cancellations and answers questions from the people who submit notices.',
+    'Reviews new demonstration submissions for their own city and approves them or sends them back.',
+    'Handles corrections and cancellations and answers questions from the people who submit demonstrations.',
     "Works together with the city's other city admin and the national admin team.",
   ],
   roleGoal: 'The goal is at least two city admins per city. We also accept applications from cities that already have admins, because we need backups and we rotate duties. Notices for Helsinki are handled by the national admin team.',
@@ -281,9 +281,9 @@ const en: Catalog = {
   },
   footer: {
     rights: 'All rights reserved.', navigation: 'Site footer', info: 'About the site',
-    privacy: 'Privacy policy', contact: 'Contact us', guides: 'Guides', developer: 'For developers',
+    privacy: 'Privacy notice', contact: 'Contact us', guides: 'Guides', developer: 'For developers',
     social: 'Mielenosoitukset.fi on social media', account: 'User account',
-    follow: 'Follow by e-mail',
+    follow: 'Follow by email',
   },
   fundraising: 'Read about the fundraiser',
   fundraisingBar: {
@@ -293,7 +293,7 @@ const en: Catalog = {
   home: {
     title: 'Upcoming demonstrations',
     intro: 'Mielenosoitukset.fi lists current demonstrations around Finland.',
-    search: 'Search for demonstrations', searchPlaceholder: 'Search for demonstrations...', submitSearch: 'Search',
+    search: 'Search for demonstrations', searchPlaceholder: 'Search demonstrations…', submitSearch: 'Search',
     all: 'All demonstrations', submit: 'Submit a demonstration',
     calendar: 'Calendar view', info: 'About the site',
     eventsTitle: 'Highlights from current demonstrations', recommendedTitle: 'We recommend',
@@ -317,11 +317,11 @@ const en: Catalog = {
   },
   cityAdmin: {
     label: 'City admins',
-    none: 'This city does not have its own city admin yet, so the national admin team reviews notices from here. Would you like to help?',
+    none: 'This city does not have its own city admin yet, so the national admin team reviews submissions from here. Would you like to help?',
     single: 'We are looking for a second city admin for this city. Interested?',
     action: 'Apply to be a city admin',
     national: 'National team',
-    nationalNote: 'reviews notices for this city.',
+    nationalNote: 'reviews submissions for this city.',
   },
 };
 

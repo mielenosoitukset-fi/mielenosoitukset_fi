@@ -35,7 +35,7 @@ export function dateLabel(value: string | null, locale: string): string {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return value ?? '';
   const date = new Date(`${value}T12:00:00Z`);
   if (!Number.isFinite(date.getTime())) return value;
-  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Helsinki' }).format(date);
+  return new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Helsinki' }).format(date);
 }
 /** A multi-day range such as "1.–3. joulukuuta 2026"; one day when end is missing or not later. */
 export function dateRangeLabel(start: string | null, end: string | null | undefined, locale: string): string {
@@ -44,7 +44,7 @@ export function dateRangeLabel(start: string | null, end: string | null | undefi
   const from = new Date(`${start}T12:00:00Z`);
   const to = new Date(`${end}T12:00:00Z`);
   if (!Number.isFinite(from.getTime()) || !Number.isFinite(to.getTime())) return dateLabel(start, locale);
-  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Helsinki' }).formatRange(from, to);
+  return new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Helsinki' }).formatRange(from, to);
 }
 export function clockLabel(value: string | null | undefined): string {
   const clock = typeof value === 'string' ? value.trim() : '';

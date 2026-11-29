@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 
-export default function ListEditor({ name, label, initial, help, placeholder }: {
-  name: 'tags' | 'route' | 'organizers'; label: string; initial: string; help: string; placeholder: string;
+export default function ListEditor({ name, label, initial, help, placeholder, locale = 'fi' }: {
+  name: 'tags' | 'route' | 'organizers'; label: string; initial: string; help: string; placeholder: string; locale?: string;
 }) {
+  const en = locale === 'en';
   const [enhanced, setEnhanced] = useState(false);
   const [value, setValue] = useState(initial);
   const [draft, setDraft] = useState('');
@@ -27,15 +28,15 @@ export default function ListEditor({ name, label, initial, help, placeholder }: 
           onChange={event => setDraft(event.target.value)} onKeyDown={event => {
             if (event.key === 'Enter') { event.preventDefault(); add(); }
           }} />
-        <button className="detail-button" type="button" onClick={add}>Lisää</button>
+        <button className="detail-button" type="button" onClick={add}>{en ? 'Add' : 'Lisää'}</button>
       </div>
       <ul className="suggest-change-items" aria-label={label}>
         {items.map((item, index) => <li key={index}>
           <input value={item} aria-label={`${label}: ${index + 1}`} onChange={event => {
             const next = [...items]; next[index] = event.target.value; setItems(next);
           }} />
-          <button className="detail-button detail-button--quiet" type="button" aria-label={`Poista ${item}`}
-            onClick={() => setItems(items.filter((_, itemIndex) => itemIndex !== index))}>Poista</button>
+          <button className="detail-button detail-button--quiet" type="button" aria-label={en ? `Remove ${item}` : `Poista ${item}`}
+            onClick={() => setItems(items.filter((_, itemIndex) => itemIndex !== index))}>{en ? 'Remove' : 'Poista'}</button>
         </li>)}
       </ul>
     </>}

@@ -5,7 +5,7 @@ import { currentMonth } from './calendar';
 import { findCity } from './cities';
 import { informationPageForPath, informationPageText, informationPages } from './information';
 import { contactCopyFor, contactPath } from './contact-route';
-import { followCopy, followPagePath } from './follow';
+import { followCopyFor, followPagePath } from './follow';
 import { campaignCopyFor, campaignPath } from './campaign-route';
 import { cityAdminCopy, cityAdminPath } from './city-admin-route';
 import { orgRecoveryPath, orgRequestPath, orgRequestStatusPath, orgRequestText } from './org-request-route';
@@ -15,10 +15,10 @@ import { emailConfirmCopy } from './email-confirm';
 import { orgInviteCopyFor } from './org-invite';
 import { notificationsCopy, notificationsPath } from './notifications-route';
 import type { InformationPage } from './information';
-import { passwordResetRequestCopy, passwordResetRequestPath } from './password-reset-route';
-import { loginCopy, loginPath } from './login-route';
-import { registerCopy, registerPath } from './register-route';
-import { passwordResetCopy, resetTokenFromPath } from './password-reset-token-route';
+import { passwordResetRequestCopyFor, passwordResetRequestPath } from './password-reset-route';
+import { loginCopyFor, loginPath } from './login-route';
+import { registerCopyFor, registerPath } from './register-route';
+import { passwordResetCopyFor, resetTokenFromPath } from './password-reset-token-route';
 import { caseAnswerCopy, tokenFromPath as caseAnswerTokenFromPath } from './case-answer-route';
 import { forcedIdentityCopy, forcedIdentityPath, forcedPasswordCopy, forcedPasswordPath } from './forced-route';
 import { nextStepsCopy, nextStepsPath } from './register-next-steps-route';
@@ -198,6 +198,11 @@ export function routeForPath(path: string): AppRoute | null {
  */
 export function routeMeta(route: AppRoute, config: AppConfig, text: Catalog): RouteMeta {
   const en = config.locale === 'en';
+  const loginCopy = loginCopyFor(config.locale);
+  const registerCopy = registerCopyFor(config.locale);
+  const passwordResetRequestCopy = passwordResetRequestCopyFor(config.locale);
+  const passwordResetCopy = passwordResetCopyFor(config.locale);
+  const followCopy = followCopyFor(config.locale);
   const developerCopy = developerCopyFor(config.locale);
   const orgInviteCopy = orgInviteCopyFor(config.locale);
   const { copy: orgRequestCopy, recoveryCopy: orgRecoveryCopy } = orgRequestText(config.locale);

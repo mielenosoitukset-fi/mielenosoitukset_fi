@@ -12,7 +12,7 @@ export function submitProps(config: AppConfig, data: SubmitBootstrap): SubmitPag
     termsUrl: '/terms', privacyUrl: config.urls.privacy, homeUrl: config.urls.home,
     guidesUrl: config.urls.guides, contactUrl: config.urls.contact, infoUrl: config.urls.info,
     token: data.token, cities: cityCatalog.map(city => city.name), locales: data.locales,
-    localeNames: LOCALE_NAMES, defaultLanguage: data.defaultLanguage, canEditDemo: data.canEditDemo,
+    localeNames: config.locale === 'en' ? { fi: 'Finnish', en: 'English', sv: 'Swedish' } : LOCALE_NAMES, defaultLanguage: data.defaultLanguage, canEditDemo: data.canEditDemo,
     messages: submitMessages(config.locale), locale: config.locale,
   };
 }

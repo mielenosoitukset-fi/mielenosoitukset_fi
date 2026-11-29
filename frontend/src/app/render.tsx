@@ -18,7 +18,7 @@ import { listingProps, listingQuery, loadCityAdminStatus, loadListingPage } from
 import type { ListingBootstrap } from './listing';
 import { loadOrganization } from './organization';
 import type { OrganizationBootstrap } from './organization';
-import { dayLabel, findCity, helsinkiDay, loadCities } from './cities';
+import { dayLabel, findCity, helsinkiDay, loadCities, monthLabel, placePhrase } from './cities';
 import type { CitiesData } from './cities';
 import { CityDirectory } from '../components/cities/CityDirectory';
 import { citiesMeta, todayMeta, cityItems, todayItems, discoveryStructuredData } from './discovery-meta';
@@ -71,8 +71,8 @@ import { emailConfirmCopy } from './email-confirm';
 import { orgInviteCopy, orgInviteIdPattern } from './org-invite';
 import { orgRequestCopy } from './org-request-route';
 import { loadCancelLink, cancelLinkText, type CancelLinkState } from './cancel-link';
-import { loadStatus, statusTitle, type ServiceStatus } from './status';
-import { loadSuggestion, suggestionTitle, suggestionLead, type SuggestionDemo } from './suggest-change';
+import { loadStatus, statusCopyEn, statusTitle, type ServiceStatus } from './status';
+import { loadSuggestion, suggestionCopyEn, suggestionTitle, suggestionLead, type SuggestionDemo } from './suggest-change';
 import { helsinkiToday, loadFundraisingData, fundraisingExtras, withoutAccount } from './fundraising';
 import { fundraisingData as fundraisingBundled } from './FundraisingScreen';
 export { fundraisingDetails, fundraisingExtras, activeMobilepayUrl } from './fundraising';
@@ -462,12 +462,12 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
   if (route.name === 'status') {
     headers['X-Robots-Tag'] = 'noindex, follow';
     serviceStatus = await loadStatus(readBase);
-    meta = { title: `${statusTitle} — Mielenosoitukset.fi`, description: 'Mielenosoitukset.fi-palvelun tila ja saatavuus.',
+    meta = { title: `${config.locale === 'en' ? statusCopyEn.title : statusTitle} — Mielenosoitukset.fi`, description: config.locale === 'en' ? statusCopyEn.description : 'Mielenosoitukset.fi-palvelun tila ja saatavuus.',
       canonical: `${config.origin}/status`, robots: 'noindex, follow' };
     extraHead = (assets.status ?? '') + `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
     noscript = '';
     appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path}
-      serverPage={<StatusScreen status={serviceStatus} />} />);
+      serverPage={<StatusScreen status={serviceStatus} locale={config.locale} />} />);
   }
   let cancelLink: CancelLinkState | undefined;
   if (route.name === 'cancel-link') {
@@ -493,12 +493,12 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       return { status: 503, html: unavailableDocument(config.locale), headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } };
     }
     suggestionDemo = loaded.demo;
-    meta = { title: `${suggestionTitle} | Mielenosoitukset.fi`, description: suggestionLead,
+    meta = { title: `${config.locale === 'en' ? suggestionCopyEn.title : suggestionTitle} | Mielenosoitukset.fi`, description: config.locale === 'en' ? suggestionCopyEn.lead : suggestionLead,
       canonical: null, robots: 'noindex, follow' };
     extraHead = (assets.suggestChange ?? '') + `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
     noscript = '';
     appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path}
-      serverPage={<SuggestChangeScreen demo={suggestionDemo} />} />);
+      serverPage={<SuggestChangeScreen demo={suggestionDemo} locale={config.locale} />} />);
   }
   if (route.name === 'organization-fill') {
     const loaded = await organizationRead!;
@@ -517,7 +517,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     // A plain form that posts to Flask; only adding social media rows needs JavaScript.
     noscript = '';
     appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path}
-      serverPage={<OrganizationFillScreen profile={organizationFill} />} />);
+      serverPage={<OrganizationFillScreen profile={organizationFill} locale={config.locale} />} />);
   }
 
   if (route.name === 'city-admin') {
@@ -791,7 +791,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       conflict: new URLSearchParams(input.search ?? '').get('conflict') === '1' };
     meta = { title: `${config.locale === 'en' ? 'Submit a demonstration' : 'Ilmoita mielenosoituksesta'} | Mielenosoitukset.fi`,
       description: config.locale === 'en'
-        ? 'Submit a demonstration and help others find the event. We review every notice before it is published.'
+        ? 'Submit a demonstration and help others find the event. We review every submission before it is published.'
         : 'Ilmoita mielenosoituksesta ja auta muita löytämään tapahtuma. Tarkistamme ilmoituksen ennen julkaisua.',
       canonical: `${config.origin}/submit`, robots: submission.sent || submission.conflict ? 'noindex, follow' : 'index, follow' };
     headers['Cache-Control'] = 'no-store';
@@ -919,15 +919,16 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       if (route.city) query.set('city', findCity(route.city)!.name);
       calendar.events = await loadListingPage(readBase, query.toString());
     }
-    const label = route.month ? monthName(route) : String(route.year);
+    const label = route.month ? (config.locale === 'en' ? monthLabel(route, 'en') : monthName(route)) : String(route.year);
+    const calendarPlaceLabel = config.locale === 'en' ? (route.city ? placePhrase(findCity(route.city), route.city, 'en') : 'in Finland') : calendarPlace(route);
     meta = { title: `${label}: ${config.locale === 'en' ? 'Demonstration calendar' : 'Mielenosoituskalenteri'}${route.city ? `, ${findCity(route.city)!.name}` : ''} | Mielenosoitukset.fi`,
       description: config.locale === 'en'
-        ? `Demonstrations ${calendarPlace(route)}, ${label}. Pick a day and see the times and places of the events.`
+        ? `Demonstrations ${calendarPlaceLabel}, ${label}. Pick a day and see the times and places of the events.`
         : `Mielenosoitukset ${calendarPlace(route)}, ${label}. Valitse päivä ja katso tapahtumien ajat ja paikat.`,
       canonical: `${config.origin}${monthPath(route)}`, robots: !data || search.size > 0 ? 'noindex, follow' : 'index, follow' };
     const items = route.month ? (data?.days ?? []).map(row => ({ name: `${dayLabel(row.date, config.locale)}: ${row.count} ${config.locale === 'en' ? (row.count === 1 ? 'demonstration' : 'demonstrations') : row.count === 1 ? 'mielenosoitus' : 'mielenosoitusta'}`,
       url: `${config.origin}${monthPath(route)}?day=${Number(row.date.slice(8))}#calendar-agenda` }))
-      : Array.from({length:12},(_,index)=>({ name:monthName({...route,month:index+1}), url:`${config.origin}${monthPath({...route,month:index+1})}` }));
+      : Array.from({length:12},(_,index)=>({ name:config.locale === 'en' ? monthLabel({...route,month:index+1}, 'en') : monthName({...route,month:index+1}), url:`${config.origin}${monthPath({...route,month:index+1})}` }));
     jsonLd = discoveryStructuredData(meta, items);
     extraHead = ((route.month ? assets.calendar : assets.calendarYear) ?? '') + `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
     noscript = `<noscript>${renderToStaticMarkup(<CalendarFallback calendar={calendar} config={config} />)}</noscript>`;

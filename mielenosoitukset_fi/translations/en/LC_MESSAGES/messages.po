@@ -18507,7 +18507,7 @@ msgstr "The display name is shown to other users on your profile and in comments
 
 #: mielenosoitukset_fi/templates/users/auth/settings.html
 msgid "Sivusto on tällä hetkellä käytettävissä vain suomeksi,\n                mutta englannin ja ruotsin käännökset ovat\n                parhaillaan työn alla."
-msgstr "The site is currently available only in Finnish, but English and Swedish translations are under way."
+msgstr "The site is fully available in Finnish and partly in English and Swedish. The translations are still being worked on."
 
 #: mielenosoitukset_fi/templates/users/auth/settings.html
 msgid "Hallinnoi tilisi turvallisuusasetuksia, kuten kaksivaiheista tunnistautumista (MFA)."

@@ -40,7 +40,7 @@ const FINNISH_LOCALE = {
   },
 };
 
-const ENGLISH_LOCALE = { firstDayOfWeek: 1 };
+const ENGLISH_LOCALE = { firstDayOfWeek: 1, hourAriaLabel: 'Hour', minuteAriaLabel: 'Minute' };
 
 /** `2026-12-24` -> `24.12.2026` for the visible Finnish field. */
 export function isoToDisplay(iso: string): string {
@@ -124,7 +124,7 @@ export function DateField({
           allowInput: true,
           disableMobile: true,
           time_24hr: true,
-          locale: FINNISH_LOCALE,
+          locale: locale === 'en' ? ENGLISH_LOCALE : FINNISH_LOCALE,
           onChange: (_dates: Date[], text: string) => onChangeRef.current(committedValue(text ?? '', 'time')),
         };
 
@@ -150,8 +150,8 @@ export function DateField({
           }
         });
       };
-      name(instance.prevMonthNav, 'Edellinen kuukausi');
-      name(instance.nextMonthNav, 'Seuraava kuukausi');
+      name(instance.prevMonthNav, locale === 'en' ? 'Previous month' : 'Edellinen kuukausi');
+      name(instance.nextMonthNav, locale === 'en' ? 'Next month' : 'Seuraava kuukausi');
     };
 
     // Arrow Down in the field opens the calendar and moves focus to a day. From there the

@@ -52,7 +52,7 @@ export const guideVideoGroupsEn: GuideVideoGroup[] = [
     key: 'everyone', title: 'For everyone', intro: 'No account or special permissions needed.',
     videos: [
       { id: 'a1-ilmoita-mielenosoitus', title: 'Submit a demonstration', minutes: 4, summary: 'The submission form step by step. No account needed.' },
-      { id: 'a2-muokkaa-tai-peruuta', title: 'Edit or cancel a notice', minutes: 3, summary: 'The organizer link in the email: editing and cancelling.' },
+      { id: 'a2-muokkaa-tai-peruuta', title: 'Edit or cancel a submission', minutes: 3, summary: 'The organizer link in the email: editing and cancelling.' },
       { id: 'a5-ehdota-muutosta', title: 'Suggest a change to a demonstration', minutes: 3, summary: 'A correction to the details of a published demonstration.' },
     ],
   },
@@ -65,7 +65,7 @@ export const guideVideoGroupsEn: GuideVideoGroup[] = [
     ],
   },
   {
-    key: 'city-admins', title: 'For city admins', intro: 'Applying to handle the notices of a city.',
+    key: 'city-admins', title: 'For city admins', intro: 'Applying to handle the submissions of a city.',
     videos: [
       { id: 'c1-kaupunkiadmin-hakemus', title: 'Apply to become a city admin', minutes: 3, summary: 'Making an application and following it.' },
     ],

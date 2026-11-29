@@ -47,11 +47,11 @@ export function AboutContentEn({ campaign = false }: { campaign?: boolean }) {
             </div>
             <div>
               <h3>How long does approval take?</h3>
-              <p>Approval usually takes from about one hour to 48 hours. Do not worry if it takes longer. If a notice needs to be handled quickly, you can contact us.</p>
+              <p>Approval usually takes from about one hour to 48 hours. Do not worry if it takes longer. If a submission needs to be handled quickly, you can contact us.</p>
             </div>
           </div>
           <div className="detail-actions">
-            <a className="detail-button detail-button--primary" href="/submit">Submit an event</a>
+            <a className="detail-button detail-button--primary" href="/submit">Submit a demonstration</a>
             <a className="detail-button" href="/ohjeet">Guides for organizers</a>
           </div>
         </section>
@@ -143,7 +143,7 @@ export function GuidesContentEn() {
           </div>
         </div>
         <div className="guide-hero-summary" aria-label="The main steps of the guide">
-          <p className="guide-summary-title">A successful notice in three steps</p>
+          <p className="guide-summary-title">A successful submission in three steps</p>
           <ol>
             <li><span>1</span><div><strong>Check the basic details</strong><small>Name, time, place and contact details</small></div></li>
             <li><span>2</span><div><strong>Add a clear image</strong><small>We recommend at least 1200 × 675 px</small></div></li>
@@ -203,8 +203,8 @@ export function GuidesContentEn() {
               <li>
                 <span className="guide-step-number">3</span>
                 <div>
-                  <h3>Send the notice</h3>
-                  <p>Check the details once more and send. The moderators review the notice, and if needed you will get follow-up questions by email.</p>
+                  <h3>Send the submission</h3>
+                  <p>Check the details once more and send. The moderators review the submission, and if needed you will get follow-up questions by email.</p>
                 </div>
               </li>
             </ol>
@@ -212,7 +212,7 @@ export function GuidesContentEn() {
             <div className="guide-note guide-note-blue">
               <i className="fas fa-info-circle" aria-hidden="true" />
               <div>
-                <strong>The notice does not have to be perfect.</strong>
+                <strong>The submission does not have to be perfect.</strong>
                 <p>You can send us corrections or additional information later. The most important thing is that the time, place and contact details of the event are correct.</p>
                 <p>If you need help with translation, contact us: <a href="mailto:tuki@mielenosoitukset.fi">tuki@mielenosoitukset.fi</a>.</p>
               </div>
@@ -225,7 +225,7 @@ export function GuidesContentEn() {
               <div>
                 <p className="guide-kicker">Before sending</p>
                 <h2>Quick checklist</h2>
-                <p>Go through these before you press the Send button. This way the notice can be handled faster.</p>
+                <p>Go through these before you press the Send button. This way the submission can be handled faster.</p>
               </div>
             </div>
 
@@ -244,7 +244,7 @@ export function GuidesContentEn() {
               <span className="guide-section-number">03</span>
               <div>
                 <p className="guide-kicker">Troubleshooting</p>
-                <h2>If sending the notice does not go through right away</h2>
+                <h2>If sending the submission does not go through right away</h2>
                 <p>Most sending problems are solved by checking the message on the form and trying again calmly.</p>
               </div>
             </div>
@@ -260,7 +260,7 @@ export function GuidesContentEn() {
             <div className="guide-troubleshooting">
               <article>
                 <span>1</span>
-                <div><h3>Read the error message to the end</h3><p>The message usually tells you whether some information is missing or whether a possible duplicate notice was found.</p></div>
+                <div><h3>Read the error message to the end</h3><p>The message usually tells you whether some information is missing or whether a possible duplicate submission was found.</p></div>
               </article>
               <article>
                 <span>2</span>
@@ -394,7 +394,7 @@ export function GuidesContentEn() {
                 <p>It is a separate preview image created automatically from the details of the event. It is usually used in shared links and on Mastodon.</p>
               </details>
               <details>
-                <summary>How do I know whether my notice went through?<i className="fas fa-plus" aria-hidden="true" /></summary>
+                <summary>How do I know whether my submission went through?<i className="fas fa-plus" aria-hidden="true" /></summary>
                 <p>Check your email. If you did not get a message or you are unsure, send support the name, date and city of the event.</p>
               </details>
             </div>
@@ -564,7 +564,7 @@ export function PrivacyContentEn() {
 
     <section className="public-prose-card">
       <h2>Public data</h2>
-      <p>The details of demonstrations are meant to be published. The name or contact details of the organizer are shown only according to the choices you make in the notice. Public data can also be read by search engines and other services.</p>
+      <p>The details of demonstrations are meant to be published. The name or contact details of the organizer are shown only according to the choices you make in the submission. Public data can also be read by search engines and other services.</p>
     </section>
 
     <section className="public-prose-card">

@@ -69,7 +69,7 @@ const fi: SubmitMessages = {
 
 const en: SubmitMessages = {
   steps: ['Start', 'Basics', 'Time and place', 'Organizers', 'Contact details', 'Done'],
-  previous: 'Previous', next: 'Next', submit: 'Submit notice', sending: 'Sending…',
+  previous: 'Previous', next: 'Next', submit: 'Submit demonstration', sending: 'Sending…',
   introTitle: 'Submit a demonstration',
   introLead: 'By submitting a demonstration you help others find information about demonstrations. The more demonstrations the service lists, and the more complete the information, the more useful it is to everyone.',
   helpLink: 'If submitting does not work, see the guides',
@@ -77,7 +77,7 @@ const en: SubmitMessages = {
   draftNotice: 'A draft was restored from this browser. It will be deleted automatically after 24 hours.',
   draftReset: 'Delete draft and start over', beforeSubmitTitle: 'Before you submit:',
   beforeSubmitBody: ['Check the name, date, place and email address carefully.', 'If the system reports a similar demonstration or the submission does not go through right away, read the instructions below.'],
-  beforeSubmitGuides: 'guides for submitting a notice',
+  beforeSubmitGuides: 'guides for submitting a demonstration',
   choiceTitle: 'How do you want to add the demonstration details?',
   choiceLead: 'Will you import the details from a public Facebook event, or add them yourself in the form?',
   importTitle: 'Import details from Facebook', importDescription: 'Paste a link to a public Facebook event and we will fill in the form for you.',
@@ -118,18 +118,18 @@ const en: SubmitMessages = {
   contactTitle: 'Your contact details', contactLead: 'Last step. Tell us your own contact details too. Your details are handled confidentially.',
   roleLabel: 'Your role', rolePlaceholder: 'e.g. organizer, participant, volunteer', roleHelper: 'What is your connection to the demonstration?',
   nameLabel: 'Your name or nickname', namePlaceholder: 'Name', emailLabel: 'Your email address', emailPlaceholder: 'email@example.com',
-  contactHelper: 'Your contact details are used only if we need to contact you about your notice.',
+  contactHelper: 'Your contact details are used only if we need to contact you about your submission.',
   acceptTermsPrefix: 'I accept the', termsLink: 'terms of use', acceptTermsAnd: 'and have read the', privacyLink: 'privacy notice',
-  successTitle: 'Thank you for your notice', successBody: 'Your demonstration notice has been received and will be processed soon. You will get a confirmation message by email.',
+  successTitle: 'Thank you for your submission', successBody: 'Your demonstration submission has been received and will be processed soon. You will get a confirmation message by email.',
   backHome: 'Back to the front page', newEvent: 'Submit another demonstration',
   supportTitle: 'Need help?', supportLead: 'Ask us if you have questions or need help filling in the form.', supportContact: 'Contact us', supportInfo: 'More information',
-  conflictTitle: 'A possible duplicate notice was found', conflictLead: 'Check the matches below. If this is a different demonstration, choose Submit anyway. If you are submitting the same notice again by mistake, you can go back and correct the details.',
+  conflictTitle: 'A possible duplicate submission was found', conflictLead: 'Check the matches below. If this is a different demonstration, choose Submit anyway. If you are submitting the same demonstration again by mistake, you can go back and correct the details.',
   conflictMatches: 'Possible matches', conflictCancel: 'Cancel submission', requiredNote: 'Fields marked with a star (*) are required.', conflictConfirm: 'Submit anyway',
   errorGeneric: 'An error occurred while submitting. Try again.', errorRateLimited: 'Too many submission attempts. Wait a moment and try again.',
   fieldErrors: { title: 'Enter the demonstration name.', tags: 'Enter at least one topic, for example climate.', date: 'Pick a day or type it like this: 19.12.2026.', startTime: 'Enter the start time, for example 18:30.', eventType: 'Choose the demonstration type from the list.', city: 'Choose a city from the list.', address: 'Enter an address, for example Example Street 1.', organizers: 'Enter the name of at least one organizer.', submitterRole: 'Enter what your role is in this demonstration.', submitterName: 'Enter your own name.', submitterEmail: 'Enter your email address, for example name@example.com.' },
   errorRequired: 'Fill in all required fields before continuing.', errorTerms: 'Accept the terms of use and confirm that you have read the privacy notice before submitting.',
-  errorConflictCancelled: 'The notice has not been submitted yet. Check the details and submit again if the notice is correct.',
-  errorConflictForceFailed: 'Submitting the notice failed after confirmation. Check the details and try again.', errorCodeLabel: 'Error code',
+  errorConflictCancelled: 'The submission has not been sent yet. Check the details and submit again if the submission is correct.',
+  errorConflictForceFailed: 'Sending the submission failed after confirmation. Check the details and try again.', errorCodeLabel: 'Error code',
 };
 
 const translations: Partial<Record<AppLocale, Partial<SubmitMessages>>> = { en };

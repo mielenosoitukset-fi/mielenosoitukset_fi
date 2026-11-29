@@ -56,7 +56,7 @@ const text = {
     opensOn: (date: string) => `The fundraiser opens on ${date}`, notOpenYet: 'Donating is not open yet', isClosed: 'Donating is closed',
     preText: 'The account number and donation instructions will be published on this page when the fundraiser starts. Donate only after the fundraising period has begun.',
     onlyDuring: 'You can donate only during the confirmed fundraising period, while the fundraiser is open.', whenConfirmed: 'The donation instructions will be published once the details have been confirmed.',
-    sections: 'Page sections', whereMoney: 'Where the money goes', details: 'Fundraiser details', askMore: 'Ask more', share: 'Share the page',
+    sections: 'Page sections', whereMoney: 'Where the money goes', details: 'Fundraiser details', askMore: 'Ask a question', share: 'Share the page',
     number: 'Small-scale fundraiser number', period: 'Fundraising period', area: 'Fundraising area', status: 'Status',
     whatIs: 'What is Mielenosoitukset.fi?',
     whatIs1: 'Mielenosoitukset.fi brings the demonstrations held in Finland together in one place. In the service you can look for upcoming events and submit a demonstration for others to find.',
@@ -237,7 +237,7 @@ export function FundraisingPage({ details, extras, config }: { details: Fundrais
       <dl className="fundraising-facts">
         <div><dt>{t.number}</dt><dd>{f.collection_number || t.later}</dd></div>
         <div><dt>{t.period}</dt><dd>{period}</dd></div>
-        <div><dt>{t.area}</dt><dd>{extras.area || t.later}</dd></div>
+        <div><dt>{t.area}</dt><dd>{config.locale === 'en' && extras.area === 'Koko Suomi Ahvenanmaata lukuun ottamatta' ? 'All of Finland except Åland' : extras.area || t.later}</dd></div>
         <div><dt>{t.status}</dt><dd>{status}</dd></div>
       </dl>
       <h3>{t.whatIs}</h3>

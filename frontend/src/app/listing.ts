@@ -70,7 +70,7 @@ const routeCopy = {
   },
   en: {
     todayIn: (place: string) => `Demonstrations ${place} today`, finland: 'in Finland',
-    tag: (tag: string) => `#${tag}: Demonstrations`, city: (city: string) => `${city}: Demonstrations`,
+    tag: (tag: string) => `#${tag}: Demonstrations`, city: (city: string) => `Demonstrations in ${city}`,
     organization: 'Demonstrations', all: 'Upcoming demonstrations', coverAlt: 'Tag cover image',
     tagEmpty: 'There are no visible demonstrations with this tag.',
     todayEmptyTitle: 'No demonstrations today',
