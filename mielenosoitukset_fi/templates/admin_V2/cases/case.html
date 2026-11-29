@@ -500,6 +500,36 @@
           {% else %}
           <div class="empty-state">{{ _('Hakemusta ei löytynyt.') }}</div>
           {% endif %}
+          {% elif case.case_type == "developer_access_request" %}
+          {% set dev = case_data.developer_request if case_data.developer_request is defined else none %}
+          {% if dev %}
+          <div class="detail-grid">
+            <div class="detail-item"><strong>{{ _('Pyytäjä') }}</strong><span>{% if dev.user_id %}<a href="{{ url_for('admin_user.edit_user', user_id=dev.user_id) }}">{{ dev.username or _('Tuntematon') }}</a>{% else %}-{% endif %}</span></div>
+            <div class="detail-item"><strong>{{ _('Pyyntö') }}</strong><span>{% if dev.kind == 'access' %}{{ _('API-avainten käyttöoikeus tilille') }}{% else %}{{ _('Lisää scopeja sovellukselle') }} {{ dev.app_name }}{% endif %}</span></div>
+            {% if dev.kind == 'scope' %}
+            <div class="detail-item"><strong>{{ _('Pyydetyt scopet') }}</strong><span>{{ dev.scopes|join(', ') or '-' }}</span></div>
+            <div class="detail-item"><strong>{{ _('Nykyiset scopet') }}</strong><span>{{ dev.current_scopes|join(', ') or '-' }}</span></div>
+            {% endif %}
+            <div class="detail-item"><strong>{{ _('Tila') }}</strong><span>{{ _('Hyväksytty') if dev.status == 'approved' else (_('Hylätty') if dev.status == 'denied' else _('Odottaa päätöstä')) }}</span></div>
+          </div>
+          <div class="detail-item"><strong>{{ _('Pyytäjän perustelu') }}</strong><div class="note-box">{{ dev.reason or _('Perustelua ei annettu.') }}</div></div>
+          {% if dev.decision_reason %}<div class="detail-item"><strong>{{ _('Päätöksen perustelu') }}</strong><div class="note-box">{{ dev.decision_reason }}</div></div>{% endif %}
+          {% if global_case_controls and dev.status == 'pending' %}
+          <form method="POST" action="{{ url_for('admin_case.developer_decision', case_id=case._id) }}" class="admin-stack">
+            <div class="admin-field">
+              <label for="developer-decision-reason">{{ _('Perustelu (pakollinen hylättäessä)') }}</label>
+              <textarea id="developer-decision-reason" name="reason" rows="3" maxlength="1000"></textarea>
+              <small class="admin-field__help">{% if dev.kind == 'access' %}{{ _('Hyväksyminen ottaa API-avainten käytön käyttöön tilillä ja lähettää käyttäjälle sähköpostin. Hylkääminen pitää sen pois käytöstä.') }}{% else %}{{ _('Hyväksyminen lisää pyydetyt scopet sovellukselle heti. Hylkääminen ei muuta sovellusta.') }}{% endif %}</small>
+            </div>
+            <div class="d-flex gap-2 flex-wrap">
+              <button class="btn btn-success" type="submit" name="decision" value="approve">{{ _('Hyväksy pyyntö') }}</button>
+              <button class="btn btn-outline-danger" type="submit" name="decision" value="deny">{{ _('Hylkää pyyntö') }}</button>
+            </div>
+          </form>
+          {% endif %}
+          {% else %}
+          <div class="empty-state">{{ _('Pyyntöä ei löytynyt.') }}</div>
+          {% endif %}
           {% elif case.case_type == "account_deletion_request" %}
           <div class="detail-grid">
             <div class="detail-item"><strong>{{ _('Pyytäjä') }}</strong><span>{% if case.submitter_id %}<a href="{{ url_for('admin_user.edit_user', user_id=case.submitter_id) }}">{{ case_data.submitter_label }}</a>{% else %}-{% endif %}</span></div>

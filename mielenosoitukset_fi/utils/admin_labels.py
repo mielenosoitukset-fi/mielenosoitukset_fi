@@ -18,6 +18,7 @@ CASE_TYPES = {
     "city_admin_application": _l("Kaupunkiadminhakemus"),
     "account_deletion_request": _l("Tilin poistopyyntö"),
     "organization_right_request": _l("Hyväksymisoikeuspyyntö"),
+    "developer_access_request": _l("Kehittäjäpyyntö"),
 }
 
 URGENCY = {

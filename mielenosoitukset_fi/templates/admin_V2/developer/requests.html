@@ -45,7 +45,7 @@
           <td>{% if kind == 'scope' %}<div><strong>{{ _('Pyydetyt scopet') }}:</strong> {{ ', '.join(row.scopes or []) or '—' }}</div>{% endif %}<div class="admin-field__help">{{ row.reason or _('Perustelua ei annettu.') }}</div></td>
           <td><time>{{ row.requested_at or '—' }}</time></td>
           <td>{% set row_status = row.status or 'pending' %}{% set status_variant = 'success' if row_status == 'approved' else ('danger' if row_status == 'denied' else 'warning') %}{% set status_label = _('Hyväksytty') if row_status == 'approved' else (_('Hylätty') if row_status == 'denied' else _('Odottaa')) %}<span class="admin-status-badge admin-status-badge--{{ status_variant }}">{{ status_label }}</span></td>
-          <td>{% if (row.status or 'pending') == 'pending' %}<div class="admin-row-actions"><button type="button" class="btn btn-success" data-request-url="{% if kind == 'access' %}{{ url_for('admin_dev.approve_access', req_id=row._id) }}{% else %}{{ url_for('admin_dev.approve_request', req_id=row._id) }}{% endif %}"><i class="fa-solid fa-check" aria-hidden="true"></i>{{ _('Hyväksy') }}</button><button type="button" class="btn btn-outline-danger" data-request-url="{% if kind == 'access' %}{{ url_for('admin_dev.deny_access', req_id=row._id) }}{% else %}{{ url_for('admin_dev.deny_request', req_id=row._id) }}{% endif %}"><i class="fa-solid fa-xmark" aria-hidden="true"></i>{{ _('Hylkää') }}</button></div>{% else %}—{% endif %}</td>
+          <td>{% if row.case_id %}<a class="btn btn-outline-primary" href="{{ url_for('admin_case.single_case', case_id=row.case_id) }}"><i class="fa-solid fa-briefcase" aria-hidden="true"></i>{{ _('Avaa tapaus') if (row.status or 'pending') != 'pending' else _('Käsittele tapauksessa') }}</a>{% else %}—{% endif %}</td>
         </tr>
         {% else %}<tr><td colspan="{% if kind == 'scope' %}6{% else %}5{% endif %}"><div class="admin-empty-state"><i class="admin-empty-state__icon fa-solid fa-code-pull-request" aria-hidden="true"></i><strong class="admin-empty-state__title">{{ _('Pyyntöjä ei löytynyt') }}</strong><span>{{ _('Kokeile toista tilasuodatinta.') }}</span></div></td></tr>{% endfor %}
       </tbody>
@@ -55,22 +55,3 @@
 </section>
 {% endblock %}
 
-{% block scripts %}
-{{ super() }}
-<script>
-document.addEventListener('click', async (event) => {
-  const button = event.target.closest('[data-request-url]');
-  if (!button || button.disabled) return;
-  button.disabled = true;
-  try {
-    const response = await fetch(button.dataset.requestUrl, { method: 'POST' });
-    const data = await response.json();
-    if (!response.ok || data.status !== 'success') throw new Error(data.message || {{ _('Toiminto epäonnistui.') | tojson }});
-    window.location.reload();
-  } catch (error) {
-    showToast(error.message || {{ _('Toiminto epäonnistui.') | tojson }}, 'danger');
-    button.disabled = false;
-  }
-});
-</script>
-{% endblock %}
