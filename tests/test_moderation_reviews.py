@@ -224,3 +224,38 @@ def test_hallinto_decides_escalated_cases(owner, db, monkeypatch):  # noqa: F811
     finally:
         db.cases.delete_many({"_id": {"$in": [ObjectId(i) for i in case_ids]}})
         db.demonstrations.delete_many({"_id": {"$in": demo_ids}})
+
+
+def test_hallinto_rejects_an_escalated_case_as_a_duplicate(owner, db, monkeypatch):  # noqa: F811
+    from mielenosoitukset_fi.users import hallinto_issuer
+    from mielenosoitukset_fi.utils.time_utils import utcnow
+
+    app, subject = owner
+    monkeypatch.setattr(hallinto_issuer, "_invite_sender", _Sender())
+    browser = app.test_client()
+    _login(browser)
+    claims = _identity(browser)
+    db.users.update_one({"_id": ObjectId(subject)}, {"$set": {"role": "admin"}})
+    original = db.demonstrations.insert_one({"title": "Alkuperäinen", "date": "2030-01-01", "city": "Helsinki", "approved": True}).inserted_id
+    duplicate = db.demonstrations.insert_one({"title": "Kopio", "date": "2030-01-01", "city": "Helsinki", "approved": False, "rejected": False}).inserted_id
+    case_id = db.cases.insert_one({
+        "type": "new_demo", "demo_id": duplicate, "running_num": 7100, "updated_at": utcnow(),
+        "meta": {"superior_needed": True, "escalation_level": 3}, "case_history": [],
+    }).inserted_id
+    try:
+        listing = _escalated(app.test_client(), claims, "list", {}).json
+        assert {row["key"]: row.get("needs_original") for row in listing["reject_reasons"]}["duplicate"] is True
+        # A duplicate names a real original, other than itself.
+        for body in ({}, {"duplicate_of": str(ObjectId())}, {"duplicate_of": str(duplicate)}):
+            refused = _escalated(app.test_client(), claims, "update",
+                                 {"id": str(case_id), "action": "reject", "reason_key": "duplicate", **body})
+            assert refused.status_code == 400
+        assert not db.demonstrations.find_one({"_id": duplicate}).get("rejected")
+        done = _escalated(app.test_client(), claims, "update", {
+            "id": str(case_id), "action": "reject", "reason_key": "duplicate", "duplicate_of": str(original)})
+        assert done.status_code == 200, done.json
+        meta = db.demonstrations.find_one({"_id": duplicate})["moderation_decision"]
+        assert meta["reason_key"] == "duplicate" and meta["duplicate_of_demo_id"] == str(original)
+    finally:
+        db.cases.delete_many({"_id": case_id})
+        db.demonstrations.delete_many({"_id": {"$in": [original, duplicate]}})
