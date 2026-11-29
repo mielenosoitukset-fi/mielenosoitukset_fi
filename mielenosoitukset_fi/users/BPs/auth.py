@@ -969,10 +969,7 @@ def mfa_check():
         else:
             _clear_pending_mfa_login()
 
-        # Only after the password is right: tell the page whether it may offer the SMS code.
-        sms = bool(user.mfa_enabled and sms_gateway.login_codes_enabled()
-                   and sms_gateway.code_login_allowed(user_doc) and sms_gateway.active_account(user_doc))
-        return jsonify({"enabled": user.mfa_enabled, "valid": True, "sms": sms})
+        return jsonify({"enabled": user.mfa_enabled, "valid": True})
 
     except Exception as e:
         return jsonify({"enabled": False, "valid": False})

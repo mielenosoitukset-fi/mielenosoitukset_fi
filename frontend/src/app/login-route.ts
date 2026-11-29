@@ -111,7 +111,7 @@ export function classifyMfaCheck(status: number, value: unknown): MfaCheck {
 
 /** True only when Flask's /2fa_check answer says the verified account may be offered an SMS code. */
 export function smsOffered(value: unknown): boolean {
-  return !!value && typeof value === 'object' && (value as Record<string, unknown>).sms === true;
+  return !!value && typeof value === 'object' && (value as Record<string, unknown>).sms_available === true;
 }
 
 function bufferToB64url(buffer: ArrayBuffer): string {
