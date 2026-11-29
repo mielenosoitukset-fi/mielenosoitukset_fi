@@ -18,6 +18,7 @@ CASE_TYPES = {
     "city_admin_application": _l("Kaupunkiadminhakemus"),
     "account_deletion_request": _l("Tilin poistopyyntö"),
     "organization_right_request": _l("Hyväksymisoikeuspyyntö"),
+    "developer_access_request": _l("Kehittäjäpyyntö"),
 }
 
 URGENCY = {
@@ -35,6 +36,7 @@ TASK_STATUS = {
 
 CASE_ACTIONS = {
     "created": _l("Luotu"),
+    "developer_request_decision": _l("Kehittäjäpyynnön päätös"),
     "note": _l("Muistiinpano"),
     "follow_up": _l("Seurantatoimi"),
     "contacted": _l("Oltu yhteydessä"),

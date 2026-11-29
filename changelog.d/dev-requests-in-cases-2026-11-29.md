@@ -1,0 +1,1 @@
+- API-avainten käyttö- ja scope-pyynnöt käsitellään nyt vain tapauksessa: pyyntö avaa tapauksen, hylkäys vaatii perustelun, päätös ja sen vaikutukset (käyttöoikeus, scopet, hyväksymisviesti) kirjautuvat tapauksen historiaan. Kehittäjäpyynnöt-listan Hyväksy- ja Hylkää-painikkeet on korvattu linkillä tapaukseen.
