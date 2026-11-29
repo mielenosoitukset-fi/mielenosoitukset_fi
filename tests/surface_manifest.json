@@ -172,7 +172,7 @@
       "coverage": [
         "integration"
       ],
-      "sha256": "651daec4ff338a32e0ee863fb56c268fe26cafac872b016a53066275b7490b46"
+      "sha256": "c3f0f638184af26ca2c4deafda79289ffb9600efc04fa9b8f56f930654ac281b"
     },
     "mielenosoitukset_fi/admin/admin_demo_bp.py": {
       "count": 54,
@@ -374,12 +374,12 @@
       "sha256": "67ea25bc7a33114a335b028a4849e743eeed860cca6ebf0684a1a2723e82c7d5"
     },
     "mielenosoitukset_fi/users/BPs/orgs.py": {
-      "count": 3,
+      "count": 4,
       "coverage": [
         "integration",
         "e2e-user"
       ],
-      "sha256": "dcdc8ff71d1edc45a3bbeef08de9d79d991dcfdd624df91e3b72becc4ce940fe"
+      "sha256": "e348e009f952b43d1f492816dae9be8974f39f9958b0de5681632f81a22adffa"
     },
     "mielenosoitukset_fi/users/BPs/passkeys.py": {
       "count": 15,

@@ -22,7 +22,7 @@ export const emailConfirmCopy = {
   notFound: 'Käyttäjää ei löytynyt.',
   error: 'Vahvistus ei onnistunut. Yritä uudelleen hetken kuluttua.',
   rateLimited: 'Yrityksiä on liian monta. Odota hetki ja yritä uudelleen.',
-  noscript: 'Vahvistus tarvitsee JavaScriptin. Ota käyttöön JavaScript tai kirjoita osoitteeseen tuki@mielenosoitukset.fi.',
+  noscript: 'Vahvistus tarvitsee JavaScriptin. Ota JavaScript käyttöön tai kirjoita meille osoitteeseen tuki@mielenosoitukset.fi.',
 } as const;
 
 export type EmailConfirmOutcome = 'confirmed' | 'invalid' | 'user-not-found' | 'error' | 'rate-limited';

@@ -39,7 +39,7 @@ def _seed(db, protected_id):
         {**MARK, "n": "fresh", "reported_at": _days(364), "ip": "1.2.3.4"},
     ])
     db.demo_submission_errors.insert_many([
-        {**MARK, "n": "gone", "created_at": _days(91), "form_snapshot": {"email": "a@example.test"}},
+        {**MARK, "n": "gone", "created_at": _days(91), "ip": "5.6.7.8", "user_agent": "UA", "form_snapshot": {"email": "a@example.test"}},
         {**MARK, "n": "scrubbed", "created_at": _days(40), "form_snapshot": {"email": "a@example.test"}, "error_code": "x"},
         {**MARK, "n": "fresh", "created_at": _days(10), "form_snapshot": {"email": "a@example.test"}},
     ])
@@ -71,13 +71,17 @@ def test_purge_deletes_and_unsets_only_old_data(db):
         assert "ip_token" not in db.login_logs.find_one({"n": "fresh", **MARK})
         assert db.login_logs.find_one({"n": "fresh", **MARK})["ip"] == "1.2.3.4"
         assert db.login_logs.find_one({"n": "protected", **MARK})["ip"] == "1.2.3.4"
-        assert names("demo_submission_errors") == {"scrubbed", "fresh"}
+        assert names("demo_submission_errors") == {"gone", "scrubbed", "fresh"}  # nothing is deleted
+        gone = db.demo_submission_errors.find_one({"n": "gone", **MARK})
+        assert "form_snapshot" not in gone and "user_agent" not in gone
+        assert gone["ip"] == "5.6.7.0/24" and gone["ip_token"].startswith("ps1:")
         scrubbed = db.demo_submission_errors.find_one({"n": "scrubbed", **MARK})
         assert "form_snapshot" not in scrubbed and scrubbed["error_code"] == "x"
         assert "form_snapshot" in db.demo_submission_errors.find_one({"n": "fresh", **MARK})
 
         old = db.demo_reminders.find_one({"n": "old", **MARK})
-        assert "user_ip" not in old and "user_agent" not in old and old["user_email"] == "a@example.test"
+        assert "user_agent" not in old and old["user_email"] == "a@example.test"
+        assert old["user_ip"] == "1.2.3.0/24" and old["user_ip_token"].startswith("ps1:")
         assert db.demo_reminders.find_one({"n": "fresh", **MARK})["user_ip"] == "1.2.3.4"
     finally:
         _cleanup(db)
@@ -105,12 +109,13 @@ def test_closed_security_case_does_not_protect_login_rows(db):
         _cleanup(db)
 
 
-def test_scheduled_run_does_nothing_without_the_flag(db, monkeypatch):
+def test_scheduled_run_is_on_by_default_and_off_when_disabled(db, monkeypatch):
     from mielenosoitukset_fi.scripts import purge_personal_logs as purge
 
-    monkeypatch.delenv("PERSONAL_LOG_RETENTION_ENABLED", raising=False)
+    monkeypatch.setenv("PERSONAL_LOG_RETENTION_ENABLED", "0")
     assert purge.main(db=db) == {"enabled": False, "changed": 0}
-    monkeypatch.setenv("PERSONAL_LOG_RETENTION_ENABLED", "1")
+    monkeypatch.delenv("PERSONAL_LOG_RETENTION_ENABLED", raising=False)
+    assert purge.is_enabled() is True
     assert purge.main(db=db, dry_run=True)["dry_run"] is True
 
 
@@ -134,7 +139,7 @@ def test_reports_reminder_cap_and_reset_visits(db):
         {**MARK, "n": "kept", "created_at": _days(729), "user_email": "a@example.test"},
     ])
     db.password_changes.insert_many([
-        {**MARK, "n": "old_visit", "datetime": _days(31), "visit": True, "changed": False, "ip": "1.2.3.4"},
+        {**MARK, "n": "old_visit", "datetime": _days(31), "visit": True, "changed": False, "ip": "1.2.3.4", "user_agent": "UA", "email": "a@example.test"},
         {**MARK, "n": "fresh_visit", "datetime": _days(29), "visit": True, "changed": False},
         {**MARK, "n": "old_change", "datetime": _days(400), "visit": True, "changed": True},
     ])
@@ -145,8 +150,11 @@ def test_reports_reminder_cap_and_reset_visits(db):
         old_report = db.reports.find_one({"n": "old", **MARK})
         assert "reporter_email" not in old_report and old_report["reporter_email_token"].startswith("ps1:")
         assert old_report["ip"] == "1.2.3.0/24" and old_report["ip_token"].startswith("ps1:")
-        assert names("demo_reminders") == {"kept"}
-        assert names("password_changes") == {"fresh_visit", "old_change"}
+        assert names("demo_reminders") == {"capped", "kept"}  # no deletion; the 24-month cap is off
+        assert names("password_changes") == {"old_visit", "fresh_visit", "old_change"}
+        visit = db.password_changes.find_one({"n": "old_visit", **MARK})
+        assert visit["ip"] == "1.2.3.0/24" and visit["ip_token"].startswith("ps1:") and "user_agent" not in visit
+        assert "ip_token" not in db.password_changes.find_one({"n": "old_change", **MARK})
     finally:
         for name in ("reports", "demo_reminders", "password_changes"):
             db[name].delete_many(MARK)

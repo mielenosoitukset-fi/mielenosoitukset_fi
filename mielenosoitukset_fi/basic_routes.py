@@ -73,7 +73,7 @@ from mielenosoitukset_fi.utils.city_assignment import (
     active_city_admins_for_city,
     assign_demo_to_city,
 )
-from mielenosoitukset_fi.utils.city_settings import enabled_city_names
+from mielenosoitukset_fi.utils.city_settings import enabled_city_names, listed_city_names
 from mielenosoitukset_fi.utils.flashing import flash_message
 from mielenosoitukset_fi.utils.database import DEMO_FILTER
 from mielenosoitukset_fi.utils.public_pagination import (
@@ -1644,7 +1644,7 @@ def init_routes(app):
 
             enabled_city_keys_for_sitemap = {
                 normalize_city_key(city)
-                for city in enabled_city_names(mongo)
+                for city in listed_city_names(mongo)
                 if normalize_city_key(city) in CITY_KEY_TO_NAME
             }
             for city_key in sorted(

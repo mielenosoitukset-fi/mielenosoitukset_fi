@@ -27,7 +27,7 @@ export const orgInviteCopy = {
   error: 'Liittyminen ei onnistunut. Yritä uudelleen hetken kuluttua.',
   rateLimited: 'Yrityksiä on liian monta. Odota hetki ja yritä uudelleen.',
   expiredSession: 'Istunto on vanhentunut. Lataa sivu uudelleen.',
-  noscript: 'Kutsun hyväksyminen tarvitsee JavaScriptin. Ota käyttöön JavaScript tai kirjoita osoitteeseen tuki@mielenosoitukset.fi.',
+  noscript: 'Kutsun hyväksyminen tarvitsee JavaScriptin. Ota JavaScript käyttöön tai kirjoita meille osoitteeseen tuki@mielenosoitukset.fi.',
 } as const;
 
 export const invitedIntro = (name: string) => `Sinut on kutsuttu organisaatioon ${name}. Liity painamalla painiketta.`;
