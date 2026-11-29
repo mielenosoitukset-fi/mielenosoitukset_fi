@@ -374,12 +374,12 @@
       "sha256": "67ea25bc7a33114a335b028a4849e743eeed860cca6ebf0684a1a2723e82c7d5"
     },
     "mielenosoitukset_fi/users/BPs/orgs.py": {
-      "count": 3,
+      "count": 4,
       "coverage": [
         "integration",
         "e2e-user"
       ],
-      "sha256": "dcdc8ff71d1edc45a3bbeef08de9d79d991dcfdd624df91e3b72becc4ce940fe"
+      "sha256": "e348e009f952b43d1f492816dae9be8974f39f9958b0de5681632f81a22adffa"
     },
     "mielenosoitukset_fi/users/BPs/passkeys.py": {
       "count": 15,

@@ -1024,7 +1024,7 @@ msgid "Mielenosoituksen nimi"
 msgstr "Title of the demonstration"
 
 #: mielenosoitukset_fi/templates/submit.html:250
-msgid "Tagit (pilkuilla erotettuna)"
+msgid "Aiheet (pilkuilla erotettuna)"
 msgstr "Tags (separated by comma)"
 
 #: mielenosoitukset_fi/templates/submit.html:255
@@ -6023,7 +6023,7 @@ msgid "Valitse lyhyt ja kuvaava nimi"
 msgstr ""
 
 #: mielenosoitukset_fi/templates/submit.html:2079
-msgid "Tagit auttavat ihmisiä löytämään tapahtumasi. Lisää ne ilman #-merkkiä."
+msgid "Aiheet auttavat ihmisiä löytämään tapahtumasi. Lisää ne ilman #-merkkiä."
 msgstr ""
 
 #: mielenosoitukset_fi/templates/submit.html:2085
@@ -15424,3 +15424,35 @@ msgstr "Review and approve the new submission on the admin page."
 #: mielenosoitukset_fi/templates/emails
 msgid "Skannaa QR-koodi tai syötä manuaalisesti tilin tiedot, jotka näet tilisi asetuksissa."
 msgstr "Scan the QR code or manually enter the account details shown in your account settings."
+
+#: mielenosoitukset_fi/templates/emails/invite_to_organization.html
+msgid "Tälle sähköpostiosoitteelle ei ole vielä tiliä. Painikkeesta pääset luomaan tilin, ja liityt organisaatioon samalla. Linkki toimii kerran ja vanhenee 7 päivässä."
+msgstr "This email address does not have an account yet. The button lets you create one and join the organisation at the same time. The link works once and expires in 7 days."
+
+#: mielenosoitukset_fi/templates/emails/invite_to_organization.html
+msgid "Luo tili ja liity"
+msgstr "Create account and join"
+
+#: mielenosoitukset_fi/templates/emails/org_objection_notice.html
+msgid "Ilmoitus organisaatiotilistä"
+msgstr "Notice about an organisation account"
+
+#: mielenosoitukset_fi/templates/emails/org_objection_notice.html
+msgid "Mielenosoitukset.fi on saanut ehdotuksen, että organisaatiolle <strong>%(organization_name)s</strong> luodaan tili palveluun. Ehdotus on vielä käsittelemättä."
+msgstr "Mielenosoitukset.fi has received a proposal to create an account for the organisation <strong>%(organization_name)s</strong>. The proposal has not been processed yet."
+
+#: mielenosoitukset_fi/templates/emails/org_objection_notice.html
+msgid "<strong>Jos et tunne asiaa tai vastustat tiliä, vastaa tähän viestiin viimeistään %(ends_on)s.</strong> Käsittelemme ehdotuksen vasta, kun seitsemän päivää on kulunut, ja vastauksesi pysäyttää sen."
+msgstr "<strong>If you do not know about this or object to the account, reply to this message by %(ends_on)s at the latest.</strong> We only process the proposal after seven days have passed, and your reply stops it."
+
+#: mielenosoitukset_fi/templates/emails/org_objection_notice.html
+msgid "Tiliä ei luoda ilman organisaation omaa vahvistusta. Vastaukset menevät osoitteeseen %(reply_to)s."
+msgstr "The account is not created without the organisation's own confirmation. Replies go to %(reply_to)s."
+
+#: mielenosoitukset_fi/templates/emails/org_objection_notice.html
+msgid "Mielenosoitukset.fi:n hallinto"
+msgstr "The Mielenosoitukset.fi administration"
+
+#: mielenosoitukset_fi/templates/emails/org_objection_notice.html
+msgid "Lähetämme tämän viestin vain kerran tästä ehdotuksesta."
+msgstr "We send this message only once about this proposal."

@@ -1087,7 +1087,7 @@ msgid "Mielenosoituksen nimi"
 msgstr ""
 
 #: mielenosoitukset_fi/templates/submit.html:250
-msgid "Tagit (pilkuilla erotettuna)"
+msgid "Aiheet (pilkuilla erotettuna)"
 msgstr ""
 
 #: mielenosoitukset_fi/templates/submit.html:255
@@ -6444,7 +6444,7 @@ msgid "Valitse lyhyt ja kuvaava nimi"
 msgstr ""
 
 #: mielenosoitukset_fi/templates/submit.html:2079
-msgid "Tagit auttavat ihmisiä löytämään tapahtumasi. Lisää ne ilman #-merkkiä."
+msgid "Aiheet auttavat ihmisiä löytämään tapahtumasi. Lisää ne ilman #-merkkiä."
 msgstr ""
 
 #: mielenosoitukset_fi/templates/submit.html:2085
@@ -15612,3 +15612,35 @@ msgstr "Granska och godkänn den nya anmälan på administrationssidan."
 #: mielenosoitukset_fi/templates/emails
 msgid "Skannaa QR-koodi tai syötä manuaalisesti tilin tiedot, jotka näet tilisi asetuksissa."
 msgstr "Skanna QR-koden eller ange kontouppgifterna manuellt, som du ser i dina kontoinställningar."
+
+#: mielenosoitukset_fi/templates/emails/invite_to_organization.html
+msgid "Tälle sähköpostiosoitteelle ei ole vielä tiliä. Painikkeesta pääset luomaan tilin, ja liityt organisaatioon samalla. Linkki toimii kerran ja vanhenee 7 päivässä."
+msgstr "Den här e-postadressen har inget konto ännu. Med knappen skapar du ett konto och går med i organisationen samtidigt. Länken fungerar en gång och går ut om 7 dagar."
+
+#: mielenosoitukset_fi/templates/emails/invite_to_organization.html
+msgid "Luo tili ja liity"
+msgstr "Skapa konto och gå med"
+
+#: mielenosoitukset_fi/templates/emails/org_objection_notice.html
+msgid "Ilmoitus organisaatiotilistä"
+msgstr "Meddelande om ett organisationskonto"
+
+#: mielenosoitukset_fi/templates/emails/org_objection_notice.html
+msgid "Mielenosoitukset.fi on saanut ehdotuksen, että organisaatiolle <strong>%(organization_name)s</strong> luodaan tili palveluun. Ehdotus on vielä käsittelemättä."
+msgstr "Mielenosoitukset.fi har fått ett förslag om att skapa ett konto för organisationen <strong>%(organization_name)s</strong>. Förslaget har inte behandlats ännu."
+
+#: mielenosoitukset_fi/templates/emails/org_objection_notice.html
+msgid "<strong>Jos et tunne asiaa tai vastustat tiliä, vastaa tähän viestiin viimeistään %(ends_on)s.</strong> Käsittelemme ehdotuksen vasta, kun seitsemän päivää on kulunut, ja vastauksesi pysäyttää sen."
+msgstr "<strong>Om du inte känner till saken eller motsätter dig kontot, svara på detta meddelande senast %(ends_on)s.</strong> Vi behandlar förslaget först när sju dagar har gått, och ditt svar stoppar det."
+
+#: mielenosoitukset_fi/templates/emails/org_objection_notice.html
+msgid "Tiliä ei luoda ilman organisaation omaa vahvistusta. Vastaukset menevät osoitteeseen %(reply_to)s."
+msgstr "Kontot skapas inte utan organisationens egen bekräftelse. Svaren går till %(reply_to)s."
+
+#: mielenosoitukset_fi/templates/emails/org_objection_notice.html
+msgid "Mielenosoitukset.fi:n hallinto"
+msgstr "Mielenosoitukset.fi:s administration"
+
+#: mielenosoitukset_fi/templates/emails/org_objection_notice.html
+msgid "Lähetämme tämän viestin vain kerran tästä ehdotuksesta."
+msgstr "Vi skickar detta meddelande bara en gång om förslaget."

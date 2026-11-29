@@ -1,0 +1,1 @@
+- The public `/cities` page now lists all Finnish municipalities. Cities with demonstrations come first, the rest are under "Muut kaupungit" and are found with the search. The "list does not cover every municipality" note is gone. The sitemap is unchanged.

@@ -69,10 +69,17 @@
             <p>{% trans trimmed %}Hei,{% endtrans %}</p>
             <p>{% trans trimmed %}Sinut on kutsuttu liittymään organisaatioon "{{ organization_name }}".{% endtrans %}</p>
             <p>{% trans trimmed %}Kutsun on lähettänyt: <b>{{ inviter_name }}</b>{% endtrans %}</p>
+            {% if new_account %}
+            <p>{% trans trimmed %}Tälle sähköpostiosoitteelle ei ole vielä tiliä. Painikkeesta pääset luomaan tilin, ja liityt organisaatioon samalla. Linkki toimii kerran ja vanhenee 7 päivässä.{% endtrans %}</p>
+            <p style="text-align: center;">
+                <a href="{{ invite_url }}" class="btn">{% trans trimmed %}Luo tili ja liity{% endtrans %}</a>
+            </p>
+            {% else %}
             <p>{% trans trimmed %}Klikkaa alla olevaa painiketta hyväksyäksesi kutsun:{% endtrans %}</p>
             <p style="text-align: center;">
                 <a href="{{ invite_url }}" class="btn">{% trans trimmed %}Hyväksy kutsu{% endtrans %}</a>
             </p>
+            {% endif %}
             <p>{% trans trimmed %}Jos et halua liittyä organisaatioon, voit jättää tämän viestin huomiotta.{% endtrans %}</p>
             <p>{% trans trimmed %}Ystävällisin terveisin<br>Tiimimme{% endtrans %}</p>
         </div>
