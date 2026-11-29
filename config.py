@@ -5,6 +5,9 @@ from typing import Any, Dict
 import yaml
 
 
+REVIEWED_PUBLIC_LOCALES = ("en",)
+
+
 class Config:
     """Configuration class to load and manage application settings.
 
@@ -116,10 +119,17 @@ class Config:
             "SUPPORTED_LOCALES",
             ["fi", "en"],
         )
-        cls.BABEL_PUBLIC_LOCALES = cls.BABEL_CONFIG.get(
-            "PUBLIC_LOCALES",
-            [cls.BABEL_DEFAULT_LOCALE],
+        cls.BABEL_PUBLIC_LOCALES = list(
+            cls.BABEL_CONFIG.get("PUBLIC_LOCALES", [cls.BABEL_DEFAULT_LOCALE])
         )
+        # Catalogs reviewed complete are published by the code itself, so switching a
+        # language on is a pull request and deploy, not a server edit. Roll back by
+        # reverting this or by setting `BABEL: HIDE_REVIEWED_LOCALES: true` in config.yaml.
+        # English: AI draft + AI review of 2187 strings, 29 Nov 2026 (Sv is not reviewed).
+        if not cls.BABEL_CONFIG.get("HIDE_REVIEWED_LOCALES", False):
+            for locale in REVIEWED_PUBLIC_LOCALES:
+                if locale in cls.BABEL_SUPPORTED_LOCALES and locale not in cls.BABEL_PUBLIC_LOCALES:
+                    cls.BABEL_PUBLIC_LOCALES.append(locale)
         cls.BABEL_LANGUAGES = cls.BABEL_CONFIG.get(
             "LANGUAGES",
             {"fi": "Suomi", "en": "English"},

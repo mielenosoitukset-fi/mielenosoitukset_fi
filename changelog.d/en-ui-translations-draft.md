@@ -1,1 +1,2 @@
-- The English interface catalog is now complete: about 2,200 missing or unreviewed strings were drafted with AI and reviewed by a second, stronger model. English stays hidden from visitors until it is switched on in the server's `PUBLIC_LOCALES`, so nothing changes for visitors yet.
+- The English interface catalog is now complete: about 2,200 missing or unreviewed strings were drafted with AI and reviewed by a second, stronger model.
+- English is switched on for visitors by this change (it is listed as reviewed in `config.py`), so the language picker and `/en` pages become available after deploy. `BABEL: HIDE_REVIEWED_LOCALES: true` in the server config hides it again without a deploy.
