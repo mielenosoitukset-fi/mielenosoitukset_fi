@@ -136,6 +136,7 @@ def log_request_info():
 
 
 from mielenosoitukset_fi.emailer.EmailSender import EmailSender
+from mielenosoitukset_fi.utils import invite_tokens
 from mielenosoitukset_fi.utils.flashing import flash_message
 from mielenosoitukset_fi.utils.logger import logger
 
@@ -502,7 +503,13 @@ def invite_to_organization(invitee_email, organization_id):
         organization = mongo.organizations.find_one({"_id": ObjectId(organization_id)})
         org = Organization.from_dict(organization)
 
-        if invitee_email in org.invitations:
+        existing = next(
+            (i for i in (organization.get("invitations") or []) if _invite_matches_email(i, invitee_email)),
+            None,
+        )
+        # A pending account-creation invitation can be sent again with a fresh link.
+        resend = isinstance(existing, dict) and existing.get("token_hash") and not existing.get("recovery_request_id")
+        if existing and not resend:
             flash_message("Kutsu on jo lähetetty tälle sähköpostiosoitteelle.", "error")
             return
 
@@ -510,11 +517,29 @@ def invite_to_organization(invitee_email, organization_id):
             flash_message("Käyttäjä on jo jäsen organisaatiossa.", "error")
             return
 
-        invite_url = url_for(
-            "users.user_orgs.accept_invite",
-            organization_id=organization_id,
-            _external=True,
-        )
+        new_invitation = None
+        token = None
+        if invite_tokens.enabled() and not invite_tokens.account_exists(mongo, invitee_email):
+            new_invitation, token = invite_tokens.new_invitation(invitee_email, current_user._id)
+            if resend:
+                # Keep a role that was set behind the role check; only the link changes.
+                for key in ("role", "role_granted_by"):
+                    if existing.get(key):
+                        new_invitation[key] = existing[key]
+
+        if token:
+            invite_url = url_for(
+                "users.user_orgs.join_invite",
+                organization_id=organization_id,
+                token=token,
+                _external=True,
+            )
+        else:
+            invite_url = url_for(
+                "users.user_orgs.accept_invite",
+                organization_id=organization_id,
+                _external=True,
+            )
         email_sender.queue_email(
             template_name="invite_to_organization.html",
             subject=f"Kutsu liittyä organisaatioon {get_organization_name(organization_id)}",
@@ -523,14 +548,26 @@ def invite_to_organization(invitee_email, organization_id):
                 "invite_url": invite_url,
                 "inviter_name": current_user.displayname or current_user.username,
                 "organization_name": get_organization_name(organization_id),
+                "new_account": bool(token),
             },
         )
 
         # Add invitation into db
-        mongo.organizations.update_one(
-            {"_id": ObjectId(organization_id)},
-            {"$addToSet": {"invitations": invitee_email}},
-        )  # Add the email to the invitations list in the organization document.
+        if new_invitation:
+            if resend:
+                mongo.organizations.update_one(
+                    {"_id": ObjectId(organization_id)},
+                    {"$pull": {"invitations": {"email": existing["email"], "token_hash": existing["token_hash"]}}},
+                )
+            mongo.organizations.update_one(
+                {"_id": ObjectId(organization_id)},
+                {"$push": {"invitations": new_invitation}},
+            )
+        else:
+            mongo.organizations.update_one(
+                {"_id": ObjectId(organization_id)},
+                {"$addToSet": {"invitations": invitee_email}},
+            )  # Add the email to the invitations list in the organization document.
 
         flash_message("Kutsu lähetetty onnistuneesti.", "success")
         _log_org_event(

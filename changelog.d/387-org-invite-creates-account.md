@@ -1,0 +1,1 @@
+- Organization invitations to an address without an account now carry a single-use link (valid 7 days, stored only as a hash). The invitee registers with the invited address and joins the organization in the same step; the membership role comes from the invitation, never from the link itself. Off until `ORG_INVITE_ACCOUNT_CREATION_ENABLED` is switched on (#387).
