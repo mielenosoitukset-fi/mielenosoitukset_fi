@@ -129,7 +129,7 @@ def test_refused_without_verified_number_for_god_and_inactive(env):
 
 
 def test_stale_state_is_refused(env):
-    assert _grant(env, expected="stale-state-0000000000").status_code == 409
+    assert _grant(env, expected_state="stale-state-0000000000").status_code == 409
 
 
 def test_nobody_grants_or_ends_their_own(env):

@@ -548,6 +548,10 @@ def _receipt_identity(operation: dict) -> dict:
             identity["account_id"] = intent["account_id"]
         return identity
     identity["account_id"] = operation["account_id"]
+    if "exception" in intent:
+        # An SMS login exception grant or end (sms_exceptions.py); it names the grant it creates or ends.
+        named = {key: intent[key] for key in ("grant_id", "kind") if key in intent}
+        return {**identity, **named, "exception": intent["exception"]}
     if "end_id" in intent:
         # Ending an org_admin grant (org_admin_grants.py); it names an organisation.
         return {**identity, "end_id": intent["end_id"], "kind": intent["kind"],
