@@ -615,7 +615,7 @@ export function SubmitPage(props: SubmitPageProps) {
         </div>
       )}
 
-      <aside className="progress-container" aria-label={steps[0]}>
+      <div className="progress-container">
         <p className="submit-step-status" aria-live="polite" aria-atomic="true">
           <strong>{progressLabel}</strong><span>{step} / {STEP_COUNT}</span>
         </p>
@@ -635,7 +635,7 @@ export function SubmitPage(props: SubmitPageProps) {
             </li>
           ))}
         </ol>
-      </aside>
+      </div>
 
       <form
         ref={formRef}

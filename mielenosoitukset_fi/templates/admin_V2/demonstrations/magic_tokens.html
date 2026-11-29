@@ -1,20 +1,20 @@
 {% extends "admin_base.html" %}
 {% from 'admin_V2/macros.html' import admin_page_hero, admin_pagination %}
 
-{% block title %}{{ _('Kertakäyttölinkit') }}{% endblock %}
+{% block title %}{{ _('Sähköpostilinkit') }}{% endblock %}
 
 {% block main_content %}
 <section class="admin-page admin-workspace">
   {{ admin_page_hero(
-    _('Kertakäyttölinkit'),
-    _('Hallinnoi esikatselu-, hyväksyntä- ja hylkäyslinkkejä.'),
+    _('Sähköpostilinkit'),
+    _('Hallinnoi sähköposteissa lähetettyjä esikatselu-, käsittely- ja muokkauslinkkejä.'),
     _('Mielenosoitukset'),
-    [(_('Hallintapaneeli'), url_for('admin.admin_dashboard')), (_('Mielenosoitukset'), url_for('admin_demo.demo_control')), (_('Kertakäyttölinkit'), none)],
+    [(_('Hallintapaneeli'), url_for('admin.admin_dashboard')), (_('Mielenosoitukset'), url_for('admin_demo.demo_control')), (_('Sähköpostilinkit'), none)],
     back_url=url_for('admin_demo.demo_control'),
     back_label=_('Mielenosoitukset')
   ) }}
 
-  <section class="admin-workspace-toolbar" aria-label="{{ _('Kertakäyttölinkkien suodattimet') }}">
+  <section class="admin-workspace-toolbar" aria-label="{{ _('Sähköpostilinkkien suodattimet') }}">
     <form method="get" action="{{ url_for('admin_demo.manage_magic_tokens') }}" class="admin-filter-bar">
       <input type="hidden" name="page" value="1">
       <input type="hidden" name="per_page" value="{{ per_page }}">
@@ -23,7 +23,7 @@
           <label for="token-action">{{ _('Toiminto') }}</label>
           <select id="token-action" name="action">
             <option value="">{{ _('Kaikki toiminnot') }}</option>
-            {% for action in actions %}<option value="{{ action }}" {% if filters.action == action %}selected{% endif %}>{{ action }}</option>{% endfor %}
+            {% for action in actions %}<option value="{{ action }}" {% if filters.action == action %}selected{% endif %}>{{ action_labels.get((action|string)|lower, action) }}</option>{% endfor %}
           </select>
         </div>
         <div class="admin-field">
@@ -62,7 +62,7 @@
     <div class="admin-section-card__body">
       <div class="admin-fact-list">
         {% for action, count in action_counts.items() %}
-        <div class="admin-fact"><span class="admin-fact__icon"><i class="fa-solid fa-link" aria-hidden="true"></i></span><div class="admin-fact__content"><span>{{ action }}</span><strong>{{ _('%(count)s linkkiä', count=count) }}</strong></div></div>
+        <div class="admin-fact"><span class="admin-fact__icon"><i class="fa-solid fa-link" aria-hidden="true"></i></span><div class="admin-fact__content"><span>{{ action_labels.get((action|string)|lower, action) }}</span><strong>{{ _('1 linkki') if count == 1 else _('%(count)s linkkiä', count=count) }}</strong></div></div>
         {% endfor %}
       </div>
     </div>
@@ -71,7 +71,7 @@
 
   <section class="admin-data-view admin-data-view--scrollable" aria-labelledby="magic-token-heading">
     <header class="admin-data-view__header admin-result-summary" aria-live="polite">
-      <strong id="magic-token-heading">{{ _('Kertakäyttölinkit') }}</strong>
+      <strong id="magic-token-heading">{{ _('Sähköpostilinkit') }}</strong>
       <span>{% if filters_active %}<strong>{{ _('%(count)s osumaa', count=filtered_count) }}</strong> · {{ _('yhteensä %(count)s linkkiä', count=total_count) }}{% else %}{{ _('Näytetään %(start)s–%(end)s / %(count)s linkistä', start=range_start, end=range_end, count=filtered_count) }}{% endif %}</span>
     </header>
 
@@ -81,7 +81,7 @@
         <tbody>
           {% for token in tokens %}
           <tr>
-            <td><code>{{ token.action }}</code></td>
+            <td>{{ action_labels.get((token.action|string)|lower, token.action) }}</td>
             <td>{% if token.demo_title %}<strong>{{ token.demo_title }}</strong><div class="admin-field__help">{{ token.demo_date }} · {{ token.demo_city }}</div>{% else %}<code>{{ token.demo_id }}</code>{% endif %}</td>
             <td><div><strong>{{ _('Luotu') }}:</strong> {{ token.created_at_display }}</div><div class="admin-field__help">{{ _('Vanhenee') }}: {{ token.expires_at_display }} · {{ token.created_by_display }}</div></td>
             <td>
@@ -104,13 +104,13 @@
       </table>
     </div>
 
-    {{ admin_pagination(current_page, total_pages, per_page=per_page, prev_page=prev_page, next_page=next_page, prev_page_url=prev_page_url, next_page_url=next_page_url, visible_pages=visible_pages, first_page_url=first_page_url, last_page_url=last_page_url, aria_label=_('Kertakäyttölinkkien sivutus')) }}
+    {{ admin_pagination(current_page, total_pages, per_page=per_page, prev_page=prev_page, next_page=next_page, prev_page_url=prev_page_url, next_page_url=next_page_url, visible_pages=visible_pages, first_page_url=first_page_url, last_page_url=last_page_url, aria_label=_('Sähköpostilinkkien sivutus')) }}
   </section>
 </section>
 
 <div class="modal fade admin-modal" id="revokeTokenModal" tabindex="-1" aria-labelledby="revokeTokenModalTitle" aria-describedby="revokeTokenModalDescription" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
-    <div class="modal-header"><div><p class="admin-modal-kicker">{{ _('Kertakäyttölinkit') }}</p><h2 class="modal-title" id="revokeTokenModalTitle">{{ _('Mitätöi linkki') }}</h2></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ _('Sulje') }}"></button></div>
+    <div class="modal-header"><div><p class="admin-modal-kicker">{{ _('Sähköpostilinkit') }}</p><h2 class="modal-title" id="revokeTokenModalTitle">{{ _('Mitätöi linkki') }}</h2></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ _('Sulje') }}"></button></div>
     <form method="post" action="{{ url_for('admin_demo.manage_magic_tokens') }}" id="revokeTokenForm">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="modal-body"><p id="revokeTokenModalDescription">{{ _('Mitätöinti estää linkin myöhemmän käytön. Toimintoa ei voi perua.') }}</p><strong data-token-confirmation-label></strong></div>

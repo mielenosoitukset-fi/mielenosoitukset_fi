@@ -2,6 +2,7 @@ import os
 import json
 import re
 import pytz
+from mielenosoitukset_fi.background_jobs.labels import localize as localize_job, localize_run
 from collections import defaultdict
 from typing import Any, Dict
 from mielenosoitukset_fi.utils.time_utils import utcnow
@@ -18,6 +19,7 @@ from flask import (
     redirect,
     render_template,
     request,
+    session,
     send_file,
     url_for,
     stream_template,
@@ -957,8 +959,15 @@ def _rollup_demo_analytics_on_demand(demo_id: ObjectId):
         # Recorded so the live rollup skips the range this rebuild already
         # counted instead of adding it a second time.
         doc["last_event_id"] = max_event_id
-    mongo["d_analytics"].replace_one({"_id": demo_id}, doc, upsert=True)
-    if max_event_id is not None:
+    # Insert only: a rollup or rebuild document is authoritative and must not be
+    # overwritten, and the write never races the pruning of a full rebuild
+    # because pruning keeps documents newer than its snapshot.
+    inserted = mongo["d_analytics"].update_one(
+        {"_id": demo_id}, {"$setOnInsert": {k: v for k, v in doc.items() if k != "_id"}}, upsert=True
+    ).upserted_id is not None
+    # The marker only goes with a document this call inserted, so it never hides
+    # events from a document another writer built.
+    if inserted and max_event_id is not None:
         mongo["_meta"].update_one(
             {"_id": "analytics_rollup"},
             {"$max": {f"on_demand_max_ids.{str(demo_id)}": max_event_id}},
@@ -1253,10 +1262,11 @@ def retention_preview():
     result = purge_personal_logs.purge(db, dry_run=True)
     rows = []
     for key, count in result["counts"].items():
-        collection, days = key.split(":")
+        collection, days, *action = key.split(":")
         rows.append({
             "collection": collection,
             "days": int(days),
+            "pseudonymise": bool(action),
             "count": count,
             "total": db[collection].estimated_document_count(),
         })
@@ -1274,6 +1284,60 @@ def retention_preview():
     )
 
 
+@admin_bp.route("/pseudonym-lookup", methods=["GET", "POST"])
+@login_required
+@admin_required
+@permission_required("VIEW_BACKGROUND_JOBS")
+def pseudonym_lookup():
+    """Find old security records of one IP address or email, even after pseudonymisation.
+
+    Global admins only. The value is sent by POST (never in the URL), turned into
+    the same keyed token the retention job writes, and matched against raw values
+    (recent rows) and tokens (old rows). Read-only; every search is audit-logged
+    with the token, never the raw value.
+    """
+    import hmac as _hmac
+    from mielenosoitukset_fi.admin.board_compliance import governance_csrf_token
+    from mielenosoitukset_fi.utils import pseudonym
+
+    if not getattr(current_user, "global_admin", False):
+        abort(403)
+    result = None
+    error = None
+    if request.method == "POST":
+        expected = session.get("governance_csrf_token", "")
+        if not expected or not _hmac.compare_digest(expected, request.form.get("csrf_token", "")):
+            abort(400)
+        raw = (request.form.get("value") or "").strip()[:254]
+        kind = "email" if "@" in raw else "ip"
+        canonical = pseudonym.normalise(kind, raw)
+        tok = pseudonym.token(kind, raw)
+        if not canonical:
+            error = _("Anna kelvollinen IP-osoite tai sähköpostiosoite.")
+        elif not tok:
+            error = _("Pseudonymisointiavainta ei ole asetettu, joten vanhoja rivejä ei voi hakea. Uudet rivit voi silti etsiä käsin.")
+        else:
+            db = DatabaseManager().get_instance().get_db()
+            fields = {"ip": (("login_logs", "ip", "timestamp"), ("malicious_reports", "ip", "reported_at"), ("reports", "ip", "date")),
+                      "email": (("malicious_reports", "user_email", "reported_at"), ("reports", "reporter_email", "date"))}[kind]
+            rows = []
+            for collection, field, date_field in fields:
+                query = {"$or": [{field: canonical}, {f"{field}_token": tok}]}
+                count = db[collection].count_documents(query)
+                latest = db[collection].find(query, {date_field: 1}).sort(date_field, -1).limit(1)
+                last = next(iter(latest), {}).get(date_field)
+                rows.append({"collection": collection, "count": count, "last": last})
+            result = {"kind": kind, "rows": rows}
+            _log_admin_event("pseudonym_lookup", kind=kind, token=tok, matches=sum(r["count"] for r in rows))
+    return render_template(
+        f"{_ADMIN_TEMPLATE_FOLDER}pseudonym_lookup.html",
+        result=result,
+        error=error,
+        key_ready=pseudonym.available(),
+        governance_csrf_token=governance_csrf_token(),
+    )
+
+
 @admin_bp.route("/background-jobs")
 @login_required
 @admin_required
@@ -1281,7 +1345,10 @@ def retention_preview():
 def background_jobs():
     """Dashboard for observing and controlling background jobs."""
     job_manager = _get_job_manager_or_abort()
-    jobs = sorted(job_manager.list_jobs(), key=lambda job: job["name"].lower())
+    jobs = sorted(
+        (localize_job(job) for job in job_manager.list_jobs()),
+        key=lambda job: job["name"].lower(),
+    )
     selected_job = request.args.get("job")
     job_keys = {job["key"] for job in jobs}
     if selected_job not in job_keys:
@@ -1301,7 +1368,7 @@ def background_jobs():
     total_pages = max(1, (total_runs + limit - 1) // limit)
     page = min(page, total_pages)
     skip = (page - 1) * limit
-    runs = job_manager.get_recent_runs(selected_job, limit=limit, skip=skip)
+    runs = [localize_run(run) for run in job_manager.get_recent_runs(selected_job, limit=limit, skip=skip)]
     result_start = skip + 1 if total_runs else 0
     result_end = skip + len(runs)
 
@@ -1335,7 +1402,7 @@ def background_jobs():
 def background_job_detail(job_key):
     job_manager = _get_job_manager_or_abort()
     try:
-        job = job_manager.get_job_info(job_key)
+        job = localize_job(job_manager.get_job_info(job_key))
     except KeyError:
         abort(404)
 
@@ -1358,11 +1425,14 @@ def background_job_detail(job_key):
         },
     )
     page = pagination["current_page"]
-    runs = job_manager.get_recent_runs(
-        job_key,
-        limit=per_page,
-        skip=pagination["slice_start"],
-    )
+    runs = [
+        localize_run(run)
+        for run in job_manager.get_recent_runs(
+            job_key,
+            limit=per_page,
+            skip=pagination["slice_start"],
+        )
+    ]
     selected_run = None
     if selected_run_id and not any(
         run.get("id") == selected_run_id for run in runs
@@ -1994,6 +2064,14 @@ def stats_summary_api():
     )
 
 
+def _bounded_int(value, *, default, low, high):
+    """Parse a query value to an int clamped to ``low..high``; junk gives ``default``."""
+    try:
+        return min(max(int(value), low), high)
+    except (TypeError, ValueError):
+        return default
+
+
 def _matomo_config():
     url = current_app.config.get("MATOMO_API_URL") or os.getenv("MATOMO_API_URL")
     token = current_app.config.get("MATOMO_API_TOKEN") or os.getenv("MATOMO_API_TOKEN")
@@ -2022,7 +2100,7 @@ def stats_matomo_live():
         "date": "today",
         "format": "JSON",
         "token_auth": cfg["token"],
-        "filter_limit": int(request.args.get("limit", 5)),
+        "filter_limit": _bounded_int(request.args.get("limit"), default=5, low=1, high=50),
     }
     try:
         resp = requests.get(cfg["url"], params=params, timeout=5)
@@ -2342,33 +2420,33 @@ def api_logs():
     page : int, optional
         The page number to retrieve, by default 1
     per_page : int, optional
-        The number of items per page, by default 20
+        The number of items per page: 20, 50 or 100, by default 20
 
     Returns
     -------
     dict
         A dictionary containing the logs and pagination info
     """
+    # Same page-size allowlist as the HTML views; bad numbers fall back to
+    # defaults instead of failing with a 500.
+    page, per_page = parse_admin_pagination(request.args)
+    filters = {
+        "user": request.args.get("user"),
+        "start_date": request.args.get("start_date"),
+        "end_date": request.args.get("end_date"),
+        "action_type": request.args.get("action_type"),
+        "category": request.args.get("category"),
+        "q": request.args.get("q"),
+    }
     try:
-        page = max(int(request.args.get("page", 1)), 1)
-        per_page = min(max(int(request.args.get("per_page", 20)), 1), 100)
-        filters = {
-            "user": request.args.get("user"),
-            "start_date": request.args.get("start_date"),
-            "end_date": request.args.get("end_date"),
-            "action_type": request.args.get("action_type"),
-            "category": request.args.get("category"),
-            "q": request.args.get("q"),
-        }
         query = _build_logs_query(filters)
         logs = get_admin_activity(page, per_page, query)
         total_logs = mongo.admin_logs.count_documents(query)
         total_pages = (total_logs + per_page - 1) // per_page
-
     except Exception as e:
         logger.error(e)
         _log_admin_event("admin_logs_api_error", reason=str(e))
-        raise Exception from e
+        raise
 
     _log_admin_event(
         "admin_logs_api",

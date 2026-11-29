@@ -9,8 +9,10 @@ Rules and tokens live in ``utils/guide_links.py``.
 import hmac
 
 from bson import ObjectId
-from flask import Blueprint, Response, abort, flash, redirect, render_template, request, session, url_for
+from flask import Blueprint, Response, abort, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
+
+from mielenosoitukset_fi.utils.flashing import flash_message
 
 from mielenosoitukset_fi.emailer.EmailSender import EmailSender
 from mielenosoitukset_fi.users.models import User
@@ -19,6 +21,7 @@ from mielenosoitukset_fi.utils.logger import logger
 
 from .board_compliance import governance_csrf_token
 from .utils import _ADMIN_TEMPLATE_FOLDER, mongo
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 guide_links_bp = Blueprint("guide_links", __name__)
 _SENDER = None
@@ -59,7 +62,7 @@ def send_link(db, account_doc, actor):
         return False
     token = guide_links.issue_link(db, account_doc["_id"], actor=actor)
     _sender().queue_email(
-        template_name="guide_link.html", subject="Henkilökohtainen linkkisi ohjevideoihin",
+        template_name="guide_link.html", subject=email_subject("Henkilökohtainen linkkisi ohjevideoihin"),
         recipients=[email],
         context={"user_name": account_doc.get("displayname") or account_doc.get("username") or "",
                  "guides_url": link_url(token)},
@@ -102,14 +105,14 @@ def admin_page():
         query = {"username_canonical": username} if username else {"_id": ObjectId(str(current_user.id))}
         account = mongo.users.find_one(query)
         if not account or not guide_links.audiences_for(_load_user(account["_id"])):
-            flash("Käyttäjää ei löytynyt tai hänellä ei ole roolia, johon ohjeet kuuluvat.", "danger")
+            flash_message("Käyttäjää ei löytynyt tai hänellä ei ole roolia, johon ohjeet kuuluvat.", "danger")
         elif guide_links.sent_recently(mongo, account["_id"]):
-            flash("Linkki lähetettiin juuri. Odota hetki ennen kuin lähetät uuden.", "warning")
+            flash_message("Linkki lähetettiin juuri. Odota hetki ennen kuin lähetät uuden.", "warning")
         elif send_link(mongo, account, actor=current_user.username):
             logger.info("guide link sent to %s by %s", account.get("username"), current_user.username)
-            flash("Linkki lähetettiin sähköpostiin.", "success")
+            flash_message("Linkki lähetettiin sähköpostiin.", "success")
         else:
-            flash("Tilillä ei ole sähköpostiosoitetta.", "danger")
+            flash_message("Tilillä ei ole sähköpostiosoitetta.", "danger")
         return redirect(url_for("guide_links.admin_page"), code=303)
     return render_template(
         f"{_ADMIN_TEMPLATE_FOLDER}guides.html", groups=guide_links.guides_for(current_user),

@@ -26,6 +26,8 @@ import { CalendarFallback } from './CalendarFallback';
 import type { CalendarBootstrap } from './calendar';
 import type { HomeData } from '../pages/HomePage';
 import { PrideDetails, prideCopy, prideRoute } from './PrideScreen';
+import ListingScreen from './ListingScreen';
+import CitiesPage from '../pages/CitiesPage';
 import CampaignScreen from './CampaignScreen';
 import FundraisingScreen from './FundraisingScreen';
 import ContactScreen from './ContactScreen';
@@ -40,6 +42,8 @@ import apiDocs from 'virtual:api-docs';
 import StatusScreen from './StatusScreen';
 import CancelLinkScreen from './CancelLinkScreen';
 import VolunteerConfirmScreen from './VolunteerConfirmScreen';
+import FollowScreen from './FollowScreen';
+import { followCopy } from './follow';
 import EmailConfirmScreen from './EmailConfirmScreen';
 import OrgInviteScreen from './OrgInviteScreen';
 import DeveloperScreen from './DeveloperScreen';
@@ -109,7 +113,7 @@ export type RenderInput = {
   headOnly?: boolean;
 };
 
-export type RenderAssets = { head: string; scripts: string; listing?: string; organization?: string; cities?: string; today?: string; submit?: string; calendar?: string; calendarYear?: string; godAuth?: string; campaign?: string; fundraising?: string; contact?: string; cityAdmin?: string; orgRequest?: string; orgRequestStatus?: string; orgRecovery?: string; organizationFill?: string; suggestChange?: string; cancelLink?: string; volunteerConfirm?: string; emailConfirm?: string; orgInvite?: string; developer?: string; profile?: string; accountSettings?: string; passwordResetRequest?: string; login?: string; notifications?: string; register?: string; logout?: string; registerNextSteps?: string; forcedPassword?: string; forcedIdentity?: string; passwordReset?: string; status?: string; pride?: string; information?: string };
+export type RenderAssets = { head: string; scripts: string; listing?: string; organization?: string; cities?: string; today?: string; submit?: string; calendar?: string; calendarYear?: string; godAuth?: string; campaign?: string; fundraising?: string; contact?: string; follow?: string; cityAdmin?: string; orgRequest?: string; orgRequestStatus?: string; orgRecovery?: string; organizationFill?: string; suggestChange?: string; cancelLink?: string; volunteerConfirm?: string; emailConfirm?: string; orgInvite?: string; developer?: string; profile?: string; accountSettings?: string; passwordResetRequest?: string; login?: string; notifications?: string; register?: string; logout?: string; registerNextSteps?: string; forcedPassword?: string; forcedIdentity?: string; passwordReset?: string; status?: string; pride?: string; information?: string };
 
 export type RenderResult = {
   status: number;
@@ -129,7 +133,7 @@ const serialize = (value: unknown) => JSON.stringify(value)
   .replaceAll('&', '\\u0026').replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029');
 
 /** The existing detail stylesheet; the host page uses the same markup. */
-const DETAIL_STYLESHEET = '/static/css/public-detail.css?v=20261120-detail-title-1';
+const DETAIL_STYLESHEET = '/static/css/public-detail.css?v=20261129-recurring-1';
 
 /**
  * The home batch is the same for every anonymous visitor, so the server reads it
@@ -245,8 +249,8 @@ ${options.jsonLd ? `<script type="application/ld+json">${serialize(options.jsonL
 <noscript><link rel="stylesheet" href="https://cdn2.mielenosoitukset.fi/vendor/bootstrap/5.3.0/bootstrap.min.css" crossorigin></noscript>
 <link rel="stylesheet" href="/static/css/home.css?v=20261112-quick-picks">
 <link rel="stylesheet" href="/static/css/product-tokens.css?v=20261110-pride-contrast-1">
-<link rel="stylesheet" href="/static/css/user-workspace.css?v=20261120-user-workspace-10">
-<link rel="stylesheet" href="/static/css/public-header.css?v=20261121-mobile-bar-1">
+<link rel="stylesheet" href="/static/css/user-workspace.css?v=20261129-user-workspace-11">
+<link rel="stylesheet" href="/static/css/public-header.css?v=20261129-header-150-1">
 <link rel="stylesheet" href="/static/css/flash.css?v=20261121-plain-info-1">
 <link rel="stylesheet" href="/static/css/public_hero.css?v=20261015-hero-width-1">
 ${options.extraHead ?? ''}
@@ -266,9 +270,13 @@ function notFoundDocument() {
 
 function unavailableDocument() {
   return '<!DOCTYPE html><html lang="fi"><head><meta charset="UTF-8" />'
+    + '<meta name="viewport" content="width=device-width, initial-scale=1" />'
     + '<meta name="robots" content="noindex, follow" />'
-    + '<title>Palvelu ei ole juuri nyt käytettävissä</title></head>'
-    + '<body><h1>Palvelu ei ole juuri nyt käytettävissä</h1></body></html>';
+    + '<title>Palvelu ei ole juuri nyt käytettävissä</title>'
+    + '<style>body{margin:0;font:1rem/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f5f7fb;color:#1a2233}main{max-width:36rem;margin:12vh auto 0;padding:0 1.25rem}h1{font-size:1.6rem;line-height:1.25;margin:0 0 1rem}p{margin:0 0 1rem}a{color:#0a3a9f;font-weight:600}a:focus-visible{outline:3px solid #0a3a9f;outline-offset:3px}@media (prefers-color-scheme:dark){body{background:#12151c;color:#e8ecf4}a{color:#9db8ff}a:focus-visible{outline-color:#9db8ff}}</style></head>'
+    + '<body><main id="main-content"><h1>Palvelu ei ole juuri nyt käytettävissä</h1>'
+    + '<p>Yritä hetken kuluttua uudelleen.</p>'
+    + '<p><a href="/status">Katso palvelun tila</a></p></main></body></html>';
 }
 
 export async function renderPage(input: RenderInput, assets: RenderAssets): Promise<RenderResult> {
@@ -431,7 +439,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     {
       extraHead = (assets.campaign ?? '')
         + '<link rel="stylesheet" href="/static/css/campaign.css?v=20261110-volunteer-message-1">'
-        + '<link rel="stylesheet" href="/static/css/campaign-v2.css?v=20261120-campaign-v2-8">'
+        + '<link rel="stylesheet" href="/static/css/campaign-v2.css?v=20261129-campaign-v2-9">'
         + '<link rel="stylesheet" href="/static/css/campaign-opening.css?v=20261116-opening-1">';
       noscript = '<noscript><p class="container-main-content">Sivu toimii parhaiten, kun JavaScript on käytössä. '
         + 'Ilmoittautuminen tarvitsee sen.</p></noscript>';
@@ -717,7 +725,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     if (loaded.status === 'not-found') status = 404;
     extraHead = (assets.profile ?? '') + `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
     // The page itself is server-rendered; this only covers a failed script load.
-    noscript = '<noscript><p class="container-main-content">Tämä sivu toimii parhaiten JavaScriptin kanssa.</p></noscript>';
+    noscript = '<noscript><p class="container-main-content">Sivu toimii parhaiten, kun JavaScript on käytössä.</p></noscript>';
     appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path}
       serverPage={<ProfileScreen config={config} session={session} username={route.username} initial={profile} />} />);
   }
@@ -730,6 +738,16 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     noscript = '';
     appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path}
       serverPage={<ContactScreen session={session} />} />);
+  }
+
+  if (route.name === 'follow') {
+    // Links in the mails carry a one-time token in the fragment; the host never sees it. No referrer leaves the page.
+    headers['Cache-Control'] = 'private, no-store';
+    headers['Referrer-Policy'] = 'no-referrer';
+    extraHead = (assets.follow ?? '') + `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
+    noscript = `<noscript><p class="container-main-content">${followCopy.noscript}</p></noscript>`;
+    appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path}
+      serverPage={<FollowScreen />} />);
   }
 
   if (route.name === 'god-auth') {
@@ -750,7 +768,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       description: 'Ilmoita mielenosoituksesta ja auta muita löytämään tapahtuma. Tarkistamme ilmoituksen ennen julkaisua.',
       canonical: `${config.origin}/submit`, robots: submission.sent || submission.conflict ? 'noindex, follow' : 'index, follow' };
     headers['Cache-Control'] = 'no-store';
-    extraHead = '<link rel="stylesheet" href="/static/css/submit.css?v=20261102-submit-calendar-grid-1">'
+    extraHead = '<link rel="stylesheet" href="/static/css/submit.css?v=20261129-submit-checkbox-1">'
       + (assets.submit ?? '');
     const props = submitProps(config, submission);
     noscript = `<noscript>${submission.sent
@@ -894,11 +912,15 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     jsonLd = discoveryStructuredData(meta, items);
     extraHead = (assets.cities ?? '') + `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
     noscript = `<noscript><article class="container-main-content"><p>Sivu toimii parhaiten, kun JavaScript on käytössä.</p><h1>Kaupungit</h1><p>${escapeHtml(meta.description)}</p>`
-      + `<p>Lista ei kata kaikkia Suomen kuntia. Siinä näkyvät paikkakunnat, joilla on ollut tai on tulossa mielenosoituksia, sekä paikkakunnat, joilla palvelu on otettu käyttöön, esimerkiksi kun paikkakunnalle on nimetty kaupunkiadmin.</p>`
       + '<a href="/mielenosoitukset-tanaan">Mielenosoitukset tänään</a>'
       + renderToStaticMarkup(<CityDirectory cities={cities?.cities ?? []} />)
       + '<a href="/demonstrations">Kaikki mielenosoitukset</a></article></noscript>';
     if (!cities) { status = 503; headers['Retry-After'] = '30'; headers['X-Robots-Tag'] = 'noindex, follow'; }
+    // Unfiltered directory only: filters live in the query string, which the server render does not read.
+    if (cities && !input.search) {
+      appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path}
+        serverPage={<CitiesPage initialData={cities} endpoint={`${config.apiBase}/cities`} />} />);
+    }
   }
   if (route.name === 'today') {
     const todayRoute = { name: 'listing', scope: route.value ? 'city-today' : 'today', value: route.value } as const;
@@ -931,8 +953,12 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       canonical: `${config.origin}${input.path}`, robots: 'index, follow' };
     extraHead = '<link rel="stylesheet" href="/static/vendor/flatpickr/4.6.13/flatpickr.min.css">'
       + PAGE_TRANSITION_STYLESHEET + (assets.listing ?? '');
-    noscript = `<noscript><p class="container-main-content">Lista avautuu JavaScriptillä. `
-      + `<a href="${escapeHtml(props.rssUrl!)}">RSS</a> · <a href="/calendar/">Kalenteri</a></p></noscript>`;
+    noscript = `<noscript><p class="container-main-content">Haku ja suodattimet toimivat JavaScriptillä. `
+      + `<a href="${escapeHtml(props.rssUrl!)}">RSS</a> · <a href="/calendar/">Kalenteri</a></p></noscript>`;    // Render the first page of results on the server so the document paints before the bundle runs.
+    // Card links resolve against the public origin; the render is synchronous, so setting it here cannot leak between requests.
+    (globalThis as { __MOSO_ORIGIN__?: string }).__MOSO_ORIGIN__ = config.origin;
+    appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path}
+      serverPage={<ListingScreen route={route} config={config} session={session} listing={listing} />} />);
   }
   if (route.name === 'pride') {
     const query = listingQuery(prideRoute, input.search ?? '', config.locale);
@@ -941,7 +967,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       canonical: `${config.origin}${config.urls.pride}`, robots: input.search ? 'noindex, follow' : 'index, follow' };
     extraHead = '<link rel="stylesheet" href="/static/vendor/flatpickr/4.6.13/flatpickr.min.css">'
       + '<link rel="stylesheet" href="/static/leaflet/leaflet.css">'
-      + '<link rel="stylesheet" href="/static/css/pride.css?v=20261113-pride-volunteers-4">'
+      + '<link rel="stylesheet" href="/static/css/pride.css?v=20261129-pride-checkbox-1">'
       + '<script src="/static/leaflet/leaflet.js" defer></script>'
       + (assets.pride ?? '');
     const prideProps = listingProps(prideRoute, config, session);

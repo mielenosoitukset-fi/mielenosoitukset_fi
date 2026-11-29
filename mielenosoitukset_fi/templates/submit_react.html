@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/toolbox.css') }}" />
 <link rel="stylesheet" href="{{ url_for('static', filename='css/index.css') }}" />
 <link rel="stylesheet" href="{{ url_for('static', filename='css/buttons.css') }}" />
-<link rel="stylesheet" href="{{ url_for('static', filename='css/submit.css', v='20261102-submit-calendar-grid-1') }}" />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/submit.css', v='20261129-submit-checkbox-1') }}" />
 {% endblock %}
 
 {% block content %}
@@ -54,9 +54,9 @@
   'titleLabel': _('Mielenosoituksen nimi'),
   'titlePlaceholder': _('esim. Ilmastonmuutoksen vastainen marssi'),
   'titleHelper': _('Valitse lyhyt ja kuvaava nimi'),
-  'tagsLabel': _('Tagit (pilkuilla erotettuna)'),
+  'tagsLabel': _('Aiheet (pilkuilla erotettuna)'),
   'tagsPlaceholder': _('esim. ilmasto, tasa-arvo, oikeudet'),
-  'tagsHelper': _('Tagit auttavat ihmisiä löytämään tapahtumasi. Lisää ne ilman #-merkkiä.'),
+  'tagsHelper': _('Aiheet auttavat ihmisiä löytämään tapahtumasi. Lisää ne ilman #-merkkiä.'),
   'languageLabel': _('Sisällön kieli'),
   'languageHelper': _('Valitse, millä kielellä kirjoitat otsikon, tagit ja kuvauksen. Varsinaiset käännökset voi lisätä myöhemmin.'),
   'descriptionLabel': _('Kuvausteksti'),
@@ -172,7 +172,7 @@
           <input type="text" id="noscript-name" name="title" required>
         </div>
         <div class="form-group">
-          <label for="noscript-tags">{{ _('Tagit (pilkuilla erotettuna)') }}<span class="required-asterisk">*</span></label>
+          <label for="noscript-tags">{{ _('Aiheet (pilkuilla erotettuna)') }}<span class="required-asterisk">*</span></label>
           <input type="text" id="noscript-tags" name="tags" required>
         </div>
         <div class="form-group">

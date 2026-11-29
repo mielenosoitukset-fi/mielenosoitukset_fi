@@ -36,6 +36,20 @@ const TOOLBAR = [
   [{ list: 'ordered' }, { list: 'bullet' }],
 ];
 
+const TOOLBAR_LABELS: Record<string, string> = {
+  bold: 'Lihavointi',
+  italic: 'Kursivointi',
+  link: 'Lisää linkki',
+  blockquote: 'Lainaus',
+  'list:ordered': 'Numeroitu lista',
+  'list:bullet': 'Luettelomerkitty lista',
+};
+
+function toolbarKey(button: HTMLButtonElement): string {
+  const format = Array.from(button.classList).find((name) => name.startsWith('ql-'))?.slice(3) ?? '';
+  return button.value ? `${format}:${button.value}` : format;
+}
+
 export const DescriptionEditor = forwardRef<DescriptionEditorHandle, DescriptionEditorProps>(
   function DescriptionEditor({ initialHtml, initialDelta, onChange, ariaLabel, describedBy }, ref) {
     const quillRef = useRef<ReactQuill>(null);
@@ -69,6 +83,18 @@ export const DescriptionEditor = forwardRef<DescriptionEditorHandle, Description
       },
     }));
 
+    // Quill names its toolbar buttons in English ("bold", "list: ordered"); a Finnish
+    // screen reader should hear Finnish names.
+    useEffect(() => {
+      const toolbar = getEditor()?.getModule('toolbar') as { container?: HTMLElement } | undefined;
+      toolbar?.container?.querySelectorAll<HTMLButtonElement>('button').forEach((button) => {
+        const name = TOOLBAR_LABELS[toolbarKey(button)];
+        if (!name) return;
+        button.setAttribute('aria-label', name);
+        button.setAttribute('title', name);
+      });
+    }, []);
+
     // Restore a stored draft once, after Quill has mounted.
     useEffect(() => {
       if (restoredRef.current) return;
@@ -82,6 +108,17 @@ export const DescriptionEditor = forwardRef<DescriptionEditorHandle, Description
         editor.setContents(editor.clipboard.convert({ html: initialHtml }), 'silent');
       }
     }, [initialDelta, initialHtml]);
+
+    // Quill ignores aria props on its wrapper. The editable area needs a role and a name of its own.
+    useEffect(() => {
+      const editor = getEditor();
+      if (!editor) return;
+      const root = editor.root;
+      root.setAttribute('role', 'textbox');
+      root.setAttribute('aria-multiline', 'true');
+      root.setAttribute('aria-label', ariaLabel);
+      if (describedBy) root.setAttribute('aria-describedby', describedBy);
+    }, [ariaLabel, describedBy]);
 
     return (
       <div className="editor-container" id="editor-container">

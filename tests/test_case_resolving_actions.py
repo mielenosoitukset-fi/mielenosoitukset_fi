@@ -36,7 +36,7 @@ def test_rejecting_org_suggestion_closes_case_without_changing_org(admin_client,
     before = db.organizations.find_one({"_id": org_id})
     case_id = _case(db, seeded_data, type="organization_edit_suggestion", demo_id=None,
                     organization_id=org_id, suggestion={}, meta={"suggestion_id": str(sid)})
-    response = admin_client.post(f"/admin/organization/{org_id}/suggestion/{sid}/reject", data={"note": "ei"})
+    response = admin_client.post(f"/admin/organization/{org_id}/suggestion/{sid}/reject", data={"reason_key": "spam", "note": "ei"})
     assert response.status_code == 302
     assert db.org_edit_suggestions.find_one({"_id": sid})["status"]["state"] == "rejected"
     assert db.organizations.find_one({"_id": org_id})["name"] == before["name"]

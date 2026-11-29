@@ -1,5 +1,6 @@
 """Acknowledged support reply receipts using real Mongo, never SMTP."""
 
+from mielenosoitukset_fi.emailer.environment import make_email_environment
 import importlib
 import logging
 from unittest.mock import Mock
@@ -19,7 +20,7 @@ QUEUE_EMAIL = EmailSender.queue_email
 def reply_sender(monkeypatch, db, app, admin_client, seeded_data):
     module = importlib.import_module(app.view_functions["admin_case.reply_to_ticket"].__module__)
     sender = object.__new__(EmailSender)
-    sender._env = Environment(loader=FileSystemLoader("mielenosoitukset_fi/templates/emails"))
+    sender._env = make_email_environment()
     sender._queue_collection = db.email_queue
     sender._instance_id = "support-reply-test"
     sender._logger = logging.getLogger(__name__)

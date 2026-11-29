@@ -1,0 +1,1 @@
+- The home page browser title now says what the site is, "Tulevat mielenosoitukset Suomessa | Mielenosoitukset.fi", instead of only the site name. The social share titles (og:title, twitter:title) match, in Finnish, English and Swedish.

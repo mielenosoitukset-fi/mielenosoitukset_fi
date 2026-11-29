@@ -1,63 +1,61 @@
 {% extends "admin_email_base.html" %}
-{% set eyebrow = "Eskalointi" %}
-{% set heading = "Mielenosoitus nousi kansalliselle tasolle" %}
+{% set eyebrow = _("Eskalointi") %}
+{% set heading = _("Mielenosoitus nousi kansalliselle tasolle") %}
 
-{% block subject %}Eskaloitu: {{ title }} odottaa edelleen hyväksyntää ({{ city }}){% endblock %}
+{% block subject %}{% trans trimmed %}Eskaloitu: {{ title }} odottaa edelleen hyväksyntää ({{ city }}){% endtrans %}{% endblock %}
 
 {% block body %}
 <p>
-    Tälle mielenosoitukselle ei tehty päätöstä {{ escalate_after_hours }} tunnin kuluessa, joten se on
-    siirtynyt kaupungin ylläpidosta kansallisen tiimin käsiteltäväksi.
-    Tarkista tiedot ja tee päätös tapauksessa. Avaa tapaus -linkki vaatii kirjautumisen ylläpitoon.
+    {% trans trimmed %}Tälle mielenosoitukselle ei tehty päätöstä {{ escalate_after_hours }} tunnin kuluessa, joten se on siirtynyt kaupungin ylläpidosta kansallisen tiimin käsiteltäväksi. Tarkista tiedot ja tee päätös tapauksessa. Avaa tapaus -linkki vaatii kirjautumisen ylläpitoon.{% endtrans %}
 </p>
 
 <ul class="data-list">
     <li>
-        <strong>Otsikko</strong>
+        <strong>{{ _("Otsikko") }}</strong>
         {{ title }}
     </li>
     <li>
-        <strong>Päivämäärä</strong>
+        <strong>{{ _("Päivämäärä") }}</strong>
         {{ date }}
     </li>
     <li>
-        <strong>Kaupunki</strong>
+        <strong>{{ _("Kaupunki") }}</strong>
         {{ city }}
     </li>
     <li>
-        <strong>Osoite</strong>
+        <strong>{{ _("Osoite") }}</strong>
         {{ address }}
     </li>
 </ul>
 
-<h2>Ilmoittajan tiedot</h2>
+<h2>{{ _("Ilmoittajan tiedot") }}</h2>
 <ul class="data-list">
     <li>
-        <strong>Nimi</strong>
+        <strong>{{ _("Nimi") }}</strong>
         {{ submitter_name }}
     </li>
     <li>
-        <strong>Sähköposti</strong>
+        <strong>{{ _("Sähköposti") }}</strong>
         {{ submitter_email }}
     </li>
     <li>
-        <strong>Rooli</strong>
+        <strong>{{ _("Rooli") }}</strong>
         {{ submitter_role }}
     </li>
 </ul>
 
 <div class="btn-group">
-    <a href="{{ approve_link }}" class="btn btn-primary">Avaa tapaus</a>
-    <a href="{{ preview_link }}" class="btn btn-muted">Esikatsele mielenosoitusta</a>
+    <a href="{{ approve_link }}" class="btn btn-primary">{{ _("Avaa tapaus") }}</a>
+    <a href="{{ preview_link }}" class="btn btn-muted">{{ _("Esikatsele mielenosoitusta") }}</a>
 </div>
 
 <div class="meta">
     <p>
         Mielenosoitus on merkitty eskaloiduksi kaupungin adminien {{ escalate_after_hours }} tunnin vastausikkunan ylittymisen vuoksi.
         {% if review_deadline_at %}
-        Käsittelyn määräaika oli {{ review_deadline_at.strftime('%Y-%m-%d %H:%M UTC') }}.
+        {% trans trimmed deadline=review_deadline_at.strftime('%Y-%m-%d %H:%M UTC') %}Käsittelyn määräaika oli {{ deadline }}.{% endtrans %}
         {% endif %}
-        Päätöksen jälkeen ylläpidon yleiset ilmoitukset jatkuvat normaalisti.
+        {% trans trimmed %}Päätöksen jälkeen ylläpidon yleiset ilmoitukset jatkuvat normaalisti.{% endtrans %}
     </p>
 </div>
 {% endblock %}

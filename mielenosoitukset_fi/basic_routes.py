@@ -73,8 +73,9 @@ from mielenosoitukset_fi.utils.city_assignment import (
     active_city_admins_for_city,
     assign_demo_to_city,
 )
-from mielenosoitukset_fi.utils.city_settings import enabled_city_names
+from mielenosoitukset_fi.utils.city_settings import enabled_city_names, listed_city_names
 from mielenosoitukset_fi.utils.flashing import flash_message
+from mielenosoitukset_fi.utils.user_language import remember_language
 from mielenosoitukset_fi.utils.database import DEMO_FILTER
 from mielenosoitukset_fi.utils.public_pagination import (
     PUBLIC_DEMONSTRATION_ORDER, public_page_args, public_page_metadata,
@@ -191,6 +192,7 @@ mongo["admin_logs"].create_index("timestamp", background=True)
 mongo["super_audit_logs"].create_index("timestamp", background=True)
 
 from mielenosoitukset_fi.utils import moderation_reviews as _moderation_reviews  # noqa: E402
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 _moderation_reviews.ensure_indexes(mongo)
 
@@ -1413,7 +1415,7 @@ def init_routes(app):
             md = markdown.Markdown(
                 extensions=["fenced_code", "tables", "toc"],
                 extension_configs={
-                    "toc": {"permalink": True}
+                    "toc": {"permalink": True, "baselevel": 2}
                 },
             )
             api_doc_html = md.convert(docs_text)
@@ -1644,7 +1646,7 @@ def init_routes(app):
 
             enabled_city_keys_for_sitemap = {
                 normalize_city_key(city)
-                for city in enabled_city_names(mongo)
+                for city in listed_city_names(mongo)
                 if normalize_city_key(city) in CITY_KEY_TO_NAME
             }
             for city_key in sorted(
@@ -2487,7 +2489,7 @@ def init_routes(app):
                 try:
                     email_sender.queue_email(
                         template_name="demo_submitter_confirmation.html",
-                        subject="Kiitos mielenosoituksen ilmoittamisesta",
+                        subject=email_subject("Kiitos mielenosoituksen ilmoittamisesta"),
                         recipients=[submitter_email],
                         context={
                             "title": title,
@@ -2522,7 +2524,7 @@ def init_routes(app):
                         city_key,
                         city_admins,
                         template_name="admin_demo_city_assignment.html",
-                        subject=f"Uusi mielenosoitus odottaa hyväksyntää: {city}",
+                        subject=email_subject("Uusi mielenosoitus odottaa hyväksyntää: %(city)s", city=city),
                         escalate_after_hours=current_app.config.get(
                             "CITY_ASSIGNMENT_ESCALATION_HOURS", 24
                         ),
@@ -3759,7 +3761,7 @@ def init_routes(app):
                 try:
                     email_sender.queue_email(
                         template_name='admin_suggestion_notification.html',
-                        subject=f'Uusi ehdotus mielenosoitukselle: {demo_doc.get("title")}',
+                        subject=email_subject("Uusi ehdotus mielenosoitukselle: %(title)s", title=demo_doc.get("title")),
                         recipients=['tuki@mielenosoitukset.fi'],
                         context={'demo': demo_doc, 'suggestion_doc': doc},
                     )
@@ -4292,7 +4294,7 @@ def init_routes(app):
 
             email_sender.queue_email(
                 template_name="customer_support/new_ticket.html",
-                subject="Uusi tukipyyntö!",
+                subject=email_subject("Uusi tukipyyntö!"),
                 recipients=["tuki@mielenosoitukset.fi"],
                 context={
                     "name": name,
@@ -4504,7 +4506,7 @@ def init_routes(app):
         # The case links the organisation and the suggestion by id. It does
         # not copy the suggestion, so the submitter's IP and user agent stay
         # only on the suggestion record (purged by purge_suggestion_ips).
-        Case.create_new(
+        org_suggestion_case = Case.create_new(
             case_type="organization_edit_suggestion",
             organization_id=ObjectId(org_id),
             submitter_id=getattr(current_user, "_id", None) if current_user.is_authenticated else None,
@@ -4513,10 +4515,11 @@ def init_routes(app):
         )
 
         # --- 💌 Email notifications ---
+        # Others' requests are decided inside the case; the case links on to
+        # the field-by-field review.
         review_link = url_for(
-            "admin_org.review_suggestion",
-            org_id=org_id,
-            suggestion_id=suggestion_id,
+            "admin_case.single_case",
+            case_id=str(org_suggestion_case._id),
             _external=True
         )
 
@@ -4532,7 +4535,7 @@ def init_routes(app):
 
         email_sender.queue_email(
             template_name="admin_org_suggestion_notification.html",
-            subject=f"Uusi organisaatiotietojen muokkauspyyntö: {_org.get('name')}",
+            subject=email_subject("Uusi organisaatiotietojen muokkauspyyntö: %(name)s", name=_org.get('name')),
             recipients=["tuki@mielenosoitukset.fi"],
             context=ctx_admin,
         )
@@ -4614,6 +4617,12 @@ def init_routes(app):
         session["locale"] = lang
         session.modified = True
         record_event_for_request("language_change", resource_id=lang)
+        if current_user.is_authenticated:
+            # Mail follows the saved language (emailer.environment.recipient_locale).
+            try:
+                remember_language(mongo.users, current_user._id, lang)
+            except Exception:
+                logger.exception("Could not save the language of the signed-in user")
 
         next_target = (request.args.get("next") or "").strip()
         if next_target:

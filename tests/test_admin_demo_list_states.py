@@ -25,3 +25,13 @@ def test_pending_filter_leaves_rejected_out(admin_client, db, seeded_data):
     _reject(db, seeded_data)
     body = admin_client.get("/admin/demo/?approved=pending").get_data(as_text=True)
     assert "Rejected Demo Xyz" not in body
+
+
+def test_public_demo_row_has_copy_public_link_button(admin_client, db, seeded_data):
+    db.demonstrations.update_one(
+        {"_id": seeded_data["pending_demo_id"]},
+        {"$set": {"approved": True, "rejected": False, "slug": "kopio-testi"}},
+    )
+    body = admin_client.get("/admin/demo/?approved=all").get_data(as_text=True)
+    assert "data-copy-public-link" in body
+    assert "kopio-testi" in body

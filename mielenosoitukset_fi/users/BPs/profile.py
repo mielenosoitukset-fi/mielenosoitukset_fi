@@ -700,7 +700,7 @@ def follow(username):
         Redirect to profile page with warning flash message.
     """
     flash_message(
-        "This route is deprecated. Please use the new API: `/api/follow/`.",
+        "Tämä reitti on poistumassa käytöstä. Käytä uutta rajapintaa: `/api/follow/`.",
         "warning"
     )
     import warnings
@@ -732,7 +732,7 @@ def unfollow(username):
         Redirect to profile page with warning flash message.
     """
     flash_message(
-        "This route is deprecated. Please use the new API: `/api/unfollow/`.",
+        "Tämä reitti on poistumassa käytöstä. Käytä uutta rajapintaa: `/api/unfollow/`.",
         "warning"
     )
     import warnings

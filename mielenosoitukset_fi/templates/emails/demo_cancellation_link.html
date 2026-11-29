@@ -2,32 +2,32 @@
 <html lang="fi">
 <head>
     <meta charset="UTF-8">
-    <title>Peru mielenosoitus</title>
+    <title>{% trans trimmed %}Peru mielenosoitus{% endtrans %}</title>
 </head>
 <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #222;">
-    <h2>Hei!</h2>
-    <p>Sinut on merkitty mielenosoituksen järjestäjäksi.</p>
+    <h2>{% trans trimmed %}Hei!{% endtrans %}</h2>
+    <p>{% trans trimmed %}Sinut on merkitty mielenosoituksen järjestäjäksi.{% endtrans %}</p>
 
     <p><strong>{{ title }}</strong><br>
        {{ date }} – {{ city }}</p>
 
-    <p>Jos tapahtuma täytyy perua, voit tehdä sen turvallisesti alla olevasta linkistä.</p>
+    <p>{% trans trimmed %}Jos tapahtuma täytyy perua, voit tehdä sen turvallisesti alla olevasta linkistä.{% endtrans %}</p>
     {% if official_contact %}
-      <p><strong>Huom!</strong> Organisaatiosi on vahvistettu Mielenosoitukset.fi:ssä, ja tämä sähköposti vastaa organisaation virallista yhteysosoitetta.</p>
-      <p>Siksi tämän linkin kautta tehty peruminen tulee voimaan heti.</p>
+      <p>{% trans trimmed %}<strong>Huom!</strong> Organisaatiosi on vahvistettu Mielenosoitukset.fi:ssä, ja tämä sähköposti vastaa organisaation virallista yhteysosoitetta.{% endtrans %}</p>
+      <p>{% trans trimmed %}Siksi tämän linkin kautta tehty peruminen tulee voimaan heti.{% endtrans %}</p>
     {% else %}
-      <p>Linkin kautta lähetetty pyyntö ohjautuu ensin Mielenosoitukset.fi:n ylläpidon käsiteltäväksi.</p>
-      <p>Mielenosoitus peruuntuu vasta, kun ylläpito hyväksyy pyynnön.</p>
+      <p>{% trans trimmed %}Linkin kautta lähetetty pyyntö ohjautuu ensin Mielenosoitukset.fi:n ylläpidon käsiteltäväksi.{% endtrans %}</p>
+      <p>{% trans trimmed %}Mielenosoitus peruuntuu vasta, kun ylläpito hyväksyy pyynnön.{% endtrans %}</p>
     {% endif %}
 
     <p style="margin: 20px 0;">
         <a href="{{ cancellation_link }}" style="background: #d9534f; color: #fff; padding: 12px 18px; text-decoration: none; border-radius: 6px;">
-            Avaa peruutuslinkki
+            {{ _("Avaa peruutuslinkki") }}
         </a>
     </p>
 
-    <p style="color:#555;">Jos et tarkoittanut perua tapahtumaa, voit jättää tämän viestin huomiotta.</p>
+    <p style="color:#555;">{% trans trimmed %}Jos et tarkoittanut perua tapahtumaa, voit jättää tämän viestin huomiotta.{% endtrans %}</p>
 
-    <p>Ystävällisin terveisin<br>Mielenosoitukset.fi</p>
+    <p>{% trans trimmed %}Ystävällisin terveisin<br>Mielenosoitukset.fi{% endtrans %}</p>
 </body>
 </html>

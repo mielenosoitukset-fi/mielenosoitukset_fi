@@ -976,10 +976,10 @@ def test_admin_organizer_editor_supports_mixed_accessible_rows(
     _submit_login_form(browser_page, "admin", "AdminPass1!")
     _wait_for_url(browser_page, re.compile(r".*/admin/dashboard$"))
     browser_page.goto(f"{live_server}{editor_path}", wait_until="domcontentloaded")
-    browser_page.wait_for_load_state("networkidle")
-
+    # The editor script is deferred, so it has run once domcontentloaded fired.
+    # Do not wait for "networkidle": admin pages keep background requests open.
     editor = browser_page.locator("[data-organizer-editor]")
-    assert editor.locator("[data-organizer-empty]").is_visible()
+    editor.locator("[data-organizer-empty]").wait_for(state="visible")
     editor.locator("[data-add-freeform-organizer]").click()
     freeform = editor.locator('[data-organizer-kind="freeform"]')
     assert freeform.count() == 1

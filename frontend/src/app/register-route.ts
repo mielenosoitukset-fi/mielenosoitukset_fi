@@ -23,7 +23,7 @@ export const registerCopy = {
   confirmPlaceholder: 'Syötä salasana uudelleen',
   showPassword: 'Näytä salasana',
   generate: 'Luo vahva salasana',
-  generated: 'Salasana luotu ja näytetään kentässä. Tallenna se salasanojen hallintaan.',
+  generated: 'Salasana on luotu ja näkyy kentässä. Tallenna se salasanojen hallintaan.',
   requirements: 'Salasanan vaatimukset',
   reqLength: 'Vähintään 12 merkkiä pitkä',
   reqCategories: 'Vähintään 3 seuraavista: pieni kirjain, iso kirjain, numero, erikoismerkki',

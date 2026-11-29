@@ -1087,7 +1087,10 @@ def test_every_full_admin_v2_page_uses_canonical_hero_macro():
     assert Path('mielenosoitukset_fi/templates/admin_V2/guides.html') in pages  # Ohjeet: video guides
     # The retention preview (read-only dry run of the log retention job) adds one more.
     assert Path('mielenosoitukset_fi/templates/admin_V2/retention_preview.html') in pages
-    assert len(pages) == 59
+    # The pseudonym lookup (global admins find old records of one IP or email) adds one more.
+    assert Path('mielenosoitukset_fi/templates/admin_V2/pseudonym_lookup.html') in pages
+    # The moderator rules pages (list, view, history, edit) add four more.
+    assert len(pages) == 64
     for locale in ("en", "fi", "sv"):
         catalog = Path(
             f"mielenosoitukset_fi/translations/{locale}/LC_MESSAGES/messages.po"

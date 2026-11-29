@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Osallistumisesi vahvistettu!</title>
+    <title>{{ _("Osallistumisesi vahvistettu!") }}</title>
     <style>
         body {
             background: #f4f4f4;
@@ -50,25 +50,25 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>Osallistumisesi vahvistettu!</h1>
+            <h1>{% trans trimmed %}Osallistumisesi vahvistettu!{% endtrans %}</h1>
         </div>
         <div class="content">
-            <p>Hei {{ name }}!</p>
-            <p>Osallistumisesi toimintaan "{{ action.name }}" on vahvistettu.</p>
-            <p>Toiminnan tiedot:</p>
+            <p>{% trans trimmed %}Hei {{ name }}!{% endtrans %}</p>
+            <p>{% trans trimmed action_name=action.name %}Osallistumisesi toimintaan "{{ action_name }}" on vahvistettu.{% endtrans %}</p>
+            <p>{% trans trimmed %}Toiminnan tiedot:{% endtrans %}</p>
             <ul>
-                <li>Päivämäärä: {{ action.date }}</li>
-                <li>Aika: {{ action.time }}</li>
-                <li>Paikka: {{ action.location }}</li>
+                <li>{% trans trimmed action_date=action.date %}Päivämäärä: {{ action_date }}{% endtrans %}</li>
+                <li>{% trans trimmed action_time=action.time %}Aika: {{ action_time }}{% endtrans %}</li>
+                <li>{% trans trimmed action_location=action.location %}Paikka: {{ action_location }}{% endtrans %}</li>
             </ul>
-            <p>Kiitos osallistumisestasi!</p>
-            <p>Jos haluat peruuttaa osallistumisesi, voit tehdä sen alla olevasta painikkeesta.</p>
+            <p>{% trans trimmed %}Kiitos osallistumisestasi!{% endtrans %}</p>
+            <p>{% trans trimmed %}Jos haluat peruuttaa osallistumisesi, voit tehdä sen alla olevasta painikkeesta.{% endtrans %}</p>
             <p style="text-align: center;">
-                <a href="{{ cancel_link }}" class="cancel">Peruuta osallistuminen</a>
+                <a href="{{ cancel_link }}" class="cancel">{% trans trimmed %}Peruuta osallistuminen{% endtrans %}</a>
             </p>
         </div>
         <div class="footer">
-            <p>&copy; 2023 Järjestäjätiimi. Kaikki oikeudet pidätetään.</p>
+            <p>{% trans trimmed %}&copy; 2023 Järjestäjätiimi. Kaikki oikeudet pidätetään.{% endtrans %}</p>
         </div>
     </div>
 </body>

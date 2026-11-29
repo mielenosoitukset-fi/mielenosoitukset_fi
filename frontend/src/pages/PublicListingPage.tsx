@@ -43,7 +43,7 @@ type LoadOptions = { params: ListParams; page: number; append?: boolean; previou
 
 /** React owns filters, URL history, bounded page batches and every card. */
 export function PublicListingPage(props: PublicListingProps) {
-  const initial = useRef(listingQuery(props.initialSearch ?? window.location.search, props.fixed)).current;
+  const initial = useRef(listingQuery(props.initialSearch ?? (typeof window === 'undefined' ? '' : window.location.search), props.fixed)).current;
   const [values, setValues] = useState(() => formValues(initial.params));
   const [params, setParams] = useState(initial.params);
   const [pages, setPages] = useState<Page[]>(() => props.initialData ? [props.initialData] : []);
@@ -59,7 +59,8 @@ export function PublicListingPage(props: PublicListingProps) {
   const pagesRef = useRef(pages);
   const paramsRef = useRef(params);
   const failureRef = useRef(failure);
-  const scrollHost = useRef<HTMLElement | Window>(window);
+  // Only effects read this, and effects never run during server rendering.
+  const scrollHost = useRef<HTMLElement | Window>((typeof window === 'undefined' ? undefined : window) as Window);
   const anchor = useRef<{ node: Element; top: number } | null>(null);
   const latestSearch = useRef(props.onSearch);
   latestSearch.current = props.onSearch;
@@ -233,7 +234,7 @@ export function PublicListingPage(props: PublicListingProps) {
     <ListingTools props={props} filters={<ReactSearchFilters props={props} values={values} change={setValues} submit={submit}
       removeCity={city => submit({ ...values, city: values.city.split(',').filter(value => value !== city).join(',') })} />} />
     {props.notice}
-    <section className="public-list-results" aria-labelledby="listing-title">
+    <section className="public-list-results" aria-label="Hakutulokset">
       <button ref={previous} id="load-previous-btn" type="button" className="detail-button load-more"
         hidden={!first || first.page <= 1} disabled={loading}
         onClick={() => void load({ params, page: first.page - 1, append: true, previous: true, manual: true })}>{text.previous}</button>
