@@ -149,6 +149,7 @@ PR description when a screen breaks it.
 - **M5. Fast on slow phones.** No layout shift when images or fonts load (reserve
   space). Images have width and height and use lazy loading below the fold.
 - **M6. Safe areas.** Fixed bars respect `env(safe-area-inset-*)`.
+- **M11. Checkboxes and radios are at least 24px,** with the label also clickable.
 - **M7. Links and buttons not too close** in lists: a miss tap must not trigger
   *Peru* instead of *Muokkaa*. Destructive actions are separated.
 
@@ -174,6 +175,18 @@ third of the problems. The rest needs a keyboard and a screen reader
 - **A24. Alerts only when needed.** A permanent `role="alert"` for something visible
   only in one viewport is announced everywhere. Hide such regions with `hidden`, not
   just CSS offscreen, and use `role="status"` unless it is an error.
+- **A25. A role that hides children is never put on a container.** `role="link"`,
+  `button`, `img` or `heading` on an element that holds date, place or status hides
+  them in browse mode. Use a real link on the title and keep the rest as plain text.
+- **A26. Same role, distinct name.** Two `region` or `nav` landmarks never share an
+  accessible name (listing tools *Rajaa*, results *Hakutulokset*).
+- **A27. `dl` holds only `dt` and `dd`** (optionally wrapped in `div`). Buttons and
+  status text go inside a `dd`.
+- **A28. ARIA id references exist in every state.** Set `aria-controls`,
+  `aria-describedby` and `aria-labelledby` only when the target is rendered, also in
+  loading, error and empty states.
+- **A29. Tag links read cleanly.** The `#` is decoration (`aria-hidden`), so a screen
+  reader says *ilmasto*, not *hash ilmasto*. Tag groups have a label.
 - **A3. Headings.** One `h1`, no skipped levels, never chosen for size. A heading is
   never empty. Cards in a list use a heading or a list item with a link, not both
   duplicated.
@@ -264,11 +277,14 @@ Copy into the PR description for any UI-affecting change and tick what applies.
 - [ ] Skip link first tab stop; cards one stop each (A22, A23)
 - [ ] 320px / 150% text: no overlap, fixed bars small (M9, M10)
 - [ ] No tech terms in labels; repeated links carry the object (C8, C9)
+- [ ] No role link/button/img on containers; landmark names unique; ARIA ids exist (A25-A28)
 - [ ] axe scan: no serious/critical violations
 ```
 
 ## Automated checks
 
+- Run the dangling-id scan (`aria-*` references point to existing ids) next to axe;
+  it caught a broken `aria-controls` on the cities page.
 - Run axe-core (`4.10.x`) on each captured route and fix `serious` and `critical`
   violations before SHIP. `moderate` ones go in the review notes.
 - Playwright screenshots at 390 and 1440, both themes: see
