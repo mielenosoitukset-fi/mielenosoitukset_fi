@@ -240,8 +240,8 @@ def test_global_admins_always_mailed_city_admins_opt_in(app, db, seeded_data):
 
 def test_email_template_renders():
     # A bare Jinja environment: constructing EmailSender would reset the test database manager.
-    from jinja2 import Environment, FileSystemLoader, select_autoescape
-    env = Environment(loader=FileSystemLoader("mielenosoitukset_fi/templates/emails"), autoescape=select_autoescape(["html"]))
+    from mielenosoitukset_fi.emailer.environment import make_email_environment
+    env = make_email_environment()
     html = env.get_template("admin_case_notification.html").render(
         running_num=100123, type_label="Muutosehdotus", demo_title="Testi",
         case_link="https://mielenosoitukset.fi/admin/case/abc/",
