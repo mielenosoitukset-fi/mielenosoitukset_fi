@@ -65,6 +65,13 @@ def _city_keys_in_use(db):
 
 
 def enabled_city_keys(db):
+    """Every city is on. There is no switch: a city never has to be opened."""
+    return set(CITY_KEY_TO_NAME)
+
+
+def listed_city_keys(db):
+    """Cities worth listing in the sitemap: defaults, cities in use, and
+    cities an administrator opened before every city was switched on."""
     configured = {
         doc["city_key"]: bool(doc.get("enabled"))
         for doc in db.city_settings.find({}, {"city_key": 1, "enabled": 1})
@@ -77,16 +84,11 @@ def enabled_city_keys(db):
 
 
 def enabled_city_names(db):
-    names = {
-        CITY_KEY_TO_NAME[city_key]
-        for city_key in enabled_city_keys(db)
-        if city_key in CITY_KEY_TO_NAME
-    }
-    for doc in enabled_city_settings(db):
-        city_key = doc.get("city_key")
-        if city_key in CITY_KEY_TO_NAME:
-            names.add(doc.get("name") or CITY_KEY_TO_NAME[city_key])
-    return sorted(names)
+    return sorted(CITY_KEY_TO_NAME[city_key] for city_key in enabled_city_keys(db))
+
+
+def listed_city_names(db):
+    return sorted(CITY_KEY_TO_NAME[city_key] for city_key in listed_city_keys(db))
 
 
 def upsert_city_setting(db, city_key, enabled, actor_id=None):

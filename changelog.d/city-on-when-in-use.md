@@ -1,1 +1,1 @@
-- A city is now always enabled when it has a live city admin grant or an approved demonstration; it cannot be switched off while in use. A city with neither can still be switched on or off in city management. The all-cities list is unchanged.
+- Every city is now enabled and the city on/off switch is gone from city management; the page only shows admins, demonstrations and where admins are still needed. The sitemap still lists only default cities and cities with admins or approved demonstrations.
