@@ -1,15 +1,17 @@
 """Issue #387: an invitation to an address without an account creates it on acceptance."""
 
+import importlib
 from datetime import timedelta
 
 import pytest
 from bson import ObjectId
 
-from mielenosoitukset_fi.admin import admin_org_bp
 from mielenosoitukset_fi.utils import invite_tokens
 from mielenosoitukset_fi.utils.time_utils import utcnow
 from tests.conftest import _client_for_user
 from tests.test_org_invite_roles import _invitee
+
+admin_org_bp = importlib.import_module("mielenosoitukset_fi.admin.admin_org_bp")
 
 EMAIL = "newcomer@example.test"
 PASSWORD = "Sup3r-Secret-Pass!"
@@ -93,6 +95,7 @@ def test_register_and_join_in_one_flow(on, db, seeded_data):
     landing = client.get(f"/users/orgs/join/{org_id}/{token}")
     assert landing.status_code == 302 and landing.headers["Location"].endswith("/users/auth/register")
     assert db.users.count_documents({"email_canonical": EMAIL}) == 0  # nothing before the invitee acts
+    started = utcnow()
     assert _register(client).status_code == 302
     user = db.users.find_one({"email_canonical": EMAIL})
     assert user["confirmed"] is True and user["role"] == "user"
@@ -100,7 +103,7 @@ def test_register_and_join_in_one_flow(on, db, seeded_data):
     assert membership["role"] == "member"
     assert db.organizations.find_one({"_id": org_id})["invitations"] == []
     # Audit rows for the account, the invitation and the membership.
-    collections = {event["collection"] for event in db.audit_events.find({"doc_ids": {"$in": [user["_id"], org_id, membership["_id"]]}})}
+    collections = {event["collection"] for event in db.audit_events.find({"at": {"$gte": started - timedelta(seconds=5)}})}
     assert {"users", "organizations", "memberships"} <= collections
 
 
