@@ -9,6 +9,8 @@ type OrganizerListProps = {
   onChange: (organizers: Organizer[]) => void;
   orgSearchUrl: string;
   messages: SubmitMessages;
+  /** Zero-based row whose e-mail was refused, or -1. */
+  invalidEmailIndex?: number;
 };
 
 /**
@@ -18,7 +20,7 @@ type OrganizerListProps = {
  * email" rule are unchanged; `_collect_submission_organizers` on the server
  * relies on the index-suffixed keys.
  */
-export function OrganizerList({ organizers, onChange, orgSearchUrl, messages }: OrganizerListProps) {
+export function OrganizerList({ organizers, onChange, orgSearchUrl, messages, invalidEmailIndex = -1 }: OrganizerListProps) {
   const update = (index: number, patch: Partial<Organizer>) => {
     onChange(organizers.map((row, position) => (position === index ? { ...row, ...patch } : row)));
   };
@@ -43,6 +45,7 @@ export function OrganizerList({ organizers, onChange, orgSearchUrl, messages }: 
             key={organizer.key}
             organizer={organizer}
             index={index + 1}
+            emailInvalid={index === invalidEmailIndex}
             messages={messages}
             orgSearchUrl={orgSearchUrl}
             onChange={(patch) => update(index, patch)}
@@ -61,12 +64,13 @@ type OrganizerCardProps = {
   organizer: Organizer;
   index: number;
   messages: SubmitMessages;
+  emailInvalid?: boolean;
   orgSearchUrl: string;
   onChange: (patch: Partial<Organizer>) => void;
   onRemove?: () => void;
 };
 
-function OrganizerCard({ organizer, index, messages, orgSearchUrl, onChange, onRemove }: OrganizerCardProps) {
+function OrganizerCard({ organizer, index, messages, emailInvalid, orgSearchUrl, onChange, onRemove }: OrganizerCardProps) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResult[] | null>(null);
   const [status, setStatus] = useState<'idle' | 'loading' | 'empty' | 'error'>('idle');
@@ -226,6 +230,7 @@ function OrganizerCard({ organizer, index, messages, orgSearchUrl, onChange, onR
           value={organizer.email}
           placeholder="email@example.com"
           maxLength={254}
+          aria-invalid={emailInvalid || undefined}
           onChange={(event) => onChange({ email: event.target.value })}
         />
       </div>

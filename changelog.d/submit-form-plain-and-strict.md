@@ -1,0 +1,2 @@
+- Ilmoituslomake: "Lisää tiedot itse" on nyt ensimmäinen vaihtoehto ja kertoo ajankäytön (noin 5 minuuttia). Päivä- ja kellonajan kentissä on esimerkit (esim. 19.12.2026, esim. 18:30).
+- Mennyttä päivää ei hyväksytä, ja virheellinen järjestäjän sähköpostiosoite huomataan jo vaiheessa 4. Enter kentässä siirtyy seuraavaan vaiheeseen eikä tarkista viimeistä vaihetta.

@@ -54,6 +54,11 @@ function endDateFits(start: string, end: string): boolean {
 }
 
 const ADDRESS_PATTERN = /^.+(?:,\s*\d{3,5})?$/;
+/** Today's date as YYYY-MM-DD in Finland, to refuse events that are already over. */
+function todayIso(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Helsinki', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 type ImportEvent = {
@@ -108,6 +113,8 @@ export function SubmitPage(props: SubmitPageProps) {
   }), [defaultLanguage]);
 
   const [fields, setFields] = useState<SubmitFields>(initialFields);
+  const fieldsRef = useRef(fields);
+  fieldsRef.current = fields;
   const [organizers, setOrganizers] = useState<Organizer[]>([]);
   const [step, setStep] = useState(1);
   const [invalid, setInvalid] = useState<Set<string>>(new Set());
@@ -138,6 +145,8 @@ export function SubmitPage(props: SubmitPageProps) {
 
   const set = useCallback(<K extends keyof SubmitFields>(key: K, value: SubmitFields[K]) => {
     setFields((current) => ({ ...current, [key]: value }));
+    // A picker that closes and re-commits the same value must not clear the error it just raised.
+    if (fieldsRef.current[key] === value) return;
     setInvalid((current) => {
       if (!current.has(key as string)) return current;
       const next = new Set(current);
@@ -220,6 +229,15 @@ export function SubmitPage(props: SubmitPageProps) {
     heading.scrollIntoView({ block: 'start', behavior: 'instant' });
   };
 
+  // Focus a step heading only after that step has rendered. Running it in the same
+  // tick as setStep() found the heading still hidden, so nothing scrolled or moved.
+  const pendingFocusStep = useRef<number | null>(null);
+  useEffect(() => {
+    if (pendingFocusStep.current !== step) return;
+    pendingFocusStep.current = null;
+    focusHeading(step);
+  }, [step]);
+
   const goTo = useCallback((next: number, { focus = false } = {}) => {
     setStep((current) => {
       if (next < 1 || next > STEP_COUNT) return current;
@@ -247,6 +265,7 @@ export function SubmitPage(props: SubmitPageProps) {
     if (target === 3) {
       require('date', messages.errorRequired);
       require('startTime', messages.errorRequired);
+      if (fields.date && fields.date < todayIso()) problems.push({ name: 'date', message: messages.errorPastDate });
       require('eventType', messages.errorRequired);
       require('city', messages.errorRequired);
       require('address', messages.errorRequired);
@@ -260,6 +279,8 @@ export function SubmitPage(props: SubmitPageProps) {
     if (target === 4) {
       const named = organizers.filter((organizer) => organizer.name.trim());
       if (named.length === 0) problems.push({ name: 'organizers', message: messages.errorRequired });
+      const badEmail = organizers.findIndex((organizer) => organizer.email.trim() && !EMAIL_PATTERN.test(organizer.email.trim()));
+      if (badEmail >= 0) problems.push({ name: 'organizerEmail', message: messages.errorOrganizerEmail, id: `organizer_email_${badEmail + 1}` });
     }
     if (target === 5) {
       require('submitterRole', messages.errorRequired);
@@ -279,7 +300,7 @@ export function SubmitPage(props: SubmitPageProps) {
     setFeedback({ message: problems[0]?.message ?? messages.errorRequired, category: 'error' });
     const first = problems[0];
     if (!first) return;
-    const id = first.name === 'organizers'
+    const id = first.id ? first.id : first.name === 'organizers'
       ? `organizer_name_${organizers.findIndex((organizer) => !organizer.name.trim()) + 1}`
       : FIELD_IDS[first.name];
     const element = id ? document.getElementById(id) : null;
@@ -288,6 +309,17 @@ export function SubmitPage(props: SubmitPageProps) {
     (element as (HTMLElement & { _flatpickr?: { close: () => void } }) | null)?._flatpickr?.close();
     element?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }, [messages, organizers]);
+
+  // A message the user cannot see is no message: bring server errors and notices into view,
+  // and move focus to a server error (field errors already move focus to the field).
+  useEffect(() => {
+    if (!feedback) return;
+    const element = document.getElementById('submit-feedback');
+    if (!element) return;
+    // Field errors already scrolled to their field; do not pull the view away from it.
+    if (feedback.category !== 'error' || invalid.size === 0) element.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (feedback.category === 'error' && invalid.size === 0) element.focus({ preventScroll: true });
+  }, [feedback]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const next = useCallback(() => {
     const problems = validate(step);
@@ -484,8 +516,8 @@ export function SubmitPage(props: SubmitPageProps) {
     if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
     saveTimer.current = null;
     clearDraft();
+    pendingFocusStep.current = STEP_COUNT;
     setStep(STEP_COUNT);
-    window.setTimeout(() => focusHeading(STEP_COUNT), 0);
   }, []);
 
   const submit = useCallback(async (event?: FormEvent) => {
@@ -645,7 +677,7 @@ export function SubmitPage(props: SubmitPageProps) {
         id="myForm"
         className="user-form"
         noValidate
-        onSubmit={submit}
+        onSubmit={(event) => { if (step < 5) { event.preventDefault(); next(); } else void submit(event); }}
       >
         <input type="hidden" name="submission_token" value={token} />
 
@@ -676,15 +708,15 @@ export function SubmitPage(props: SubmitPageProps) {
               <p>{messages.choiceLead}</p>
             </div>
             <div className="import-choice-cards">
-              <button type="button" className="import-choice-card" onClick={chooseImport}>
-                <span className="import-choice-icon"><i className="fa-brands fa-facebook" aria-hidden="true" /></span>
-                <span className="import-choice-title">{messages.importTitle}</span>
-                <span className="import-choice-desc">{messages.importDescription}</span>
-              </button>
               <button type="button" className="import-choice-card" onClick={chooseManual}>
                 <span className="import-choice-icon"><i className="fa-solid fa-pen" aria-hidden="true" /></span>
                 <span className="import-choice-title">{messages.manualTitle}</span>
                 <span className="import-choice-desc">{messages.manualDescription}</span>
+              </button>
+              <button type="button" className="import-choice-card" onClick={chooseImport}>
+                <span className="import-choice-icon"><i className="fa-brands fa-facebook" aria-hidden="true" /></span>
+                <span className="import-choice-title">{messages.importTitle}</span>
+                <span className="import-choice-desc">{messages.importDescription}</span>
               </button>
             </div>
           </div>
@@ -998,7 +1030,19 @@ export function SubmitPage(props: SubmitPageProps) {
             </div>
             <OrganizerList
               organizers={organizers}
-              onChange={setOrganizers}
+              onChange={(next) => {
+                setOrganizers(next);
+                setInvalid((current) => {
+                  if (!current.has('organizers') && !current.has('organizerEmail')) return current;
+                  const rest = new Set(current);
+                  rest.delete('organizers');
+                  rest.delete('organizerEmail');
+                  return rest;
+                });
+              }}
+              invalidEmailIndex={invalid.has('organizerEmail')
+                ? organizers.findIndex((organizer) => organizer.email.trim() && !EMAIL_PATTERN.test(organizer.email.trim()))
+                : -1}
               orgSearchUrl={props.orgSearchUrl}
               messages={messages}
             />
