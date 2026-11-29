@@ -47,7 +47,7 @@ html[data-fb-hidden] .fundraising-bar { display: none; }
   .fundraising-bar { font-size: .875rem; }
   .fundraising-bar__inner { padding: 0 .5rem 0 1rem; gap: .5rem; justify-content: flex-start; }
   .fundraising-bar__long { display: none; }
-  .fundraising-bar__short { display: inline; white-space: nowrap; }
+  .fundraising-bar__short { display: inline; }
   .fundraising-bar__text { flex: 1; }
   .fundraising-bar__actions { gap: .25rem; margin-left: auto; }
   .fundraising-bar__button { min-height: 38px; padding: 0 .75rem; font-size: .875rem; }
