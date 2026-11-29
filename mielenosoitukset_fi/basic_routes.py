@@ -75,6 +75,7 @@ from mielenosoitukset_fi.utils.city_assignment import (
 )
 from mielenosoitukset_fi.utils.city_settings import enabled_city_names, listed_city_names
 from mielenosoitukset_fi.utils.flashing import flash_message
+from mielenosoitukset_fi.utils.user_language import remember_language
 from mielenosoitukset_fi.utils.database import DEMO_FILTER
 from mielenosoitukset_fi.utils.public_pagination import (
     PUBLIC_DEMONSTRATION_ORDER, public_page_args, public_page_metadata,
@@ -4621,6 +4622,12 @@ def init_routes(app):
         session["locale"] = lang
         session.modified = True
         record_event_for_request("language_change", resource_id=lang)
+        if current_user.is_authenticated:
+            # Mail follows the saved language (emailer.environment.recipient_locale).
+            try:
+                remember_language(mongo.users, current_user._id, lang)
+            except Exception:
+                logger.exception("Could not save the language of the signed-in user")
 
         next_target = (request.args.get("next") or "").strip()
         if next_target:

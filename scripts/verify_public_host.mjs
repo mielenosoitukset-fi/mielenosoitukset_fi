@@ -671,7 +671,7 @@ try {
     return event.start_time === '12:00' && event.end_time === '14:00';
   }), 'Finnish display formatting must not change the API/bootstrap clock values');
   // The first page of results is in the HTML, so the page paints before the bundle runs.
-  assert.match(listings[0].html, /<div id="app"><div class="public-header-ready">/);
+  assert.match(listings[0].html, /<div id="app"><a href="#main-content" class="skip-link">[^<]*<\/a><div class="public-header-ready">/);
   assert.match(listings[0].html, /class="[^"]*demo-card[^"]*"/, 'Listing results are server-rendered');
   assert.doesNotMatch(listings[0].html, /Ladataan mielenosoituksia/, 'Server-rendered listing must not show the loading placeholder');
   await detailPage({ path: '/demonstrations' });
