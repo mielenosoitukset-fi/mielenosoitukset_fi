@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import type { AppConfig } from './config';
 import {
   caseAnswerCopy as copy, caseAnswerMaxLength, caseAnswerReplyApi, caseAnswerStatusApi,
-  formatTime, newRequestId, readCaseAnswer,
+  formatDate, formatTime, newRequestId, readCaseAnswer,
 } from './case-answer-route';
 import type { CaseAnswerState } from './case-answer-route';
 import './information/information.css';
@@ -67,15 +67,15 @@ export default function CaseAnswerScreen({ token }: { config: AppConfig; token: 
   return <article className="public-page-shell information-page auth-page" aria-labelledby="case-answer-title">
     <header className="public-page-header"><div className="public-page-header__content">
       <h1 className="public-page-header__title" id="case-answer-title">{copy.title}</h1>
-      <p className="public-page-header__description">{copy.lead}</p>
+      <p className="public-page-header__description">{link.state === 'refused' ? copy.refusedLead : copy.lead}</p>
     </div></header>
     <p className="auth-hint" role="status">{link.state === 'checking' ? copy.checking : link.state === 'unavailable' ? copy.checkFailed : ''}</p>
-    {link.state === 'refused' && <section className="public-prose-card auth-card" role="alert"><p>{copy[link.reason]}</p></section>}
+    {link.state === 'refused' && <section className="public-prose-card auth-card" role="alert"><p>{copy[link.reason]}</p><p className="auth-hint">{copy.refusedHint}</p></section>}
     {view && <>
       <section className="public-prose-card auth-card" aria-labelledby="case-answer-status">
         <h2 id="case-answer-status">{copy.statusLabel}</h2>
-        {view.demo.title && <p><strong>{view.demo.title}</strong>{[view.demo.date, view.demo.city].filter(Boolean).length > 0 && ` · ${[view.demo.date, view.demo.city].filter(Boolean).join(' · ')}`}</p>}
-        <p role="status"><strong>{copy.statuses[view.status] ?? copy.statuses.in_review}</strong></p>
+        {view.demo.title && <p><strong>{view.demo.title}</strong>{[formatDate(view.demo.date), view.demo.city].filter(Boolean).length > 0 && ` · ${[formatDate(view.demo.date), view.demo.city].filter(Boolean).join(' · ')}`}</p>}
+        <p role="status">{copy.statusPrefix} <strong>{copy.statuses[view.status] ?? copy.statuses.in_review}</strong></p>
         <p className="auth-hint">{copy.deadlineNote} {copy.private}</p>
         {view.expires_at && <p className="auth-hint">{copy.validUntil} {formatTime(view.expires_at).split(' ')[0]} {copy.validUntilEnd}</p>}
       </section>
@@ -88,20 +88,20 @@ export default function CaseAnswerScreen({ token }: { config: AppConfig; token: 
           </li>)}
         </ol>
       </section>
+      {message && <p ref={notice} tabIndex={-1} role={message.kind === 'error' ? 'alert' : 'status'}
+        className={`case-answer-notice flash-message flash-message--inline ${message.kind === 'error' ? 'flash-error' : 'flash-success'}`}>
+        <span className="flash-text">{message.text}</span></p>}
       {view.can_reply ? <form className="auth-form case-answer-form" onSubmit={onSubmit} noValidate>
         <section className="public-prose-card auth-card">
           <label htmlFor="case-answer-text">{copy.replyLabel}</label>
           <textarea id="case-answer-text" name="body" rows={6} maxLength={caseAnswerMaxLength} required value={text}
-            aria-describedby="case-answer-help" onChange={event => setText(event.target.value)} />
+            aria-describedby="case-answer-help" aria-invalid={message?.kind === 'error' ? true : undefined} onChange={event => setText(event.target.value)} />
           <p className="auth-hint" id="case-answer-help">{copy.replyHelp}</p>
           <div className="detail-actions">
             <button type="submit" className="detail-button detail-button--primary" disabled={busy} aria-busy={busy}>{busy ? copy.sending : copy.submit}</button>
           </div>
         </section>
       </form> : <p className="auth-hint">{copy.cannotReply}</p>}
-      {message && <p ref={notice} tabIndex={-1} role={message.kind === 'error' ? 'alert' : 'status'}
-        className={`case-answer-notice flash-message flash-message--inline ${message.kind === 'error' ? 'flash-error' : 'flash-success'}`}>
-        <span className="flash-text">{message.text}</span></p>}
     </>}
   </article>;
 }

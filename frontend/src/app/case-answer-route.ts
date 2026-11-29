@@ -11,6 +11,9 @@ export const caseAnswerCopy = {
   lead: 'Ilmoittamasi mielenosoituksen käsittelijä on esittänyt sinulle kysymyksen. Vastaa tässä.',
   checking: 'Tarkistetaan linkkiä…',
   checkFailed: 'Linkkiä ei voitu tarkistaa. Yritä hetken kuluttua uudelleen.',
+  refusedLead: 'Tämä linkki ei toimi.',
+  refusedHint: 'Pyydä uusi linkki ilmoituksesi käsittelijältä.',
+  statusPrefix: 'Tila:',
   invalid: 'Linkkiä ei tunnistettu.',
   revoked: 'Linkki on peruttu. Pyydä tarvittaessa uusi linkki ylläpidolta.',
   expired: 'Linkki on vanhentunut. Pyydä tarvittaessa uusi linkki ylläpidolta.',
@@ -85,6 +88,11 @@ export function newRequestId(): string {
   const bytes = new Uint8Array(12);
   crypto.getRandomValues(bytes);
   return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export function formatDate(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  return match ? `${Number(match[3])}.${Number(match[2])}.${match[1]}` : value;
 }
 
 export function formatTime(value: string | null): string {
