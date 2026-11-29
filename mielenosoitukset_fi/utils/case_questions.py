@@ -8,7 +8,7 @@ same case, in two collections:
   submitter) or ``in`` (the submitter's answer). Outgoing documents keep author,
   recipient, full text, time and queue outcome.
 * ``case_answer_links``: the credential of the reply page. Only a SHA-256 hash of
-  the token is stored; the raw token exists in the mail alone. A link is valid for
+  the token is stored; the raw token exists in the mail (and so in the mail queue until it is purged) and nowhere else. A link is valid for
   ``LINK_DAYS`` days, can be revoked and is replaced (the old one revoked) each
   time a new question is mailed. It is bound to one case and this one purpose, so it
   is never a demonstration edit, approval or cancellation token.
@@ -28,6 +28,7 @@ import hashlib
 import os
 import re
 import secrets
+import unicodedata
 from datetime import timedelta
 
 from bson import ObjectId
@@ -60,6 +61,10 @@ TOKEN_PATTERN = re.compile(r"^[A-Za-z0-9_-]{20,128}$")
 EMAIL_PATTERN = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$")
 # An identical message to the same case within this window is a retry, not a new message.
 DUPLICATE_WINDOW = timedelta(minutes=5)
+# Abuse limits: handlers per case, reporter answers per case, mail to handlers per case.
+MAX_HANDLER_MESSAGES_PER_DAY = 5
+MAX_ANSWERS = 20
+ANSWER_MAIL_INTERVAL = timedelta(hours=1)
 
 
 class QuestionError(Exception):
@@ -83,7 +88,9 @@ def hash_token(token):
 def clean_body(value):
     """Plain text only: no control characters, bounded length, never empty."""
     text = value if isinstance(value, str) else ""
-    text = "".join(ch for ch in text.replace("\r\n", "\n").replace("\r", "\n") if ch == "\n" or ch >= " ")
+    # Drop control, format (bidi override, zero width) and line/paragraph separator characters.
+    text = "".join(ch for ch in text.replace("\r\n", "\n").replace("\r", "\n")
+                   if ch == "\n" or unicodedata.category(ch) not in {"Cc", "Cf", "Zl", "Zp"})
     text = text.strip()
     if not text:
         raise QuestionError("empty")
@@ -144,16 +151,16 @@ def revoke_links(db, case_id, reason, now=None):
 
 
 def issue_link(db, case, created_by, now=None):
-    """Replace the case's link with a new one; returns the raw token (shown once, in mail)."""
+    """Create the case's new link; returns (raw token, link id). The old link stays valid
+    until the mail with the new one is queued (``ask`` revokes it then)."""
     now = now or utcnow()
-    revoke_links(db, case["_id"], "rotated", now)
     token = secrets.token_urlsafe(32)
-    db.case_answer_links.insert_one({
+    link_id = db.case_answer_links.insert_one({
         "case_id": case["_id"], "purpose": PURPOSE, "token_hash": hash_token(token),
         "created_at": now, "created_by": created_by, "expires_at": now + timedelta(days=LINK_DAYS),
         "revoked_at": None, "last_used_at": None,
-    })
-    return token
+    }).inserted_id
+    return token, link_id
 
 
 def active_link(db, case_id, now=None):
@@ -178,7 +185,10 @@ def ask(db, case, author, body, email_sender, now=None):
                                    "created_at": {"$gte": now - DUPLICATE_WINDOW}}, {"_id": 1}):
         raise QuestionError("duplicate", 409)
 
-    token = issue_link(db, case, author["id"], now)
+    if db.case_questions.count_documents({"case_id": case["_id"], "direction": "out",
+                                          "created_at": {"$gte": now - timedelta(days=1)}}) >= MAX_HANDLER_MESSAGES_PER_DAY:
+        raise QuestionError("rate_limited", 429)
+    token, link_id = issue_link(db, case, author["id"], now)
     question_id = ObjectId()
     try:
         queue_id = email_sender.queue_email(
@@ -192,11 +202,13 @@ def ask(db, case, author, body, email_sender, now=None):
         if queue_id is None:
             raise RuntimeError("Email queue receipt is missing")
     except Exception:
-        # The mail never left: the link inside it must not stay usable.
-        revoke_links(db, case["_id"], "queue_failed", now)
+        # The mail never left: the new link must not stay usable; the earlier one is untouched.
+        db.case_answer_links.update_one({"_id": link_id}, {"$set": {"revoked_at": now, "revoked_reason": "queue_failed"}})
         logger.exception("Could not queue the question for case %s", case.get("_id"))
         raise QuestionError("queue_failed", 502)
 
+    db.case_answer_links.update_many({"case_id": case["_id"], "purpose": PURPOSE, "revoked_at": None, "_id": {"$ne": link_id}},
+                                     {"$set": {"revoked_at": now, "revoked_reason": "rotated"}})
     question = {
         "_id": question_id, "case_id": case["_id"], "demo_id": case.get("demo_id"), "direction": "out",
         "author_id": author["id"], "author_label": author["label"], "recipient_email": recipient,
@@ -289,8 +301,8 @@ def public_status(db, case):
 
 def public_view(db, link, case):
     status, demo = public_status(db, case)
-    messages = [{"direction": doc["direction"], "body": doc["body"], "created_at": doc["created_at"]}
-                for doc in db.case_questions.find({"case_id": case["_id"]}).sort([("created_at", 1), ("_id", 1)]).limit(200)]
+    newest = list(db.case_questions.find({"case_id": case["_id"]}).sort([("created_at", -1), ("_id", -1)]).limit(200))
+    messages = [{"direction": doc["direction"], "body": doc["body"], "created_at": doc["created_at"]} for doc in reversed(newest)]
     return {
         "status": status,
         "demo": {"title": demo.get("title") or TYPE_LABELS.get(case.get("type"), ""), "date": str(demo.get("date") or ""), "city": demo.get("city") or ""},
@@ -318,16 +330,21 @@ def answer(db, token, body, request_id, now=None):
         earlier = db.case_questions.find_one({"case_id": case["_id"], "direction": "in", "body": text,
                                               "created_at": {"$gte": now - DUPLICATE_WINDOW}}, {"_id": 1})
     if earlier:
-        return {"stored": False, "case": case}
+        return {"stored": False, "case": case, "mail": False}
+    if db.case_questions.count_documents({"case_id": case["_id"], "direction": "in"}) >= MAX_ANSWERS:
+        raise QuestionError("limit", 429)
+    last_mail = (case.get("meta") or {}).get("info_notice_mailed_at")
+    mail = not last_mail or last_mail <= now - ANSWER_MAIL_INTERVAL
     db.case_questions.insert_one({
         "case_id": case["_id"], "demo_id": case.get("demo_id"), "direction": "in", "link_id": link["_id"],
         "body": text, "created_at": now, "request_id": request_id,
     })
     db.cases.update_one({"_id": case["_id"]}, {
-        "$set": {"meta.info_state": "answered", "meta.info_answered_at": now, "updated_at": now},
+        "$set": {"meta.info_state": "answered", "meta.info_answered_at": now, "updated_at": now,
+                 **({"meta.info_notice_mailed_at": now} if mail else {})},
         "$push": {"case_history": {
             "timestamp": now, "action": "Ilmoittaja vastasi kysymykseen.", "user": None,
             "mech_action": "submitter_answered", "metadata": {"link_id": str(link["_id"])},
         }},
     })
-    return {"stored": True, "case": db.cases.find_one({"_id": case["_id"]})}
+    return {"stored": True, "case": db.cases.find_one({"_id": case["_id"]}), "mail": mail}

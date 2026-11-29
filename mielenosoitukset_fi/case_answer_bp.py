@@ -20,6 +20,7 @@ ERRORS = {
     "empty": "Kirjoita vastaus ennen lähettämistä.",
     "too_long": "Vastaus on liian pitkä.",
     "closed": "Tähän ilmoitukseen ei voi enää vastata.",
+    "limit": "Vastausten enimmäismäärä on täynnä. Ota tarvittaessa yhteyttä ylläpitoon.",
 }
 
 
@@ -73,7 +74,7 @@ def reply():
         return _error(error.code, error.status)
     if result["stored"]:
         try:
-            sender = case_notifications._email_sender() if case_notifications.emails_enabled() else None
+            sender = case_notifications._email_sender() if (result["mail"] and case_notifications.emails_enabled()) else None
             case_notifications.notify_answer(mongo, result["case"], email_sender=sender)
         except Exception:
             # The answer is stored; handlers still see it in the case.

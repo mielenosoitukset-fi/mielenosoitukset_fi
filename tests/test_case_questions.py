@@ -78,8 +78,8 @@ def test_ask_refuses_wrong_case_empty_long_closed_duplicate_and_failed_queue(db,
     with pytest.raises(case_questions.QuestionError) as error:
         case_questions.ask(db, case, AUTHOR, "Toinen?", Sender(fail=True))
     assert error.value.code == "queue_failed"
-    # The failed mail left no usable link: the earlier one was rotated away too.
-    assert case_questions.active_link(db, case["_id"]) is None
+    # The failed mail left its own link unusable; the earlier valid link is untouched.
+    assert db.case_answer_links.count_documents({"case_id": case["_id"], "revoked_at": None}) == 1
 
 
 def test_new_question_rotates_the_link(db, case):
@@ -261,3 +261,27 @@ def test_error_report_status_ignores_the_demonstration_decision(db, seeded_data)
     db.demonstrations.update_one({"_id": seeded_data["pending_demo_id"]}, {"$set": {"approved": True}})
     link, case = case_questions.resolve(db, _token(sender))
     assert case_questions.public_view(db, link, case)["status"] == "awaiting_answer"
+
+
+def test_abuse_limits_and_clean_text(db, case):
+    sender = Sender()
+    for number in range(case_questions.MAX_HANDLER_MESSAGES_PER_DAY):
+        case_questions.ask(db, case, AUTHOR, f"Viesti {number}", sender)
+    with pytest.raises(case_questions.QuestionError) as error:
+        case_questions.ask(db, case, AUTHOR, "Yksi liikaa", sender)
+    assert error.value.code == "rate_limited"
+    token = _token(sender)
+    for number in range(case_questions.MAX_ANSWERS):
+        case_questions.answer(db, token, f"Vastaus {number}", None)
+    with pytest.raises(case_questions.QuestionError) as error:
+        case_questions.answer(db, token, "Yksi liikaa", None)
+    assert error.value.code == "limit"
+    assert case_questions.clean_body("a\u202eb\u200bc\x7fd\r\ne") == "abcd\ne"
+
+
+def test_answer_mail_goes_out_once_per_interval(db, case):
+    sender = Sender()
+    case_questions.ask(db, case, AUTHOR, "Yksi?", sender)
+    token = _token(sender)
+    assert case_questions.answer(db, token, "Eka", None)["mail"] is True
+    assert case_questions.answer(db, token, "Toka", None)["mail"] is False

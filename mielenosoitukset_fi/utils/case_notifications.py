@@ -245,6 +245,10 @@ def notify_answer(db, case, email_sender=None, now=None):
     payload = _payload(db, case)
     count = 0
     for doc, user in case_recipients(db, case["_id"]):
+        # Only those who can read the answer hear about it (not organisation admins with view-only rights).
+        scope = case_scope_query(user, "EDIT_CASE")
+        if scope is None or db.cases.find_one({"$and": [scope, {"_id": case["_id"]}]}, {"_id": 1}) is None:
+            continue
         notice_id = f"answer:{case['_id']}:{doc['_id']}"
         db.notifications.update_one({"_id": notice_id}, {"$set": {
             "user_id": doc["_id"], "type": ANSWER_NOTICE_TYPE, "payload": payload,

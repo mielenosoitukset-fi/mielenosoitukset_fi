@@ -806,7 +806,7 @@ def single_case(case_id):
             "state": (raw.get("meta") or {}).get("info_state"),
             "link_expires_at": (active or {}).get("expires_at"),
             "max_length": case_questions.MAX_BODY,
-            "messages": list(mongo.case_questions.find({"case_id": case._id}).sort([("created_at", 1), ("_id", 1)]).limit(200)),
+            "messages": list(reversed(list(mongo.case_questions.find({"case_id": case._id}).sort([("created_at", -1), ("_id", -1)]).limit(200)))),
         }
     if link:
         from mielenosoitukset_fi.utils import case_links
@@ -1086,6 +1086,7 @@ def ask_submitter(case_id):
         "not_available": _("Tähän tapaukseen ei voi lähettää viestiä ilmoittajalle."),
         "no_recipient": _("Ilmoittajan sähköpostiosoitetta ei löydy."),
         "duplicate": _("Sama viesti lähetettiin juuri. Tarkista tapauksen tila ennen uutta yritystä."),
+        "rate_limited": _("Tähän tapaukseen on lähetetty tänään jo enimmäismäärä viestejä. Yritä huomenna uudelleen."),
         "queue_failed": _("Viestin jonotusta ei voitu vahvistaa. Mitään ei lähetetty."),
     }
     try:

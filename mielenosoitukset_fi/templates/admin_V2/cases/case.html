@@ -525,7 +525,7 @@
           {% for message in submitter_questions.messages %}
           <article class="note-box admin-stack">
             <div class="d-flex flex-wrap gap-2 align-items-center">
-              {% if message.direction == 'out' %}<span class="admin-status-badge admin-status-badge--secondary">{{ _('Viesti') }}</span><strong>{{ message.author_label }}</strong>
+              {% if message.direction == 'out' %}<span class="admin-status-badge admin-status-badge--warning">{{ _('Viesti') }}</span><strong>{{ message.author_label }}</strong>
               {% else %}<span class="admin-status-badge admin-status-badge--info">{{ _('Vastaus') }}</span><strong>{{ _('Ilmoittaja') }}</strong>{% endif %}
               <span class="muted">{{ message.created_at|datetimeformat("%d.%m.%Y %H:%M") if message.created_at else '' }}</span>
             </div>
