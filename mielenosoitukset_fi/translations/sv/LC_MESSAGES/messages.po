@@ -15624,6 +15624,43 @@ msgstr "Mielenosoitukset.fi:s administration"
 msgid "Lähetämme tämän viestin vain kerran tästä ehdotuksesta."
 msgstr "Vi skickar detta meddelande bara en gång om förslaget."
 
+#: mielenosoitukset_fi/templates/emails/sms_exception_notification.html
+msgid "Kirjautuminen"
+msgstr "Inloggning"
+
+#: mielenosoitukset_fi/templates/emails/sms_exception_notification.html
+msgid "Tekstiviestikirjautumisen poikkeus myönnetty"
+msgstr "Undantag för SMS-inloggning beviljat"
+
+#: mielenosoitukset_fi/templates/emails/sms_exception_notification.html
+msgid "Tekstiviestikirjautumisen poikkeus peruttu"
+msgstr "Undantag för SMS-inloggning återkallat"
+
+#: mielenosoitukset_fi/templates/emails/sms_exception_notification.html
+msgid "Tekstiviestikirjautumisen poikkeus jäädytetty"
+msgstr "Undantag för SMS-inloggning fruset"
+
+#: mielenosoitukset_fi/templates/emails/sms_exception_notification.html
+msgid "Hallinto on myöntänyt sinulle poikkeuksen: voit pyytää kirjautumiskoodin tekstiviestillä, jos et voi käyttää tunnistautumissovellusta. Tekstiviestit maksavat, joten poikkeus on voimassa vain rajatun ajan."
+msgstr "Hallinto har beviljat dig ett undantag: du kan be om en inloggningskod via SMS om du inte kan använda en autentiseringsapp. SMS kostar pengar, så undantaget gäller bara en begränsad tid."
+
+#: mielenosoitukset_fi/templates/emails/sms_exception_notification.html
+msgid "Hallinnon päätöksellä tekstiviestikirjautumisen poikkeuksesi on peruttu. Voit kirjautua jatkossa tunnistautumissovelluksella tai muulla käyttöönotetulla tavalla."
+msgstr "Genom ett beslut av Hallinto har ditt undantag för SMS-inloggning återkallats. Du kan framöver logga in med en autentiseringsapp eller ett annat sätt du har tagit i bruk."
+
+#: mielenosoitukset_fi/templates/emails/sms_exception_notification.html
+msgid "Hallinnon päätöksellä tekstiviestikirjautumisen poikkeuksesi on jäädytetty. Voit kirjautua jatkossa tunnistautumissovelluksella tai muulla käyttöönotetulla tavalla."
+msgstr "Genom ett beslut av Hallinto har ditt undantag för SMS-inloggning frysts. Du kan framöver logga in med en autentiseringsapp eller ett annat sätt du har tagit i bruk."
+
+#: mielenosoitukset_fi/templates/emails/sms_exception_notification.html
+#, python-format
+msgid "%(until)s asti (UTC)"
+msgstr "till och med %(until)s (UTC)"
+
+#: mielenosoitukset_fi/templates/emails/sms_exception_notification.html
+msgid "Saat tämän viestin, koska poikkeus koskee tiliäsi."
+msgstr "Du får det här meddelandet eftersom undantaget gäller ditt konto."
+
 #: email subject
 msgid "Kiitos ilmoittautumisesta! Vahvista sähköpostisi"
 msgstr "Tack för din anmälan! Bekräfta din e-postadress"
