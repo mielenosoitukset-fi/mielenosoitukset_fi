@@ -5559,6 +5559,10 @@ def manage_magic_tokens():
         tokens=tokens,
         filters=filters,
         actions=distinct_actions,
+        action_labels={
+            'approve': _('Hyväksyntä'), 'reject': _('Hylkäys'), 'edit': _('Muokkaus'),
+            'preview': _('Esikatselu'), 'case': _('Tapauslinkki'), 'cancel': _('Peruutus'), 'decide': _('Käsittely'),
+        },
         action_counts=action_counts,
         active_filters=active_filters,
         clear_filters_url=url_for(
