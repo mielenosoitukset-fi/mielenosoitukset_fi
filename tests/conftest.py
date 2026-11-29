@@ -1042,13 +1042,19 @@ def playwright_browser():
 
 
 @pytest.fixture
-def browser_page(playwright_browser):
+def browser_page(playwright_browser, request):
     context = playwright_browser.new_context(
         locale="fi-FI",
         viewport={"width": 1440, "height": 1100},
     )
     context.set_default_timeout(15000)
     context.route("**/*", _allow_local_requests)
+    # The cookie bar (#596) is not what most browser tests are about, so record
+    # a choice up front. Tests that cover the bar opt out with @pytest.mark.consent_bar.
+    if request.node.get_closest_marker("consent_bar") is None:
+        context.add_init_script(
+            "document.cookie = 'moso_consent=denied; Max-Age=86400; Path=/; SameSite=Lax';"
+        )
     page = context.new_page()
     try:
         yield page

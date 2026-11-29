@@ -144,7 +144,7 @@ function EventContent({ event, props }: { event: DetailEvent; props: DetailProps
       </li>)}</ul> : <p className="detail-note">{text.noOrganizers}</p>}</section>
       {event.tags.length > 0 && <div className="detail-tags">{event.tags.map(tag => <a key={tag} href={safeHref(`${props.urls.tagPrefix}${encodeURIComponent(tag)}`)}>#{tag}</a>)}</div>}
       {externalEvent && <LinkButton href={externalEvent}>{text.facebook}</LinkButton>}
-    </div><aside className="detail-aside">
+    </div><div className="detail-aside">
       <section className="detail-section detail-location"><h2>{text.location}</h2><p>{location}</p><a href={directions} target="_blank" rel="noopener noreferrer">{text.directions}<Icon name="arrow-up-right-from-square" /></a>
         {((event.latitude !== null && event.longitude !== null) || location) && (mapVisible
           ? <MapBoundary fallback={<p>{text.mapError ?? text.error}</p>}><Suspense fallback={<p role="status">{text.mapLoading}</p>}><DetailMap key={event._id} latitude={event.latitude} longitude={event.longitude} query={location} messages={text} /></Suspense></MapBoundary>
@@ -159,7 +159,7 @@ function EventContent({ event, props }: { event: DetailEvent; props: DetailProps
             <button type="button" className="detail-button" onClick={() => setDialog('invite')}>{text.invite}</button>
           </section>}
       <section className="detail-section"><h2>{text.share}</h2><ShareActions url={props.canonicalUrl} title={event.title} messages={text} /></section>
-    </aside></div>
+    </div></div>
     {dialog && <DetailActionDialog key={dialog} kind={dialog} event={event} props={props} close={() => setDialog(null)} />}
   </>;
 }

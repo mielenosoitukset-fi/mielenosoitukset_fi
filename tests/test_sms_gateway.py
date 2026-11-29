@@ -22,8 +22,21 @@ class Reply:
         self.status_code = status
 
 
+@pytest.fixture(autouse=True)
+def _clean(db):
+    """The test database is shared: leave no SMS rows or accounts behind."""
+    def wipe():
+        db.users.delete_many({"username": {"$regex": "^sms-"}})
+        for name in (sms.OUTBOX, sms.PHONE_STATE, sms.LOGIN_CODES):
+            db[name].delete_many({})
+    wipe()
+    yield
+    wipe()
+
+
 def _user(db, **extra):
-    doc = {"_id": ObjectId(), "username": "sms-" + str(ObjectId())[-6:], "email": "s@x.test", "confirmed": True,
+    oid = ObjectId()
+    doc = {"_id": oid, "username": "sms-" + str(oid)[-8:], "email": f"sms-{oid}@x.test", "confirmed": True,
            "active": True, "role": "user", "phone": {"number": NUMBER, "verified_at": utcnow()}, **extra}
     db.users.insert_one(doc)
     return doc

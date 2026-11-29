@@ -102,7 +102,7 @@ export default function OrgRecoveryScreen({ session }: { session: SessionSummary
           {need === 'lost_access' ? null : <fieldset className="city-admin-fieldset">
             <legend>{need === 'owner_change' ? 'Uusi hallinnoija' : 'Lisättävä henkilö'}</legend>
             <label htmlFor="org-recovery-person-email">Henkilön sähköpostiosoite</label>
-            <p className="city-admin-hint" id="org-recovery-person-email-hint">Kutsu lähetetään tähän osoitteeseen. Henkilöllä pitää olla tai olla mahdollisuus luoda tili tällä osoitteella.</p>
+            <p className="city-admin-hint" id="org-recovery-person-email-hint">Kutsu lähetetään tähän osoitteeseen. Henkilöllä pitää olla tili tällä osoitteella tai mahdollisuus luoda se.</p>
             <input id="org-recovery-person-email" name="person_email" type="email" required maxLength={254} aria-describedby="org-recovery-person-email-hint" />
             {need === 'add_member' ? <>
               <label htmlFor="org-recovery-person-role">Rooli organisaatiossa</label>
