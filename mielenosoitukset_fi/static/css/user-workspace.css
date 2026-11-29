@@ -3491,18 +3491,12 @@ main .logout-confirm .detail-actions {
 }
 
 /* Tap targets (M1): front page hero links, today-page breadcrumbs and the
-   organization sign-in link reach 44px without larger text. Padding is
-   replaced by min-height so wrapped text does not overlap its neighbours. */
+   organization sign-in link reach 44px without larger text. Block padding
+   (not flex) keeps the arrow inside the wrapped link text. */
 .home-links a {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25em;
-  min-height: 44px;
-  padding-block: 0;
-}
-
-.city-discovery .discovery-breadcrumbs {
-  margin-block: 0 0.75rem;
+  display: inline-block;
+  padding-block: calc((44px - 1lh) / 2);
+  text-align: center;
 }
 
 .city-discovery .discovery-breadcrumbs li {
@@ -3516,8 +3510,11 @@ main .logout-confirm .detail-actions {
   min-height: 44px;
 }
 
+/* The negative block margin cancels the extra height so the paragraph's line
+   spacing stays the same as before. */
 .org-follow-login a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+  margin-block: calc((1lh - 44px) / 2);
 }
