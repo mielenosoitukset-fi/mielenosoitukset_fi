@@ -40,6 +40,7 @@ from mielenosoitukset_fi.utils.validators import (
 )
 from mielenosoitukset_fi.utils.time_utils import utcnow
 from mielenosoitukset_fi.utils.webauthn_utils import PASSKEY_COLLECTION
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 ISSUER_PATH = "/hallinto-oidc"
 SESSION_MARKER = "hallinto_owner_login"
@@ -720,7 +721,7 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
         try:
             invite_sender().queue_email(
                 template_name="hallinto_account_invite.html",
-                subject="Sinulle on luotu tili mielenosoitukset.fi-palveluun",
+                subject=email_subject("Sinulle on luotu tili mielenosoitukset.fi-palveluun"),
                 recipients=[email],
                 context={"user_name": name, "username": username, "reset_url": reset_url,
                          "reset_request_url": f"{origin.scheme}://{origin.netloc}"
@@ -1136,7 +1137,7 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
         def send_invite(email, context):
             invite_sender().queue_email(
                 template_name="invite_to_organization.html",
-                subject=f"Kutsu liittyä organisaatioon {context['organization_name']}",
+                subject=email_subject("Kutsu liittyä organisaatioon %(organization_name)s", organization_name=context['organization_name']),
                 recipients=[email],
                 context={"invite_url": base + url_for("users.user_orgs.accept_invite",
                                                       organization_id=context["organization_id"]),
@@ -1146,7 +1147,7 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
         def send_account_invite(user_doc, email):
             invite_sender().queue_email(
                 template_name="hallinto_account_invite.html",
-                subject="Organisaatiollesi on luotu tili mielenosoitukset.fi-palveluun",
+                subject=email_subject("Organisaatiollesi on luotu tili mielenosoitukset.fi-palveluun"),
                 recipients=[email],
                 context={"user_name": user_doc.get("displayname") or user_doc["username"],
                          "username": user_doc["username"],

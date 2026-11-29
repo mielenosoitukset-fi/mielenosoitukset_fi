@@ -3933,7 +3933,7 @@ def send_edit_link(demo_id):
         # Render and send this one sensitive message directly instead.
         email_sender.send_now(
             template_name="demo_edit_link.html",
-            subject=f"Muokkauslinkki mielenosoitukseen: {demo.title}",
+            subject=email_subject("Muokkauslinkki mielenosoitukseen: %(title)s", title=demo.title),
             context={"edit_link": edit_link, "demo_id": demo_id},
             recipients=[email],
             raise_on_error=True,
@@ -5815,6 +5815,7 @@ def submission_errors_dashboard():
 
 from flask import Blueprint, request, jsonify
 from bson import ObjectId
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 admin_demo_api_bp = Blueprint("admin_demo_api", __name__) #URL: /api/admin/demo/
 
