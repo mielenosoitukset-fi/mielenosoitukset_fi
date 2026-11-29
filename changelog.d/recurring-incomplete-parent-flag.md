@@ -1,0 +1,1 @@
+- The recurring demonstration refresh now skips a recurring parent that lacks a title, date, start time, city or address with one clear log line, and opens a case for it in the admin case list (once per parent, with a button to fill in the missing details). The case closes by itself when the details are complete. The parent's data is not edited.
