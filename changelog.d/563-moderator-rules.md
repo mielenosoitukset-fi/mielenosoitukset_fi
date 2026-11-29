@@ -1,0 +1,1 @@
+- Moderaattoriohjeet: uusi sivu `/admin/moderaattoriohjeet/`, jossa moderointisäännöillä on versiohistoria (kuka muutti, mitä ja miksi) ja vertailu versioiden välillä. Tapauksen muistiinpanon sekä hylkäyksen ja sulkemisen voi liittää sääntöön; tapaus tallentaa päätöshetken säännön version. Julkiset ohjeet (`/ohjeet`) ovat jo kaikille avoimia.

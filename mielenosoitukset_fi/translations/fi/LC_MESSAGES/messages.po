@@ -7144,6 +7144,14 @@ msgstr ""
 msgid "Haetaan kirjautumisia..."
 msgstr ""
 
+#: mielenosoitukset_fi/admin/admin_moderation_rules_bp.py
+msgid "Sääntö lisätty."
+msgstr "Sääntö lisätty."
+
+#: mielenosoitukset_fi/admin/admin_moderation_rules_bp.py
+msgid "Uusi versio tallennettu."
+msgstr "Uusi versio tallennettu."
+
 #: mielenosoitukset_fi/templates/admin_V2/_modals_users.html:335
 msgid "Käyttäjälle ei ole kirjautumistietoja."
 msgstr ""

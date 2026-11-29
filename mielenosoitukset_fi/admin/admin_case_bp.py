@@ -18,7 +18,7 @@ from mielenosoitukset_fi.utils.database import DEMO_FILTER, stringify_object_ids
 from mielenosoitukset_fi.utils.flashing import flash_message
 from mielenosoitukset_fi.utils.variables import CITY_LIST
 from mielenosoitukset_fi.utils.cities import normalize_city_key
-from mielenosoitukset_fi.utils import case_reasons
+from mielenosoitukset_fi.utils import case_reasons, moderation_rules
 from mielenosoitukset_fi.utils.wrappers import admin_required, permission_required, has_demo_approval_permission
 from .utils import mongo, log_admin_action_V2, AdminActParser, _ADMIN_TEMPLATE_FOLDER
 from mielenosoitukset_fi.utils.demo_cancellation import cancel_demo
@@ -849,6 +849,8 @@ def single_case(case_id):
         reject_reasons=case_reasons.reject_choices(
             mongo, mongo.demonstrations.find_one({"_id": ObjectId(str(case.demo_id))}) if case.demo_id and ObjectId.is_valid(str(case.demo_id)) else None),
         close_reasons=case_reasons.choices(case_reasons.CLOSE_KEYS),
+        can_read_rules=moderation_rules.can_read(current_user),
+        rule_choices=moderation_rules.choices(mongo) if not link and moderation_rules.can_read(current_user) else [],
     )
 
 
@@ -876,6 +878,15 @@ def add_action(case_id):
         "reason": reason,
         "timestamp": utcnow()
     }
+    rule_slug = request.form.get("rule_slug", "")
+    if rule_slug:
+        if not moderation_rules.can_read(current_user):
+            abort(403)
+        try:
+            action_entry["rule"] = moderation_rules.rule_ref(mongo, rule_slug)
+        except moderation_rules.RuleError as error:
+            flash_message(str(error), "warning")
+            return redirect(url_for("admin_case.single_case", case_id=case_id))
     if is_org_scope_only(current_user, "VIEW_CASE", ObjectId(case_id)):
         # Written by an organisation admin: shown to the organisation too.
         action_entry["org_note"] = True
@@ -1144,6 +1155,7 @@ def close_case(case_id):
     try:
         metadata, schema = case_reasons.parse_reason(
             request.get_json(silent=True), case_reasons.CLOSE_KEYS, mongo, case_id=case._id,
+            allow_rules=moderation_rules.can_read(current_user),
             can_view_case=lambda other_id: can_access_case(current_user, "VIEW_CASE", other_id),
         )
     except case_reasons.ReasonError as error:
@@ -1378,6 +1390,7 @@ def demo_action(case_id):
         try:
             metadata, schema = case_reasons.parse_reason(
                 data, case_reasons.REJECT_KEYS, mongo, demo_id=case.demo_id,
+                allow_rules=moderation_rules.can_read(current_user),
             )
         except case_reasons.ReasonError as error:
             return jsonify({"error": str(error)}), 400
@@ -1397,6 +1410,7 @@ def demo_action(case_id):
                         "action_type": "reject_reason",
                         "reason": metadata["reason"],
                         "timestamp": now,
+                        **({"rule": metadata["rule"]} if metadata.get("rule") else {}),
                     },
                     "case_history": {
                         "timestamp": now,
