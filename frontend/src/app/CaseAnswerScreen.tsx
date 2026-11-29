@@ -8,6 +8,7 @@ import {
 import type { CaseAnswerState } from './case-answer-route';
 import './information/information.css';
 import './auth-pages/auth-pages.css';
+import './auth-pages/case-answer.css';
 
 async function post(url: string, payload: unknown, signal?: AbortSignal) {
   const response = await fetch(url, { method: 'POST', credentials: 'same-origin', cache: 'no-store', signal,
@@ -87,7 +88,7 @@ export default function CaseAnswerScreen({ token }: { config: AppConfig; token: 
           </li>)}
         </ol>
       </section>
-      {view.can_reply ? <form className="auth-form" onSubmit={onSubmit} noValidate>
+      {view.can_reply ? <form className="auth-form case-answer-form" onSubmit={onSubmit} noValidate>
         <section className="public-prose-card auth-card">
           <label htmlFor="case-answer-text">{copy.replyLabel}</label>
           <textarea id="case-answer-text" name="body" rows={6} maxLength={caseAnswerMaxLength} required value={text}
@@ -99,7 +100,7 @@ export default function CaseAnswerScreen({ token }: { config: AppConfig; token: 
         </section>
       </form> : <p className="auth-hint">{copy.cannotReply}</p>}
       {message && <p ref={notice} tabIndex={-1} role={message.kind === 'error' ? 'alert' : 'status'}
-        className={`flash-message flash-message--inline ${message.kind === 'error' ? 'flash-error' : 'flash-success'}`}>
+        className={`case-answer-notice flash-message flash-message--inline ${message.kind === 'error' ? 'flash-error' : 'flash-success'}`}>
         <span className="flash-text">{message.text}</span></p>}
     </>}
   </article>;
