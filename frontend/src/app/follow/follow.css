@@ -1,0 +1,97 @@
+.follow-form .follow-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+  font-weight: 400;
+}
+
+.follow-form .follow-choice input {
+  flex: none;
+  width: 1.25rem;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  min-height: 1.25rem;
+  margin-top: 0.2rem;
+  padding: 0;
+}
+
+.follow-form .follow-choice small,
+.follow-form .follow-hint {
+  display: block;
+  color: var(--product-text-muted);
+  font-weight: 400;
+}
+
+.follow-form fieldset {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.follow-form fieldset fieldset {
+  margin-top: 0.75rem;
+}
+
+.follow-form .follow-hint,
+.follow-form .follow-error {
+  margin: 0;
+}
+
+.follow-form legend {
+  padding: 0;
+  font-weight: 600;
+  color: var(--product-text);
+}
+
+.follow-error {
+  margin: 0.25rem 0 0;
+  color: var(--product-danger, #b3261e);
+  font-weight: 600;
+}
+
+.follow-form [aria-invalid="true"] {
+  border-color: var(--product-danger, #b3261e);
+}
+
+.follow-alert {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--product-danger, #b3261e);
+  border-radius: 8px;
+}
+
+.follow-form input[type="radio"],
+.follow-form input[type="checkbox"] {
+  accent-color: var(--product-primary);
+  margin: 0.2rem 0 0;
+}
+
+.follow-form input::placeholder {
+  color: var(--product-text-muted);
+  opacity: 1;
+}
+
+.follow-form .follow-choice small {
+  font-size: 0.875rem;
+}
+
+.follow-link .follow-alert {
+  margin-top: 0;
+}
+
+.follow-actions .detail-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+
+.follow-actions .detail-button {
+  border: 1px solid var(--product-text-muted);
+  background: var(--product-surface);
+  color: var(--product-text);
+}

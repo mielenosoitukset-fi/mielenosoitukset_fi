@@ -1,0 +1,1 @@
+- Following tags and cities by e-mail (#117, #121): the page `/seuraa` (signup form and the confirm and unsubscribe link pages) exists in the React host, and the privacy notice lists the new data. The page is not routed yet and the signup is off, so visitors see no change.

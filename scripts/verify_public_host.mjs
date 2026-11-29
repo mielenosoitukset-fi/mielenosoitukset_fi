@@ -209,6 +209,15 @@ try {
     assert.equal(down.headers['Set-Cookie'], undefined);
   } finally { contactSessions.close(); }
   console.log('PASS: contact page mints a private per-visitor form token, forwards the session cookie, skips HEAD and degrades to email');
+  const follow = await page({ path: '/seuraa' });
+  assert.equal(follow.status, 200);
+  for (const text of ['Seuraa mielenosoituksia sähköpostilla', 'name="city"', 'name="tag"', 'name="email"', 'name="frequency"',
+    'name="consent"', 'name="hp_trap"', 'rel="canonical" href="https://example.test/seuraa"']) {
+    assert(follow.html.includes(text), `Follow page lacks ${text}`);
+  }
+  assert.equal(follow.headers['Referrer-Policy'], 'no-referrer');
+  assert(follow.html.includes('Tilaus tarvitsee JavaScriptin'), 'Follow page needs the no-script notice');
+  console.log('PASS: follow page renders the signup form with no referrer and the no-script notice');
   let fundState = { status: 503, body: {} };
   let campaignState = { status: 200, body: { published: false } };
   const campaignApi = createServer((req, res) => {

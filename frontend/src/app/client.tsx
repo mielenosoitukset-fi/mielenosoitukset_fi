@@ -20,7 +20,7 @@ function Root(props: Bootstrap) {
       // Pages whose address carries a secret token never load the third-party tracker,
       // which would send the full URL off-site.
       const secretPath = name === 'password-reset' || name === 'cancel-link' || name === 'volunteer-confirm'
-        || name === 'email-confirm' || name === 'org-invite';
+        || name === 'email-confirm' || name === 'org-invite' || name === 'follow';
       // Matomo loads only after the visitor accepts analytics cookies; consent.js shows the bar.
       if (session.matomoEnabled && !secretPath && !document.getElementById('public-app-consent')) {
         const script = document.createElement('script');
@@ -169,6 +169,10 @@ if (container) {
       void import('./ContactScreen').then(({ default: ContactScreen }) => {
         hydrateRoot(container, <Root {...props} serverPage={<ContactScreen session={props.session} />} />);
       }).catch(error => console.error('Could not start the contact page', error));
+    } else if (route?.name === 'follow') {
+      void import('./FollowScreen').then(({ default: FollowScreen }) => {
+        hydrateRoot(container, <Root {...props} serverPage={<FollowScreen />} />);
+      }).catch(error => console.error('Could not start the follow page', error));
     } else if (route?.name === 'fundraising') {
       void import('./FundraisingScreen').then(({ default: FundraisingScreen }) => {
         hydrateRoot(container, <Root {...props} serverPage={<FundraisingScreen config={props.config} today={props.today ?? ''} data={props.fundraising} />} />);

@@ -78,6 +78,7 @@ function assetTags(manifest) {
     campaign: routeAssets('src/app/CampaignScreen.tsx'),
     fundraising: routeAssets('src/app/FundraisingScreen.tsx'),
     contact: routeAssets('src/app/ContactScreen.tsx'),
+    follow: routeAssets('src/app/FollowScreen.tsx'),
     cityAdmin: routeAssets('src/app/CityAdminApplyScreen.tsx'),
     orgRequest: routeAssets('src/app/OrgRequestScreen.tsx'),
     orgRequestStatus: routeAssets('src/app/OrgRequestStatusScreen.tsx'),
