@@ -113,8 +113,7 @@ def test_verification_number_cap_and_bad_number(db):
     assert not sms.start_verification(db, _user(db, phone=None), NUMBER, environ=ENV)
 
 
-def test_login_code_never_for_privileged_accounts(db):
-    assert sms.code_login_allowed(_user(db))
+def test_login_code_never_without_exception(db):
     assert not sms.code_login_allowed(_user(db, role="global_admin"))
     assert not sms.code_login_allowed(_user(db, global_permissions=["VIEW_CASE"]))
 
@@ -131,19 +130,28 @@ def test_case_notice_needs_opt_in(db):
 LOGIN_ENV = {**ENV, "SMS_LOGIN_CODES_ENABLED": "1"}
 
 
+def _exception(**extra):
+    return {"decision_id": "D-1", "decision_revision": 1, "reason": "ei voi käyttää OT:ta", "status": "live",
+            "granted_at": utcnow(), "valid_until": utcnow() + timedelta(days=30), **extra}
+
+
+def _granted(db, **extra):
+    return _user(db, sms_login_exception=_exception(), **extra)
+
+
 def _sent_code(db):
     row = db[sms.OUTBOX].find({"purpose": sms.LOGIN_CODE}).sort("created_at", -1)[0]
     return row["text"].split("kirjautumiskoodi: ")[1][:6]
 
 
 def test_login_code_needs_its_own_flag(db):
-    user = _user(db)
+    user = _granted(db)
     assert not sms.send_login_code(db, user, environ=ENV)
     assert sms.send_login_code(db, user, environ=LOGIN_ENV)
 
 
 def test_login_code_roundtrip_single_use_and_gap(db):
-    user = _user(db)
+    user = _granted(db)
     now = utcnow()
     assert sms.send_login_code(db, user, environ=LOGIN_ENV, now=now)
     assert not sms.send_login_code(db, user, environ=LOGIN_ENV, now=now + timedelta(seconds=10))
@@ -155,7 +163,7 @@ def test_login_code_roundtrip_single_use_and_gap(db):
 
 
 def test_login_code_locks_after_tries_and_expires(db):
-    user = _user(db)
+    user = _granted(db)
     now = utcnow()
     sms.send_login_code(db, user, environ=LOGIN_ENV, now=now)
     code = _sent_code(db)
@@ -168,8 +176,28 @@ def test_login_code_locks_after_tries_and_expires(db):
     assert not sms.verify_login_code(db, user, code, environ=LOGIN_ENV, now=now + timedelta(minutes=9))
 
 
-def test_login_code_refused_for_privileged_account(db):
-    for extra in ({"role": "global_admin"}, {"global_permissions": ["VIEW_CASE"]}, {"global_admin": True}):
+def test_login_code_refused_without_exception_for_everyone(db):
+    for extra in ({}, {"role": "global_admin"}, {"global_permissions": ["VIEW_CASE"]}, {"global_admin": True}):
         user = _user(db, **extra)
         assert not sms.send_login_code(db, user, environ=LOGIN_ENV)
         assert not sms.verify_login_code(db, user, "123456", environ=LOGIN_ENV)
+
+
+def test_hallinto_exception_lets_a_privileged_account_use_codes(db):
+    admin = _user(db, role="global_admin", sms_login_exception=_exception())
+    assert sms.send_login_code(db, admin, environ=LOGIN_ENV)
+    assert sms.verify_login_code(db, admin, _sent_code(db), environ=LOGIN_ENV)
+
+
+@pytest.mark.parametrize("row", [
+    _exception(status="revoked"), _exception(status="frozen"),
+    _exception(valid_until=utcnow() - timedelta(days=1)), _exception(decision_id=""), "yes", None,
+])
+def test_dead_or_malformed_exception_gives_nothing(db, row):
+    admin = _user(db, role="global_admin", sms_login_exception=row)
+    assert not sms.code_login_allowed(admin)
+
+
+def test_god_never_gets_codes_even_with_exception(db):
+    god = _user(db, role="god", sms_login_exception=_exception())
+    assert not sms.code_login_allowed(god)

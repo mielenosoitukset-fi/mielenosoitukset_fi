@@ -337,18 +337,31 @@ def remove_number(db, user_id):
         "phone": "", "phone_pending": "", "sms_case_notices": ""}})
 
 
-def code_login_allowed(user_doc):
-    """SMS codes are a fallback for ordinary accounts only.
+def exception_live(user_doc, now=None):
+    """A Hallinto decision that lets this privileged account use SMS login codes.
 
-    Anyone with a site role, global rights or an admin flag must use a passkey or
-    an authenticator app: SIM swaps make SMS too weak for them. Not wired into
-    login yet (needs maintainer approval for the authentication change).
+    Stored at ``users.sms_login_exception`` only by the Hallinto grant route
+    (``docs/sms-login-exception-contract.md``): ``{decision_id, decision_revision,
+    reason, granted_at, granted_by, valid_until, status}``. Live while ``status`` is
+    ``live`` and ``valid_until`` is ahead; expiry is checked on every read.
     """
-    if not user_doc or not verified_number(user_doc):
+    row = (user_doc or {}).get("sms_login_exception")
+    if not isinstance(row, dict) or row.get("status") != "live":
         return False
-    if user_doc.get("role", "user") != "user":
+    until = row.get("valid_until")
+    return bool(until and until > (now or utcnow()) and row.get("decision_id"))
+
+
+def code_login_allowed(user_doc, now=None):
+    """SMS login codes cost money, so every account needs a live Hallinto exception.
+
+    Olivia, 29 Nov 2026: special reasons only, for everyone, decided in Hallinto
+    (``exception_live``). No self-serve SMS second factor. ``god`` never gets it,
+    and Hallinto step-up never accepts SMS.
+    """
+    if not user_doc or not verified_number(user_doc) or user_doc.get("role") == "god":
         return False
-    return not (user_doc.get("global_admin") or user_doc.get("global_permissions"))
+    return exception_live(user_doc, now)
 
 
 LOGIN_CODES = "sms_login_codes"

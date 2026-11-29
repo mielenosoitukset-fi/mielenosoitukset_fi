@@ -1,1 +1,1 @@
-- Ordinary accounts that cannot use their authenticator app will be able to get a one-time login code by SMS. Switched off by default (`SMS_LOGIN_CODES_ENABLED`) and never offered to admins or accounts with extra rights.
+- A one-time login code by SMS will be possible for accounts that Hallinto grants it for a special reason (it costs money). Switched off by default (`SMS_LOGIN_CODES_ENABLED`); nothing can grant it yet.
