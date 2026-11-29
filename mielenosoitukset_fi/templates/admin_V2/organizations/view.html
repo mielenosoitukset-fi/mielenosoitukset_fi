@@ -51,7 +51,7 @@
                   {% else %}<span class="admin-status-badge">{% if user.role == 'owner' %}{{ _('Omistaja') }}{% elif user.role == 'admin' %}{{ _('Admin') }}{% else %}{{ _('Jäsen') }}{% endif %}</span>{% endif %}
                 </td>
                 <td>{% if can_edit_organization and (can_assign_owner or user.role != 'owner') %}<div class="admin-row-actions">
-                  <button class="btn btn-outline-primary save-role-btn" type="button" data-user-id="{{ user._id }}" data-org-id="{{ organization._id }}"><i class="fas fa-check" aria-hidden="true"></i>{{ _('Tallenna') }}</button>
+                  <button class="btn btn-outline-primary save-role-btn" type="button" data-user-id="{{ user._id }}" data-org-id="{{ organization._id }}"><i class="fas fa-floppy-disk" aria-hidden="true"></i>{{ _('Tallenna') }}</button>
                   <button class="btn btn-outline-danger confirm-action-btn" type="button" data-action="delete-member" data-ship-id="{{ user._ship_id }}" data-label="{{ user.displayname or user.username }}"><i class="fas fa-user-minus" aria-hidden="true"></i>{{ _('Poista') }}</button>
                 </div>{% elif can_edit_organization %}<span class="text-muted">{{ _('Vain omistaja muuttaa omistajan roolia') }}</span>{% else %}<span class="text-muted">{{ _('Ei muokkausoikeutta') }}</span>{% endif %}</td>
               </tr>

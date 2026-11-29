@@ -152,9 +152,11 @@ document.addEventListener('DOMContentLoaded', () => {
       </section>
 
         <div class="admin-sticky-actions">
-            <a href="{{ url_for('admin_user.user_control') }}" class="btn btn-outline-secondary">{{ _('Peruuta')
-                }}</a>
-            <button type="submit" class="btn btn-primary">{{ _('Tallenna muutokset') }}</button>
+            <div class="admin-sticky-actions__copy"><span>{{ _('Tallennus lähettää käyttäjälle sähköpostin muutoksista.') }}</span></div>
+            <div class="admin-sticky-actions__buttons d-flex gap-2 flex-column-reverse flex-md-row">
+                <a href="{{ url_for('admin_user.user_control') }}" class="btn btn-outline-secondary">{{ _('Peruuta') }}</a>
+                <button type="submit" class="btn btn-primary">{{ _('Tallenna muutokset') }}</button>
+            </div>
         </div>
     </form>
 </div>

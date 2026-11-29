@@ -9,7 +9,7 @@ from babel.messages.pofile import read_po
 from mielenosoitukset_fi.emailer.environment import environment_for_locale, make_email_environment
 from mielenosoitukset_fi.emailer.render import render_email
 
-ADMIN_TEMPLATES = sorted(glob.glob("mielenosoitukset_fi/templates/emails/admin_*.html"))
+ALL_TEMPLATES = sorted(glob.glob("mielenosoitukset_fi/templates/emails/**/*.html", recursive=True))
 CONTEXT = {
     "running_num": 7, "type_label": "Muutosehdotus", "demo_title": "Marssi",
     "case_link": "https://example.test/case",
@@ -43,9 +43,9 @@ def test_unknown_locale_falls_back_to_finnish_and_shares_nothing_between_renders
     assert environment_for_locale(env, "fi") is env
 
 
-def test_every_admin_email_message_has_english_and_swedish():
+def test_every_email_message_has_english_and_swedish():
     message_ids = set()
-    for path in ADMIN_TEMPLATES:
+    for path in ALL_TEMPLATES:
         with open(path, "rb") as handle:
             for _line, message, _comments, _context in extract(
                 "jinja2", handle, options={"extensions": "jinja2.ext.i18n", "trimmed": "true"}
@@ -65,12 +65,12 @@ def test_every_admin_email_message_has_english_and_swedish():
     assert missing == []
 
 
-def test_admin_email_templates_have_no_untranslated_finnish_text():
+def test_email_templates_have_no_untranslated_finnish_text():
     import re
 
     finnish = re.compile(r"[äöÄÖ]")
     leftovers = []
-    for path in ADMIN_TEMPLATES:
+    for path in ALL_TEMPLATES:
         source = open(path, encoding="utf-8").read()
         source = re.sub(r"{%\s*trans.*?endtrans\s*%}", "", source, flags=re.S)
         source = re.sub(r"_\(\s*\"[^\"]*\"\s*\)", "", source)

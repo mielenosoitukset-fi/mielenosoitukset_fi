@@ -6,6 +6,7 @@ import socket
 import threading
 import traceback
 import uuid
+import zlib
 from mielenosoitukset_fi.utils.time_utils import utcnow
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
@@ -21,6 +22,34 @@ from mielenosoitukset_fi.utils.logger import logger
 from .definitions import JOB_DEFINITION_MAP, JOB_DEFINITIONS, JobDefinition
 from .audit import job_audit_context
 from mielenosoitukset_fi.utils.audit_trail import audit_scope
+
+
+def resume_next_run(doc, trigger, trigger_args, now=None, grace_seconds=120):
+    """Next run for an interval job after a restart, or None to keep APScheduler's default.
+
+    APScheduler starts an interval job "one interval from now" every time the process
+    starts, so a daily job never runs on a day with a deploy (the app reloads, the
+    clock restarts). With a stored ``last_run_started_at`` the job resumes on its
+    original rhythm: last start + interval, or shortly after startup when that is
+    already past. A job that never ran keeps the default.
+    """
+    if trigger != "interval":
+        return None
+    args = trigger_args or {}
+    interval = timedelta(
+        days=args.get("days") or 0,
+        hours=args.get("hours") or 0,
+        minutes=args.get("minutes") or 0,
+        seconds=args.get("seconds") or 0,
+        weeks=args.get("weeks") or 0,
+    )
+    last = (doc or {}).get("last_run_started_at")
+    if not isinstance(last, datetime) or interval <= timedelta(0):
+        return None
+    if last.tzinfo is None:
+        last = last.replace(tzinfo=timezone.utc)
+    now = now or datetime.now(timezone.utc)
+    return max(last + interval, now + timedelta(seconds=grace_seconds))
 
 
 class BackgroundJobLeadership:
@@ -170,6 +199,11 @@ class BackgroundJobManager:
         extra = {}
         if job_def.first_run_delay_seconds and trigger == "interval":
             extra["next_run_time"] = datetime.now(timezone.utc) + timedelta(seconds=job_def.first_run_delay_seconds)
+        else:
+            # Overdue jobs start a few minutes after boot, spread out by key so they do not all fire at once.
+            resumed = resume_next_run(doc, trigger, trigger_args, grace_seconds=120 + zlib.crc32(job_key.encode()) % 900)
+            if resumed:
+                extra["next_run_time"] = resumed
         scheduler_job = self.scheduler.add_job(
             func=lambda jk=job_key: self._execute_job(jk),
             trigger=trigger,

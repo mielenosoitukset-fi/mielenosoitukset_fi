@@ -661,6 +661,10 @@ try {
     const event = bootstrap(result.html).listing.page.results[0];
     return event.start_time === '12:00' && event.end_time === '14:00';
   }), 'Finnish display formatting must not change the API/bootstrap clock values');
+  // The first page of results is in the HTML, so the page paints before the bundle runs.
+  assert.match(listings[0].html, /<div id="app"><div class="public-header-ready">/);
+  assert.match(listings[0].html, /class="[^"]*demo-card[^"]*"/, 'Listing results are server-rendered');
+  assert.doesNotMatch(listings[0].html, /Ladataan mielenosoituksia/, 'Server-rendered listing must not show the loading placeholder');
   await detailPage({ path: '/demonstrations' });
   assert.equal(localReads.filter(read => read.startsWith('/api/demonstrations?')).length, beforeListing + 1,
     'Concurrent and warm listings coalesce and ignore campaign cache fragmentation');
@@ -698,8 +702,7 @@ try {
   assert.match(directory.html, /href="\/static\/css\/public-detail.css/);
   const directoryFallback = directory.html.match(/<noscript>(<article[^]*?)<\/noscript>/)[1];
   assert.match(directoryFallback, /Sivu toimii parhaiten, kun JavaScript on käytössä/);
-  assert.match(directory.html, /Lista ei kata kaikkia Suomen kuntia/);
-  assert.match(directoryFallback, /Lista ei kata kaikkia Suomen kuntia/);
+  assert.doesNotMatch(directory.html, /Lista ei kata kaikkia Suomen kuntia/);
   assert.match(directoryFallback, /href="\/demonstrations"/);
   const sortedCities = [...cityCatalog].sort((first, second) => first.name.localeCompare(second.name, 'fi'));
   assert.deepEqual([...directoryFallback.matchAll(/data-city-key="([^"]+)"/g)].map(match => match[1]), sortedCities.map(city => city.key));
