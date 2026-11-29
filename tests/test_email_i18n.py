@@ -155,3 +155,93 @@ def test_queue_email_renders_in_the_recipients_language():
         job = inserted[-1]
         assert ("Avaa tapaus" in job["html"]) is expected_open
         assert (job["subject"] == "Uusi mielenosoitus odottaa hyväksyntää") is expected_open
+
+
+def test_email_subject_reads_as_finnish_and_translates_with_its_values():
+    from mielenosoitukset_fi.emailer.environment import email_subject, translate_subject
+
+    subject = email_subject("Uusi tapaus #%(running_num)s: %(type_label)s", running_num=7, type_label="Muutos")
+    assert subject == "Uusi tapaus #7: Muutos" and isinstance(subject, str)
+    assert type(translate_subject(subject, None)) is str
+    assert translate_subject(subject, "fi") == "Uusi tapaus #7: Muutos"
+    english = translate_subject(subject, "en")
+    assert type(english) is str and "7" in english and "Muutos" in english and "Uusi tapaus" not in english
+    assert email_subject("Vahvista rekisteröitymisesi") == "Vahvista rekisteröitymisesi"
+
+
+def _literal_email_subjects():
+    import ast
+    from pathlib import Path
+
+    found = {}
+    for path in Path("mielenosoitukset_fi").rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id == "email_subject"
+                and node.args
+                and isinstance(node.args[0], ast.Constant)
+            ):
+                found.setdefault(node.args[0].value, f"{path}:{node.lineno}")
+    return found
+
+
+def test_every_marked_email_subject_has_english_and_swedish():
+    subjects = _literal_email_subjects()
+    assert subjects
+    missing = []
+    for locale in ("en", "sv"):
+        with open(f"mielenosoitukset_fi/translations/{locale}/LC_MESSAGES/messages.po", "rb") as handle:
+            catalog = read_po(handle)
+        for message_id, where in subjects.items():
+            entry = catalog.get(message_id)
+            if entry is None or not entry.string or entry.fuzzy:
+                missing.append(f"{locale}: {message_id!r} ({where})")
+    assert missing == []
+
+
+def test_email_queue_calls_pass_marked_or_dynamic_subjects_only():
+    """A literal Finnish subject must go through ``email_subject`` so it can be translated."""
+    import ast
+    from pathlib import Path
+
+    violations = []
+    for path in Path("mielenosoitukset_fi").rglob("*.py"):
+        if path.name == "logger.py":
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr in ("queue_email", "send_now")
+            ):
+                for keyword in node.keywords:
+                    if keyword.arg == "subject" and isinstance(keyword.value, (ast.Constant, ast.JoinedStr)):
+                        violations.append(f"{path}:{keyword.value.lineno}")
+    assert violations == []
+
+
+def test_extraction_script_reads_email_subjects():
+    assert "-k email_subject:1" in open("scripts/extract_translations.sh", encoding="utf-8").read()
+
+
+def test_message_catalogs_have_no_duplicate_msgids():
+    """msgfmt rejects a catalog that holds one msgid twice; parallel PRs that
+    both append the same text must be merged into one entry."""
+    import collections
+    import re
+
+    for locale in ("fi", "en", "sv"):
+        path = f"mielenosoitukset_fi/translations/{locale}/LC_MESSAGES/messages.po"
+        with open(path, encoding="utf-8") as handle:
+            entries = re.split(r"\n\n+", handle.read())
+        seen = collections.Counter()
+        for entry in entries:
+            msgid = re.search(r'^msgid ((?:"[^\n]*"\n?)+?)^msgstr', entry, re.M)
+            if not msgid or msgid.group(1) == '""\n':
+                continue
+            context = re.search(r"^msgctxt (.*)$", entry, re.M)
+            seen[(context.group(1) if context else None, msgid.group(1))] += 1
+        duplicates = [key[1].strip() for key, count in seen.items() if count > 1]
+        assert duplicates == [], f"{locale}: {duplicates[:5]}"

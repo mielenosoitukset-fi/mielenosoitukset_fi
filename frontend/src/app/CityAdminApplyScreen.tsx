@@ -57,11 +57,12 @@ function CityPicker({ id, label, hint, value, onChange, max, allowNational, cove
   };
   const add = () => pick(findCity(draft));
   const grouped = coverage && !allowNational;
+  const describedBy = problem ? `${id}-hint ${id}-error` : `${id}-hint`;
   const chipNote = (key: string) => coverage?.[key] === 'none' ? copy.chipNone : coverage?.[key] === 'single' ? copy.chipSingle : '';
   return <div className="city-admin-picker">
     <label htmlFor={id}>{label}</label>
     <p className="city-admin-hint" id={`${id}-hint`}>{hint}</p>
-    {grouped ? <select id={id} className="city-admin-picker__select" value="" aria-describedby={`${id}-hint`}
+    {grouped ? <select id={id} className="city-admin-picker__select" value="" aria-describedby={describedBy} aria-invalid={problem ? true : undefined}
       onChange={event => pick(findCity(event.target.value))}>
       <option value="">{copy.choose}</option>
       {coverageGroups.map(group => {
@@ -73,14 +74,14 @@ function CityPicker({ id, label, hint, value, onChange, max, allowNational, cove
       })}
     </select> : <>
       <div className="city-admin-picker__row">
-        <input id={id} list={`${id}-options`} value={draft} autoComplete="off" aria-describedby={`${id}-hint`}
+        <input id={id} list={`${id}-options`} value={draft} autoComplete="off" aria-describedby={describedBy} aria-invalid={problem ? true : undefined}
           onChange={event => setDraft(event.target.value)}
           onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); add(); } }} />
         <button type="button" className="detail-button detail-button--quiet" onClick={add}>Lisää</button>
       </div>
       <datalist id={`${id}-options`}>{options.map(city => <option key={city.key} value={city.name} />)}</datalist>
     </>}
-    {problem ? <p className="city-admin-field-error" role="alert">{problem}</p> : null}
+    {problem ? <p className="city-admin-field-error" id={`${id}-error`} role="alert">{problem}</p> : null}
     {value.length ? <ul className="city-admin-chips" aria-label={label}>
       {value.map(key => <li key={key}>
         <span>{cityName(key)}{chipNote(key) ? <small className="city-admin-chip-note"> · {chipNote(key)}</small> : null}</span>

@@ -28,11 +28,13 @@ from datetime import timedelta
 
 from bson import ObjectId
 
+from mielenosoitukset_fi.utils import admin_alerts
 from mielenosoitukset_fi.utils.scope_grants import live_grant_filter
 from mielenosoitukset_fi.utils.case_access import case_scope_query, global_case_permission
 from mielenosoitukset_fi.utils.logger import logger
 from mielenosoitukset_fi.utils.system_teams import SUPER_ROLES, active_account
 from mielenosoitukset_fi.utils.time_utils import utcnow
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 ENV_FLAG = "CASE_NOTIFICATIONS_ENABLED"
 EMAIL_ENV_FLAG = "CASE_NOTIFICATION_EMAILS_ENABLED"
@@ -89,7 +91,7 @@ def _queue_email(sender, recipient_email, case, payload, user_id=None):
     type_label = TYPE_LABELS.get(case.get("type"), "Tapaus")
     sender.queue_email(
         template_name=EMAIL_TEMPLATE,
-        subject=f"Uusi tapaus #{running_num}: {type_label}",
+        subject=email_subject("Uusi tapaus #%(running_num)s: %(type_label)s", running_num=running_num, type_label=type_label),
         recipients=[recipient_email],
         context={
             "running_num": running_num,
@@ -222,6 +224,9 @@ def notify_case(db, case, users=None, email_sender=None):
                 db.notifications.update_one({"_id": f"case:{case['_id']}:{user_id}"}, {"$set": {"emailed": True}})
             except Exception:
                 logger.exception("Failed to queue case notice mail for case %s", case.get("_id"))
+        # Bark push (opt-in, off until its own switch): once, with the new notice.
+        if result.upserted_id is not None and admin_alerts.is_enabled():
+            admin_alerts.push_case(db, doc, case, payload, TYPE_LABELS.get(case.get("type"), "Tapaus"))
         if result.upserted_id is not None:
             try:
                 from mielenosoitukset_fi.utils import sms_gateway
@@ -230,9 +235,10 @@ def notify_case(db, case, users=None, email_sender=None):
             except Exception:
                 logger.exception("Failed to queue case notice SMS for case %s", case.get("_id"))
         # Read back so a rerun after a crash still reports mail sent earlier.
-        notice = db.notifications.find_one({"_id": f"case:{case['_id']}:{user_id}"}, {"emailed": 1}) or {}
+        notice = db.notifications.find_one({"_id": f"case:{case['_id']}:{user_id}"}, {"emailed": 1, "barked_at": 1}) or {}
         emailed = bool(notice.get("emailed"))
-        notified.append({"user_id": user_id, "username": doc.get("username") or "", "emailed": emailed})
+        notified.append({"user_id": user_id, "username": doc.get("username") or "", "emailed": emailed,
+                         "bark": bool(notice.get("barked_at"))})
     return notified
 
 

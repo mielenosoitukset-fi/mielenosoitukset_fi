@@ -22,6 +22,7 @@ from mielenosoitukset_fi.utils import access_review
 from mielenosoitukset_fi.utils.time_utils import utcnow
 
 from . import city_grants as cg
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 FIELDS = {"recipients", "issued_at", "authority_attestation"}
 MAX_AGE = timedelta(minutes=5)
@@ -61,7 +62,7 @@ def intent_digest(request: Any) -> Optional[str]:
 def _message(case_doc: dict, demo: dict) -> tuple[str, str]:
     number = case_doc.get("running_num") or ""
     title = (demo.get("title") or "").strip() or "nimetön ilmoitus"
-    subject = f"Tapaus #{number} odottaa OT:n päätöstä"
+    subject = email_subject("Tapaus #%(number)s odottaa OT:n päätöstä", number=number)
     body = (
         f"Mielenosoitusilmoitus \"{title}\" on siirretty OT:n päätettäväksi, koska aiemmat tasot eivät voineet päättää sitä.\n\n"
         f"Päätös tehdään Hallinnossa: {HALLINTO_URL}\n"

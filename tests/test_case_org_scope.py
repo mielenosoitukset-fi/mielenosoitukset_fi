@@ -121,3 +121,27 @@ def test_org_admins_are_case_notice_recipients(org_cases, db):
     assert "scope-member" not in names
     foreign = {doc["username"] for doc, _user in case_recipients(db, org_cases["foreign_case"])}
     assert "scope-admin" not in foreign
+
+
+def test_org_admin_cannot_read_or_attach_moderator_rules(org_cases, db):
+    from mielenosoitukset_fi.utils import moderation_rules
+
+    moderation_rules.create_rule(db, "secret-rule", "Sisäinen sääntö", "Teksti", "n", "u")
+    client = org_cases["admin"]
+    for url in ("/admin/moderaattoriohjeet/", "/admin/moderaattoriohjeet/secret-rule/",
+                "/admin/moderaattoriohjeet/secret-rule/v/1", "/admin/moderaattoriohjeet/secret-rule/historia",
+                "/admin/moderaattoriohjeet/uusi", "/admin/moderaattoriohjeet/secret-rule/muokkaa"):
+        assert client.get(url).status_code == 403, url
+    case_url = f"/admin/case/{org_cases['own_case']}"
+    before = db.cases.find_one({"_id": org_cases["own_case"]})
+    response = client.post(f"{case_url}/add_action/",
+                           data={"action_type": "note", "reason": "x", "rule_slug": "secret-rule"})
+    assert response.status_code == 403
+    html = client.get(f"{case_url}/").get_data(as_text=True)
+    assert "Sisäinen sääntö" not in html
+    assert db.cases.find_one({"_id": org_cases["own_case"]})["action_logs"] == before["action_logs"]
+
+
+def test_non_global_admin_cannot_edit_rules(app, db, seeded_data, user_client):
+    assert user_client.get("/admin/moderaattoriohjeet/uusi").status_code in (302, 403)
+    assert user_client.post("/admin/moderaattoriohjeet/uusi", data={}).status_code in (302, 403)

@@ -6,7 +6,8 @@ import { CityDirectory } from '../components/cities/CityDirectory';
 import '../components/cities/cities.css';
 
 function filters() {
-  const query = new URLSearchParams(window.location.search);
+  // The server render has no query string; a filtered URL is never hydrated (see client.tsx).
+  const query = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
   return { search: (query.get('q') ?? '').slice(0, 200), today: query.get('today') === '1' };
 }
 
@@ -62,7 +63,7 @@ export default function CitiesPage({ initialData, endpoint }: { initialData: Cit
       <form onSubmit={event => event.preventDefault()}>
         <label className="city-search-label" htmlFor="city-search-input">Etsi kaupunki</label>
         <div className="city-search-row"><input ref={searchInput} id="city-search-input" type="search" placeholder="Kirjoita kaupungin nimi" maxLength={200}
-          value={filter.search} onChange={event => change({ ...filter, search: event.target.value })} aria-controls="city-directory" />
+          value={filter.search} onChange={event => change({ ...filter, search: event.target.value })} aria-controls={data ? 'city-directory' : undefined} />
           {filter.search && <button className="detail-button detail-button--quiet" type="button" onClick={() => { change({ ...filter, search: '' }); searchInput.current?.focus(); }}>Tyhjennä haku</button>}</div>
       </form>
       <div className="city-filter-row" role="group" aria-label="Näytettävät kaupungit">

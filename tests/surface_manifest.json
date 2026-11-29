@@ -118,7 +118,7 @@
     ]
   },
   "background_jobs": {
-    "count": 36,
+    "count": 39,
     "coverage": [
       "jobs",
       "tests/test_urgent_review_delivery.py",
@@ -135,9 +135,10 @@
       "tests/test_expire_undecided_demos.py",
       "tests/test_appeals.py",
       "tests/test_inactive_accounts.py",
-      "tests/test_sms_gateway.py"
+      "tests/test_sms_gateway.py",
+      "tests/test_follow_subscriptions.py"
     ],
-    "sha256": "d2f452dc89dd76d4d40ab19421e82a69691c9c5779aabf65fc58440bbced0c03"
+    "sha256": "e964c865a7866d4591d77b66166022c7ad1a65c34e66573e43fda40e29b07f2a"
   },
   "routes": {
     "mielenosoitukset_fi/access_review_reply_bp.py": {
@@ -159,14 +160,14 @@
       "sha256": "4b9b63aebe9398b4d25adc65b515633a3b70e43beb6445d59c408333fff517d8"
     },
     "mielenosoitukset_fi/admin/admin_case_bp.py": {
-      "count": 26,
+      "count": 28,
       "coverage": [
         "integration",
         "e2e-admin",
         "tests/test_demo_suggestion_cases.py",
         "tests/test_case_resolving_actions.py"
       ],
-      "sha256": "94f0b5d4b319a4f1473be099428cd4ea71bf86f7fc3be5109df70fdf43e4bcf9"
+      "sha256": "be1048cf350a537df68f223fca28255a0596bb4fe67a042cda11148c47acfee3"
     },
     "mielenosoitukset_fi/admin/admin_city_bp.py": {
       "count": 1,
@@ -192,12 +193,12 @@
       "sha256": "d7a7026bf958109f2f4c6c9c2d59964fbb99eaf3ff3049574b22b010fb986073"
     },
     "mielenosoitukset_fi/admin/admin_dev_bp.py": {
-      "count": 6,
+      "count": 2,
       "coverage": [
         "integration",
         "e2e-admin"
       ],
-      "sha256": "719cc75a2c4725c6558926b8767ba0369ae6bd1658d0644309b90378b13a00ba"
+      "sha256": "a48faf9daa9c02dc8ca37ea45d152f6c182963f04b2c990eff4b7900eff58418"
     },
     "mielenosoitukset_fi/admin/admin_governance_bp.py": {
       "count": 3,
@@ -216,6 +217,13 @@
         "tests/test_signup_registry.py"
       ],
       "sha256": "40efed3111b17e32140d0dacd9c155c684bbbbf52dddd17f84b9149da165c242"
+    },
+    "mielenosoitukset_fi/admin/admin_moderation_rules_bp.py": {
+      "count": 6,
+      "coverage": [
+        "integration"
+      ],
+      "sha256": "e9b1c85d66da11504cd975fb0f7307f6f933bfff44d7df4599c0f5e463afbe7d"
     },
     "mielenosoitukset_fi/admin/admin_org_bp.py": {
       "count": 19,

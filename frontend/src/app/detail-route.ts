@@ -60,7 +60,7 @@ export type SeriesLoad =
 export type DetailSeries = {
   title: string;
   occurrences: { id: string; url: string; date: string; start_time: string | null;
-    end_time: string | null; cancelled: boolean; selected: boolean }[];
+    end_time: string | null; cancelled: boolean; selected: boolean; past: boolean }[];
 };
 
 type Payload = {
@@ -397,11 +397,11 @@ export function seriesNavigation(
 ): DetailSeries {
   const now = helsinkiNow();
   const dated = series.occurrences.filter((occurrence) => occurrence.date !== null);
-  const upcoming = dated
-    .filter((occurrence) => !occurrence.cancelled && (occurrenceEnd(occurrence) ?? '') >= now)
+  const isPast = (occurrence: SeriesOccurrence) => (occurrenceEnd(occurrence) ?? '') < now;
+  // A cancelled date still ahead stays with the upcoming ones and says Peruttu.
+  const upcoming = dated.filter((occurrence) => !isPast(occurrence))
     .sort((left, right) => occurrenceOrder(left).localeCompare(occurrenceOrder(right)));
-  const past = dated
-    .filter((occurrence) => occurrence.cancelled || (occurrenceEnd(occurrence) ?? '') < now)
+  const past = dated.filter(isPast)
     .sort((left, right) => occurrenceOrder(right).localeCompare(occurrenceOrder(left)));
   return {
     title,
@@ -413,6 +413,7 @@ export function seriesNavigation(
       end_time: occurrence.endTime,
       cancelled: occurrence.cancelled,
       selected: occurrence.id === selectedId,
+      past: isPast(occurrence),
     })),
   };
 }

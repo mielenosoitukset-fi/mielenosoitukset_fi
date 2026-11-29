@@ -54,6 +54,12 @@ def configure(source, target):
         # Campaign opening interest signup (docs/campaign-opening-interest.md): same rules.
         if config.get("OPENING_INTEREST_SIGNUP") is True:
             values["OPENING_INTEREST_SIGNUP_ENABLED"] = "true"
+        # Following tags and cities by e-mail (docs/follow-subscriptions.md): same rules. On by
+        # default since 29 November 2026 (maintainer: "why switched off"); the unique e-mail
+        # index is provisioned on every deploy and the routes stay off without it.
+        # `FOLLOW_SIGNUP: false` opts out.
+        if config.get("FOLLOW_SIGNUP", True) is True:
+            values["FOLLOW_SIGNUP_ENABLED"] = "true"
         # Organization account requests (docs/organization-requests.md): the form
         # needs the submission origin and session socket above. On by default
         # since 21 November 2026 (maintainer: "turn everything on"), when the

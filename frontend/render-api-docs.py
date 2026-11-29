@@ -8,7 +8,7 @@ import markdown
 source = Path(__file__).resolve().parent.parent / "docs" / "api.md"
 document = markdown.Markdown(
     extensions=["fenced_code", "tables", "toc"],
-    extension_configs={"toc": {"permalink": True}},
+    extension_configs={"toc": {"permalink": True, "baselevel": 2}},
 )
 html = document.convert(source.read_text(encoding="utf-8"))
 html = re.sub(

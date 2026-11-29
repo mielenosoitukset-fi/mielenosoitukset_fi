@@ -322,6 +322,13 @@
           </a>
         </li>
         {% endif %}
+        {% if current_user.has_full_permissions() or "LIST_CASES" in (current_user.global_permissions or []) %}
+        <li class="nav-item">
+          <a class="nav-link admin-sidebar-link {% if admin_endpoint.startswith('admin_moderation_rules.') %}active{% endif %}" {% if admin_endpoint.startswith('admin_moderation_rules.') %}aria-current="page"{% endif %} href="{{ url_for('admin_moderation_rules.index') }}">
+            <i class="fas fa-scale-balanced me-2"></i>{{ _('Moderaattoriohjeet') }}
+          </a>
+        </li>
+        {% endif %}
         <li class="nav-item">
           <a class="nav-link admin-sidebar-link {% if admin_endpoint.startswith('admin.manual') %}active{% endif %}" href="{{ url_for('admin.manual') }}" {% if admin_endpoint.startswith('admin.manual') %}aria-current="page"{% endif %}>
             <i class="fas fa-book-open me-2"></i>{{ _('Käyttöohje') }}
