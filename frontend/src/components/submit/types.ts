@@ -213,10 +213,7 @@ export type ConflictData = {
 };
 
 /** A validation failure the page can focus. */
-<<<<<<< HEAD
 export type InvalidField = { name: keyof SubmitFields | 'organizers' | 'organizerEmail'; message: string; id?: string };
-=======
-export type InvalidField = { name: keyof SubmitFields | 'organizers'; message: string };
 
 /** Accessible names for the description editor toolbar buttons. */
 export type EditorToolbarLabels = {
@@ -227,4 +224,3 @@ export type EditorToolbarLabels = {
   orderedList: string;
   bulletList: string;
 };
->>>>>>> origin/main
