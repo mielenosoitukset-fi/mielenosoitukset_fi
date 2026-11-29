@@ -361,7 +361,7 @@
             <div class="detail-item"><strong>{{ _('Mielenosoitus') }}</strong><span>{{ demo.title or '-' }}</span></div>
             <div class="detail-item"><strong>{{ _('Päivämäärä') }}</strong><span>{{ demo.date or '-' }}</span></div>
             <div class="detail-item"><strong>{{ _('Kaupunki') }}</strong><span>{{ demo.city or '-' }}</span></div>
-            <div class="detail-item"><strong>{{ _('Lähde') }}</strong><span>{{ cancellation.source or '-' }}</span></div>
+            <div class="detail-item"><strong>{{ _('Lähde') }}</strong><span>{{ {'email_link': _('Sähköpostilinkki'), 'organizer_link': _('Järjestäjän linkki'), 'user_report': _('Käyttäjän ilmoitus'), 'admin_api': _('Ylläpito'), 'admin_form_create': _('Ylläpito'), 'admin_recurring_bulk': _('Ylläpito (sarja)'), 'admin_recurring': _('Ylläpito (sarja)'), 'recurring_break': _('Sarjan taukopäivä'), 'admin_bulk': _('Ylläpito (joukkoperuutus)'), 'admin_case': _('Ylläpito (tapaus)')}.get(cancellation.source, cancellation.source) or '-' }}</span></div>
             <div class="detail-item"><strong>{{ _('Pyytäjä') }}</strong><span>{{ cancellation.requested_by.email if cancellation.requested_by and cancellation.requested_by.email else case_data.submitter_label }}</span></div>
             <div class="detail-item"><strong>{{ _('Pyyntö vastaanotettu') }}</strong><span>{% if cancellation.requested_at %}{{ cancellation.requested_at|datetimeformat("%d.%m.%Y %H:%M") }}{% else %}-{% endif %}</span></div>
           </div>

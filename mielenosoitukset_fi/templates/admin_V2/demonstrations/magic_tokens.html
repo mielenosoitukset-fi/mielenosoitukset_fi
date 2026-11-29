@@ -23,7 +23,7 @@
           <label for="token-action">{{ _('Toiminto') }}</label>
           <select id="token-action" name="action">
             <option value="">{{ _('Kaikki toiminnot') }}</option>
-            {% for action in actions %}<option value="{{ action }}" {% if filters.action == action %}selected{% endif %}>{{ action }}</option>{% endfor %}
+            {% for action in actions %}<option value="{{ action }}" {% if filters.action == action %}selected{% endif %}>{{ action_labels.get((action|string)|lower, action) }}</option>{% endfor %}
           </select>
         </div>
         <div class="admin-field">
@@ -62,7 +62,7 @@
     <div class="admin-section-card__body">
       <div class="admin-fact-list">
         {% for action, count in action_counts.items() %}
-        <div class="admin-fact"><span class="admin-fact__icon"><i class="fa-solid fa-link" aria-hidden="true"></i></span><div class="admin-fact__content"><span>{{ action }}</span><strong>{{ _('%(count)s linkkiä', count=count) }}</strong></div></div>
+        <div class="admin-fact"><span class="admin-fact__icon"><i class="fa-solid fa-link" aria-hidden="true"></i></span><div class="admin-fact__content"><span>{{ action_labels.get((action|string)|lower, action) }}</span><strong>{{ _('1 linkki') if count == 1 else _('%(count)s linkkiä', count=count) }}</strong></div></div>
         {% endfor %}
       </div>
     </div>
@@ -81,7 +81,7 @@
         <tbody>
           {% for token in tokens %}
           <tr>
-            <td><code>{{ token.action }}</code></td>
+            <td>{{ action_labels.get((token.action|string)|lower, token.action) }}</td>
             <td>{% if token.demo_title %}<strong>{{ token.demo_title }}</strong><div class="admin-field__help">{{ token.demo_date }} · {{ token.demo_city }}</div>{% else %}<code>{{ token.demo_id }}</code>{% endif %}</td>
             <td><div><strong>{{ _('Luotu') }}:</strong> {{ token.created_at_display }}</div><div class="admin-field__help">{{ _('Vanhenee') }}: {{ token.expires_at_display }} · {{ token.created_by_display }}</div></td>
             <td>
