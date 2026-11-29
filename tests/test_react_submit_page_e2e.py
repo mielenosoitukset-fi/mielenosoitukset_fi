@@ -469,3 +469,17 @@ def test_past_date_and_bad_organizer_email_are_refused_on_their_own_step(app, li
     page.locator("#organizer_email_1").fill("organizer@example.test")
     page.locator("#organizer_email_1").press("Enter")
     expect(page.locator("#page-5")).to_be_visible()
+
+
+def test_refused_step_shows_a_sentence_under_each_wrong_field(app, live_server, browser_page):
+    """Each missing field names itself under the field and is tied to it for screen readers."""
+    enable_react(app)
+    page = browser_page
+    open_react_form(page, live_server)
+    page.get_by_role("button", name="Lisää tiedot itse").click()
+    page.locator("#page-2").get_by_role("button", name=re.compile("Seuraava")).click()
+    expect(page.locator("#name-error")).to_contain_text("nimi")
+    expect(page.locator("#tags-error")).to_contain_text("aihe")
+    expect(page.locator("#name")).to_have_attribute("aria-describedby", "name-error")
+    page.locator("#name").fill("React demonstration")
+    expect(page.locator("#name-error")).to_have_count(0)

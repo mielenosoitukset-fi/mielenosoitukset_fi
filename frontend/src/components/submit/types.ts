@@ -178,6 +178,8 @@ export type SubmitMessages = {
   errorGeneric: string;
   errorRateLimited: string;
   errorRequired: string;
+  /** One plain sentence per field, shown under the field after a refused step. */
+  fieldErrors: Record<'title' | 'tags' | 'date' | 'startTime' | 'eventType' | 'city' | 'address' | 'organizers' | 'submitterRole' | 'submitterName' | 'submitterEmail', string>;
   errorTerms: string;
   errorConflictCancelled: string;
   errorConflictForceFailed: string;
