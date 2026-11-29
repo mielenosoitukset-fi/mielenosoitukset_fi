@@ -161,14 +161,14 @@
       "sha256": "4b9b63aebe9398b4d25adc65b515633a3b70e43beb6445d59c408333fff517d8"
     },
     "mielenosoitukset_fi/admin/admin_case_bp.py": {
-      "count": 26,
+      "count": 28,
       "coverage": [
         "integration",
         "e2e-admin",
         "tests/test_demo_suggestion_cases.py",
         "tests/test_case_resolving_actions.py"
       ],
-      "sha256": "4e4550bc9d1fdbfb8daa571ed54b82a35d960bb0e75657e1270e8e6302cda878"
+      "sha256": "be1048cf350a537df68f223fca28255a0596bb4fe67a042cda11148c47acfee3"
     },
     "mielenosoitukset_fi/admin/admin_city_bp.py": {
       "count": 1,
@@ -218,6 +218,13 @@
         "tests/test_signup_registry.py"
       ],
       "sha256": "40efed3111b17e32140d0dacd9c155c684bbbbf52dddd17f84b9149da165c242"
+    },
+    "mielenosoitukset_fi/admin/admin_moderation_rules_bp.py": {
+      "count": 6,
+      "coverage": [
+        "integration"
+      ],
+      "sha256": "e9b1c85d66da11504cd975fb0f7307f6f933bfff44d7df4599c0f5e463afbe7d"
     },
     "mielenosoitukset_fi/admin/admin_org_bp.py": {
       "count": 19,
@@ -323,6 +330,14 @@
       ],
       "sha256": "a600fb267d56427ac133ac56a6453c591a52d1d4861bcd96561ded730cf44792"
     },
+    "mielenosoitukset_fi/case_answer_bp.py": {
+      "count": 2,
+      "coverage": [
+        "integration",
+        "tests/test_case_questions.py"
+      ],
+      "sha256": "21298e4787b95fe17ffe8d63a7729bf6cad44225f3060f1c978d011c57e285a3"
+    },
     "mielenosoitukset_fi/developer_bp.py": {
       "count": 9,
       "coverage": [
@@ -398,13 +413,6 @@
         "e2e-user"
       ],
       "sha256": "b37c2cb18bafe4543983980a245b92d19c33181847f234469a10e63f4013d874"
-    },
-    "mielenosoitukset_fi/admin/admin_moderation_rules_bp.py": {
-      "count": 6,
-      "coverage": [
-        "integration"
-      ],
-      "sha256": "e9b1c85d66da11504cd975fb0f7307f6f933bfff44d7df4599c0f5e463afbe7d"
     }
   },
   "socketio": {

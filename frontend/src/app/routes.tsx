@@ -19,6 +19,7 @@ import { passwordResetRequestCopy, passwordResetRequestPath } from './password-r
 import { loginCopy, loginPath } from './login-route';
 import { registerCopy, registerPath } from './register-route';
 import { passwordResetCopy, resetTokenFromPath } from './password-reset-token-route';
+import { caseAnswerCopy, tokenFromPath as caseAnswerTokenFromPath } from './case-answer-route';
 import { forcedIdentityCopy, forcedIdentityPath, forcedPasswordCopy, forcedPasswordPath } from './forced-route';
 import { nextStepsCopy, nextStepsPath } from './register-next-steps-route';
 import { logoutCopy, logoutPath } from './logout-route';
@@ -71,6 +72,7 @@ export type AppRoute =
   | { name: 'register-next-steps' }
   | { name: 'logout' }
   | { name: 'password-reset'; token: string }
+  | { name: 'case-answer'; token: string }
   | { name: 'detail'; identifier: string }
   | { name: 'series'; parent: string };
 
@@ -153,6 +155,8 @@ export function routeForPath(path: string): AppRoute | null {
   if (path === forcedIdentityPath) return { name: 'forced-identity' };
   if (path === nextStepsPath) return { name: 'register-next-steps' };
   if (path === logoutPath) return { name: 'logout' };
+  const caseAnswerToken = caseAnswerTokenFromPath(path);
+  if (caseAnswerToken) return { name: 'case-answer', token: caseAnswerToken };
   const resetToken = resetTokenFromPath(path);
   if (resetToken) return { name: 'password-reset', token: resetToken };
   const profile = PROFILE_PATH.exec(path);
@@ -224,6 +228,9 @@ export function routeMeta(route: AppRoute, config: AppConfig, text: Catalog): Ro
   }
   if (route.name === 'login') {
     return { title: `${loginCopy.title} | Mielenosoitukset.fi`, description: loginCopy.lead, robots: 'noindex, nofollow', canonical: null };
+  }
+  if (route.name === 'case-answer') {
+    return { title: `${caseAnswerCopy.title} | Mielenosoitukset.fi`, description: caseAnswerCopy.lead, robots: 'noindex, nofollow', canonical: null };
   }
   if (route.name === 'password-reset') {
     return { title: `${passwordResetCopy.title} | Mielenosoitukset.fi`, description: passwordResetCopy.lead, robots: 'noindex, nofollow', canonical: null };

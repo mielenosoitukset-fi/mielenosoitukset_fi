@@ -28,6 +28,7 @@ from mielenosoitukset_fi.utils.case_access import (
 )
 from mielenosoitukset_fi.utils import city_admin_applications as applications
 from mielenosoitukset_fi.utils import case_notifications, admin_alerts
+from mielenosoitukset_fi.utils import case_questions
 from mielenosoitukset_fi.utils import developer_requests
 
 from mielenosoitukset_fi.emailer.EmailSender import EmailSender
@@ -850,6 +851,19 @@ def single_case(case_id):
         # organisation sees its own notes and what happened, not who did it.
         case.action_logs = [entry for entry in (case.action_logs or []) if entry.get("org_note")]
         case.case_history = [{**event, "user": None} for event in (case.case_history or [])]
+    submitter_questions = None
+    if (case.case_type in case_questions.TYPE_LABELS and case.case_type not in case_questions.EXCLUDED_TYPES and not link and not restricted and not org_view
+            and can_access_case(current_user, "EDIT_CASE", case._id)):
+        raw = mongo.cases.find_one({"_id": case._id}) or {}
+        active = case_questions.active_link(mongo, case._id)
+        submitter_questions = {
+            "enabled": case_questions.is_enabled(),
+            "can_ask": case_questions.can_ask(raw) and bool(case_questions.submitter_email(mongo, raw)),
+            "state": (raw.get("meta") or {}).get("info_state"),
+            "link_expires_at": (active or {}).get("expires_at"),
+            "max_length": case_questions.MAX_BODY,
+            "messages": list(reversed(list(mongo.case_questions.find({"case_id": case._id}).sort([("created_at", -1), ("_id", -1)]).limit(200)))),
+        }
     if link:
         from mielenosoitukset_fi.utils import case_links
 
@@ -858,6 +872,7 @@ def single_case(case_id):
         f"{_ADMIN_TEMPLATE_FOLDER}cases/case.html",
         case=case,
         case_data=case_data,
+        submitter_questions=submitter_questions,
         case_link_mode=bool(link),
         restricted_view=restricted,
         link_factor=link_factor,
@@ -1114,6 +1129,61 @@ def reply_to_ticket(case_id):
     log_admin_action_V2(f"{current_user.username} lisäsi vastauksen tukipyynnön {case.running_num} lähetysjonoon ({submitter})", case_id)
     flash_message(_("Vastaus lisätty lähetysjonoon. Toimitusta ei ole vielä vahvistettu."), "success")
     return redirect(url_for("admin_case.single_case", case_id=case_id))
+
+
+@admin_case_bp.route("/<case_id>/ask_submitter/", methods=["POST"])
+@login_required
+@admin_required
+@case_permission("EDIT_CASE", allow_city=True)
+def ask_submitter(case_id):
+    """Ask the submitter of a demonstration for more information (issue #976)."""
+    if getattr(g, "case_link", None):
+        # The e-mail link of a case only decides its demonstration; it never writes to the submitter.
+        abort(403)
+    back = redirect(url_for("admin_case.single_case", case_id=case_id) + "#submitter-questions")
+    if not case_questions.is_enabled():
+        abort(404)
+    case_doc = mongo.cases.find_one({"_id": ObjectId(case_id)})
+    if not case_doc:
+        abort(404)
+    author = {"id": current_user._id, "label": getattr(current_user, "username", None) or str(current_user)}
+    messages = {
+        "empty": _("Kirjoita viesti ennen lähettämistä."),
+        "too_long": _("Viesti on liian pitkä."),
+        "not_available": _("Tähän tapaukseen ei voi lähettää viestiä ilmoittajalle."),
+        "no_recipient": _("Ilmoittajan sähköpostiosoitetta ei löydy."),
+        "duplicate": _("Sama viesti lähetettiin juuri. Tarkista tapauksen tila ennen uutta yritystä."),
+        "rate_limited": _("Tähän tapaukseen on lähetetty tänään jo enimmäismäärä viestejä. Yritä huomenna uudelleen."),
+        "queue_failed": _("Viestin jonotusta ei voitu vahvistaa. Mitään ei lähetetty."),
+    }
+    try:
+        case_questions.ask(mongo, case_doc, author, request.form.get("question"), email_sender)
+    except case_questions.QuestionError as error:
+        flash_message(messages.get(error.code, _("Viestiä ei voitu lähettää.")), "warning")
+        return back
+    log_admin_action_V2(f"{current_user.username} esitti ilmoittajalle kysymyksen tapauksessa {case_doc.get('running_num')}", case_id)
+    flash_message(_("Viesti lisätty lähetysjonoon. Toimitusta ei ole vielä vahvistettu."), "success")
+    return back
+
+
+@admin_case_bp.route("/<case_id>/revoke_submitter_link/", methods=["POST"])
+@login_required
+@admin_required
+@case_permission("EDIT_CASE", allow_city=True)
+def revoke_submitter_link(case_id):
+    """End the submitter's access to the answer page."""
+    if getattr(g, "case_link", None):
+        abort(403)
+    case_doc = mongo.cases.find_one({"_id": ObjectId(case_id)})
+    if not case_doc:
+        abort(404)
+    author = {"id": current_user._id, "label": getattr(current_user, "username", None) or str(current_user)}
+    if case_questions.revoke(mongo, case_doc, author):
+        log_admin_action_V2(f"{current_user.username} peruutti ilmoittajan vastauslinkin tapauksessa {case_doc.get('running_num')}", case_id)
+        flash_message(_("Vastauslinkki peruttu. Uusi viesti luo uuden linkin."), "success")
+    else:
+        flash_message(_("Voimassa olevaa vastauslinkkiä ei ole."), "info")
+    return redirect(url_for("admin_case.single_case", case_id=case_id) + "#submitter-questions")
 
 
 @admin_case_bp.route("/<case_id>/application_status/", methods=["POST"])

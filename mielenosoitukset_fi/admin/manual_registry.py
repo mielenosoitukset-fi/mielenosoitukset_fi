@@ -127,6 +127,7 @@ PAGES = {
             ("muutosehdotus", "Käsittele muutosehdotus", "ehdotus muutosehdotus korjaus suggestion"),
             ("peruutus", "Hyväksy peruutuspyyntö", "peruutus peru peruttu cancel"),
             ("vastaa", "Vastaa ilmoittajalle", "vastaa sähköposti viesti markdown"),
+            ("kysy-ilmoittajalta", "Kysy lisätietoa ilmoittajalta", "kysymys ilmoittaja lisätieto vastauslinkki odottaa vastausta"),
             ("sulje", "Sulje tai avaa tapaus uudelleen", "sulje avaa uudelleen automaattisesti suljettu"),
             ("eskaloi", "Eskaloi tapaus", "eskaloi esihenkilö senior tarkistaja"),
             ("merkinnat", "Merkinnät ja liitokset", "muistiinpano seurantatoimi oltu yhteydessä liitä mielenosoitus organisaatio"),

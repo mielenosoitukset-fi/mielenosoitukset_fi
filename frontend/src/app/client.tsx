@@ -19,7 +19,7 @@ function Root(props: Bootstrap) {
       const name = routeForPath(path)?.name;
       // Pages whose address carries a secret token never load the third-party tracker,
       // which would send the full URL off-site.
-      const secretPath = name === 'password-reset' || name === 'cancel-link' || name === 'volunteer-confirm'
+      const secretPath = name === 'password-reset' || name === 'case-answer' || name === 'cancel-link' || name === 'volunteer-confirm'
         || name === 'email-confirm' || name === 'org-invite' || name === 'follow';
       // Matomo loads only after the visitor accepts analytics cookies; consent.js shows the bar.
       if (session.matomoEnabled && !secretPath && !document.getElementById('public-app-consent')) {
@@ -121,6 +121,11 @@ if (container) {
       void import('./LoginScreen').then(({ default: LoginScreen }) => {
         hydrateRoot(container, <Root {...props} serverPage={<LoginScreen config={props.config} search={window.location.search} />} />);
       }).catch(error => console.error('Could not start the login page', error));
+    } else if (route?.name === 'case-answer') {
+      const token = route.token;
+      void import('./CaseAnswerScreen').then(({ default: CaseAnswerScreen }) => {
+        hydrateRoot(container, <Root {...props} serverPage={<CaseAnswerScreen config={props.config} token={token} />} />);
+      }).catch(error => console.error('Could not start the answer page', error));
     } else if (route?.name === 'password-reset') {
       const token = route.token;
       void import('./PasswordResetScreen').then(({ default: PasswordResetScreen }) => {

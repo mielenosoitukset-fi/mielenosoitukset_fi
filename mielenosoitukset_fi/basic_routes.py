@@ -214,6 +214,9 @@ def ensure_audit_pagination_indexes(database):
 ensure_audit_pagination_indexes(mongo)
 mongo["magic_links"].create_index("token_hash", unique=True, background=True)
 mongo["magic_links"].create_index("demo_id", background=True)
+mongo["case_answer_links"].create_index("token_hash", unique=True, background=True)
+mongo["case_answer_links"].create_index([("case_id", 1), ("revoked_at", 1)], background=True)
+mongo["case_questions"].create_index([("case_id", 1), ("created_at", 1)], background=True)
 # Additive. Revert: db.used_password_change_tokens.dropIndex("token_hash_unique")
 mongo["used_password_change_tokens"].create_index(
     "token_hash",

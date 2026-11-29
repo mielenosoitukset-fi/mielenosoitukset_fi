@@ -545,6 +545,46 @@
         </div>
       </section>
 
+      {% if submitter_questions and (submitter_questions.enabled or submitter_questions.messages) %}
+      <section class="admin-section-card" id="submitter-questions" aria-labelledby="submitter-questions-heading">
+        <div class="admin-section-card__header">
+          <div class="admin-section-card__title"><h2 id="submitter-questions-heading">{{ _('Viestit ilmoittajalle') }}</h2></div>
+          {% if submitter_questions.state == 'awaiting' %}<span class="admin-status-badge admin-status-badge--warning" role="status">{{ _('Odottaa ilmoittajan vastausta') }}</span>
+          {% elif submitter_questions.state == 'answered' %}<span class="admin-status-badge admin-status-badge--success" role="status">{{ _('Ilmoittaja on vastannut') }}</span>{% endif %}
+        </div>
+        <div class="admin-section-card__body admin-stack">
+          <p class="form-text mb-0">{{ _('Ilmoittaja saa viestin sähköpostilla ja vastaa henkilökohtaisella linkillä. Jokainen viesti ja vastaus kirjataan tapauksen historiaan. Viesti ei muuta kaupunkiarvioinnin määräaikaa.') }}</p>
+          {% for message in submitter_questions.messages %}
+          <article class="note-box admin-stack">
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+              {% if message.direction == 'out' %}<span class="admin-status-badge admin-status-badge--warning">{{ _('Viesti') }}</span><strong>{{ message.author_label }}</strong>
+              {% else %}<span class="admin-status-badge admin-status-badge--info">{{ _('Vastaus') }}</span><strong>{{ _('Ilmoittaja') }}</strong>{% endif %}
+              <span class="muted">{{ message.created_at|datetimeformat("%d.%m.%Y %H:%M") if message.created_at else '' }}</span>
+            </div>
+            {% if message.direction == 'out' %}<div class="form-text">{{ message.recipient_email }}{% if message.queue and message.queue.state == 'queued' %} · {{ _('jonossa') }}{% endif %}</div>{% endif %}
+            <div class="admin-message-body">{{ message.body }}</div>
+          </article>
+          {% endfor %}
+          {% if submitter_questions.link_expires_at %}
+          <p class="form-text mb-0">{{ _('Vastauslinkki on voimassa') }} {{ submitter_questions.link_expires_at|datetimeformat("%d.%m.%Y") }} {{ _('asti.') }}</p>
+          {% if can_edit_case %}
+          <form method="POST" action="{{ url_for('admin_case.revoke_submitter_link', case_id=case._id) }}">
+            <button type="submit" class="btn btn-sm btn-outline-danger">{{ _('Peruuta vastauslinkki') }}</button>
+          </form>
+          {% endif %}
+          {% endif %}
+          {% if can_edit_case and submitter_questions.enabled and submitter_questions.can_ask %}
+          <form method="POST" action="{{ url_for('admin_case.ask_submitter', case_id=case._id) }}" class="admin-reply-form border-top pt-3">
+            <label for="submitter_question" class="form-label">{{ _('Uusi viesti ilmoittajalle') }}</label>
+            <textarea id="submitter_question" name="question" class="form-control" rows="4" maxlength="{{ submitter_questions.max_length }}" required aria-describedby="submitter_question_help"></textarea>
+            <p id="submitter_question_help" class="form-text mt-1 mb-2">{{ _('Viesti lähetetään sähköpostilla ilmoittajalle. Älä kirjoita siihen sisäisiä muistiinpanoja. Uusi viesti korvaa vanhan vastauslinkin.') }}</p>
+            <button type="submit" class="btn btn-primary">{{ _('Lähetä viesti ilmoittajalle') }}</button>
+          </form>
+          {% endif %}
+        </div>
+      </section>
+      {% endif %}
+
       {% if case.case_type == "support_ticket" %}
       <section class="admin-section-card" id="outgoing-replies" aria-labelledby="outgoing-replies-heading">
         <div class="admin-section-card__header">

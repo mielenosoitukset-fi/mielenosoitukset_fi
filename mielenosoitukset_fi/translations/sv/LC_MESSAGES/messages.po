@@ -18,6 +18,95 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.16.0\n"
 
+#: mielenosoitukset_fi/utils/case_questions.py
+#, python-format
+msgid "Viesti ilmoituksestasi (#%(running_num)s)"
+msgstr "Ett meddelande om din anmälan (#%(running_num)s)"
+
+#: mielenosoitukset_fi/templates/emails/customer_support/case_question.html
+#, python-format
+msgid "Hei! Ilmoituksesi "%(demo_title)s" käsittelijä on lähettänyt sinulle viestin:"
+msgstr "Hej! Handläggaren av din anmälan "%(demo_title)s" har skickat ett meddelande till dig:"
+
+#: mielenosoitukset_fi/templates/emails/customer_support/case_question.html
+msgid "Hei! Ilmoituksesi käsittelijä on lähettänyt sinulle viestin:"
+msgstr "Hej! Handläggaren av din anmälan har skickat ett meddelande till dig:"
+
+#: mielenosoitukset_fi/templates/emails/customer_support/case_question.html
+msgid "Viesti ilmoituksestasi"
+msgstr "Ett meddelande om din anmälan"
+
+#: mielenosoitukset_fi/templates/emails/customer_support/case_question.html
+msgid "Avaa viesti ja vastaa"
+msgstr "Öppna meddelandet och svara"
+
+#: mielenosoitukset_fi/templates/emails/customer_support/case_question.html
+#, python-format
+msgid "Tämä viesti liittyy ilmoitukseesi (tapaus #%(running_num)s). Jos et ole ilmoittanut mielenosoitusta, voit jättää viestin huomiotta."
+msgstr "Det här meddelandet gäller din anmälan (ärende #%(running_num)s). Om du inte har anmält en demonstration kan du bortse från meddelandet."
+
+#: mielenosoitukset_fi/templates/emails/customer_support/case_question.html
+#, python-format
+msgid "Linkki on henkilökohtainen ja voimassa %(valid_days)s päivää. Älä jaa sitä muille: sillä näkee tämän ilmoituksen viestit ja vastaukset ja voi vastata niihin. Uusi viesti korvaa vanhan linkin uudella. Vastauksen antaminen ei muuta ilmoituksen käsittelyaikaa."
+msgstr "Länken är personlig och giltig i %(valid_days)s dagar. Dela den inte: den visar meddelandena och svaren för den här anmälan och låter innehavaren svara. Ett nytt meddelande ersätter den gamla länken med en ny. Att svara ändrar inte handläggningstiden för anmälan."
+
+#: mielenosoitukset_fi/admin
+msgid "Kirjoita viesti ennen lähettämistä."
+msgstr "Skriv ett meddelande innan du skickar."
+
+#: mielenosoitukset_fi/admin
+msgid "Viesti on liian pitkä."
+msgstr "Meddelandet är för långt."
+
+#: mielenosoitukset_fi/admin
+msgid "Tähän tapaukseen ei voi lähettää viestiä ilmoittajalle."
+msgstr "Det går inte att skicka ett meddelande till anmälaren i det här ärendet."
+
+#: mielenosoitukset_fi/admin
+msgid "Ilmoittajan sähköpostiosoitetta ei löydy."
+msgstr "Anmälarens e-postadress hittades inte."
+
+#: mielenosoitukset_fi/admin
+msgid "Sama viesti lähetettiin juuri. Tarkista tapauksen tila ennen uutta yritystä."
+msgstr "Samma meddelande skickades just. Kontrollera ärendets status innan du försöker igen."
+
+#: mielenosoitukset_fi/admin
+msgid "Tähän tapaukseen on lähetetty tänään jo enimmäismäärä viestejä. Yritä huomenna uudelleen."
+msgstr "Det maximala antalet meddelanden har redan skickats i det här ärendet i dag. Försök igen i morgon."
+
+#: mielenosoitukset_fi/admin
+msgid "Viestin jonotusta ei voitu vahvistaa. Mitään ei lähetetty."
+msgstr "Det gick inte att bekräfta att meddelandet köades. Ingenting skickades."
+
+#: mielenosoitukset_fi/admin
+msgid "Viestiä ei voitu lähettää."
+msgstr "Meddelandet kunde inte skickas."
+
+#: mielenosoitukset_fi/admin
+msgid "Viesti lisätty lähetysjonoon. Toimitusta ei ole vielä vahvistettu."
+msgstr "Meddelandet har lagts i sändningskön. Leveransen har ännu inte bekräftats."
+
+#: mielenosoitukset_fi/admin
+msgid "Vastauslinkki peruttu. Uusi viesti luo uuden linkin."
+msgstr "Svarslänken har återkallats. Ett nytt meddelande skapar en ny länk."
+
+#: mielenosoitukset_fi/admin
+msgid "Voimassa olevaa vastauslinkkiä ei ole."
+msgstr "Det finns ingen giltig svarslänk."
+
+#: mielenosoitukset_fi/templates/emails/admin_case_answer.html
+#, python-format
+msgid "Ilmoittaja vastasi tapauksessa #%(running_num)s"
+msgstr "Anmälaren svarade i ärende #%(running_num)s"
+
+#: mielenosoitukset_fi/templates/emails/admin_case_answer.html
+msgid "Ilmoittaja vastasi kysymykseesi"
+msgstr "Anmälaren svarade på din fråga"
+
+#: mielenosoitukset_fi/templates/emails/admin_case_answer.html
+msgid "Mielenosoituksen ilmoittaja on vastannut tapauksessa esitettyyn kysymykseen. Avaa tapaus ylläpidossa lukeaksesi vastauksen."
+msgstr "Anmälaren av demonstrationen har svarat på frågan i ärendet. Öppna ärendet i administrationen för att läsa svaret."
+
 #: mielenosoitukset_fi/basic_routes.py:879
 msgid "Virheellinen päivämäärän muoto. Ole hyvä ja käytä muotoa vvvv-kk-pp."
 msgstr ""
