@@ -101,6 +101,8 @@ def detail_messages():
         "description": _("Kuvaus"), "organizers": _("Järjestäjät"),
         "route": _("Reitti"), "cancelled": _("Tämä mielenosoitus on peruttu."),
         "series": _("Kaikki tapahtuman ajankohdat"),
+        "nextOccurrence": _("Seuraava kerta"), "otherDates": _("Muut ajankohdat"),
+        "pastDates": _("Menneet ajankohdat"),
         "calendar": _("Lisää kalenteriin (.ics)"), "reminder": _("Tilaa muistutus"),
         "report": _("Ilmoita virheestä"), "invite": _("Kutsu kavereita"),
         "share": _("Jaa tapahtuma"), "shareCopied": _("Linkki kopioitu"),
@@ -218,13 +220,15 @@ def render_public_detail(db, identifier, locale, recurring_context=None):
     if recurring_context:
         occurrences = []
         seen = set()
+        past_ids = {row["id"] for row in recurring_context.get("past_occurrences", [])}
         for row in recurring_context.get("occurrences", []) + recurring_context.get("past_occurrences", []):
             if row["id"] in seen:
                 continue
             seen.add(row["id"])
             occurrences.append({"id": row["id"], "url": row["url"], "date": row.get("date"),
                 "start_time": row.get("start_time"), "end_time": row.get("end_time"),
-                "cancelled": row.get("cancelled", False), "selected": row.get("is_selected", False)})
+                "cancelled": row.get("cancelled", False), "selected": row.get("is_selected", False),
+                "past": row["id"] in past_ids})
         if event_id not in seen:
             occurrences.append({"id": event_id, "url": request.full_path.rstrip("?"),
                 "date": metadata.get("date"), "start_time": metadata.get("start_time"),

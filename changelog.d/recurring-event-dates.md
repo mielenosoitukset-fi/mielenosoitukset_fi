@@ -1,0 +1,1 @@
+- Toistuvan mielenosoituksen sivu alkaa nyt otsikolla ja tapahtuman tiedoilla; seuraava kerta näkyy heti niiden alla ja muut ajankohdat ovat avattavassa osiossa, jossa menneet päivät ovat omassa osiossaan.

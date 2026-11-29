@@ -46,6 +46,7 @@ const fi: DetailMessages = {
   route: 'Reitti', map: 'Kartta', showMap: 'Näytä kartta', mapLoading: 'Ladataan karttaa...',
   mapError: 'Karttaa ei voitu ladata.',
   directions: 'Avaa reittiohjeet', series: 'Kaikki tapahtuman ajankohdat',
+  nextOccurrence: 'Seuraava kerta', otherDates: 'Muut ajankohdat', pastDates: 'Menneet ajankohdat',
   gallery: 'Tapahtuman kuvat', openImage: 'Avaa kuva', close: 'Sulje',
   previous: 'Edellinen kuva', next: 'Seuraava kuva', imageUnavailable: 'Kuvaa ei voitu ladata.',
   calendar: 'Lisää kalenteriin (.ics)', reminder: 'Tilaa muistutus',
