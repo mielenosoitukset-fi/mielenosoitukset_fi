@@ -12,6 +12,8 @@ Related standing rules live in [AGENTS.md](../AGENTS.md),
 
 ## Process and approvals
 
+- **Org invitations create accounts for new people (2026-11-29, maintainer approved the mail).** An invitation to an address with no account carries a single-use link (7 days, only its SHA-256 hash stored, bound to the invited address). Opening it creates nothing; registering with that address creates the confirmed account and the membership together, with the role the invitation carried behind the role check. `org_admin` follows from the membership, never from the invite. On by default (`ORG_INVITE_ACCOUNT_CREATION_ENABLED`, switch off in config.yaml). Why: invitees without an account could not accept (#387). See `utils/invite_tokens.py`.
+
 - **Admin account deletions are soft deletes that OT reviews (2026-11-24, maintainer).** An admin deleting a user closes the account (disabled, hidden, sessions and keys ended, data kept) and opens a Hallinto review; OT decides to erase it or restore it, and a separate review asks whether it was necessary for that admin to act. Users deleting their own account and erasure requests stay instant. Why: erasing an account is the heaviest admin action on a user, so it needs a case, a decision and a trace, like role removal. Behind `ACCOUNT_DELETION_IN_HALLINTO` until Hallinto's forms are live. See [account-deletion-review.md](account-deletion-review.md).
 
 - **Demo geocoding must not write stale moderation state (2026-11-15).** Detail-page

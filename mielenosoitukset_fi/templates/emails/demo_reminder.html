@@ -6,24 +6,24 @@ Email template for demonstration reminder.
 <html lang="fi">
 <head>
     <meta charset="UTF-8">
-    <title>Muistutus: {{ title }}</title>
+    <title>{% trans trimmed %}Muistutus: {{ title }}{% endtrans %}</title>
 </head>
 <body>
-    <h2>Muistutus mielenosoituksesta</h2>
-    <p><strong>Otsikko:</strong> {{ title }}</p>
-    <p><strong>Päivämäärä:</strong> {{ date }}</p>
-    <p><strong>Aika:</strong> {{ start_time }}</p>
-    <p><strong>Kaupunki:</strong> {{ city }}</p>
-    <p><strong>Osoite:</strong> {{ address }}</p>
+    <h2>{% trans trimmed %}Muistutus mielenosoituksesta{% endtrans %}</h2>
+    <p><strong>{{ _("Otsikko:") }}</strong> {{ title }}</p>
+    <p><strong>{{ _("Päivämäärä:") }}</strong> {{ date }}</p>
+    <p><strong>{{ _("Aika:") }}</strong> {{ start_time }}</p>
+    <p><strong>{{ _("Kaupunki:") }}</strong> {{ city }}</p>
+    <p><strong>{{ _("Osoite:") }}</strong> {{ address }}</p>
     <hr>
     {% if stage == 'week_before' %}
-    <p>Tämä on muistutus: mielenosoitus järjestetään viikon kuluttua.</p>
+    <p>{% trans trimmed %}Tämä on muistutus: mielenosoitus järjestetään viikon kuluttua.{% endtrans %}</p>
     {% elif stage == 'day_before' %}
-    <p>Tämä on muistutus: mielenosoitus järjestetään huomenna.</p>
+    <p>{% trans trimmed %}Tämä on muistutus: mielenosoitus järjestetään huomenna.{% endtrans %}</p>
     {% elif stage == 'day_of' %}
-    <p>Tämä on muistutus: mielenosoitus järjestetään tänään.</p>
+    <p>{% trans trimmed %}Tämä on muistutus: mielenosoitus järjestetään tänään.{% endtrans %}</p>
     {% endif %}
-    <p>Lisätiedot ja mahdolliset muutokset löydät osoitteesta:<br>
+    <p>{% trans trimmed %}Lisätiedot ja mahdolliset muutokset löydät osoitteesta:{% endtrans %}<br>
     <a href="https://mielenosoitukset.fi/demonstration/{{ demo_id }}">https://mielenosoitukset.fi/demonstration/{{ demo_id }}</a></p>
 </body>
 </html>

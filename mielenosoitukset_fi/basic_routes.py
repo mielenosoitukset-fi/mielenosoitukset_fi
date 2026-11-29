@@ -4504,7 +4504,7 @@ def init_routes(app):
         # The case links the organisation and the suggestion by id. It does
         # not copy the suggestion, so the submitter's IP and user agent stay
         # only on the suggestion record (purged by purge_suggestion_ips).
-        Case.create_new(
+        org_suggestion_case = Case.create_new(
             case_type="organization_edit_suggestion",
             organization_id=ObjectId(org_id),
             submitter_id=getattr(current_user, "_id", None) if current_user.is_authenticated else None,
@@ -4513,10 +4513,11 @@ def init_routes(app):
         )
 
         # --- 💌 Email notifications ---
+        # Others' requests are decided inside the case; the case links on to
+        # the field-by-field review.
         review_link = url_for(
-            "admin_org.review_suggestion",
-            org_id=org_id,
-            suggestion_id=suggestion_id,
+            "admin_case.single_case",
+            case_id=str(org_suggestion_case._id),
             _external=True
         )
 

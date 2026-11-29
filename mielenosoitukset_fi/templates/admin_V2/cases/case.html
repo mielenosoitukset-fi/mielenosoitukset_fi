@@ -308,12 +308,12 @@
             {% if demo.taken_down %}
             {% if can_take_down and take_down_review and not take_down_review.own %}
             <button class="btn btn-danger" type="button" onclick="confirmTakeDown()">
-              <i class="fa-solid fa-check-double me-1"></i>{{ _('Vahvista poisto') }}
+              <i class="fa-solid fa-trash me-1"></i>{{ _('Vahvista poisto') }}
             </button>
             {% endif %}
             {% if can_take_down %}
             <button class="btn btn-success" type="button" onclick="approveDemo()">
-              <i class="fa-solid fa-rotate-left me-1"></i>{{ _('Julkaise uudelleen') }}
+              <i class="fa-solid fa-arrow-up-from-bracket me-1"></i>{{ _('Julkaise uudelleen') }}
             </button>
             {% endif %}
             {% elif demo.approved %}
@@ -326,7 +326,7 @@
             {% if can_take_down and take_down_review %}
             {% if not take_down_review.own %}
             <button class="btn btn-danger" type="button" onclick="confirmTakeDown()">
-              <i class="fa-solid fa-check-double me-1"></i>{{ _('Vahvista poisto') }}
+              <i class="fa-solid fa-trash me-1"></i>{{ _('Vahvista poisto') }}
             </button>
             {% endif %}
             <button class="btn btn-outline-secondary" type="button" onclick="cancelTakeDown()">

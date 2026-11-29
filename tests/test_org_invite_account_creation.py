@@ -28,7 +28,6 @@ class Mailbox:
 def on(app):
     app.config["ORG_INVITE_ACCOUNT_CREATION_ENABLED"] = True
     yield app
-    app.config["ORG_INVITE_ACCOUNT_CREATION_ENABLED"] = False
 
 
 @pytest.fixture
@@ -98,6 +97,7 @@ def test_invite_to_existing_account_keeps_the_old_link(on, db, seeded_data, monk
 
 
 def test_flag_off_keeps_legacy_invitation(app, db, seeded_data, monkeypatch):
+    app.config["ORG_INVITE_ACCOUNT_CREATION_ENABLED"] = False
     org_id = seeded_data["org_id"]
     db.organizations.update_one({"_id": org_id}, {"$set": {"invitations": []}})
     monkeypatch.setattr(EmailSender, "queue_email", lambda self, **kwargs: None)

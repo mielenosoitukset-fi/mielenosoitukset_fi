@@ -99,7 +99,7 @@
 
     <div class="admin-sticky-actions">
       <div class="admin-sticky-actions__copy"><strong>{{ _('Valmis luomaan organisaation?') if not organization else _('Valmis tallentamaan?') }}</strong><span>{{ _('Pakolliset kentät on merkitty oranssilla tähdellä.') }}</span></div>
-      <div class="admin-sticky-actions__buttons"><a href="{{ url_for('admin_org.view_organization', org_id=organization._id) if organization else url_for('admin_org.organization_control') }}" class="btn btn-outline-secondary">{{ _('Peruuta') }}</a><button type="submit" class="btn btn-primary"><i class="fas fa-check" aria-hidden="true"></i>{{ _('Tallenna muutokset') if organization else _('Luo organisaatio') }}</button></div>
+      <div class="admin-sticky-actions__buttons"><a href="{{ url_for('admin_org.view_organization', org_id=organization._id) if organization else url_for('admin_org.organization_control') }}" class="btn btn-outline-secondary">{{ _('Peruuta') }}</a><button type="submit" class="btn btn-primary"><i class="fas fa-floppy-disk" aria-hidden="true"></i>{{ _('Tallenna muutokset') if organization else _('Luo organisaatio') }}</button></div>
     </div>
   </form>
 
