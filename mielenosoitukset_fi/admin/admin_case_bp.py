@@ -27,7 +27,7 @@ from mielenosoitukset_fi.utils.case_access import (
     managed_organization_ids,
 )
 from mielenosoitukset_fi.utils import city_admin_applications as applications
-from mielenosoitukset_fi.utils import case_notifications
+from mielenosoitukset_fi.utils import case_notifications, admin_alerts
 from mielenosoitukset_fi.utils import developer_requests
 
 from mielenosoitukset_fi.emailer.EmailSender import EmailSender
@@ -456,13 +456,15 @@ def cases():
         return url_for("admin_case.cases", **{key: value for key, value in args.items() if value})
 
     always_emailed = global_case_permission(current_user, "VIEW_CASE")
-    user_doc = mongo.users.find_one({"_id": _safe_objectid(current_user.id)}, {"case_notice_emails": 1}) or {}
+    user_doc = mongo.users.find_one({"_id": _safe_objectid(current_user.id)}, {"case_notice_emails": 1, "bark_key": 1, "bark_case_alerts": 1}) or {}
     return render_template(
         f"{_ADMIN_TEMPLATE_FOLDER}cases/all.html",
         case_rows=case_rows,
         case_email_always=always_emailed,
         case_emails_enabled=case_notifications.is_enabled() and case_notifications.emails_enabled(),
         case_email_opt_in=user_doc.get("case_notice_emails") is True,
+        bark_available=admin_alerts.is_enabled(),
+        bark_active=admin_alerts.wants_bark(user_doc),
         counts=counts,
         state=state,
         case_type=case_type,
@@ -492,6 +494,31 @@ def email_notices():
         else _("Et saa enää sähköpostia uusista tapauksista."),
         "success",
     )
+    return redirect(url_for("admin_case.cases"))
+
+
+@admin_case_bp.route("/bark_alerts/", methods=["POST"])
+@login_required
+@case_permission("LIST_CASES", allow_city=True)
+def bark_alerts():
+    """Save or remove the admin's own Bark device key for new-case pushes.
+
+    The key is a credential: it is stored on the admin's own account only, is
+    never echoed back and never logged. Removing it switches the push off.
+    """
+    if not admin_alerts.is_enabled():
+        abort(404)
+    user_id = _safe_objectid(current_user.id)
+    if request.form.get("action") == "remove":
+        mongo.users.update_one({"_id": user_id}, {"$unset": {"bark_key": "", "bark_case_alerts": ""}})
+        flash_message(_("Bark-ilmoitukset poistettu käytöstä."), "success")
+        return redirect(url_for("admin_case.cases"))
+    key = (request.form.get("bark_key") or "").strip()
+    if not admin_alerts.valid_key(key):
+        flash_message(_("Bark-avain ei kelpaa. Kopioi se Bark-sovelluksesta sellaisenaan."), "error")
+        return redirect(url_for("admin_case.cases"))
+    mongo.users.update_one({"_id": user_id}, {"$set": {"bark_key": key, "bark_case_alerts": True}})
+    flash_message(_("Saat jatkossa Bark-ilmoituksen uusista tapauksista."), "success")
     return redirect(url_for("admin_case.cases"))
 
 

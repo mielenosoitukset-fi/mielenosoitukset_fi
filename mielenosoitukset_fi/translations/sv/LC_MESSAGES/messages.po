@@ -15785,6 +15785,38 @@ msgstr "Öppna ärendet igen för att fatta beslut."
 msgid "Kehittäjäpyynnön päätös"
 msgstr "Beslut om utvecklarbegäran"
 
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Bark-ilmoitukset poistettu käytöstä."
+msgstr "Bark-aviseringar har stängts av."
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Bark-avain ei kelpaa. Kopioi se Bark-sovelluksesta sellaisenaan."
+msgstr "Bark-nyckeln är ogiltig. Kopiera den som den är från Bark-appen."
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Saat jatkossa Bark-ilmoituksen uusista tapauksista."
+msgstr "Du får nu en Bark-avisering om nya ärenden."
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Bark-ilmoitukset puhelimeen"
+msgstr "Bark-aviseringar till telefonen"
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "päällä"
+msgstr "på"
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Bark-laiteavain"
+msgstr "Bark-enhetsnyckel"
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Liitä avain Bark-sovelluksesta"
+msgstr "Klistra in nyckeln från Bark-appen"
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Ilmoitus kertoo vain tapauksen numeron ja tyypin. Avainta ei näytetä uudelleen."
+msgstr "Aviseringen visar bara ärendets nummer och typ. Nyckeln visas inte igen."
+
 msgid "Tapauslinkki"
 msgstr "Ärendelänk"
 

@@ -15630,6 +15630,38 @@ msgstr "Reopen the case to make a decision."
 msgid "Kehittäjäpyynnön päätös"
 msgstr "Developer request decision"
 
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Bark-ilmoitukset poistettu käytöstä."
+msgstr "Bark notifications switched off."
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Bark-avain ei kelpaa. Kopioi se Bark-sovelluksesta sellaisenaan."
+msgstr "The Bark key is not valid. Copy it from the Bark app as it is."
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Saat jatkossa Bark-ilmoituksen uusista tapauksista."
+msgstr "You will now get a Bark notification about new cases."
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Bark-ilmoitukset puhelimeen"
+msgstr "Bark notifications to your phone"
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "päällä"
+msgstr "on"
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Bark-laiteavain"
+msgstr "Bark device key"
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Liitä avain Bark-sovelluksesta"
+msgstr "Paste the key from the Bark app"
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Ilmoitus kertoo vain tapauksen numeron ja tyypin. Avainta ei näytetä uudelleen."
+msgstr "The notification shows only the case number and type. The key is not shown again."
+
 msgid "Tapauslinkki"
 msgstr "Case link"
 
