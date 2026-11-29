@@ -379,9 +379,10 @@ func (s *suggestionWrites) saveOrganization(ctx context.Context, w http.Response
 	if email, ok := submitterEmail.(string); ok && email != "" {
 		submitter = bson.D{{Key: "submitter_email", Value: submitterEmail}}
 	}
+	caseID := bson.NewObjectID()
 	err = s.store.CreateCase(ctx, func(running int64) bson.D {
 		return bson.D{
-			{Key: "_id", Value: bson.NewObjectID()}, {Key: "type", Value: "organization_edit_suggestion"},
+			{Key: "_id", Value: caseID}, {Key: "type", Value: "organization_edit_suggestion"},
 			{Key: "demo_id", Value: nil}, {Key: "organization_id", Value: id}, {Key: "submitter_id", Value: submitterID},
 			{Key: "submitter", Value: submitter}, {Key: "error_report", Value: bson.D{}}, {Key: "suggestion", Value: bson.D{}},
 			{Key: "meta", Value: bson.D{{Key: "suggestion_id", Value: suggestionID.Hex()}}}, {Key: "action_logs", Value: bson.A{}},
@@ -394,7 +395,8 @@ func (s *suggestionWrites) saveOrganization(ctx context.Context, w http.Response
 		writeError(w, http.StatusServiceUnavailable, "service unavailable")
 		return
 	}
-	review := s.origin + "/admin/organization/" + rawID + "/suggestion/" + suggestionID.Hex()
+	// Others' requests are decided inside the case, as in Flask.
+	review := s.origin + "/admin/case/" + caseID.Hex() + "/"
 	html := renderOrgSuggestionMail(name, mailFields, review, now, client, agent)
 	if err := s.store.QueueMail(ctx, s.mailJob("Uusi organisaatiotietojen muokkauspyyntö: "+pyStr(name), html)); err != nil {
 		// Flask's non-strict queue_email logs and still reports success.

@@ -1,0 +1,1 @@
+- Organization invitations to a person without an account now work end to end: the invitation mail has a button that creates the account and joins the organization in one step (#387).
