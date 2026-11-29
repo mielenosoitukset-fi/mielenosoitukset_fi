@@ -1,0 +1,1 @@
+- A city now counts as enabled automatically when it has a live city admin grant or an approved demonstration, unless an administrator has switched it off explicitly. The all-cities list in city management is unchanged.

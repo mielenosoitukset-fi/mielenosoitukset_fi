@@ -1,3 +1,4 @@
+from mielenosoitukset_fi.utils.scope_grants import live_grant_filter
 from mielenosoitukset_fi.utils.cities import CITY_KEY_TO_NAME, normalize_city_key
 from mielenosoitukset_fi.utils.time_utils import utcnow
 
@@ -35,6 +36,33 @@ def enabled_city_settings(db):
     )
 
 
+def _city_keys_in_use(db):
+    """Cities that already have live city admins or approved demonstrations.
+
+    A city someone moderates or has content in is in use, so it is on unless
+    an administrator switched it off explicitly (a stored ``enabled: False``).
+    """
+    keys = set()
+    try:
+        raw = list(db.demonstrations.distinct("city_key", {"approved": True}))
+        raw += list(db.demonstrations.distinct("city", {"approved": True, "city_key": {"$in": [None, ""]}}))
+        for grant in db.admin_scope_grants.find(
+            {"scope_type": "city", **live_grant_filter()},
+            {"scope_keys": 1, "scope_key": 1},
+        ):
+            found = grant.get("scope_keys") or []
+            raw += [found] if isinstance(found, str) else list(found)
+            if grant.get("scope_key"):
+                raw.append(grant["scope_key"])
+    except Exception:  # never let the lookup break page rendering
+        return set()
+    for value in raw:
+        key = normalize_city_key(value) if isinstance(value, str) else None
+        if key in CITY_KEY_TO_NAME:
+            keys.add(key)
+    return keys
+
+
 def enabled_city_keys(db):
     configured = {
         doc["city_key"]: bool(doc.get("enabled"))
@@ -43,7 +71,8 @@ def enabled_city_keys(db):
     }
     configured_enabled = {city_key for city_key, enabled in configured.items() if enabled}
     default_without_override = DEFAULT_ACTIVE_CITY_KEYS - set(configured)
-    return configured_enabled | default_without_override
+    in_use = _city_keys_in_use(db) - set(configured)
+    return configured_enabled | default_without_override | in_use
 
 
 def enabled_city_names(db):

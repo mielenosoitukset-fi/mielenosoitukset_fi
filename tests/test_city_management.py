@@ -118,3 +118,20 @@ def test_admin_city_control_shows_admin_coverage_against_the_two_admin_target(ap
     assert '<option value="needs-admins">' in page
     assert "city-admin-coverage--national" in coverage_cell("Helsinki") and "Valtakunnallinen tiimi" in coverage_cell("Helsinki")
     assert "Tavoite on vähintään 2 aktiivista kaupunkiadminia" in page
+
+
+def test_city_with_admin_or_demo_is_enabled_unless_switched_off(db):
+    from mielenosoitukset_fi.utils.city_settings import enabled_city_keys
+
+    db.city_settings.delete_many({})
+    db.demonstrations.delete_many({})
+    db.admin_scope_grants.delete_many({})
+    assert "lahti" not in enabled_city_keys(db)
+    db.demonstrations.insert_one({"city_key": "lahti", "approved": True})
+    assert "lahti" in enabled_city_keys(db)
+    db.city_settings.insert_one({"city_key": "lahti", "enabled": False})
+    assert "lahti" not in enabled_city_keys(db)
+    db.admin_scope_grants.insert_one({"scope_type": "city", "scope_keys": ["kotka"], "user_id": "x"})
+    assert "kotka" in enabled_city_keys(db)
+    db.demonstrations.insert_one({"city_key": "hamina", "approved": False})
+    assert "hamina" not in enabled_city_keys(db)
