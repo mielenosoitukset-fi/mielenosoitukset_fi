@@ -101,7 +101,7 @@
 .submit-page .add-organizer-button { margin-block: 1rem; color: var(--product-primary); }
 .submit-page .privacy-options { margin-top: 1rem; }
 .submit-page .privacy-checkbox { display: flex; align-items: flex-start; gap: .65rem; font-weight: 400; }
-.submit-page input[type="checkbox"] { width: 1.15rem; height: 1.15rem; flex-shrink: 0; margin-top: .25rem; accent-color: var(--product-action-bg); }
+.submit-page input[type="checkbox"] { width: 1.5rem; height: 1.5rem; flex-shrink: 0; margin-top: .25rem; accent-color: var(--product-action-bg); }
 .submit-page .checkbox-group { display: flex; align-items: flex-start; gap: .75rem; padding: 1rem; background: var(--product-surface-muted); border: 1px solid var(--product-border); border-radius: .5rem; }
 .submit-page .checkbox-group label { margin: 0; font-weight: 400; }
 .submit-page .editor-container { border: 1px solid var(--product-border); border-radius: .5rem; overflow: hidden; background: var(--product-surface); }
