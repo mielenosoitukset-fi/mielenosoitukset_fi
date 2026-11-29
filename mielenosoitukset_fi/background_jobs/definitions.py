@@ -266,7 +266,7 @@ JOB_DEFINITIONS: List[JobDefinition] = [
     JobDefinition(
         key="purge_personal_logs",
         name="Personal log retention",
-        description="Deletes login logs and malicious reports older than 12 months (not for users with an open security case), removes form snapshots from submission errors after 30 days and deletes them after 90, and removes IP and User-Agent from reminder subscriptions after 90 days. Does nothing unless PERSONAL_LOG_RETENTION_ENABLED is set.",
+        description="Keeps login logs and malicious reports but, after 12 months, cuts the IP to its network and removes User-Agent and reporter email (not for users with an open security case); deletes error reports after 12 months, removes form snapshots from submission errors after 30 days and deletes them after 90, and removes IP and User-Agent from reminder subscriptions after 90 days. Does nothing unless PERSONAL_LOG_RETENTION_ENABLED is set.",
         func=purge_personal_logs,
         default_trigger=_interval(days=1),
     ),
