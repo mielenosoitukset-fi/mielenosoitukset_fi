@@ -1128,6 +1128,12 @@ def suggestion_apply(suggestion_id):
     try:
         mongo.demonstrations.update_one({'_id': ObjectId(demo_id)}, {'$set': update})
         mongo.demo_suggestions.update_one({'_id': ObjectId(suggestion_id)}, {'$set': {'status': 'applied', 'applied_fields': sorted(already_applied | set(selected)), 'applied_by': str(getattr(current_user, '_id', 'unknown')), 'applied_at': utcnow()}})
+        log_demo_audit_entry(
+            demo_id,
+            action="apply_suggestion",
+            message=_("%(user)s otti käyttöön ehdotuksen kentät") % {"user": _get_actor_label()},
+            details={"suggestion_id": str(suggestion_id), "fields": sorted(update.keys())},
+        )
         flash_message('Ehdotuksen valitut kentät on päivitetty.', 'success')
     except Exception:
         logger.exception('Failed to apply suggestion to demo')
@@ -1176,6 +1182,13 @@ def suggestion_status_update(suggestion_id):
 
     try:
         mongo.demo_suggestions.update_one({'_id': ObjectId(suggestion_id)}, {'$set': {'status': status, 'reviewed_by': str(getattr(current_user, '_id', 'unknown')), 'reviewed_at': utcnow(), **reason_fields}})
+        if s_for_check:
+            log_demo_audit_entry(
+                s_for_check.get('demo_id'),
+                action="reject_suggestion" if status == 'rejected' else "close_suggestion",
+                message=_("%(user)s käsitteli ehdotuksen (%(status)s)") % {"user": _get_actor_label(), "status": status},
+                details={"suggestion_id": str(suggestion_id), "status": status},
+            )
         flash_message('Ehdotuksen tila päivitetty.', 'success')
     except Exception:
         logger.exception('Failed to update suggestion status')
@@ -1191,6 +1204,12 @@ def trigger_ss(demo_id):
     with current_app.app_context():
         success, msg = trigger_screenshot(demo_id, force=True)
 
+    log_demo_audit_entry(
+        demo_id,
+        action="trigger_screenshot",
+        message=_("%(user)s käynnisti esikatselukuvan päivityksen") % {"user": _get_actor_label()},
+        details={"success": bool(success)},
+    )
     if success:
         return jsonify({"status": "ok", "message": msg}), 200
     else:
@@ -4756,6 +4775,12 @@ def freeze_demo(demo_id):
         {"_id": ObjectId(parent)},
         {"$addToSet": {"freezed_children": demo_id}}
     )
+    log_demo_audit_entry(
+        demo_id,
+        action="freeze_demo",
+        message=_("%(user)s jäädytti sarjan lapsitapahtuman") % {"user": _get_actor_label()},
+        details={"parent_id": str(parent)},
+    )
 
     return jsonify({"status": "OK", "message": "Mielenosoitus on nyt jäädytetty."})
 
@@ -4803,6 +4828,12 @@ def unfreeze_demo(demo_id):
     mongo.recu_demos.update_one(
         {"_id": ObjectId(parent)},
         {"$pull": {"freezed_children": demo_id}}
+    )
+    log_demo_audit_entry(
+        demo_id,
+        action="unfreeze_demo",
+        message=_("%(user)s vapautti sarjan lapsitapahtuman jäädytyksestä") % {"user": _get_actor_label()},
+        details={"parent_id": str(parent)},
     )
 
     return jsonify({"status": "OK", "message": "Mielenosoitus on nyt vapautettu jäädytyksestä."})

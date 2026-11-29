@@ -1218,6 +1218,10 @@ def review_suggestion(org_id, suggestion_id):
         org=org,
         suggestion=suggestion,
         reject_reasons=case_reasons.choices(case_reasons.SUGGESTION_KEYS),
+        suggestion_case=mongo.cases.find_one(
+            {"type": "organization_edit_suggestion", "meta.suggestion_id": str(suggestion_id)},
+            {"running_num": 1},
+        ),
     )
 
 from datetime import datetime

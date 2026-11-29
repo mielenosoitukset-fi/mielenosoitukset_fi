@@ -12,6 +12,12 @@
     back_label=_('Organisaation yhteenveto')
   ) }}
 
+  {% if suggestion_case %}
+  <div class="admin-panel-inset" role="note">
+    <p class="admin-field__help mb-0">{{ _('Tämä on tapauksen #%(num)s kenttäkohtainen käsittely. Tapaus suljetaan, kun ehdotus on käsitelty.', num=suggestion_case.running_num) }} <a href="{{ url_for('admin_case.single_case', case_id=suggestion_case._id) }}">{{ _('Avaa tapaus') }}</a></p>
+  </div>
+  {% endif %}
+
   <form class="admin-form admin-workspace-form" method="post" action="{{ url_for('admin_org.apply_suggestion', org_id=org._id, suggestion_id=suggestion._id) }}" id="suggestion-form">
     <div class="admin-data-view">
       <div class="admin-data-view__header admin-selection-status" aria-live="polite">

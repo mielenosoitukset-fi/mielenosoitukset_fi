@@ -315,7 +315,7 @@ func TestParityOrganizationScenarios(t *testing.T) {
 		mail := store.mail[0]
 		subject, _ := documentValue(mail, "subject")
 		html, _ := documentValue(mail, "html")
-		wantHTML := strings.NewReplacer("ORG", orgID, "SUGGESTION", func() string { id, _ := documentValue(doc, "_id"); return id.(bson.ObjectID).Hex() }()).Replace(scenario.MailHTML)
+		wantHTML := strings.NewReplacer("CASE", func() string { id, _ := documentValue(caseDoc, "_id"); return id.(bson.ObjectID).Hex() }()).Replace(scenario.MailHTML)
 		if subject != scenario.MailSubject || normalizeMail(html.(string)) != normalizeMail(wantHTML) {
 			t.Errorf("%s: mail differs\n got  %s\n want %s", scenario.Name, normalizeMail(html.(string)), normalizeMail(wantHTML))
 		}
