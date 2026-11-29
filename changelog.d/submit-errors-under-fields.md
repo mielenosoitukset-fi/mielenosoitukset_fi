@@ -1,0 +1,1 @@
+The submit form now writes one plain sentence under each field that the last step refused, for example "Kirjoita alkamisaika, esimerkiksi 18:30.", and ties it to the field for screen readers. The sentence disappears when the field is changed.

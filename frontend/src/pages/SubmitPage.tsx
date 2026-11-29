@@ -4,6 +4,7 @@ import { CitySelect } from '../components/submit/CitySelect';
 import { DateField, isoToDisplay } from '../components/submit/DateField';
 import { DescriptionEditor } from '../components/submit/DescriptionEditor';
 import type { DescriptionEditorHandle } from '../components/submit/DescriptionEditor';
+import { submitMessages } from '../app/submit-copy';
 import { OrganizerList } from '../components/submit/OrganizerList';
 import {
   applyDraftFields,
@@ -88,7 +89,10 @@ type ImportResponse = {
 type Feedback = { message: string; category: 'error' | 'warning' | 'info' } | null;
 
 export function SubmitPage(props: SubmitPageProps) {
-  const { messages, cities, locales, localeNames, defaultLanguage, token, action, importUrl } = props;
+  const { cities, locales, localeNames, defaultLanguage, token, action, importUrl } = props;
+  // The Jinja fallback page supplies only the strings it has translated; anything it lacks
+  // (newer messages) falls back to the Finnish source copy instead of rendering as undefined.
+  const messages = useMemo(() => ({ ...submitMessages('fi'), ...props.messages }), [props.messages]);
 
   const initialFields: SubmitFields = useMemo(() => ({
     title: '',
@@ -118,6 +122,7 @@ export function SubmitPage(props: SubmitPageProps) {
   const [organizers, setOrganizers] = useState<Organizer[]>([]);
   const [step, setStep] = useState(1);
   const [invalid, setInvalid] = useState<Set<string>>(new Set());
+  const [fieldMessages, setFieldMessages] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [submitting, setSubmitting] = useState(false);
   const [importState, setImportState] = useState<{ status: 'idle' | 'loading' | 'error' | 'success'; text?: string; warnings?: string[]; imported?: string[]; missing?: string[] }>({ status: 'idle' });
@@ -258,17 +263,17 @@ export function SubmitPage(props: SubmitPageProps) {
     };
 
     if (target === 2) {
-      require('title', messages.errorRequired);
-      require('tags', messages.errorRequired);
+      require('title', messages.fieldErrors.title);
+      require('tags', messages.fieldErrors.tags);
       require('defaultLanguage', messages.errorRequired);
     }
     if (target === 3) {
-      require('date', messages.errorRequired);
-      require('startTime', messages.errorRequired);
+      require('date', messages.fieldErrors.date);
+      require('startTime', messages.fieldErrors.startTime);
       if (fields.date && fields.date < todayIso()) problems.push({ name: 'date', message: messages.errorPastDate });
-      require('eventType', messages.errorRequired);
-      require('city', messages.errorRequired);
-      require('address', messages.errorRequired);
+      require('eventType', messages.fieldErrors.eventType);
+      require('city', messages.fieldErrors.city);
+      require('address', messages.fieldErrors.address);
       if (fields.address.trim() && !ADDRESS_PATTERN.test(fields.address.trim())) {
         problems.push({ name: 'address', message: messages.addressHelper });
       }
@@ -278,25 +283,37 @@ export function SubmitPage(props: SubmitPageProps) {
     }
     if (target === 4) {
       const named = organizers.filter((organizer) => organizer.name.trim());
-      if (named.length === 0) problems.push({ name: 'organizers', message: messages.errorRequired });
+      if (named.length === 0) problems.push({ name: 'organizers', message: messages.fieldErrors.organizers });
       const badEmail = organizers.findIndex((organizer) => organizer.email.trim() && !EMAIL_PATTERN.test(organizer.email.trim()));
       if (badEmail >= 0) problems.push({ name: 'organizerEmail', message: messages.errorOrganizerEmail, id: `organizer_email_${badEmail + 1}` });
     }
     if (target === 5) {
-      require('submitterRole', messages.errorRequired);
-      require('submitterName', messages.errorRequired);
+      require('submitterRole', messages.fieldErrors.submitterRole);
+      require('submitterName', messages.fieldErrors.submitterName);
       if (!fields.submitterEmail.trim()) {
-        problems.push({ name: 'submitterEmail', message: messages.errorRequired });
+        problems.push({ name: 'submitterEmail', message: messages.fieldErrors.submitterEmail });
       } else if (!EMAIL_PATTERN.test(fields.submitterEmail.trim())) {
-        problems.push({ name: 'submitterEmail', message: messages.errorRequired });
+        problems.push({ name: 'submitterEmail', message: messages.fieldErrors.submitterEmail });
       }
       if (!fields.acceptTerms) problems.push({ name: 'acceptTerms', message: messages.errorTerms });
     }
     return problems;
   }, [fields, messages, organizers]);
 
+  /** The message shown under a field after a refused step, or '' when the field is fine. */
+  const fieldError = (name: string, id: string) => (
+    invalid.has(name) && fieldMessages[name]
+      ? <p className="field-error" id={`${id}-error`}>{fieldMessages[name]}</p>
+      : null
+  );
+  const describe = (name: string, id: string, extra?: string) => {
+    const ids = [extra, invalid.has(name) && fieldMessages[name] ? `${id}-error` : ''].filter(Boolean).join(' ');
+    return ids || undefined;
+  };
+
   const showProblems = useCallback((problems: InvalidField[]) => {
     setInvalid(new Set(problems.map((problem) => problem.name as string)));
+    setFieldMessages(Object.fromEntries(problems.map((problem) => [problem.name as string, problem.message])));
     setFeedback({ message: problems[0]?.message ?? messages.errorRequired, category: 'error' });
     const first = problems[0];
     if (!first) return;
@@ -796,8 +813,10 @@ export function SubmitPage(props: SubmitPageProps) {
                 placeholder={messages.titlePlaceholder}
                 required
                 aria-invalid={invalid.has('title') || undefined}
+                aria-describedby={describe('title', 'name')}
                 onChange={(event) => set('title', event.target.value)}
               />
+              {fieldError('title', 'name')}
               <div className="helper-text"><i className="fa-solid fa-lightbulb" aria-hidden="true" /> {messages.titleHelper}</div>
             </div>
 
@@ -811,8 +830,10 @@ export function SubmitPage(props: SubmitPageProps) {
                 placeholder={messages.tagsPlaceholder}
                 required
                 aria-invalid={invalid.has('tags') || undefined}
+                aria-describedby={describe('tags', 'tags')}
                 onChange={(event) => set('tags', event.target.value)}
               />
+              {fieldError('tags', 'tags')}
               <div className="helper-text"><i className="fa-solid fa-tags" aria-hidden="true" /> {messages.tagsHelper}</div>
             </div>
 
@@ -898,12 +919,13 @@ export function SubmitPage(props: SubmitPageProps) {
                   value={fields.date}
                   onChange={(value) => set('date', value)}
                   required
-                  describedBy="date-helper"
+                  describedBy={describe('date', 'date', 'date-helper')}
                   labelledBy="date-label"
                 />
                 <div className="helper-text" id="date-helper">
                   <i className="fa-solid fa-calendar-days" aria-hidden="true" /> {messages.dateFormatHelper}
                 </div>
+                {fieldError('date', 'date')}
               </div>
               <div className="form-group">
                 <label htmlFor="start_time-display">{messages.startTimeLabel}<span className="required-asterisk">*</span></label>
@@ -915,8 +937,10 @@ export function SubmitPage(props: SubmitPageProps) {
                   value={fields.startTime}
                   onChange={(value) => set('startTime', value)}
                   required
+                  describedBy={describe('startTime', 'start_time')}
                   label={messages.startTimeLabel}
                 />
+                {fieldError('startTime', 'start_time')}
               </div>
             </div>
 
@@ -928,12 +952,13 @@ export function SubmitPage(props: SubmitPageProps) {
                 invalid={invalid.has('endDate')}
                 value={fields.endDate}
                 onChange={(value) => set('endDate', value)}
-                describedBy="end_date-helper"
+                describedBy={describe('endDate', 'end_date', 'end_date-helper')}
                 labelledBy="end_date-label"
               />
               <div className="helper-text" id="end_date-helper">
                 <i className="fa-solid fa-calendar-days" aria-hidden="true" /> {messages.endDateHelper}
               </div>
+              {fieldError('endDate', 'end_date')}
             </div>
 
             <div className="form-group">
@@ -957,6 +982,8 @@ export function SubmitPage(props: SubmitPageProps) {
                 name="type"
                 value={fields.eventType}
                 required
+                aria-invalid={invalid.has('eventType') || undefined}
+                aria-describedby={describe('eventType', 'type')}
                 onChange={(event) => set('eventType', event.target.value)}
               >
                 <option value="" disabled>{messages.typePlaceholder}</option>
@@ -964,6 +991,7 @@ export function SubmitPage(props: SubmitPageProps) {
                 <option value="marssi">{messages.typeOption.marssi}</option>
                 <option value="muut">{messages.typeOption.muut}</option>
               </select>
+              {fieldError('eventType', 'type')}
             </div>
 
             {fields.eventType === 'marssi' && (
@@ -1002,7 +1030,9 @@ export function SubmitPage(props: SubmitPageProps) {
               required
               messages={messages}
               label={messages.cityLabel}
+              describedBy={describe('city', 'city')}
             />
+            {fieldError('city', 'city')}
 
             <div className="form-group">
               <label htmlFor="address">{messages.addressLabel}<span className="required-asterisk">*</span></label>
@@ -1014,8 +1044,10 @@ export function SubmitPage(props: SubmitPageProps) {
                 placeholder={messages.addressPlaceholder}
                 required
                 aria-invalid={invalid.has('address') || undefined}
+                aria-describedby={describe('address', 'address')}
                 onChange={(event) => set('address', event.target.value)}
               />
+              {fieldError('address', 'address')}
               <div className="helper-text"><i className="fa-solid fa-map-marker-alt" aria-hidden="true" /> {messages.addressHelper}</div>
             </div>
 
@@ -1028,6 +1060,7 @@ export function SubmitPage(props: SubmitPageProps) {
               <h2>{messages.organizersTitle}</h2>
               <p>{messages.organizersLead}</p>
             </div>
+            {fieldError('organizers', 'organizers')}
             <OrganizerList
               organizers={organizers}
               onChange={(next) => {
@@ -1045,6 +1078,7 @@ export function SubmitPage(props: SubmitPageProps) {
                 : -1}
               orgSearchUrl={props.orgSearchUrl}
               messages={messages}
+              emailError={invalid.has('organizerEmail') ? fieldMessages.organizerEmail : undefined}
             />
             <div className="helper-text" style={{ marginTop: '1.5rem' }}>
               <i className="fa-solid fa-heart" aria-hidden="true" /> {messages.organizerHelper}
@@ -1069,8 +1103,11 @@ export function SubmitPage(props: SubmitPageProps) {
                 value={fields.submitterRole}
                 placeholder={messages.rolePlaceholder}
                 required
+                aria-invalid={invalid.has('submitterRole') || undefined}
+                aria-describedby={describe('submitterRole', 'submitter_role')}
                 onChange={(event) => set('submitterRole', event.target.value)}
               />
+              {fieldError('submitterRole', 'submitter_role')}
               <div className="helper-text"><i className="fa-solid fa-id-badge" aria-hidden="true" /> {messages.roleHelper}</div>
             </div>
 
@@ -1084,8 +1121,11 @@ export function SubmitPage(props: SubmitPageProps) {
                   value={fields.submitterName}
                   placeholder={messages.namePlaceholder}
                   required
+                  aria-invalid={invalid.has('submitterName') || undefined}
+                  aria-describedby={describe('submitterName', 'submitter_name')}
                   onChange={(event) => set('submitterName', event.target.value)}
                 />
+                {fieldError('submitterName', 'submitter_name')}
               </div>
               <div className="form-group">
                 <label htmlFor="submitter_email">{messages.emailLabel}<span className="required-asterisk">*</span></label>
@@ -1097,8 +1137,10 @@ export function SubmitPage(props: SubmitPageProps) {
                   placeholder={messages.emailPlaceholder}
                   required
                   aria-invalid={invalid.has('submitterEmail') || undefined}
+                  aria-describedby={describe('submitterEmail', 'submitter_email')}
                   onChange={(event) => set('submitterEmail', event.target.value)}
                 />
+                {fieldError('submitterEmail', 'submitter_email')}
               </div>
             </div>
 
@@ -1114,6 +1156,7 @@ export function SubmitPage(props: SubmitPageProps) {
                 checked={fields.acceptTerms}
                 required
                 aria-invalid={invalid.has('acceptTerms') || undefined}
+                aria-describedby={describe('acceptTerms', 'accept_terms')}
                 onChange={(event) => set('acceptTerms', event.target.checked)}
               />
               <label htmlFor="accept_terms">
@@ -1124,6 +1167,7 @@ export function SubmitPage(props: SubmitPageProps) {
                 <span className="required-asterisk">*</span>
               </label>
             </div>
+            {fieldError('acceptTerms', 'accept_terms')}
 
             <div className="form-navigation">
               <button type="button" className="btn btn-secondary" onClick={previous}>
