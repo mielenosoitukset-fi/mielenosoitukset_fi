@@ -1,0 +1,1 @@
+- Mielenosoituslistat (/demonstrations), kaupunkisivut ja tunnistesivut näkyvät nyt heti, kun sivu latautuu: ensimmäinen tulossivu piirretään palvelimella ennen kuin JavaScript on käynnistynyt. Hitaalla profiililla (150 ms viive, 200 kt/s, 4x hidastettu suoritin) ensimmäinen piirto nopeutui noin 4,7 sekunnista noin 2,2 sekuntiin.

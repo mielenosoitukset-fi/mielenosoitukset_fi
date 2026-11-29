@@ -81,7 +81,8 @@ html,body,#app{height:auto!important;overflow:visible!important;min-height:0!imp
 .kx-tl__done .kx-tl__dot{background:var(--product-action-bg);border-color:var(--product-action-bg)}
 .kx-tl__done .kx-tl__dot i{display:block;width:1em;height:1em;line-height:1;margin:0;text-align:center}
 .kx-tl__next .kx-tl__dot{border-color:var(--product-border);background:var(--product-surface)}
-.kx-tl__next{opacity:.92}
+/* no opacity: it dropped the muted text below 4.5:1 */
+.kx-tl__next{opacity:1}
 .kx-tl__cur .kx-tl__dot{background:var(--product-accent);border-color:var(--product-accent);box-shadow:0 0 0 6px var(--product-accent-soft);width:28px;height:28px;top:-1px;left:-1px}
 .kx-here{display:inline-flex;align-items:center;gap:.4rem;min-height:30px;margin-bottom:.4rem;padding:.15rem .65rem;border-radius:999px;font-size:.85rem;font-weight:700;background:var(--product-accent-soft);color:var(--product-accent-strong);border:1px solid var(--product-accent-strong)}
 .kx-here i{display:block;width:1em;height:1em;line-height:1;margin:0;text-align:center}

@@ -1,0 +1,1 @@
+- A one-time login code by SMS will be possible for accounts that Hallinto grants it for a special reason (it costs money). Switched off by default (`SMS_LOGIN_CODES_ENABLED`); nothing can grant it yet.

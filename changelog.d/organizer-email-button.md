@@ -1,0 +1,1 @@
+- Mielenosoituksen sivulla järjestäjän sähköposti näkyy selkeänä »Lähetä sähköpostia» -linkkinä, jonka nimi kertoo ruudunlukijalle, kenelle viesti menee.

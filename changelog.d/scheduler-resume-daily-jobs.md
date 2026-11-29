@@ -1,0 +1,1 @@
+- Background jobs with a daily (or other) interval no longer restart their clock on every deploy. After a restart a job resumes at its last start plus its interval, or a few minutes after boot when it is overdue, so daily jobs (retention, recurring demos refresh and others) also run on days with several deploys. Found when the personal log retention job had not run since 28.11.
