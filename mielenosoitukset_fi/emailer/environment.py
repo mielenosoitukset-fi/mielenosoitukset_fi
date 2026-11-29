@@ -64,3 +64,32 @@ def environment_for_locale(env, locale):
         translated.install_gettext_translations(_translations(locale), newstyle=True)
         by_locale[locale] = translated
     return by_locale[locale]
+
+
+def recipient_locale(db, recipients, public_locales):
+    """The stored language of a mail's only recipient, else ``None`` (Finnish).
+
+    Only a language the site has published counts, so a catalog that is still
+    being reviewed never reaches real people. A mail to several recipients is
+    rendered once, so it stays Finnish.
+    """
+    if db is None or not recipients or len(recipients) != 1:
+        return None
+    address = str(recipients[0] or "").strip().casefold()
+    if not address:
+        return None
+    try:
+        account = db["users"].find_one({"email_canonical": address}, {"language": 1})
+    except Exception:
+        return None
+    language = str((account or {}).get("language") or "").strip().lower()
+    if language == DEFAULT_LOCALE or language not in (public_locales or ()):
+        return None
+    return language
+
+
+def translate_subject(subject, locale):
+    """The subject in ``locale`` when the catalog has it, else unchanged."""
+    if not subject or not locale or locale == DEFAULT_LOCALE:
+        return subject
+    return _translations(locale).gettext(subject)
