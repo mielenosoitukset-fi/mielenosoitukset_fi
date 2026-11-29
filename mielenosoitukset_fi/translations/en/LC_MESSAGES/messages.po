@@ -14400,3 +14400,11 @@ msgstr "A suggestion about the demonstration <strong>%(title)s</strong> has arri
 #: mielenosoitukset_fi/templates/emails
 msgid "Tarkista alla olevat muutokset ja merkitse pyyntö käsitellyksi admin-paneelin ehdotusnäkymässä."
 msgstr "Review the changes below and mark the request as handled in the admin panel's suggestion view."
+
+#: mielenosoitukset_fi/admin/admin_moderation_rules_bp.py
+msgid "Sääntö lisätty."
+msgstr "Rule added."
+
+#: mielenosoitukset_fi/admin/admin_moderation_rules_bp.py
+msgid "Uusi versio tallennettu."
+msgstr "New version saved."
