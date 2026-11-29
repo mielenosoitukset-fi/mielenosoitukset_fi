@@ -1,0 +1,1 @@
+- Login logs and malicious-traffic reports are now kept for good: after 12 months the IP address is cut to its network and the User-Agent and reporter email are removed, instead of deleting the row (#596). The privacy notice says so. The job stays off until the maintainer switches it on.

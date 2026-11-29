@@ -92,7 +92,8 @@ export function PrivacyContent() {
       <h2>Kuinka kauan tietoja säilytetään</h2>
       <ul>
         <li><strong>Käyttäjätili ja palvelupyynnöt:</strong> niin kauan kuin tili tai pyyntö on voimassa. Avoimen tapauksen tiedot säilytetään, kunnes tapaus on suljettu. Mielenosoitusten julkaisu- ja muutoshistoria voidaan säilyttää tapahtuman jälkeenkin palvelun historian, moderoinnin ja oikeusvaateiden vuoksi.</li>
-        <li><strong>Kirjautumislokit, väärinkäytösilmoitukset ja virheilmoitukset:</strong> 12 kuukautta. Jos käyttäjää koskee avoin turvallisuustapaus, kirjautumislokit säilytetään tapauksen päättymiseen asti.</li>
+        <li><strong>Kirjautumislokit ja väärinkäytösilmoitukset (tietoturvalokit):</strong> säilytetään toistaiseksi tietoturvan ja väärinkäytön selvittämiseksi. 12 kuukauden jälkeen IP-osoite typistetään verkon tasolle, ja User-Agent ja ilmoittajan sähköposti poistetaan. Jos käyttäjää koskee avoin turvallisuustapaus, tietoja ei typistetä ennen tapauksen päättymistä.</li>
+        <li><strong>Virheilmoitukset:</strong> 12 kuukautta.</li>
         <li><strong>Lomakkeen lähetysvirheet:</strong> lomaketiedot 30 päivää, koko virhetieto 90 päivää.</li>
         <li><strong>Mielenosoituksen muistutuksen IP-osoite ja User-Agent:</strong> 90 päivää. Sähköpostiosoite säilyy, kunnes perut muistutuksen, enintään 24 kuukautta.</li>
         <li><strong>Salasanan palautuslinkin käyntitiedot (IP-osoite ja User-Agent):</strong> 30 päivää.</li>

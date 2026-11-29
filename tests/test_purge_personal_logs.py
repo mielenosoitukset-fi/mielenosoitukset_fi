@@ -48,13 +48,17 @@ def test_purge_deletes_and_unsets_only_old_data(db):
     _seed(db, protected_id)
     try:
         dry = purge.purge(db, now=NOW, dry_run=True)
-        assert dry["counts"]["login_logs:365"] >= 1
+        assert dry["counts"]["login_logs:365:pseudonymise"] >= 1
         assert db.login_logs.count_documents(MARK) == 3
 
         purge.purge(db, now=NOW)
         names = lambda coll: {d["n"] for d in db[coll].find(MARK)}
-        assert names("login_logs") == {"fresh", "protected"}
-        assert names("malicious_reports") == {"fresh"}
+        assert names("login_logs") == {"old", "fresh", "protected"}
+        assert names("malicious_reports") == {"old", "fresh"}
+        old = db.login_logs.find_one({"n": "old", **MARK})
+        assert old["ip"] == "1.2.3.0/24" and "anonymized_at" in old
+        assert db.login_logs.find_one({"n": "fresh", **MARK})["ip"] == "1.2.3.4"
+        assert db.login_logs.find_one({"n": "protected", **MARK})["ip"] == "1.2.3.4"
         assert names("demo_submission_errors") == {"scrubbed", "fresh"}
         scrubbed = db.demo_submission_errors.find_one({"n": "scrubbed", **MARK})
         assert "form_snapshot" not in scrubbed and scrubbed["error_code"] == "x"
@@ -67,16 +71,24 @@ def test_purge_deletes_and_unsets_only_old_data(db):
         _cleanup(db)
 
 
+def test_truncate_ip():
+    from mielenosoitukset_fi.scripts.purge_personal_logs import truncate_ip
+
+    assert truncate_ip("1.2.3.4") == "1.2.3.0/24"
+    assert truncate_ip("2001:db8:1:2:3:4:5:6") == "2001:db8:1::/48"
+    assert truncate_ip("junk") is None
+
+
 def test_closed_security_case_does_not_protect_login_rows(db):
     from mielenosoitukset_fi.scripts import purge_personal_logs as purge
 
     user_id = ObjectId()
     _cleanup(db)
-    db.login_logs.insert_one({**MARK, "n": "old", "user_id": user_id, "timestamp": _days(400)})
+    db.login_logs.insert_one({**MARK, "n": "old", "user_id": user_id, "timestamp": _days(400), "ip": "1.2.3.4"})
     db.security_cases.insert_one({**MARK, "status": "restored", "target_id": user_id})
     try:
         purge.purge(db, now=NOW)
-        assert db.login_logs.count_documents(MARK) == 0
+        assert db.login_logs.find_one(MARK)["ip"] == "1.2.3.0/24"
     finally:
         _cleanup(db)
 

@@ -1253,10 +1253,11 @@ def retention_preview():
     result = purge_personal_logs.purge(db, dry_run=True)
     rows = []
     for key, count in result["counts"].items():
-        collection, days = key.split(":")
+        collection, days, *action = key.split(":")
         rows.append({
             "collection": collection,
             "days": int(days),
+            "pseudonymise": bool(action),
             "count": count,
             "total": db[collection].estimated_document_count(),
         })

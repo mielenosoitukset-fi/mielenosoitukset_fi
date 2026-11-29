@@ -40,7 +40,7 @@
           {% for row in rows %}
           <tr>
             <td><code>{{ row.collection }}</code></td>
-            <td>{{ _('Yli %(days)s päivää vanhat', days=row.days) }}</td>
+            <td>{{ _('Yli %(days)s päivää vanhat', days=row.days) }}{% if row.pseudonymise %} ({{ _('pseudonymisoidaan, rivit säilyvät') }}){% endif %}</td>
             <td><strong>{{ row.count }}</strong></td>
             <td>{{ row.total }}</td>
           </tr>
