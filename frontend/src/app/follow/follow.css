@@ -95,3 +95,7 @@
   background: var(--product-surface);
   color: var(--product-text);
 }
+
+.follow-link > :first-child {
+  margin-top: 0;
+}
