@@ -542,7 +542,7 @@ def invite_to_organization(invitee_email, organization_id):
             )
         email_sender.queue_email(
             template_name="invite_to_organization.html",
-            subject=f"Kutsu liittyä organisaatioon {get_organization_name(organization_id)}",
+            subject=email_subject("Kutsu liittyä organisaatioon %(organization_name)s", organization_name=get_organization_name(organization_id)),
             recipients=[invitee_email],
             context={
                 "invite_url": invite_url,
@@ -1211,10 +1211,13 @@ def review_suggestion(org_id, suggestion_id):
         org_id=org_id,
         suggestion_id=suggestion_id,
     )
+    from mielenosoitukset_fi.utils import case_reasons
+
     return render_template(
         f"{_ADMIN_TEMPLATE_FOLDER}organizations/review_suggestion.html",
         org=org,
         suggestion=suggestion,
+        reject_reasons=case_reasons.choices(case_reasons.SUGGESTION_KEYS),
         suggestion_case=mongo.cases.find_one(
             {"type": "organization_edit_suggestion", "meta.suggestion_id": str(suggestion_id)},
             {"running_num": 1},
@@ -1372,13 +1375,23 @@ def reject_suggestion(org_id, suggestion_id):
         abort(404)
     if not _can_edit_organization(current_user, org_doc):
         abort(403)
-    note = (request.form.get("note") or "").strip()[:500]
+    from mielenosoitukset_fi.utils import case_reasons
+
+    try:
+        details, _schema = case_reasons.parse_reason(
+            {"reason_key": request.form.get("reason_key"), "note": request.form.get("note")},
+            case_reasons.SUGGESTION_KEYS, mongo,
+        )
+    except case_reasons.ReasonError as error:
+        flash_message(str(error), "error")
+        return redirect(url_for("admin_org.review_suggestion", org_id=org_id, suggestion_id=suggestion_id))
+    note = details["reason"]
     now = utcnow()
     mongo.org_edit_suggestions.update_one(
         {"_id": sid},
         {
-            "$set": {"status.state": "rejected", "status.updated_at": now, "status.updated_by": current_user.username, "status.notes": note or None},
-            "$push": {"audit_log": {"action": "rejected", "timestamp": now, "user": current_user.username, "note": note}},
+            "$set": {"status.state": "rejected", "status.updated_at": now, "status.updated_by": current_user.username, "status.notes": note or None, "status.reason_key": details["reason_key"]},
+            "$push": {"audit_log": {"action": "rejected", "timestamp": now, "user": current_user.username, "note": note, "reason_key": details["reason_key"]}},
         },
     )
     org_suggestion_cases.close_suggestion_cases(
@@ -1391,6 +1404,7 @@ def reject_suggestion(org_id, suggestion_id):
 
 
 from datetime import datetime, timedelta
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 def get_suggestion_with_expiry_check(suggestion_id):
     suggestion = mongo.org_edit_suggestions.find_one({"_id": ObjectId(suggestion_id)})

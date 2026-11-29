@@ -49,7 +49,7 @@ const fi: DetailMessages = {
   gallery: 'Tapahtuman kuvat', openImage: 'Avaa kuva', close: 'Sulje',
   previous: 'Edellinen kuva', next: 'Seuraava kuva', imageUnavailable: 'Kuvaa ei voitu ladata.',
   calendar: 'Lisää kalenteriin (.ics)', reminder: 'Tilaa muistutus',
-  report: 'Ilmoita virheestä', invite: 'Kutsu kavereita', attend: 'Osallistun',
+  report: 'Ilmoita virheellisistä tiedoista', invite: 'Kutsu kavereita', attend: 'Osallistun',
   suggestEditTitle: 'Korjaa tiedot muokkauslomakkeella',
   suggestEdit: 'Siirry ehdottamaan muokkauksia',
   reportOnlyTitle: 'Ilmoita ongelmasta ylläpidolle',

@@ -479,7 +479,7 @@ def verify_emailer(email, username):
     confirmation_url = url_for("users.auth.confirm_email", token=token, _external=True)
     email_sender.queue_email(
         template_name="registration_confirmation_email.html",
-        subject="Vahvista rekisteröitymisesi",
+        subject=email_subject("Vahvista rekisteröitymisesi"),
         recipients=[email],
         context={"confirmation_url": confirmation_url, "user_name": username},
     )
@@ -812,6 +812,13 @@ def request_api_token_access():
             "status": "pending",
             "reason": reason,
         })
+        try:
+            from mielenosoitukset_fi.utils import developer_requests
+            created = token_access_requests.find_one({"user_id": current_user._id, "status": "pending"}, sort=[("_id", -1)])
+            if created:
+                developer_requests.ensure_case(mongo, "access", created)
+        except Exception:
+            current_app.logger.exception("Failed to open case for API token request")
         _notify_admin(
             "API token -käyttöoikeuspyyntö",
             f"Käyttäjä {current_user.username} pyytää API-avainten käyttöönottoa.\nAika: {timestamp}\nPerustelu: {reason}",
@@ -1394,7 +1401,7 @@ def forced_identity_change():
         try:
             email_sender.queue_email(
                 template_name="auth/settings_changed.html",
-                subject="Käyttäjätilisi tunnistetiedot on päivitetty",
+                subject=email_subject("Käyttäjätilisi tunnistetiedot on päivitetty"),
                 recipients=[current_user.email],
                 context={
                     "changed_fields": {
@@ -1514,7 +1521,7 @@ def settings_api():
         try:
             email_sender.queue_email(
                 template_name="auth/settings_changed.html",
-                subject="Käyttäjäasetusten muutokset",
+                subject=email_subject("Käyttäjäasetusten muutokset"),
                 recipients=[user.email],
                 context={
                     "changed_fields": changed_fields,
@@ -1637,7 +1644,7 @@ def settings_api_v2():
         try:
             email_sender.queue_email(
                 template_name="auth/settings_changed.html",
-                subject="Käyttäjäasetusten muutokset",
+                subject=email_subject("Käyttäjäasetusten muutokset"),
                 recipients=[user.email],
                 context={
                     "changed_fields": changed_fields,
@@ -1895,7 +1902,7 @@ def password_reset_request():
             try:
                 email_sender.queue_email(
                     template_name="password_reset_email.html",
-                    subject="Salasanan palautuspyyntö",
+                    subject=email_subject("Salasanan palautuspyyntö"),
                     recipients=[email],
                     context={"reset_url": reset_url, "user_name": user.get("username")},
                 )
@@ -2181,7 +2188,7 @@ def password_reset(token):
         try:
             email_sender.queue_email(
                 template_name="auth/password_changed.html",
-                subject="Salasanan vaihto",
+                subject=email_subject("Salasanan vaihto"),
                 recipients=[email],
                 context={"user_name": user.displayname or user.username},
             )
@@ -2244,6 +2251,7 @@ def user_info_api():
 # ── users/auth/api additions ──────────────────────────────────────────────────
 from datetime import datetime
 from werkzeug.security import check_password_hash
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 # ── 1A.  Login-logs feed ─────────────────────────────────────────────────────
 @auth_bp.route("/api/v2/login_logs")
@@ -2322,7 +2330,7 @@ def api_change_password():
     try:
         email_sender.queue_email(
             template_name="auth/password_changed.html",
-            subject="Salasanasi on vaihdettu",
+            subject=email_subject("Salasanasi on vaihdettu"),
             recipients=[current_user.email],
             context={"user_name": current_user.displayname or current_user.username},
         )

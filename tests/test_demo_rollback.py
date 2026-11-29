@@ -531,7 +531,7 @@ def test_rollback_preserves_current_decision_scope_and_metadata(
 ):
     queued = _capture_decision_email(monkeypatch)
     demo_id = seeded_data["pending_demo_id"]
-    assert admin_client.post(f"/api/admin/demo/{demo_id}/{decision}").status_code == 200
+    assert admin_client.post(f"/api/admin/demo/{demo_id}/{decision}", json={"reason_key": "spam"}).status_code == 200
     db.demonstrations.update_one({"_id": demo_id}, {"$set": {
         "server_owned": {"keep": True}, "cancelled": True,
         "editors": [str(seeded_data["friend_id"])],

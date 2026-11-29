@@ -34,6 +34,7 @@ from mielenosoitukset_fi.utils.case_access import case_scope_query, global_case_
 from mielenosoitukset_fi.utils.logger import logger
 from mielenosoitukset_fi.utils.system_teams import SUPER_ROLES, active_account
 from mielenosoitukset_fi.utils.time_utils import utcnow
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 ENV_FLAG = "CASE_NOTIFICATIONS_ENABLED"
 EMAIL_ENV_FLAG = "CASE_NOTIFICATION_EMAILS_ENABLED"
@@ -90,7 +91,7 @@ def _queue_email(sender, recipient_email, case, payload, user_id=None):
     type_label = TYPE_LABELS.get(case.get("type"), "Tapaus")
     sender.queue_email(
         template_name=EMAIL_TEMPLATE,
-        subject=f"Uusi tapaus #{running_num}: {type_label}",
+        subject=email_subject("Uusi tapaus #%(running_num)s: %(type_label)s", running_num=running_num, type_label=type_label),
         recipients=[recipient_email],
         context={
             "running_num": running_num,
