@@ -301,7 +301,8 @@ def _build_case_row(case_obj, demo_doc=None, org_doc=None):
         kind = (case_obj.meta or {}).get("kind")
         title = _("API-avainten käyttöpyyntö") if kind == "access" else _("Scope-pyyntö")
         description = _("Kehittäjäpyyntö odottaa päätöstä.") if not closed else _("Kehittäjäpyyntö on käsitelty.")
-        meta_line = submitter.get("submitter_name") or ""
+        submitter = {"submitter_name": _account_owner_label(case_obj.submitter_id)}
+        meta_line = submitter["submitter_name"]
     elif case_obj.case_type == "account_deletion_request":
         title = _("Tilin poistopyyntö")
         description = ((case_obj.meta or {}).get("reason") or _("Ei perustelua"))[:200]
@@ -617,7 +618,7 @@ def single_case(case_id):
         or (case.submitter or {}).get("email")
         or _("Ei tiedossa"),
     }
-    if case.case_type == "account_deletion_request":
+    if case.case_type in {"account_deletion_request", developer_requests.CASE_TYPE}:
         case_data["submitter_label"] = _account_owner_label(case.submitter_id)
 
     # Handle different case types
