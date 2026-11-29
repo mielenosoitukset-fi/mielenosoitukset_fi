@@ -43,7 +43,7 @@ AUTHOR = {"id": ObjectId(), "label": "handler"}
 
 
 def _token(sender):
-    return re.search(r"/vastaa/([A-Za-z0-9_-]+)", sender.mails[-1]["context"]["page_url"]).group(1)
+    return re.search(r"/vastaa#([A-Za-z0-9_-]+)", sender.mails[-1]["context"]["page_url"]).group(1)
 
 
 def test_question_is_queued_stored_and_link_hashed(db, case):
@@ -335,3 +335,28 @@ def test_revoked_or_closed_links_are_not_renewed(db, case):
     assert error.value.code == "revoked"
     with pytest.raises(case_questions.QuestionError):
         case_questions.resend_link(db, "x" * 43, Sender())
+
+
+def test_links_carry_the_token_in_the_fragment(db, case):
+    sender = Sender()
+    case_questions.ask(db, case, AUTHOR, "Yksi?", sender)
+    url = sender.mails[-1]["context"]["page_url"]
+    assert "/vastaa#" in url and "?" not in url and "/vastaa/" not in url
+
+
+def test_a_second_send_is_refused_while_the_first_is_running(db, case):
+    db.cases.update_one({"_id": case["_id"]}, {"$set": {"meta.link_lock": utcnow()}})
+    with pytest.raises(case_questions.QuestionError) as error:
+        case_questions.ask(db, case, AUTHOR, "Yksi?", Sender())
+    assert error.value.code == "busy"
+    # A stale lock does not block, and the lock is released after a send.
+    db.cases.update_one({"_id": case["_id"]}, {"$set": {"meta.link_lock": utcnow() - timedelta(minutes=5)}})
+    case_questions.ask(db, case, AUTHOR, "Yksi?", Sender())
+    assert "link_lock" not in (db.cases.find_one({"_id": case["_id"]})["meta"] or {})
+
+
+def test_private_links_are_scrubbed_from_delivered_mail_rows():
+    from mielenosoitukset_fi.emailer.EmailSender import scrub_private_links
+    token = "a" * 43
+    assert token not in scrub_private_links(f"https://x.test/vastaa#{token} ja /vastaa/{token}")
+    assert scrub_private_links("https://x.test/muu/" + token) == "https://x.test/muu/" + token

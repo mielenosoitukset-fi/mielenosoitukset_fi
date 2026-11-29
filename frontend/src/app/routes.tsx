@@ -156,7 +156,7 @@ export function routeForPath(path: string): AppRoute | null {
   if (path === nextStepsPath) return { name: 'register-next-steps' };
   if (path === logoutPath) return { name: 'logout' };
   const caseAnswerToken = caseAnswerTokenFromPath(path);
-  if (caseAnswerToken) return { name: 'case-answer', token: caseAnswerToken };
+  if (caseAnswerToken !== null) return { name: 'case-answer', token: caseAnswerToken };
   const resetToken = resetTokenFromPath(path);
   if (resetToken) return { name: 'password-reset', token: resetToken };
   const profile = PROFILE_PATH.exec(path);

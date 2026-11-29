@@ -1,7 +1,8 @@
-// Submitter's private answer page, GET /vastaa/<token> (issue #976). The page is only a shell:
+// Submitter's private answer page, GET /vastaa#<token> (issue #976; older mails use /vastaa/<token>). The page is only a shell:
 // the link check, the visible messages and the answer itself go through POST JSON calls to
 // Flask, so a GET by a link scanner or prefetcher never records or changes anything.
-export const caseAnswerPattern = /^\/vastaa\/([A-Za-z0-9_-]{20,128})$/;
+export const caseAnswerPattern = /^\/vastaa(?:\/([A-Za-z0-9_-]{20,128}))?$/;
+export const caseAnswerTokenPattern = /^[A-Za-z0-9_-]{20,128}$/;
 export const caseAnswerStatusApi = '/api/case-answer/status';
 export const caseAnswerReplyApi = '/api/case-answer/reply';
 export const caseAnswerNewLinkApi = '/api/case-answer/new-link';
@@ -65,8 +66,10 @@ export type CaseAnswerState =
   | { state: 'refused'; reason: 'invalid' | 'revoked' | 'expired' | 'replaced' | 'closed' }
   | { state: 'ready'; view: CaseAnswerView };
 
+/** The token of an older /vastaa/<token> link, '' for /vastaa (the token is then in the URL fragment), null for other paths. */
 export function tokenFromPath(path: string): string | null {
-  return caseAnswerPattern.exec(path)?.[1] ?? null;
+  const match = caseAnswerPattern.exec(path);
+  return match ? match[1] ?? '' : null;
 }
 
 /** Reads the status answer. Anything unexpected is "unavailable", never a refused link. */

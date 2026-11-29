@@ -20,6 +20,7 @@ ERRORS = {
     "empty": "Kirjoita vastaus ennen lähettämistä.",
     "too_long": "Vastaus on liian pitkä.",
     "closed": "Tähän ilmoitukseen ei voi enää vastata.",
+    "busy": "Toinen lähetys on juuri käynnissä. Yritä hetken kuluttua uudelleen.",
     "replaced": "Tämä linkki on korvattu uudemmalla. Käytä uusinta sähköpostia tai pyydä uusi linkki.",
     "wait": "Uusi linkki on juuri lähetetty. Odota hetki ja tarkista sähköpostisi.",
     "no_recipient": "Tapaukseen ei ole tallennettu sähköpostiosoitetta. Ota yhteyttä ylläpitoon.",

@@ -60,7 +60,7 @@ PURPOSE = "case_answer"
 LINK_DAYS = 30
 MAX_BODY = 2000
 SITE_URL = "https://mielenosoitukset.fi"
-PAGE_PATH = "/vastaa/"
+PAGE_PATH = "/vastaa#"  # the token rides in the URL fragment: browsers never send it to servers, logs or referrers
 EMAIL_TEMPLATE = "customer_support/case_question.html"
 LINK_TEMPLATE = "customer_support/case_link.html"
 TOKEN_PATTERN = re.compile(r"^[A-Za-z0-9_-]{20,128}$")
@@ -174,15 +174,43 @@ def active_link(db, case_id, now=None):
     return db.case_answer_links.find_one({"case_id": case_id, **_active_link_filter(now)}, {"expires_at": 1, "created_at": 1})
 
 
+LOCK_SECONDS = 30
+
+
+def _lock_case(db, case_id, now):
+    """Take a short per-case lock so two concurrent sends cannot both pass the limit checks."""
+    stale = now - timedelta(seconds=LOCK_SECONDS)
+    taken = db.cases.find_one_and_update(
+        {"_id": case_id, "$or": [{"meta.link_lock": {"$exists": False}}, {"meta.link_lock": None}, {"meta.link_lock": {"$lt": stale}}]},
+        {"$set": {"meta.link_lock": now}}, projection={"_id": 1})
+    if not taken:
+        raise QuestionError("busy", 429)
+
+
+def _unlock_case(db, case_id):
+    try:
+        db.cases.update_one({"_id": case_id}, {"$unset": {"meta.link_lock": ""}})
+    except Exception:
+        logger.exception("Could not release the send lock on case %s", case_id)
+
+
 def ask(db, case, author, body, email_sender, now=None):
+    now = now or utcnow()
+    if not can_ask(case):
+        raise QuestionError("not_available", 409)
+    _lock_case(db, case["_id"], now)
+    try:
+        return _ask_locked(db, case, author, body, email_sender, now)
+    finally:
+        _unlock_case(db, case["_id"])
+
+
+def _ask_locked(db, case, author, body, email_sender, now):
     """Mail ``body`` to the submitter of ``case`` and record it. ``author`` is the signed-in admin.
 
     Returns the stored question. Raises ``QuestionError`` before anything is sent when
     the case cannot take a question; mail that cannot be queued leaves no usable link.
     """
-    now = now or utcnow()
-    if not can_ask(case):
-        raise QuestionError("not_available", 409)
     text = clean_body(body)
     recipient = submitter_email(db, case)
     if not recipient:
@@ -268,6 +296,16 @@ def resend_link(db, token, email_sender, now=None):
     case = db.cases.find_one({"_id": link["case_id"], "type": {"$in": sorted(set(TYPE_LABELS) - EXCLUDED_TYPES)}})
     if not case:
         raise QuestionError("invalid", 404)
+    _lock_case(db, case["_id"], now)
+    try:
+        case = db.cases.find_one({"_id": case["_id"]}) or case
+        _resend_locked(db, link, case, email_sender, now)
+    finally:
+        _unlock_case(db, case["_id"])
+    return True
+
+
+def _resend_locked(db, link, case, email_sender, now):
     if (case.get("meta") or {}).get("closed"):
         raise QuestionError("closed", 410)
     last = (case.get("meta") or {}).get("link_resent_at")
@@ -301,7 +339,6 @@ def resend_link(db, token, email_sender, now=None):
             "user": "Ilmoittaja", "mech_action": "resend_answer_link", "metadata": {"queue_id": str(queue_id)},
         }},
     })
-    return True
 
 
 # --- the submitter's side -------------------------------------------------------------

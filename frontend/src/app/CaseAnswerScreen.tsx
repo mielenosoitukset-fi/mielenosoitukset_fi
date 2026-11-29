@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { AppConfig } from './config';
 import {
-  caseAnswerCopy as copy, caseAnswerMaxLength, caseAnswerNewLinkApi, caseAnswerReplyApi, caseAnswerStatusApi,
+  caseAnswerCopy as copy, caseAnswerMaxLength, caseAnswerNewLinkApi, caseAnswerReplyApi, caseAnswerStatusApi, caseAnswerTokenPattern,
   formatDate, formatTime, newRequestId, readCaseAnswer,
 } from './case-answer-route';
 import type { CaseAnswerState } from './case-answer-route';
@@ -18,7 +18,10 @@ async function post(url: string, payload: unknown, signal?: AbortSignal) {
 }
 
 /** The submitter's private page: handler questions, the submitter's answers and a plain status. */
-export default function CaseAnswerScreen({ token }: { config: AppConfig; token: string }) {
+export default function CaseAnswerScreen({ token: pathToken }: { config: AppConfig; token: string }) {
+  // New links keep the token in the URL fragment, which no server, log or referrer ever sees.
+  const [token, setToken] = useState(pathToken);
+  const [tokenRead, setTokenRead] = useState(pathToken !== '');
   const [link, setLink] = useState<CaseAnswerState>({ state: 'checking' });
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -35,10 +38,18 @@ export default function CaseAnswerScreen({ token }: { config: AppConfig; token: 
   }
 
   useEffect(() => {
+    if (pathToken) return;
+    const fromHash = window.location.hash.replace(/^#/, '');
+    if (caseAnswerTokenPattern.test(fromHash)) setToken(fromHash);
+    setTokenRead(true);
+  }, [pathToken]);
+  useEffect(() => {
+    if (!tokenRead) return;
+    if (!token) { setLink({ state: 'refused', reason: 'invalid' }); return; }
     const controller = new AbortController();
     void load(controller.signal);
     return () => controller.abort();
-  }, [token]);
+  }, [token, tokenRead]);
   useEffect(() => { if (resend === 'sent') resentNote.current?.focus(); }, [resend]);
   useEffect(() => { if (message) notice.current?.focus(); }, [message]);
 
