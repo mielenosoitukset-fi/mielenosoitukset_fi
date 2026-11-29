@@ -133,6 +133,7 @@ def detail_messages():
         "noDescription": _("Tapahtumalle ei ole lisätty kuvausta."),
         "noOrganizers": _("Järjestäjätietoja ei ole ilmoitettu"),
         "organizerProfile": _("Organisaation profiili"),
+        "sendEmail": _("Lähetä sähköpostia"),
         "openImage": _("Avaa kuva"), "imageUnavailable": _("Kuvaa ei voitu ladata."),
         "mapLoading": _("Ladataan karttaa..."),
         "loginRequired": _("Kirjaudu sisään ilmoittaaksesi osallistumisestasi."),

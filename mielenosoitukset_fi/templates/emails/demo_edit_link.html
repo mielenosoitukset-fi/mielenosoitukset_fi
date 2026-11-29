@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Muokkaa mielenosoitusta</title>
+    <title>{% trans trimmed %}Muokkaa mielenosoitusta{% endtrans %}</title>
     <style>
         body {
             background-color: #f4f4f4;
@@ -64,20 +64,20 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>Muokkaa mielenosoitusta</h1>
+            <h1>{% trans trimmed %}Muokkaa mielenosoitusta{% endtrans %}</h1>
         </div>
         <div class="content">
-            <p>Hei,</p>
-            <p>Sinut on kutsuttu muokkaamaan mielenosoitusta.</p>
-            <p>Klikkaa alla olevaa painiketta päästäksesi muokkaamaan mielenosoituksen tietoja:</p>
+            <p>{% trans trimmed %}Hei,{% endtrans %}</p>
+            <p>{% trans trimmed %}Sinut on kutsuttu muokkaamaan mielenosoitusta.{% endtrans %}</p>
+            <p>{% trans trimmed %}Klikkaa alla olevaa painiketta päästäksesi muokkaamaan mielenosoituksen tietoja:{% endtrans %}</p>
             <p style="text-align: center;">
-                <a href="{{ edit_link }}" class="btn">Muokkaa mielenosoitusta</a>
+                <a href="{{ edit_link }}" class="btn">{{ _("Muokkaa mielenosoitusta") }}</a>
             </p>
-            <p>Jos et tunnista tätä pyyntöä, jätä tämä viesti huomiotta.</p>
-            <p>Ystävällisin terveisin<br>Tiimimme</p>
+            <p>{% trans trimmed %}Jos et tunnista tätä pyyntöä, jätä tämä viesti huomiotta.{% endtrans %}</p>
+            <p>{% trans trimmed %}Ystävällisin terveisin<br>Tiimimme{% endtrans %}</p>
         </div>
         <div class="footer">
-            <p>Tämä on automaattinen viesti. Älä vastaa tähän sähköpostiin.</p>
+            <p>{% trans trimmed %}Tämä on automaattinen viesti. Älä vastaa tähän sähköpostiin.{% endtrans %}</p>
         </div>
     </div>
 </body>
