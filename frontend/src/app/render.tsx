@@ -272,7 +272,8 @@ function unavailableDocument() {
   return '<!DOCTYPE html><html lang="fi"><head><meta charset="UTF-8" />'
     + '<meta name="viewport" content="width=device-width, initial-scale=1" />'
     + '<meta name="robots" content="noindex, follow" />'
-    + '<title>Palvelu ei ole juuri nyt käytettävissä</title></head>'
+    + '<title>Palvelu ei ole juuri nyt käytettävissä</title>'
+    + '<style>body{margin:0;font:1rem/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f5f7fb;color:#1a2233}main{max-width:36rem;margin:12vh auto 0;padding:0 1.25rem}h1{font-size:1.6rem;line-height:1.25;margin:0 0 1rem}p{margin:0 0 1rem}a{color:#0a3a9f;font-weight:600}a:focus-visible{outline:3px solid #0a3a9f;outline-offset:3px}@media (prefers-color-scheme:dark){body{background:#12151c;color:#e8ecf4}a{color:#9db8ff}a:focus-visible{outline-color:#9db8ff}}</style></head>'
     + '<body><main id="main-content"><h1>Palvelu ei ole juuri nyt käytettävissä</h1>'
     + '<p>Yritä hetken kuluttua uudelleen.</p>'
     + '<p><a href="/status">Katso palvelun tila</a></p></main></body></html>';
@@ -966,7 +967,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       canonical: `${config.origin}${config.urls.pride}`, robots: input.search ? 'noindex, follow' : 'index, follow' };
     extraHead = '<link rel="stylesheet" href="/static/vendor/flatpickr/4.6.13/flatpickr.min.css">'
       + '<link rel="stylesheet" href="/static/leaflet/leaflet.css">'
-      + '<link rel="stylesheet" href="/static/css/pride.css?v=20261113-pride-volunteers-4">'
+      + '<link rel="stylesheet" href="/static/css/pride.css?v=20261129-pride-checkbox-1">'
       + '<script src="/static/leaflet/leaflet.js" defer></script>'
       + (assets.pride ?? '');
     const prideProps = listingProps(prideRoute, config, session);

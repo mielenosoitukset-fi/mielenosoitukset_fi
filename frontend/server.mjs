@@ -217,6 +217,7 @@ const server = createServer(async (request, response) => {
     console.error('Page rendering failed', error);
     sendHTML(response, 503, '<!DOCTYPE html><html lang="fi"><meta name="viewport" content="width=device-width, initial-scale=1">'
       + '<title>Palvelu ei ole juuri nyt käytettävissä</title>'
+      + '<style>body{margin:0;font:1rem/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f5f7fb;color:#1a2233}main{max-width:36rem;margin:12vh auto 0;padding:0 1.25rem}h1{font-size:1.6rem;line-height:1.25;margin:0 0 1rem}p{margin:0 0 1rem}a{color:#0a3a9f;font-weight:600}a:focus-visible{outline:3px solid #0a3a9f;outline-offset:3px}@media (prefers-color-scheme:dark){body{background:#12151c;color:#e8ecf4}a{color:#9db8ff}a:focus-visible{outline-color:#9db8ff}}</style>'
       + '<main><h1>Palvelu ei ole juuri nyt käytettävissä</h1>'
       + '<p>Yritä hetken kuluttua uudelleen.</p></main>', headOnly);
   }
