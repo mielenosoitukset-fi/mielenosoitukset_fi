@@ -658,7 +658,7 @@ msgstr "Close menu"
 
 #: mielenosoitukset_fi/templates/header.html:456
 msgid "Etusivu"
-msgstr "Frontpage"
+msgstr "Home"
 
 #: mielenosoitukset_fi/templates/admin_V2/demonstrations/dashboard.html:125 mielenosoitukset_fi/templates/header.html:457
 #: mielenosoitukset_fi/templates/tag_list.html:3
@@ -1047,7 +1047,7 @@ msgstr "Name"
 
 #: mielenosoitukset_fi/templates/submit.html:192
 msgid "Järjestäjän nimi"
-msgstr "Organizers name"
+msgstr "Organizer name"
 
 #: mielenosoitukset_fi/templates/submit.html:194
 msgid "Verkkosivut"
@@ -1136,7 +1136,7 @@ msgstr "Select demonstration type"
 #: mielenosoitukset_fi/templates/admin_V2/recu_demonstrations/_form_v2.html:146
 #: mielenosoitukset_fi/templates/partials/toistuva_form_fields.html:53 mielenosoitukset_fi/templates/submit.html:339
 msgid "Paikallaan"
-msgstr "Stay still"
+msgstr "Stationary"
 
 #: mielenosoitukset_fi/templates/admin_V2/demonstrations/form.html:142
 #: mielenosoitukset_fi/templates/admin_V2/recu_demonstrations/_form_v2.html:143
@@ -5299,7 +5299,7 @@ msgstr "Add to calendar (.ics)"
 
 #: mielenosoitukset_fi/templates/_modals/reminder-modal.html:21 mielenosoitukset_fi/templates/detail.html:1551
 msgid "Tilaa muistutus"
-msgstr "Subscribe to reminder"
+msgstr "Set a reminder"
 
 #: mielenosoitukset_fi/templates/detail.html:1564 mielenosoitukset_fi/templates/detail.html:1571
 #: mielenosoitukset_fi/templates/detail.html:1579 mielenosoitukset_fi/templates/siblings.html:728
