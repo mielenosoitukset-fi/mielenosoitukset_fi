@@ -1,13 +1,11 @@
 from bson import ObjectId
-from flask import Blueprint, redirect, render_template, request, url_for
-from flask_babel import _
+from flask import Blueprint, render_template, url_for
 from flask_login import current_user, login_required
 
 from mielenosoitukset_fi.utils.scope_grants import live_grant_filter
 from mielenosoitukset_fi.utils.cities import CITY_KEY_TO_NAME, normalize_city_key
 from mielenosoitukset_fi.utils.city_assignment import ESCALATION_PERMISSION
-from mielenosoitukset_fi.utils.city_settings import enabled_city_keys, upsert_city_setting
-from mielenosoitukset_fi.utils.flashing import flash_message
+from mielenosoitukset_fi.utils.city_settings import listed_city_keys
 from mielenosoitukset_fi.utils.system_teams import active_account
 from mielenosoitukset_fi.utils.wrappers import admin_required, permission_required
 
@@ -114,31 +112,13 @@ def _coverage(city_key, admin_count):
     return "single" if admin_count < CITY_ADMIN_TARGET else "team"
 
 
-@admin_city_bp.route("/", methods=["GET", "POST"])
+@admin_city_bp.route("/", methods=["GET"])
 @login_required
 @admin_required
 @permission_required("MANAGE_CITIES")
 def city_control():
-    if request.method == "POST":
-        selected_keys = {
-            normalize_city_key(city_key)
-            for city_key in request.form.getlist("enabled_cities[]")
-        }
-        selected_keys = {city_key for city_key in selected_keys if city_key in CITY_KEY_TO_NAME}
-
-        current_keys = enabled_city_keys(mongo)
-        for city_key in sorted(current_keys | selected_keys):
-            upsert_city_setting(
-                mongo,
-                city_key,
-                city_key in selected_keys,
-                actor_id=getattr(current_user, "_id", None),
-            )
-
-        flash_message(_("Kaupunkihallinta päivitetty."), "approved")
-        return redirect(url_for("admin_city.city_control"))
-
-    active_keys = enabled_city_keys(mongo)
+    # Every city is on, so there is nothing to save here: this page only shows
+    # where admins and demonstrations are, and where admins are still needed.
     demo_counts = _demonstration_counts_by_city()
     grant_counts = _grant_counts_by_city()
     admin_counts = _active_admin_counts_by_city()
@@ -146,7 +126,7 @@ def city_control():
         {
             "key": city_key,
             "name": name,
-            "enabled": city_key in active_keys,
+            "enabled": True,
             "demo_count": demo_counts.get(city_key, 0),
             "grant_count": grant_counts.get(city_key, 0),
             "admin_count": admin_counts.get(city_key, 0),
@@ -155,7 +135,8 @@ def city_control():
         for city_key, name in sorted(CITY_KEY_TO_NAME.items(), key=lambda item: item[1])
     ]
     # Recruiting matters where the service is in use or has content.
-    relevant = [row for row in city_rows if row["enabled"] or row["demo_count"]]
+    listed = listed_city_keys(mongo)
+    relevant = [row for row in city_rows if row["key"] in listed or row["demo_count"]]
     return render_template(
         f"{_ADMIN_TEMPLATE_FOLDER}cities/index.html",
         city_rows=city_rows,

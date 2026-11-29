@@ -958,8 +958,15 @@ def _rollup_demo_analytics_on_demand(demo_id: ObjectId):
         # Recorded so the live rollup skips the range this rebuild already
         # counted instead of adding it a second time.
         doc["last_event_id"] = max_event_id
-    mongo["d_analytics"].replace_one({"_id": demo_id}, doc, upsert=True)
-    if max_event_id is not None:
+    # Insert only: a rollup or rebuild document is authoritative and must not be
+    # overwritten, and the write never races the pruning of a full rebuild
+    # because pruning keeps documents newer than its snapshot.
+    inserted = mongo["d_analytics"].update_one(
+        {"_id": demo_id}, {"$setOnInsert": {k: v for k, v in doc.items() if k != "_id"}}, upsert=True
+    ).upserted_id is not None
+    # The marker only goes with a document this call inserted, so it never hides
+    # events from a document another writer built.
+    if inserted and max_event_id is not None:
         mongo["_meta"].update_one(
             {"_id": "analytics_rollup"},
             {"$max": {f"on_demand_max_ids.{str(demo_id)}": max_event_id}},
