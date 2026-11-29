@@ -32,6 +32,7 @@ def switched_on(monkeypatch):
 @pytest.fixture
 def case(db, seeded_data):
     demo_id = seeded_data["pending_demo_id"]
+    db.submitters.delete_many({"demonstration_id": demo_id})
     db.submitters.insert_one({"demonstration_id": demo_id, "submitter_email": "sub@example.test"})
     db.cases.insert_one({"type": "new_demo", "demo_id": demo_id, "running_num": 100777, "meta": {},
                          "case_history": [], "action_logs": []})
@@ -202,7 +203,8 @@ def test_reply_notifies_current_handlers_only(app, db, case, client, seeded_data
 
 def test_admin_asks_and_page_shows_history(app, db, case, admin_client, monkeypatch):
     sender = Sender()
-    import mielenosoitukset_fi.admin.admin_case_bp as bp
+    import importlib
+    bp = importlib.import_module("mielenosoitukset_fi.admin.admin_case_bp")
     monkeypatch.setattr(bp, "email_sender", sender)
     url = f"/admin/case/{case['_id']}/"
     response = admin_client.post(url + "ask_submitter/", data={"question": "Minne kokoonnutaan?"})
