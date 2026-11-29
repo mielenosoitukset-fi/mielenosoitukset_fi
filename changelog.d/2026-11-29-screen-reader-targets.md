@@ -1,0 +1,2 @@
+- API-dokumentaatiosivulla on nyt vain yksi pääotsikko, ja dokumentin otsikot alkavat toisesta tasosta.
+- Lomakkeiden valintaruudut (ilmoituslomake, organisaatiohakemus, kaupunkiadminhakemus, käyttäjäasetukset) ovat 24 pikselin kokoisia, joten ne on helpompi osua.

@@ -19,6 +19,7 @@ from mielenosoitukset_fi.utils.fundraising_reminder import (
     CONFIRM_TTL, MAX_UNSUBSCRIBE_HASHES, PENDING_MAX_AGE, _flag, _mint, base_url,
 )
 from mielenosoitukset_fi.utils.logger import logger
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 COLLECTION = "campaign_opening_interest"
 ENABLED_FLAG = "OPENING_INTEREST_MAILS_ENABLED"
@@ -43,7 +44,7 @@ def _links(token, environ=None):
 def confirmation_message(token, unsubscribe_token, environ=None):
     base = base_url(environ)
     page, _ = _links(unsubscribe_token, environ)
-    subject = "Vahvista ilmoittautumisesi kampanjan avajaisiin"
+    subject = email_subject("Vahvista ilmoittautumisesi kampanjan avajaisiin")
     # No free text from the form goes into the mail: the address may belong to
     # someone else, and the text would then arrive under our name.
     body = (

@@ -361,7 +361,7 @@
             <div class="detail-item"><strong>{{ _('Mielenosoitus') }}</strong><span>{{ demo.title or '-' }}</span></div>
             <div class="detail-item"><strong>{{ _('Päivämäärä') }}</strong><span>{{ demo.date or '-' }}</span></div>
             <div class="detail-item"><strong>{{ _('Kaupunki') }}</strong><span>{{ demo.city or '-' }}</span></div>
-            <div class="detail-item"><strong>{{ _('Lähde') }}</strong><span>{{ cancellation.source or '-' }}</span></div>
+            <div class="detail-item"><strong>{{ _('Lähde') }}</strong><span>{{ {'email_link': _('Sähköpostilinkki'), 'organizer_link': _('Järjestäjän linkki'), 'user_report': _('Käyttäjän ilmoitus'), 'admin_api': _('Ylläpito'), 'admin_form_create': _('Ylläpito'), 'admin_recurring_bulk': _('Ylläpito (sarja)'), 'admin_recurring': _('Ylläpito (sarja)'), 'recurring_break': _('Sarjan taukopäivä'), 'admin_bulk': _('Ylläpito (joukkoperuutus)'), 'admin_case': _('Ylläpito (tapaus)')}.get(cancellation.source, cancellation.source) or '-' }}</span></div>
             <div class="detail-item"><strong>{{ _('Pyytäjä') }}</strong><span>{{ cancellation.requested_by.email if cancellation.requested_by and cancellation.requested_by.email else case_data.submitter_label }}</span></div>
             <div class="detail-item"><strong>{{ _('Pyyntö vastaanotettu') }}</strong><span>{% if cancellation.requested_at %}{{ cancellation.requested_at|datetimeformat("%d.%m.%Y %H:%M") }}{% else %}-{% endif %}</span></div>
           </div>
@@ -386,15 +386,23 @@
           {% endif %}
           {% elif case.case_type == "demo_error_report" %}
           <div class="detail-grid">
-            <div class="detail-item"><strong>{{ _('Liittyvä mielenosoitus') }}</strong><span>{{ demo.title or '-' }}</span></div>
+            <div class="detail-item"><strong>{{ _('Liittyvä mielenosoitus') }}</strong><span>{{ demo.title or case.meta.recurring_parent_title or '-' }}</span></div>
             <div class="detail-item"><strong>{{ _('Raportoija') }}</strong><span>{{ error_report.user or _('Anonyymi') }}</span></div>
+            {% if not (case.meta and case.meta.recurring_parent_id) %}
             <div class="detail-item"><strong>{{ _('IP') }}</strong><span>{{ error_report.ip or '-' }}</span></div>
+            {% endif %}
             <div class="detail-item"><strong>{{ _('Aikaleima') }}</strong><span>{% if error_report.date %}{{ error_report.date|datetimeformat }}{% else %}-{% endif %}</span></div>
           </div>
           <div class="detail-item">
             <strong>{{ _('Virheilmoituksen sisältö') }}</strong>
             <div class="note-box">{{ error_report.error or _('Ei sisältöä') }}</div>
           </div>
+          {% if case.meta and case.meta.recurring_parent_id %}
+          <div class="admin-row-actions">
+            <a class="btn btn-primary" href="{{ url_for('admin_recu_demo.edit_recu_demo', demo_id=case.meta.recurring_parent_id) }}"><i class="fa-solid fa-pen me-1" aria-hidden="true"></i>{{ _('Täydennä toistuvan mielenosoituksen tiedot') }}</a>
+          </div>
+          <p class="admin-field__help">{{ _('Kun tiedot on täydennetty, tapaus sulkeutuu automaattisesti seuraavassa päivityksessä.') }}</p>
+          {% endif %}
           {% if demo._id %}
           <div class="admin-row-actions">
             <a class="btn btn-primary" href="{{ url_for('admin_demo.edit_demo', demo_id=demo._id) }}"><i class="fa-solid fa-pen me-1" aria-hidden="true"></i>{{ _('Korjaa mielenosoitusta') }}</a>
@@ -500,6 +508,38 @@
           {% else %}
           <div class="empty-state">{{ _('Hakemusta ei löytynyt.') }}</div>
           {% endif %}
+          {% elif case.case_type == "developer_access_request" %}
+          {% set dev = case_data.developer_request if case_data.developer_request is defined else none %}
+          {% if dev %}
+          <div class="detail-grid">
+            <div class="detail-item"><strong>{{ _('Pyytäjä') }}</strong><span>{% if dev.user_id %}<a href="{{ url_for('admin_user.edit_user', user_id=dev.user_id) }}">{{ dev.username or _('Tuntematon') }}</a>{% else %}-{% endif %}</span></div>
+            <div class="detail-item"><strong>{{ _('Pyyntö') }}</strong><span>{% if dev.kind == 'access' %}{{ _('API-avainten käyttöoikeus tilille') }}{% else %}{{ _('Lisää scopeja sovellukselle') }} {{ dev.app_name }}{% endif %}</span></div>
+            {% if dev.kind == 'scope' %}
+            <div class="detail-item"><strong>{{ _('Pyydetyt scopet') }}</strong><span>{{ dev.scopes|join(', ') or '-' }}</span></div>
+            <div class="detail-item"><strong>{{ _('Nykyiset scopet') }}</strong><span>{{ dev.current_scopes|join(', ') or '-' }}</span></div>
+            {% endif %}
+            <div class="detail-item"><strong>{{ _('Tila') }}</strong><span>{{ _('Hyväksytty') if dev.status == 'approved' else (_('Hylätty') if dev.status == 'denied' else _('Odottaa päätöstä')) }}</span></div>
+          </div>
+          <div class="detail-item"><strong>{{ _('Pyytäjän perustelu') }}</strong><div class="note-box">{{ dev.reason or _('Perustelua ei annettu.') }}</div></div>
+          {% if dev.decision_reason %}<div class="detail-item"><strong>{{ _('Päätöksen perustelu') }}</strong><div class="note-box">{{ dev.decision_reason }}</div></div>{% endif %}
+          {% if global_case_controls and dev.status == 'pending' and case.meta and case.meta.closed %}
+          <p class="text-muted mb-0">{{ _('Avaa tapaus uudelleen tehdäksesi päätöksen.') }}</p>
+          {% elif global_case_controls and dev.status == 'pending' %}
+          <form method="POST" action="{{ url_for('admin_case.developer_decision', case_id=case._id) }}" class="admin-stack">
+            <div class="admin-field">
+              <label for="developer-decision-reason">{{ _('Perustelu (pakollinen hylättäessä)') }}</label>
+              <textarea id="developer-decision-reason" class="form-control" name="reason" rows="3" maxlength="1000"></textarea>
+              <small class="admin-field__help">{% if dev.kind == 'access' %}{{ _('Hyväksyminen ottaa API-avainten käytön käyttöön tilillä ja lähettää käyttäjälle sähköpostin. Hylkääminen pitää sen pois käytöstä.') }}{% else %}{{ _('Hyväksyminen lisää pyydetyt scopet sovellukselle heti. Hylkääminen ei muuta sovellusta.') }}{% endif %}</small>
+            </div>
+            <div class="d-flex gap-2 flex-wrap">
+              <button class="btn btn-success" type="submit" name="decision" value="approve">{{ _('Hyväksy pyyntö') }}</button>
+              <button class="btn btn-outline-danger" type="submit" name="decision" value="deny">{{ _('Hylkää pyyntö') }}</button>
+            </div>
+          </form>
+          {% endif %}
+          {% else %}
+          <div class="empty-state">{{ _('Pyyntöä ei löytynyt.') }}</div>
+          {% endif %}
           {% elif case.case_type == "account_deletion_request" %}
           <div class="detail-grid">
             <div class="detail-item"><strong>{{ _('Pyytäjä') }}</strong><span>{% if case.submitter_id %}<a href="{{ url_for('admin_user.edit_user', user_id=case.submitter_id) }}">{{ case_data.submitter_label }}</a>{% else %}-{% endif %}</span></div>
@@ -512,6 +552,46 @@
           {% endif %}
         </div>
       </section>
+
+      {% if submitter_questions and (submitter_questions.enabled or submitter_questions.messages) %}
+      <section class="admin-section-card" id="submitter-questions" aria-labelledby="submitter-questions-heading">
+        <div class="admin-section-card__header">
+          <div class="admin-section-card__title"><h2 id="submitter-questions-heading">{{ _('Viestit ilmoittajalle') }}</h2></div>
+          {% if submitter_questions.state == 'awaiting' %}<span class="admin-status-badge admin-status-badge--warning" role="status">{{ _('Odottaa ilmoittajan vastausta') }}</span>
+          {% elif submitter_questions.state == 'answered' %}<span class="admin-status-badge admin-status-badge--success" role="status">{{ _('Ilmoittaja on vastannut') }}</span>{% endif %}
+        </div>
+        <div class="admin-section-card__body admin-stack">
+          <p class="form-text mb-0">{{ _('Ilmoittaja saa viestin sähköpostilla ja vastaa henkilökohtaisella linkillä. Jokainen viesti ja vastaus kirjataan tapauksen historiaan. Viesti ei muuta kaupunkiarvioinnin määräaikaa.') }}</p>
+          {% for message in submitter_questions.messages %}
+          <article class="note-box admin-stack">
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+              {% if message.direction == 'out' %}<span class="admin-status-badge admin-status-badge--warning">{{ _('Viesti') }}</span><strong>{{ message.author_label }}</strong>
+              {% else %}<span class="admin-status-badge admin-status-badge--info">{{ _('Vastaus') }}</span><strong>{{ _('Ilmoittaja') }}</strong>{% endif %}
+              <span class="muted">{{ message.created_at|datetimeformat("%d.%m.%Y %H:%M") if message.created_at else '' }}</span>
+            </div>
+            {% if message.direction == 'out' %}<div class="form-text">{{ message.recipient_email }}{% if message.queue and message.queue.state == 'queued' %} · {{ _('jonossa') }}{% endif %}</div>{% endif %}
+            <div class="admin-message-body">{{ message.body }}</div>
+          </article>
+          {% endfor %}
+          {% if submitter_questions.link_expires_at %}
+          <p class="form-text mb-0">{{ _('Vastauslinkki on voimassa') }} {{ submitter_questions.link_expires_at|datetimeformat("%d.%m.%Y") }} {{ _('asti.') }}</p>
+          {% if can_edit_case %}
+          <form method="POST" action="{{ url_for('admin_case.revoke_submitter_link', case_id=case._id) }}">
+            <button type="submit" class="btn btn-sm btn-outline-danger">{{ _('Peruuta vastauslinkki') }}</button>
+          </form>
+          {% endif %}
+          {% endif %}
+          {% if can_edit_case and submitter_questions.enabled and submitter_questions.can_ask %}
+          <form method="POST" action="{{ url_for('admin_case.ask_submitter', case_id=case._id) }}" class="admin-reply-form border-top pt-3">
+            <label for="submitter_question" class="form-label">{{ _('Uusi viesti ilmoittajalle') }}</label>
+            <textarea id="submitter_question" name="question" class="form-control" rows="4" maxlength="{{ submitter_questions.max_length }}" required aria-describedby="submitter_question_help"></textarea>
+            <p id="submitter_question_help" class="form-text mt-1 mb-2">{{ _('Viesti lähetetään sähköpostilla ilmoittajalle. Älä kirjoita siihen sisäisiä muistiinpanoja. Uusi viesti korvaa vanhan vastauslinkin.') }}</p>
+            <button type="submit" class="btn btn-primary">{{ _('Lähetä viesti ilmoittajalle') }}</button>
+          </form>
+          {% endif %}
+        </div>
+      </section>
+      {% endif %}
 
       {% if case.case_type == "support_ticket" %}
       <section class="admin-section-card" id="outgoing-replies" aria-labelledby="outgoing-replies-heading">
@@ -565,6 +645,15 @@
                 <option value="contacted">{{ _('Oltu yhteydessä') }}</option>
               </select>
             </label>
+            {% if rule_choices %}
+            <label>
+              {{ _('Liitä sääntöön (valinnainen)') }}
+              <select name="rule_slug">
+                <option value="">{{ _('Ei sääntöä') }}</option>
+                {% for slug, title in rule_choices %}<option value="{{ slug }}">{{ title }}</option>{% endfor %}
+              </select>
+            </label>
+            {% endif %}
             <label>
               {{ _('Sisältö') }}
               <textarea name="reason" placeholder="{{ _('Kirjoita, mitä tehtiin tai mitä seuraavaksi tarvitaan...') }}"></textarea>
@@ -659,6 +748,7 @@
               </div>
               {% if log.action_type %}<div class="muted">{{ log.action_type|case_action_label }}</div>{% endif %}
               <div>{{ log.reason or log.note or _('Ei lisätietoja') }}</div>
+              {% if log.rule and can_read_rules %}<div class="muted">{{ _('Sääntö:') }} <a href="{{ url_for('admin_moderation_rules.view_version', slug=log.rule.slug, number=log.rule.version) }}">{{ log.rule.title }} (v{{ log.rule.version }})</a></div>{% endif %}
             </div>
             {% endfor %}
           </div>
@@ -685,6 +775,7 @@
               {% if event.metadata and event.metadata.reason %}
               <div>{{ event.metadata.reason }}</div>
               {% endif %}
+              {% if event.metadata and event.metadata.rule and can_read_rules %}<div><a href="{{ url_for('admin_moderation_rules.view_version', slug=event.metadata.rule.slug, number=event.metadata.rule.version) }}">{{ _('Sääntö:') }} {{ event.metadata.rule.title }} (v{{ event.metadata.rule.version }})</a></div>{% endif %}
               {% if event.metadata and event.metadata.duplicate_of_case_id %}
               <div><a href="{{ url_for('admin_case.single_case', case_id=event.metadata.duplicate_of_case_id) }}">{{ _('Avaa alkuperäinen tapaus') }}{% if event.metadata.duplicate_of_case_num %} #{{ event.metadata.duplicate_of_case_num }}{% endif %}</a></div>
               {% elif event.metadata and event.metadata.duplicate_of_demo_id %}
@@ -713,6 +804,7 @@
 
   const rejectReasons = {{ reject_reasons|tojson }};
   const closeReasons = {{ close_reasons|tojson }};
+  const ruleChoices = {{ rule_choices|tojson }};
 
   // One dialog for rejecting a demonstration and closing a case: a fixed reason,
   // the original for a duplicate, and a note (required for "Muu syy").
@@ -735,6 +827,8 @@
           <div><label class="form-label" for="reason-key">{{ _('Syy') }}</label>
           <select id="reason-key" class="form-select">${options}</select></div>
           <div id="reason-dup-wrap" hidden>${duplicateField}</div>
+          ${ruleChoices.length ? `<div><label class="form-label" for="reason-rule">{{ _('Liitä sääntöön (valinnainen)') }}</label>
+          <select id="reason-rule" class="form-select"><option value="">{{ _('Ei sääntöä') }}</option>${ruleChoices.map(([slug, title]) => { const o = document.createElement("option"); o.value = slug; o.textContent = title; return o.outerHTML; }).join("")}</select></div>` : ""}
           <div><label class="form-label" for="reason-note" id="reason-note-label">{{ _('Lisätieto (valinnainen)') }}</label>
           <textarea id="reason-note" class="form-control" rows="3" maxlength="1000" placeholder="{{ _('Kirjoita lyhyt perustelu...') }}"></textarea></div>
         </div>`,
@@ -791,7 +885,8 @@
             : "{{ _('Anna alkuperäisen tapauksen numero.') }}");
           return false;
         }
-        return { reason_key: reasonKey, note, duplicate_of: reasonKey === "duplicate" ? duplicateValue : "" };
+        const ruleField = document.getElementById("reason-rule");
+        return { reason_key: reasonKey, note, duplicate_of: reasonKey === "duplicate" ? duplicateValue : "", rule_slug: ruleField ? ruleField.value : "" };
       },
     });
   }

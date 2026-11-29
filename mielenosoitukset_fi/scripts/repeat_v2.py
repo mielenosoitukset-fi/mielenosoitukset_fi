@@ -46,7 +46,7 @@ from datetime import datetime, date, timedelta
 import argparse
 from typing import Union, Optional
 from config import Config
-from mielenosoitukset_fi.utils.classes import Demonstration, RecurringDemonstration
+from mielenosoitukset_fi.utils.classes import Case, Demonstration, RecurringDemonstration
 from mielenosoitukset_fi.utils.classes.Demonstration import has_mixed_decisions
 from traceback import format_exc
 from mielenosoitukset_fi.utils import VERSION
@@ -86,6 +86,7 @@ client = mongo_client(mongo_uri)
 db = client[db_name]
 recu_demos_collection = db["recu_demos"]
 demonstrations_collection = db["demonstrations"]
+cases_collection = db["cases"]
 runtime_log_collection = db["runtime_log"]
 runtimes_collection = db["runtimes"]
 runtime_actions = []
@@ -327,11 +328,114 @@ def get(obj: dict, key: str, default=None):
 
 
 
+REQUIRED_PARENT_FIELDS = ("title", "date", "start_time", "city", "address")
+
+
+FIELD_LABELS_FI = {
+    "title": "otsikko",
+    "date": "päivämäärä",
+    "start_time": "alkamisaika",
+    "city": "kaupunki",
+    "address": "osoite",
+}
+
+
+def _next_case_number() -> int:
+    last = cases_collection.find_one(
+        {"running_num": {"$type": "number"}}, {"running_num": 1}, sort=[("running_num", -1)]
+    )
+    return (last["running_num"] + 1) if last else Case.STARTING_NUM
+
+
+def _flag_incomplete_parent(demo: dict, missing: list) -> None:
+    """Log a recurring parent that lacks required fields and open a case for it.
+
+    The parent's own data is never edited. The case reuses the parent's ``_id`` as
+    its own, so repeated runs never open a second one; once a moderator closes it,
+    it stays closed. It lands in the normal admin case list as a ``demo_error_report``
+    with ``meta.recurring_parent_id``.
+    """
+    logger.warning(
+        "Skipping recurring demo %s: missing required fields %s",
+        demo.get("_id"),
+        ", ".join(missing),
+    )
+    if DRY_RUN:
+        return
+    try:
+        if cases_collection.find_one({"_id": demo["_id"]}, {"_id": 1}):
+            return
+        title = demo.get("title") or ""
+        labels = ", ".join(FIELD_LABELS_FI.get(field, field) for field in missing)
+        case = Case(
+            running_num=_next_case_number(),
+            case_type="demo_error_report",
+            error_report={
+                "error": (
+                    f"Toistuvalta mielenosoitukselta puuttuu tietoja: {labels}. "
+                    "Lapsitapahtumia ei luoda eikä päivitetä, ennen kuin tiedot on täydennetty."
+                ),
+                "user": "järjestelmä",
+                "date": utcnow(),
+            },
+            meta={
+                "recurring_parent_id": str(demo["_id"]),
+                "recurring_parent_title": title,
+                "missing_fields": list(missing),
+                "source": "repeat_main",
+            },
+            _id=demo["_id"],
+            case_history=[{
+                "timestamp": utcnow(), "action": "Tapaus avattu toistuvien päivityksestä",
+                "user": "system", "mech_action": "created", "metadata": {}, "meta_schema": {},
+            }],
+        )
+        cases_collection.update_one(
+            {"_id": demo["_id"]}, {"$setOnInsert": case.to_dict()}, upsert=True
+        )
+    except Exception:
+        logger.exception("Could not open a case for incomplete recurring demo %s", demo.get("_id"))
+
+
+def _close_parent_case(demo: dict) -> None:
+    """Close the open case for a parent that is complete again."""
+    if DRY_RUN:
+        return
+    try:
+        now = utcnow()
+        cases_collection.update_one(
+            {"_id": demo["_id"], "meta.recurring_parent_id": str(demo["_id"]), "meta.closed": {"$ne": True}},
+            {
+                "$set": {
+                    "meta.closed": True,
+                    "meta.closed_reason": "Tiedot täydennetty",
+                    "meta.closed_at": now,
+                    "updated_at": now,
+                },
+                "$push": {
+                    "case_history": {
+                        "timestamp": now, "action": "Tapaus suljettu automaattisesti", "user": "system",
+                        "mech_action": "auto_close", "metadata": {"reason": "Tiedot täydennetty"},
+                        "meta_schema": {"reason": "string"},
+                    },
+                    "action_logs": {"timestamp": now, "admin": "system", "action_type": "auto_close", "note": "Tiedot täydennetty"},
+                },
+            },
+        )
+    except Exception:
+        logger.exception("Could not close the case for recurring demo %s", demo.get("_id"))
+
+
 def process_demo(demo: dict, only_calculate: bool = False):
     """
     Process one recurring demonstration: create, update, remove child demos.
     """
     try:
+        missing = [f for f in REQUIRED_PARENT_FIELDS if not demo.get(f)]
+        if missing:
+            _flag_incomplete_parent(demo, missing)
+            return
+        _close_parent_case(demo)
         _demo = RecurringDemonstration.from_dict(demo)
         schedule: RepeatSchedule = _demo.repeat_schedule or RepeatSchedule()
         created_until = _demo.created_until
@@ -446,6 +550,8 @@ def process_demo(demo: dict, only_calculate: bool = False):
                 new_demo_data = demo.copy()
                 new_demo_data.update({"date": next_date_str,"parent":demo["_id"],"recurring":True})
                 new_demo_data.pop("_id", None)
+                # Pending translation proposals belong to the parent only.
+                new_demo_data.pop("translation_proposals", None)
                 child_slug = _recurring_occurrence_slug(demo, next_date_str)
                 if child_slug:
                     new_demo_data["slug"] = child_slug

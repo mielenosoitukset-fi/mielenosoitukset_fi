@@ -22,6 +22,20 @@
     </form>
     {% endif %}
   </div>
+  {% if bark_available %}
+  <details class="admin-case-bark mt-2 mb-3">
+    <summary class="btn btn-sm btn-outline-secondary"><i class="fas fa-mobile-screen me-1" aria-hidden="true"></i>{{ _('Bark-ilmoitukset puhelimeen') }}{% if bark_active %} · {{ _('päällä') }}{% endif %}<i class="fas fa-chevron-down ms-2 admin-case-bark__chevron" aria-hidden="true"></i></summary>
+    <form method="POST" action="{{ url_for('admin_case.bark_alerts') }}" class="card card-body mt-2 p-3 admin-case-bark__form">
+      <label for="bark-key" class="form-label mb-1">{{ _('Bark-laiteavain') }}</label>
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <input id="bark-key" name="bark_key" type="password" autocomplete="off" class="form-control form-control-sm admin-case-bark__input" placeholder="{{ _('Liitä avain Bark-sovelluksesta') }}">
+        <button type="submit" class="btn btn-sm btn-primary">{{ _('Tallenna') }}</button>
+        {% if bark_active %}<button type="submit" name="action" value="remove" class="btn btn-sm btn-outline-danger">{{ _('Poista käytöstä') }}</button>{% endif %}
+      </div>
+      <small class="text-muted d-block mt-2">{{ _('Ilmoitus kertoo vain tapauksen numeron ja tyypin. Avainta ei näytetä uudelleen.') }}</small>
+    </form>
+  </details>
+  {% endif %}
 
   <nav class="admin-workspace-summary admin-case-summary" aria-label="{{ _('Tapausten tila') }}">
     {% for key, icon, label, hint in [

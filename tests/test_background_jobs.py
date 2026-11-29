@@ -648,6 +648,38 @@ def test_one_time_job_runs_soon_after_start_not_one_interval_later(app):
     job_manager.reload_job("prep")
 
 
+@pytest.mark.integration
+@pytest.mark.jobs
+def test_job_does_not_run_twice_at_once_and_records_start_immediately(app, db, monkeypatch):
+    from mielenosoitukset_fi.background_jobs import manager as manager_module
+
+    job_manager = app.extensions["job_manager"]
+    job_manager._ensure_job_documents()
+    calls = []
+    seen = {}
+
+    def inner_attempt():
+        # A second worker/leader tries the same job while this run is in progress.
+        seen["start_written"] = db.background_jobs.find_one({"_id": "prep"}).get("last_run_started_at")
+        job_manager._execute_job("prep", triggered_by="second-leader")
+        calls.append("ran")
+
+    definition = manager_module.JOB_DEFINITION_MAP["prep"]
+    monkeypatch.setitem(
+        manager_module.JOB_DEFINITION_MAP,
+        "prep",
+        type(definition)(**{**definition.__dict__, "func": inner_attempt}),
+    )
+    job_manager._execute_job("prep", triggered_by="first")
+    assert calls == ["ran"]
+    assert seen["start_written"] is not None
+    assert db.background_job_runs.count_documents({"job_key": "prep", "triggered_by": "second-leader"}) == 0
+    assert "run_lock_until" not in db.background_jobs.find_one({"_id": "prep"})
+    # Lock released: the next run goes through.
+    job_manager._execute_job("prep", triggered_by="third")
+    assert db.background_job_runs.count_documents({"job_key": "prep", "triggered_by": "third"}) == 1
+
+
 def test_resume_next_run_keeps_the_daily_rhythm_across_restarts():
     from datetime import timezone
     from mielenosoitukset_fi.background_jobs.manager import resume_next_run
@@ -660,6 +692,21 @@ def test_resume_next_run_keeps_the_daily_rhythm_across_restarts():
     # Overdue (even with a naive stored time): runs shortly after boot.
     overdue = {"last_run_started_at": datetime(2026, 11, 27, 12, 0)}
     assert resume_next_run(overdue, "interval", daily, now=now, grace_seconds=120) == now + timedelta(seconds=120)
-    # Never ran, or not an interval job: APScheduler's default applies.
-    assert resume_next_run({}, "interval", daily, now=now) is None
+    # Never ran: also starts shortly after boot, not one interval later.
+    assert resume_next_run({}, "interval", daily, now=now, grace_seconds=90) == now + timedelta(seconds=90)
+    # Not an interval job: APScheduler's default applies.
     assert resume_next_run(recent, "cron", {"hour": 3}, now=now) is None
+
+
+def test_resume_next_run_short_interval_jobs_restart_within_a_minute():
+    from datetime import timezone
+    from mielenosoitukset_fi.background_jobs.manager import resume_next_run
+
+    now = datetime(2026, 11, 29, 12, 0, tzinfo=timezone.utc)
+    every_two_minutes = {"minutes": 2}
+    overdue = {"last_run_started_at": now - timedelta(minutes=30)}
+    assert resume_next_run(overdue, "interval", every_two_minutes, now=now, grace_seconds=250) == now + timedelta(seconds=60)
+    assert resume_next_run({}, "interval", every_two_minutes, now=now, grace_seconds=250) == now + timedelta(seconds=60)
+    # A longer interval keeps the spread-out delay.
+    daily = {"days": 1}
+    assert resume_next_run(overdue | {"last_run_started_at": now - timedelta(days=2)}, "interval", daily, now=now, grace_seconds=250) == now + timedelta(seconds=250)

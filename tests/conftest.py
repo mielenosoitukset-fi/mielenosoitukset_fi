@@ -21,6 +21,19 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+# Bind the repository-level ``scripts`` namespace package now. Importing
+# ``mielenosoitukset_fi.scripts.in_past`` later appends ``mielenosoitukset_fi/``
+# to sys.path, and a regular package of the same name found there would
+# otherwise win over the namespace package for ``import scripts.x``.
+import scripts  # noqa: E402,F401
+
+# The compiled .mo catalogs are not tracked in git. CI compiles them in its own
+# step; this keeps a plain local ``pytest`` working and is a no-op when the
+# files are already current.
+from scripts.compile_translations import compile_all  # noqa: E402
+
+compile_all()
+
 
 # pytest-xdist worker ("gw0", "gw1", ...) or None in a plain run.
 XDIST_WORKER = os.environ.get("PYTEST_XDIST_WORKER")

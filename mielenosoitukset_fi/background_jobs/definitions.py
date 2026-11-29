@@ -32,6 +32,7 @@ from mielenosoitukset_fi.scripts.purge_city_admin_applications import main as pu
 from mielenosoitukset_fi.scripts.deliver_case_notices import main as deliver_case_notices
 from mielenosoitukset_fi.scripts.sync_org_admins import main as sync_org_admins
 from mielenosoitukset_fi.scripts.deliver_sms import main as deliver_sms
+from mielenosoitukset_fi.scripts.deliver_admin_alerts import main as deliver_admin_alerts
 from mielenosoitukset_fi.scripts.deliver_fundraising_reminder_confirmations import main as deliver_fundraising_reminder_confirmations
 from mielenosoitukset_fi.scripts.send_fundraising_reminders import main as send_fundraising_reminders
 from mielenosoitukset_fi.scripts.purge_fundraising_reminders import main as purge_fundraising_reminders
@@ -47,6 +48,9 @@ from mielenosoitukset_fi.scripts.deliver_pride_banner_confirmations import main 
 from mielenosoitukset_fi.scripts.purge_pride_banner_volunteers import main as purge_pride_banner_volunteers
 from mielenosoitukset_fi.scripts.deliver_opening_interest_confirmations import main as deliver_opening_interest_confirmations
 from mielenosoitukset_fi.scripts.purge_opening_interest import main as purge_opening_interest
+from mielenosoitukset_fi.scripts.deliver_follow_confirmations import main as deliver_follow_confirmations
+from mielenosoitukset_fi.scripts.send_follow_digests import main as send_follow_digests
+from mielenosoitukset_fi.scripts.purge_follow_subscriptions import main as purge_follow_subscriptions
 from mielenosoitukset_fi.scripts.process_urgent_review_alerts import run as process_urgent_review_alerts
 
 
@@ -231,6 +235,13 @@ JOB_DEFINITIONS: List[JobDefinition] = [
         default_trigger=_interval(minutes=2),
     ),
     JobDefinition(
+        key="deliver_admin_alerts",
+        name="Bark alerts for applications and late reviews",
+        description="Sends a Bark push to admins who saved their own key when a city admin application arrives, and to global admins when an OT moderation review passes its two- or five-working-day mark. Text carries no personal data. BARK_CASE_ALERTS_ENABLED=0 turns it off.",
+        func=deliver_admin_alerts,
+        default_trigger=_interval(minutes=5),
+    ),
+    JobDefinition(
         key="deliver_sms",
         name="Send queued SMS",
         description="Sends queued text messages through the Android phones of our own SMS gateway, with failover between phones. Does nothing unless SMS_GATEWAY_ENABLED is set.",
@@ -348,6 +359,27 @@ JOB_DEFINITIONS: List[JobDefinition] = [
         name="Campaign opening interest retention",
         description="Deletes unconfirmed signups after two weeks and all opening interest data from 13.3.2027 unless a later retention date is set.",
         func=purge_opening_interest,
+        default_trigger=_interval(days=1),
+    ),
+    JobDefinition(
+        key="deliver_follow_confirmations",
+        name="Follow subscription confirmations",
+        description="Queues the confirmation mail for each tag or city follow signup. Does nothing unless FOLLOW_MAILS_ENABLED is set.",
+        func=deliver_follow_confirmations,
+        default_trigger=_interval(minutes=2),
+    ),
+    JobDefinition(
+        key="send_follow_digests",
+        name="Follow subscription digests",
+        description="Queues weekly (Monday 09:00 Helsinki) and instant digests of new demonstrations for confirmed follows. Does nothing unless FOLLOW_DIGEST_ENABLED is set.",
+        func=send_follow_digests,
+        default_trigger=_interval(minutes=30),
+    ),
+    JobDefinition(
+        key="purge_follow_subscriptions",
+        name="Follow subscription retention",
+        description="Deletes unconfirmed follow signups after two weeks, expired waiting follows and subscriptions 24 months after their last confirmation.",
+        func=purge_follow_subscriptions,
         default_trigger=_interval(days=1),
     ),
 ]

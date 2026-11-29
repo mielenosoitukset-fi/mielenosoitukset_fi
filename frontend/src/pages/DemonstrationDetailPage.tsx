@@ -131,6 +131,7 @@ function EventContent({ event, props }: { event: DetailEvent; props: DetailProps
       </div>
       {props.authenticated && props.recurringTargetId && !event.cancelled && <FollowButton props={props} />}
     </header>
+    <SeriesNavigation props={props} />
     {!event.cancelled && <Countdown event={event} label={text.countdown} locale={props.locale} />}
     <div className="detail-layout"><div className="detail-main">
       <DetailGallery key={event._id} images={images} title={event.title} messages={text} />
@@ -167,13 +168,28 @@ function EventContent({ event, props }: { event: DetailEvent; props: DetailProps
 function SeriesNavigation({ props }: { props: DetailProps }) {
   const [pending, startTransition] = useTransition();
   const text = props.messages;
-  return <>{props.series && <nav className="detail-series" aria-label={props.series.title} aria-busy={pending}>
-      <h2>{props.series.title}</h2><div className="detail-series__items">{props.series.occurrences.map(item => <a key={item.id}
-        href={safeHref(item.url)} aria-current={item.id === props.id ? 'page' : undefined} className={item.cancelled ? 'is-cancelled' : ''}
-        onClick={e => { if (!props.onSelect || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); startTransition(() => props.onSelect?.(item.id, item.url)); }}>
-        <span>{dateLabel(item.date, props.locale)}</span><small>{item.cancelled ? text.cancelled : clockLabel(item.start_time ?? null)}</small>
-      </a>)}</div>
-    </nav>}</>;
+  if (!props.series) return null;
+  const all = props.series.occurrences;
+  const next = all.find(item => !item.past && !item.cancelled);
+  const others = all.filter(item => item !== next);
+  const upcoming = others.filter(item => !item.past);
+  const past = others.filter(item => item.past);
+  const link = (item: typeof all[number]) => <a key={item.id}
+    href={safeHref(item.url)} aria-current={item.id === props.id ? 'page' : undefined} className={item.cancelled ? 'is-cancelled' : ''}
+    onClick={e => { if (!props.onSelect || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); startTransition(() => props.onSelect?.(item.id, item.url)); }}>
+    <span>{dateLabel(item.date, props.locale)}</span><small>{item.cancelled ? text.cancelled : clockLabel(item.start_time ?? null)}</small>
+  </a>;
+  return <nav className="detail-series" aria-label={props.series.title} aria-busy={pending}>
+    {next && <p className="detail-series__next"><strong>{text.nextOccurrence}</strong>{link(next)}</p>}
+    {others.length > 0 && <details className="detail-series__more">
+      <summary>{text.otherDates} ({others.length})</summary>
+      {upcoming.length > 0 && <div className="detail-series__items">{upcoming.map(link)}</div>}
+      {past.length > 0 && <details className="detail-series__past">
+        <summary>{text.pastDates} ({past.length})</summary>
+        <div className="detail-series__items">{past.map(link)}</div>
+      </details>}
+    </details>}
+  </nav>;
 }
 
 /** Portable screen: host supplies routes, translations and navigation adapter. */
@@ -187,5 +203,5 @@ export function DemonstrationDetailPage(props: DetailProps) {
     <LinkButton href={props.urls.listing}>{props.messages.allEvents}</LinkButton>
   </div></section>;
   else content = <EventContent key={state.event._id} event={state.event} props={props} />;
-  return <article className="public-detail" aria-busy={state.status === 'loading'}><SeriesNavigation props={props} />{content}</article>;
+  return <article className="public-detail" aria-busy={state.status === 'loading'}>{content}</article>;
 }

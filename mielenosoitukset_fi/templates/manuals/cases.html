@@ -125,6 +125,17 @@
   {% endcall %}
 </section>
 
+<section id="kysy-ilmoittajalta">
+  <h2>{{ _('Kysy lisätietoa ilmoittajalta') }}</h2>
+  <p>{{ _('Jokaisessa tapauksessa, jossa ilmoittajan sähköpostiosoite tiedetään (tukipyyntöjä lukuun ottamatta), voit lähettää ilmoittajalle viestin osiossa') }} {{ m.ui(_('Viestit ilmoittajalle')) }}. {{ _('Viesti lähtee sähköpostilla, ja ilmoittaja vastaa henkilökohtaisella linkillä ilman kirjautumista. Linkki on voimassa 30 päivää, ja uusi viesti korvaa vanhan linkin. Voit perua linkin painikkeella') }} {{ m.ui(_('Peruuta vastauslinkki')) }}.</p>
+  <ul>
+    <li>{{ _('Vastaus näkyy samassa osiossa, ja käsittelijät saavat siitä ilmoituksen kellossa (sähköpostin saa samoin säännöin kuin uuden tapauksen ilmoituksen).') }}</li>
+    <li>{{ _('Viesti ei muuta kaupunkiarvioinnin määräaikaa: aikaa ei nollata eikä pidennetä.') }}</li>
+    <li>{{ _('Ilmoittaja näkee vain viestit ja vastaukset sekä ilmoituksen yleisen tilan. Sisäiset muistiinpanot ja muiden tiedot eivät näy.') }}</li>
+    <li>{{ _('Toiminto on pois päältä, kunnes ylläpito ottaa sen käyttöön.') }}</li>
+  </ul>
+</section>
+
 <section id="sulje">
   <h2>{{ _('Sulje tai avaa tapaus uudelleen') }}</h2>
   <ul>
@@ -144,6 +155,15 @@
     <li>{{ m.ui(_('Lisää merkintä')) }}: {{ _('kirjaa muistiinpano, seurantatoimi tai tieto siitä, että olet ollut yhteydessä. Merkinnät näkyvät vain ylläpitäjille.') }}</li>
     <li>{{ m.ui(_('Liitä olemassa oleva mielenosoitus')) }} {{ _('tai') }} {{ m.ui(_('Liitä olemassa oleva organisaatio')) }}: {{ _('yhdistä tapaus oikeaan kohteeseen hakemalla nimellä.') }}</li>
     <li>{{ m.ui(_('Tapahtumahistoria')) }} {{ _('kertoo, kuka teki mitä ja milloin.') }}</li>
+  </ul>
+</section>
+
+<section id="saannot">
+  <h2>{{ _('Liitä päätös sääntöön') }}</h2>
+  <p>{{ _('Sivupalkin') }} {{ m.ui(_('Moderaattoriohjeet')) }} {{ _('-sivulla ovat säännöt ja linjaukset, joiden mukaan tapaukset ratkaistaan. Ne näkyvät käyttäjille, joilla on yleinen oikeus tapauksiin. Organisaatio- ja kaupunkikohtaisten oikeuksien käyttäjät eivät näe niitä. Vain pääkäyttäjä muokkaa niitä.') }}</p>
+  <ul>
+    <li>{{ _('Jokainen tallennus luo uuden version. Muutosmerkintä kertoo, mitä muutettiin ja miksi. Versiohistoriassa näet kaikki versiot ja voit verrata niitä.') }}</li>
+    <li>{{ m.ui(_('Liitä sääntöön')) }} {{ _('-valinta löytyy merkintälomakkeelta sekä hylkäys- ja sulkemisikkunasta. Tapaukseen tallentuu säännön versio, joka oli voimassa päätöstä tehtäessä, eikä myöhempi muutos muuta sitä.') }}</li>
   </ul>
 </section>
 

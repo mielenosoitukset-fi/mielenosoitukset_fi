@@ -43,12 +43,12 @@ function CopyField({ label, value, copyLabel, doneText, mono }: { label: string;
     window.setTimeout(() => setState('idle'), 2500);
   };
   return <div className="fundraising-field">
-    <div className="fundraising-field__text">
-      <dt>{label}</dt>
-      <dd className={mono ? 'fundraising-iban' : undefined}>{mono ? value.replace(/ (\S+)$/, '\u00a0$1') : value}</dd>
+    <dt>{label}</dt>
+    <dd>
+      <span className={mono ? 'fundraising-field__value fundraising-iban' : 'fundraising-field__value'}>{mono ? value.replace(/ (\S+)$/, '\u00a0$1') : value}</span>
+      <button type="button" className="fundraising-copy" onClick={copy} aria-label={copyLabel}>{state === 'copied' ? 'Kopioitu' : 'Kopioi'}</button>
       <span className="fundraising-copy__status" role="status">{state === 'copied' ? doneText : state === 'failed' ? 'Kopiointi ei onnistunut. Valitse teksti ja kopioi se itse.' : ''}</span>
-    </div>
-    <button type="button" className="fundraising-copy" onClick={copy} aria-label={copyLabel}>{state === 'copied' ? 'Kopioitu' : 'Kopioi'}</button>
+    </dd>
   </div>;
 }
 

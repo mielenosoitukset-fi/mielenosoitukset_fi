@@ -151,7 +151,7 @@ export function DateField({
         id={`${id}-display`}
         className="submit-date-display"
         defaultValue={mode === 'date' ? isoToDisplay(value) : value}
-        placeholder={mode === 'date' ? 'pp.kk.vvvv' : 'hh:mm'}
+        placeholder={mode === 'date' ? 'esim. 19.12.2026' : 'esim. 18:30'}
         autoComplete="off"
         required={required}
         aria-invalid={invalid || undefined}

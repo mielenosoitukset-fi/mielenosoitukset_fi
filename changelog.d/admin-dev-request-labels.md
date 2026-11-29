@@ -1,0 +1,1 @@
+- Admin: developer access requests now show who asked (not "Ei tiedossa") and the request time as dd.mm.yyyy hh:mm.

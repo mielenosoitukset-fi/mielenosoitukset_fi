@@ -28,11 +28,13 @@ from datetime import timedelta
 
 from bson import ObjectId
 
+from mielenosoitukset_fi.utils import admin_alerts
 from mielenosoitukset_fi.utils.scope_grants import live_grant_filter
 from mielenosoitukset_fi.utils.case_access import case_scope_query, global_case_permission
 from mielenosoitukset_fi.utils.logger import logger
 from mielenosoitukset_fi.utils.system_teams import SUPER_ROLES, active_account
 from mielenosoitukset_fi.utils.time_utils import utcnow
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 ENV_FLAG = "CASE_NOTIFICATIONS_ENABLED"
 EMAIL_ENV_FLAG = "CASE_NOTIFICATION_EMAILS_ENABLED"
@@ -89,7 +91,7 @@ def _queue_email(sender, recipient_email, case, payload, user_id=None):
     type_label = TYPE_LABELS.get(case.get("type"), "Tapaus")
     sender.queue_email(
         template_name=EMAIL_TEMPLATE,
-        subject=f"Uusi tapaus #{running_num}: {type_label}",
+        subject=email_subject("Uusi tapaus #%(running_num)s: %(type_label)s", running_num=running_num, type_label=type_label),
         recipients=[recipient_email],
         context={
             "running_num": running_num,
@@ -222,6 +224,9 @@ def notify_case(db, case, users=None, email_sender=None):
                 db.notifications.update_one({"_id": f"case:{case['_id']}:{user_id}"}, {"$set": {"emailed": True}})
             except Exception:
                 logger.exception("Failed to queue case notice mail for case %s", case.get("_id"))
+        # Bark push (opt-in, off until its own switch): once, with the new notice.
+        if result.upserted_id is not None and admin_alerts.is_enabled():
+            admin_alerts.push_case(db, doc, case, payload, TYPE_LABELS.get(case.get("type"), "Tapaus"))
         if result.upserted_id is not None:
             try:
                 from mielenosoitukset_fi.utils import sms_gateway
@@ -230,10 +235,53 @@ def notify_case(db, case, users=None, email_sender=None):
             except Exception:
                 logger.exception("Failed to queue case notice SMS for case %s", case.get("_id"))
         # Read back so a rerun after a crash still reports mail sent earlier.
-        notice = db.notifications.find_one({"_id": f"case:{case['_id']}:{user_id}"}, {"emailed": 1}) or {}
+        notice = db.notifications.find_one({"_id": f"case:{case['_id']}:{user_id}"}, {"emailed": 1, "barked_at": 1}) or {}
         emailed = bool(notice.get("emailed"))
-        notified.append({"user_id": user_id, "username": doc.get("username") or "", "emailed": emailed})
+        notified.append({"user_id": user_id, "username": doc.get("username") or "", "emailed": emailed,
+                         "bark": bool(notice.get("barked_at"))})
     return notified
+
+
+ANSWER_NOTICE_TYPE = "case_answer"
+ANSWER_EMAIL_TEMPLATE = "admin_case_answer.html"
+
+
+def notify_answer(db, case, email_sender=None, now=None):
+    """Tell the current handlers that the submitter answered a question (issue #976).
+
+    Same recipients as a new case (``case_recipients``: only accounts that may view the
+    case now), but the notice is reset to unread by every answer. Mail follows the
+    ``wants_email`` rule and carries no answer text; the answer is read in the case.
+    Returns the number of notified accounts.
+    """
+    now = now or utcnow()
+    payload = _payload(db, case)
+    count = 0
+    for doc, user in case_recipients(db, case["_id"]):
+        # Only those who can read the answer hear about it (not organisation admins with view-only rights).
+        scope = case_scope_query(user, "EDIT_CASE")
+        if scope is None or db.cases.find_one({"$and": [scope, {"_id": case["_id"]}]}, {"_id": 1}) is None:
+            continue
+        notice_id = f"answer:{case['_id']}:{doc['_id']}"
+        db.notifications.update_one({"_id": notice_id}, {"$set": {
+            "user_id": doc["_id"], "type": ANSWER_NOTICE_TYPE, "payload": payload,
+            "link": f"/admin/case/{case['_id']}/", "created_at": now, "read": False,
+        }}, upsert=True)
+        count += 1
+        email = (doc.get("email") or "").strip()
+        if email_sender is not None and email and wants_email(doc, user):
+            try:
+                email_sender.queue_email(
+                    template_name=ANSWER_EMAIL_TEMPLATE,
+                    subject=email_subject("Ilmoittaja vastasi tapauksessa #%(running_num)s", running_num=payload.get("running_num") or ""),
+                    recipients=[email],
+                    context={"running_num": payload.get("running_num") or "", "demo_title": payload.get("demo_title") or "",
+                             "case_link": f"{SITE_URL}/admin/case/{case['_id']}/"},
+                    track={"case_id": case["_id"], "user_id": doc["_id"]},
+                )
+            except Exception:
+                logger.exception("Failed to queue answer notice mail for case %s", case.get("_id"))
+    return count
 
 
 def deliver_pending(db, now=None, limit=100, email_sender=None):

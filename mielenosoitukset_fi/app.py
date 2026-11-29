@@ -305,12 +305,17 @@ def create_app(config_overrides=None) -> Flask:
     app.register_blueprint(admin_dev_bp)
     app.register_blueprint(admin_city_bp)
     app.register_blueprint(admin_governance_bp)
+    from mielenosoitukset_fi.admin.admin_moderation_rules_bp import admin_moderation_rules_bp
+    app.register_blueprint(admin_moderation_rules_bp)
     from mielenosoitukset_fi.admin.admin_shifts_bp import admin_shifts_bp
     app.register_blueprint(admin_shifts_bp)
     from mielenosoitukset_fi.admin.guide_links_bp import guide_links_bp
     app.register_blueprint(guide_links_bp)
     from mielenosoitukset_fi.access_review_reply_bp import bp as access_review_reply_bp
     app.register_blueprint(access_review_reply_bp)
+    from mielenosoitukset_fi.case_answer_bp import bp as case_answer_bp, init_limits as init_case_answer_limits
+    app.register_blueprint(case_answer_bp)
+    init_case_answer_limits(app)
     app.register_blueprint(admin_site_analytics_bp)
     #app.register_blueprint(admin_case_bp)
     

@@ -32,3 +32,6 @@ data/mailpit.db-wal
 node_modules/
 # Standalone public app build output (built by `npm run app:build`).
 frontend/dist/
+
+# Compiled translation catalogs: built by scripts/compile_translations.py
+mielenosoitukset_fi/translations/*/LC_MESSAGES/*.mo

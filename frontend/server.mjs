@@ -78,6 +78,7 @@ function assetTags(manifest) {
     campaign: routeAssets('src/app/CampaignScreen.tsx'),
     fundraising: routeAssets('src/app/FundraisingScreen.tsx'),
     contact: routeAssets('src/app/ContactScreen.tsx'),
+    follow: routeAssets('src/app/FollowScreen.tsx'),
     cityAdmin: routeAssets('src/app/CityAdminApplyScreen.tsx'),
     orgRequest: routeAssets('src/app/OrgRequestScreen.tsx'),
     orgRequestStatus: routeAssets('src/app/OrgRequestStatusScreen.tsx'),
@@ -97,6 +98,7 @@ function assetTags(manifest) {
     login: routeAssets('src/app/LoginScreen.tsx'),
     register: routeAssets('src/app/RegisterScreen.tsx'),
     passwordReset: routeAssets('src/app/PasswordResetScreen.tsx'),
+    caseAnswer: routeAssets('src/app/CaseAnswerScreen.tsx'),
     forcedPassword: routeAssets('src/app/ForcedPasswordScreen.tsx'),
     forcedIdentity: routeAssets('src/app/ForcedIdentityScreen.tsx'),
     registerNextSteps: routeAssets('src/app/RegisterNextStepsScreen.tsx'),
@@ -214,8 +216,11 @@ const server = createServer(async (request, response) => {
     sendHTML(response, result.status, result.html, headOnly, result.headers);
   } catch (error) {
     console.error('Page rendering failed', error);
-    sendHTML(response, 503, '<!DOCTYPE html><title>Palvelu ei ole juuri nyt käytettävissä</title>'
-      + '<h1>Palvelu ei ole juuri nyt käytettävissä</h1>', headOnly);
+    sendHTML(response, 503, '<!DOCTYPE html><html lang="fi"><meta name="viewport" content="width=device-width, initial-scale=1">'
+      + '<title>Palvelu ei ole juuri nyt käytettävissä</title>'
+      + '<style>body{margin:0;font:1rem/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f5f7fb;color:#1a2233}main{max-width:36rem;margin:12vh auto 0;padding:0 1.25rem}h1{font-size:1.6rem;line-height:1.25;margin:0 0 1rem}p{margin:0 0 1rem}a{color:#0a3a9f;font-weight:600}a:focus-visible{outline:3px solid #0a3a9f;outline-offset:3px}@media (prefers-color-scheme:dark){body{background:#12151c;color:#e8ecf4}a{color:#9db8ff}a:focus-visible{outline-color:#9db8ff}}</style>'
+      + '<main><h1>Palvelu ei ole juuri nyt käytettävissä</h1>'
+      + '<p>Yritä hetken kuluttua uudelleen.</p></main>', headOnly);
   }
 });
 

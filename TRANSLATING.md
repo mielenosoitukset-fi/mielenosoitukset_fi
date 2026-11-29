@@ -89,10 +89,10 @@ Open the `.po` files and add your translations. For example:
 After translating the `.po` files, compile them into `.mo` files:
 
 ```bash
-pybabel compile -d mielenosoitukset_fi/translations
+python scripts/compile_translations.py
 ```
 
-This will generate the compiled `.mo` files for Flask-Babel to use in `translations/fi/LC_MESSAGES/messages.mo`, `translations/en/LC_MESSAGES/messages.mo`, and `translations/sv/LC_MESSAGES/messages.mo`.
+The `.mo` files are build output and are not tracked in git (they are listed in `.gitignore`), so only commit the `.po` files. CI, the production deploy and the Docker image (which previews use) run the same script. It generates the compiled `.mo` files for Flask-Babel to use in `translations/fi/LC_MESSAGES/messages.mo`, `translations/en/LC_MESSAGES/messages.mo`, and `translations/sv/LC_MESSAGES/messages.mo`.
 
 ### Email templates
 

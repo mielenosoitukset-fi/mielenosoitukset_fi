@@ -118,10 +118,11 @@
     ]
   },
   "background_jobs": {
-    "count": 37,
+    "count": 41,
     "coverage": [
       "jobs",
       "tests/test_urgent_review_delivery.py",
+      "tests/test_admin_alert_events.py",
       "integration",
       "tests/test_fundraising_reminder.py",
       "tests/test_pride_banner_volunteers.py",
@@ -136,9 +137,10 @@
       "tests/test_appeals.py",
       "tests/test_inactive_accounts.py",
       "tests/test_sms_gateway.py",
+      "tests/test_follow_subscriptions.py",
       "tests/test_demo_auto_translate.py"
     ],
-    "sha256": "167de3176a413c9f9473119203a8e6173ebc11b61b8cee1e632f4f104a5e1e97"
+    "sha256": "8152b49ffcd3f2636931fa7f09638d193d05ac3e88609dd5de3f61c3698c5757"
   },
   "routes": {
     "mielenosoitukset_fi/access_review_reply_bp.py": {
@@ -160,14 +162,14 @@
       "sha256": "4b9b63aebe9398b4d25adc65b515633a3b70e43beb6445d59c408333fff517d8"
     },
     "mielenosoitukset_fi/admin/admin_case_bp.py": {
-      "count": 24,
+      "count": 28,
       "coverage": [
         "integration",
         "e2e-admin",
         "tests/test_demo_suggestion_cases.py",
         "tests/test_case_resolving_actions.py"
       ],
-      "sha256": "8f4101cdde6694b8833f6bed7a76ddd75c5002a1afe4bc6c9396086c512e68bb"
+      "sha256": "be1048cf350a537df68f223fca28255a0596bb4fe67a042cda11148c47acfee3"
     },
     "mielenosoitukset_fi/admin/admin_city_bp.py": {
       "count": 1,
@@ -193,12 +195,12 @@
       "sha256": "d7a7026bf958109f2f4c6c9c2d59964fbb99eaf3ff3049574b22b010fb986073"
     },
     "mielenosoitukset_fi/admin/admin_dev_bp.py": {
-      "count": 6,
+      "count": 2,
       "coverage": [
         "integration",
         "e2e-admin"
       ],
-      "sha256": "719cc75a2c4725c6558926b8767ba0369ae6bd1658d0644309b90378b13a00ba"
+      "sha256": "a48faf9daa9c02dc8ca37ea45d152f6c182963f04b2c990eff4b7900eff58418"
     },
     "mielenosoitukset_fi/admin/admin_governance_bp.py": {
       "count": 3,
@@ -217,6 +219,13 @@
         "tests/test_signup_registry.py"
       ],
       "sha256": "40efed3111b17e32140d0dacd9c155c684bbbbf52dddd17f84b9149da165c242"
+    },
+    "mielenosoitukset_fi/admin/admin_moderation_rules_bp.py": {
+      "count": 6,
+      "coverage": [
+        "integration"
+      ],
+      "sha256": "e9b1c85d66da11504cd975fb0f7307f6f933bfff44d7df4599c0f5e463afbe7d"
     },
     "mielenosoitukset_fi/admin/admin_org_bp.py": {
       "count": 19,
@@ -321,6 +330,14 @@
         "tests/test_appeal_form.py"
       ],
       "sha256": "a600fb267d56427ac133ac56a6453c591a52d1d4861bcd96561ded730cf44792"
+    },
+    "mielenosoitukset_fi/case_answer_bp.py": {
+      "count": 2,
+      "coverage": [
+        "integration",
+        "tests/test_case_questions.py"
+      ],
+      "sha256": "21298e4787b95fe17ffe8d63a7729bf6cad44225f3060f1c978d011c57e285a3"
     },
     "mielenosoitukset_fi/developer_bp.py": {
       "count": 9,

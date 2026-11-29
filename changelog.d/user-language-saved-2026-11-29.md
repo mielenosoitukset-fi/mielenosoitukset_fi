@@ -1,0 +1,1 @@
+- When a signed-in person switches the site language, the choice is now saved on their account, so emails to them follow it once that language is published. Nothing changes for recipients while only Finnish is published. The save is a normal audited database write and leaves a trace in the audit trail.
