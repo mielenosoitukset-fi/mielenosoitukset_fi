@@ -1277,15 +1277,18 @@ function StepNavigation({ messages, onPrevious, onNext }: {
   onNext: () => void;
 }) {
   return (
-    <div className="form-navigation">
-      <button type="button" className="btn btn-secondary" onClick={onPrevious}>
-        <i className="fa-solid fa-arrow-left" aria-hidden="true" /> {messages.previous}
-      </button>
-      <div className="btn-nav-spacer" />
-      <button type="button" className="btn btn-primary" onClick={onNext}>
-        {messages.next} <i className="fa-solid fa-arrow-right" aria-hidden="true" />
-      </button>
-    </div>
+    <>
+      <div className="form-navigation">
+        <button type="button" className="btn btn-secondary" onClick={onPrevious}>
+          <i className="fa-solid fa-arrow-left" aria-hidden="true" /> {messages.previous}
+        </button>
+        <div className="btn-nav-spacer" />
+        <button type="button" className="btn btn-primary" onClick={onNext}>
+          {messages.next} <i className="fa-solid fa-arrow-right" aria-hidden="true" />
+        </button>
+      </div>
+      <p className="draft-saved-note">{messages.draftSavedNote}</p>
+    </>
   );
 }
 
