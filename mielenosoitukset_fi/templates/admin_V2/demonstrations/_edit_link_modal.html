@@ -53,7 +53,7 @@
                     <label for="{{ modal_id }}-email">{{ _('Lähetä uusi muokkauslinkki sähköpostilla') }}</label>
                     <input type="email" id="{{ modal_id }}-email" class="form-control"
                         placeholder="{{ _('Syötä sähköpostiosoite') }}" data-demo-edit-link-email>
-                    <small>{{ _('Palvelin luo vastaanottajalle uuden linkin samalla voimassaoloajalla. Lähetys nollaa kaupunkiylläpitäjien käsittelyajan.') }}</small>
+                    <small>{{ _('Palvelin luo vastaanottajalle uuden linkin samalla voimassaoloajalla. Jos kaupunkiylläpitäjillä on käsittely kesken, lähetys nollaa heidän käsittelyaikansa.') }}</small>
                 </div>
                 <button type="button" class="btn btn-secondary" data-demo-edit-link-send>{{ _('Luo ja lähetä') }}</button>
                 {% endif %}

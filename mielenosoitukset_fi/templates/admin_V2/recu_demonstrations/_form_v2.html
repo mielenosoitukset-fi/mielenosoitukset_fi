@@ -812,7 +812,7 @@
                     formaction="{{ url_for('admin_recu_demo.bulk_cancel_children', demo_id=demo._id) }}"
                     formmethod="POST"
                     formnovalidate
-                    onclick="return confirm({{ _('Merkitäänkö kaikki lapsitapahtumat perutuiksi? Kiinnostuneille lähetetään ilmoitus ja jokaisesta avataan tapaus.')|tojson|forceescape }});">{{ _('Merkitse perutuiksi') }}</button>
+                    onclick="return confirm({{ _('Merkitäänkö valinnan mukaiset lapsitapahtumat (valitut tai kaikki tulevat) perutuiksi? Kiinnostuneille lähetetään ilmoitus ja jokaisesta avataan tapaus.')|tojson|forceescape }});">{{ _('Merkitse perutuiksi') }}</button>
             </div>
         </form>
         {% else %}
