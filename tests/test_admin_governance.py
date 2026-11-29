@@ -66,7 +66,7 @@ def test_legacy_board_pages_redirect_to_governance(app, seeded_data):
     assert audit_response.headers["Location"].endswith("/admin/governance/audit")
 
 
-def test_city_management_explains_unsaved_and_risky_changes(app, seeded_data):
+def test_city_management_has_no_switch_to_save(app, seeded_data):
     client = _client_for_user(app, seeded_data["admin_id"])
 
     response = client.get("/admin/cities/")
@@ -74,9 +74,9 @@ def test_city_management_explains_unsaved_and_risky_changes(app, seeded_data):
     assert response.status_code == 200
     page = response.get_data(as_text=True)
     assert "Käytössä tai sisältöä" in page
-    assert "Vain käytössä olevat" in page
-    assert "Tallentamattomia muutoksia" in page
-    assert "Olet poistamassa käytöstä kaupunkeja" in page
+    assert "Vain käytössä olevat" not in page
+    assert "Tallentamattomia muutoksia" not in page
+    assert "Olet poistamassa käytöstä kaupunkeja" not in page
 
 
 def test_admin_management_views_share_workspace_design(app, seeded_data):

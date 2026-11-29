@@ -60,9 +60,9 @@ export async function readStatus(token: string, fetcher: typeof fetch = fetch): 
     const data = await response.json().catch(() => ({}));
     if (response.ok && data.success && data.request) return { kind: 'ready', request: data.request as OrgRequestSummary };
     if (response.status === 404) return { kind: 'missing' };
-    return { kind: 'error', message: typeof data.message === 'string' ? data.message : 'Tilaa ei voitu hakea. Yritä uudelleen.' };
+    return { kind: 'error', message: typeof data.message === 'string' ? data.message : 'Hakemuksen tilaa ei voitu hakea. Yritä uudelleen.' };
   } catch {
-    return { kind: 'error', message: 'Tilaa ei voitu hakea. Tarkista yhteys ja yritä uudelleen.' };
+    return { kind: 'error', message: 'Hakemuksen tilaa ei voitu hakea. Tarkista yhteys ja yritä uudelleen.' };
   }
 }
 

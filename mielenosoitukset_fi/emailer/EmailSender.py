@@ -8,6 +8,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from mielenosoitukset_fi.database_manager import DatabaseManager
 from .EmailJob import EmailJob
 from .polish import polish_html
+from .environment import make_email_environment
 from .render import render_email
 import time
 import uuid
@@ -58,13 +59,7 @@ class EmailSender:
         self._db = self._db_manager.get_db()
         self._queue_collection = self._db["email_queue"]
         self._cases_collection = self._db["cases"]
-        self._env = Environment(
-            loader=FileSystemLoader("mielenosoitukset_fi/templates/emails"),
-            autoescape=select_autoescape(
-                enabled_extensions=("html", "htm", "xml"),
-                default_for_string=True,
-            ),
-        )
+        self._env = make_email_environment()
         self._logger = logger
         self._mailer_name = getattr(self._config, "MAILER_NAME", "MielenosoituksetMail")
         self._mailer_version = getattr(self._config, "MAILER_VERSION", "1.0")
@@ -465,10 +460,10 @@ class EmailSender:
     def queue_email(
         self, template_name, subject, recipients, context,
         sender=None, attachments=None, extra_headers=None, plain_body=None,
-        require_acknowledged=False, track=None,
+        require_acknowledged=False, track=None, locale=None,
     ):
         """Queue an email; strict callers require an insert receipt without retries."""
-        html_body, text_body = render_email(self._env, getattr(self, "_db", None), template_name, context, track)
+        html_body, text_body = render_email(self._env, getattr(self, "_db", None), template_name, context, track, locale=locale)
         email_job = EmailJob(
             subject=subject,
             recipients=recipients,
@@ -503,10 +498,10 @@ class EmailSender:
     def send_now(
         self, template_name, subject, recipients, context,
         sender=None, attachments=None, extra_headers=None, raise_on_error=False,
-        track=None,
+        track=None, locale=None,
     ):
         """Send email immediately without queueing"""
-        html_body, text_body = render_email(self._env, getattr(self, "_db", None), template_name, context, track)
+        html_body, text_body = render_email(self._env, getattr(self, "_db", None), template_name, context, track, locale=locale)
         email_job = EmailJob(
             subject=subject,
             recipients=recipients,

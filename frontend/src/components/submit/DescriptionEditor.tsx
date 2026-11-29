@@ -36,6 +36,20 @@ const TOOLBAR = [
   [{ list: 'ordered' }, { list: 'bullet' }],
 ];
 
+const TOOLBAR_LABELS: Record<string, string> = {
+  bold: 'Lihavointi',
+  italic: 'Kursivointi',
+  link: 'Lisää linkki',
+  blockquote: 'Lainaus',
+  'list:ordered': 'Numeroitu lista',
+  'list:bullet': 'Luettelomerkitty lista',
+};
+
+function toolbarKey(button: HTMLButtonElement): string {
+  const format = Array.from(button.classList).find((name) => name.startsWith('ql-'))?.slice(3) ?? '';
+  return button.value ? `${format}:${button.value}` : format;
+}
+
 export const DescriptionEditor = forwardRef<DescriptionEditorHandle, DescriptionEditorProps>(
   function DescriptionEditor({ initialHtml, initialDelta, onChange, ariaLabel, describedBy }, ref) {
     const quillRef = useRef<ReactQuill>(null);
@@ -68,6 +82,18 @@ export const DescriptionEditor = forwardRef<DescriptionEditorHandle, Description
         return (contents as DraftDelta | undefined) ?? null;
       },
     }));
+
+    // Quill names its toolbar buttons in English ("bold", "list: ordered"); a Finnish
+    // screen reader should hear Finnish names.
+    useEffect(() => {
+      const toolbar = getEditor()?.getModule('toolbar') as { container?: HTMLElement } | undefined;
+      toolbar?.container?.querySelectorAll<HTMLButtonElement>('button').forEach((button) => {
+        const name = TOOLBAR_LABELS[toolbarKey(button)];
+        if (!name) return;
+        button.setAttribute('aria-label', name);
+        button.setAttribute('title', name);
+      });
+    }, []);
 
     // Restore a stored draft once, after Quill has mounted.
     useEffect(() => {

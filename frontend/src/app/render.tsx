@@ -717,7 +717,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     if (loaded.status === 'not-found') status = 404;
     extraHead = (assets.profile ?? '') + `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
     // The page itself is server-rendered; this only covers a failed script load.
-    noscript = '<noscript><p class="container-main-content">Tämä sivu toimii parhaiten JavaScriptin kanssa.</p></noscript>';
+    noscript = '<noscript><p class="container-main-content">Sivu toimii parhaiten, kun JavaScript on käytössä.</p></noscript>';
     appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path}
       serverPage={<ProfileScreen config={config} session={session} username={route.username} initial={profile} />} />);
   }
