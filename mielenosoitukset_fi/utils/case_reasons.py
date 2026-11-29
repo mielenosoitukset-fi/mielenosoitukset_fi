@@ -91,7 +91,7 @@ def _case_by_reference(db, reference):
     return None
 
 
-def parse_reason(payload, keys, db, *, case_id=None, demo_id=None, can_view_case=None):
+def parse_reason(payload, keys, db, *, case_id=None, demo_id=None, can_view_case=None, allow_rules=True):
     """Return the reason metadata for a request body, or raise ReasonError.
 
     ``keys`` is ``REJECT_KEYS`` or ``CLOSE_KEYS``. A duplicate of a case needs
@@ -161,5 +161,17 @@ def parse_reason(payload, keys, db, *, case_id=None, demo_id=None, can_view_case
 
     if note:
         summary += f" – {note}"
+    # Optional link to a moderator rule; stores the version in force now.
+    from mielenosoitukset_fi.utils import moderation_rules
+
+    if payload.get("rule_slug") and not allow_rules:
+        raise ReasonError("Et voi liittää päätöstä sääntöön.")
+    try:
+        rule = moderation_rules.rule_ref(db, payload.get("rule_slug"))
+    except moderation_rules.RuleError as error:
+        raise ReasonError(str(error))
+    if rule:
+        metadata["rule"] = rule
+        schema["rule"] = "object"
     metadata["reason"] = summary
     return metadata, schema

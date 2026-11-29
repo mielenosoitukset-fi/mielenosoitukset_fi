@@ -8270,6 +8270,14 @@ msgstr "Visar %(start)s–%(end)s av totalt %(count)s"
 msgid "Viimeiset 24 h"
 msgstr ""
 
+#: mielenosoitukset_fi/admin/admin_moderation_rules_bp.py
+msgid "Sääntö lisätty."
+msgstr "Regeln har lagts till."
+
+#: mielenosoitukset_fi/admin/admin_moderation_rules_bp.py
+msgid "Uusi versio tallennettu."
+msgstr "Ny version har sparats."
+
 #: mielenosoitukset_fi/templates/admin_V2/stats.html:71
 msgid "Matomo ei saatavilla"
 msgstr ""
