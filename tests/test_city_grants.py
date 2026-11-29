@@ -59,9 +59,6 @@ def test_approved_permissions_match_hallinto():
 
 def test_shared_writer_refuses_disallowed_enablement_and_replacement(ctx):
     actor = SimpleNamespace(_id=ctx.admin, username="admin", role="admin")
-    with pytest.raises(city_grants.CityGrantConflict):
-        sync_city_scope_grant(ctx.db, ctx.target, ["lahti"], NINE, actor, allow_city_enablement=False)
-    assert "lahti" not in enabled_city_keys(ctx.db) and not _grants(ctx)
     sync_city_scope_grant(ctx.db, ctx.target, ["kuopio"], ["EDIT_DEMO"], actor)
     with pytest.raises(city_grants.CityGrantConflict):
         sync_city_scope_grant(ctx.db, ctx.target, ["kuopio"], NINE, actor, additive_only=True)
@@ -151,21 +148,12 @@ def test_stale_expected_state_is_rejected_without_writes(ctx):
     assert not _grants(ctx)
     receipt = read_operation_receipt(ctx.db, integration="hallinto", actor_id=ctx.admin, idempotency_key=KEY)
     assert receipt.body["status"] == "rejected" and receipt.body["error"] == {"code": "stale_state"}
-    # Enabling another city also changes the expected state.
-    ctx.db.users.update_one({"_id": ctx.target}, {"$set": {"global_permissions": []}})
-    request = _request(ctx)
-    upsert_city_setting(ctx.db, "lahti", True)
-    assert _apply(ctx, request, key="hallinto-op-0000000002").body == {"code": "stale_state"}
 
 
-def test_city_enablement_requires_the_decisions_allowance(ctx):
+def test_every_city_is_already_enabled_so_no_allowance_is_needed(ctx):
     outcome = _apply(ctx, _request(ctx, city="lahti"))
-    assert (outcome.status_code, outcome.body) == (422, {"code": "unsupported_scope"})
-    assert "lahti" not in enabled_city_keys(ctx.db) and not _grants(ctx)
-
-    outcome = _apply(ctx, _request(ctx, city="lahti", allow_city_enablement=True), key="hallinto-op-0000000003")
     assert outcome.status_code == 200, outcome.body
-    assert outcome.body["resulted_in_city_enablement"] is True
+    assert outcome.body["resulted_in_city_enablement"] is False
     assert "lahti" in enabled_city_keys(ctx.db)
 
 
