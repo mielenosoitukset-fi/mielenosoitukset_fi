@@ -56,6 +56,7 @@ export type SubmitMessages = {
   introLead: string;
   helpLink: string;
   draftNotice: string;
+  draftSavedNote: string;
   draftReset: string;
   beforeSubmitTitle: string;
   beforeSubmitBody: string[];
