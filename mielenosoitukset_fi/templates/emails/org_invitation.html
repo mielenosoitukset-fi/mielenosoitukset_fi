@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kutsu Mielenosoitukset.fi-palveluun</title>
+    <title>{{ _("Kutsu Mielenosoitukset.fi-palveluun") }}</title>
     <style>
         body { background: #f4f4f4; color: #333333; margin: 0; padding: 0; font-family: Arial, Helvetica, sans-serif; line-height: 1.5; }
         .container { width: 100%; max-width: 600px; padding: 20px; background: #ffffff; margin: 0 auto; border-radius: 8px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1); }
@@ -17,20 +17,20 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>Kutsu Mielenosoitukset.fi-palveluun</h1>
+            <h1>{{ _("Kutsu Mielenosoitukset.fi-palveluun") }}</h1>
         </div>
         <div class="content">
-            <p>Hei,</p>
-            <p>Mielenosoitukset.fi on suomalainen mielenosoitusten ilmoituspalvelu. Haluamme kutsua organisaation <strong>{{ organization_name }}</strong> käyttämään palvelua, jotta organisaationne tapahtumat löytyvät yhdestä paikasta.</p>
+            <p>{% trans trimmed %}Hei,{% endtrans %}</p>
+            <p>{% trans trimmed %}Mielenosoitukset.fi on suomalainen mielenosoitusten ilmoituspalvelu. Haluamme kutsua organisaation <strong>{{ organization_name }}</strong> käyttämään palvelua, jotta organisaationne tapahtumat löytyvät yhdestä paikasta.{% endtrans %}</p>
             {% if note %}<p class="note">{{ note }}</p>{% endif %}
-            <p>Hakulomakkeella voit hakea organisaatiolle tiliä. Hakemus käsitellään ihmisten voimin, ja varmistamme ensin, että hakija edustaa organisaatiota. Mitään ei tehdä ilman vastaustanne.</p>
-            <p><a class="button" href="{{ form_url }}">Avaa hakulomake</a></p>
-            <p>Löysimme osoitteen sivulta: {{ source_url }}</p>
-            <p>Linkki on voimassa 30 päivää.</p>
+            <p>{% trans trimmed %}Hakulomakkeella voit hakea organisaatiolle tiliä. Hakemus käsitellään ihmisten voimin, ja varmistamme ensin, että hakija edustaa organisaatiota. Mitään ei tehdä ilman vastaustanne.{% endtrans %}</p>
+            <p><a class="button" href="{{ form_url }}">{% trans trimmed %}Avaa hakulomake{% endtrans %}</a></p>
+            <p>{% trans trimmed %}Löysimme osoitteen sivulta: {{ source_url }}{% endtrans %}</p>
+            <p>{% trans trimmed %}Linkki on voimassa 30 päivää.{% endtrans %}</p>
         </div>
         <div class="footer">
-            <p>Lähetämme kutsun samaan osoitteeseen enintään kerran kolmessa kuukaudessa.</p>
-            <p>Jos et halua kutsuja: <a href="{{ optout_url }}">lopeta kutsut</a>.</p>
+            <p>{% trans trimmed %}Lähetämme kutsun samaan osoitteeseen enintään kerran kolmessa kuukaudessa.{% endtrans %}</p>
+            <p>{% trans trimmed %}Jos et halua kutsuja: <a href="{{ optout_url }}">lopeta kutsut</a>.{% endtrans %}</p>
         </div>
     </div>
 </body>

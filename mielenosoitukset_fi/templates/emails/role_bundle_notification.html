@@ -1,47 +1,48 @@
 {% extends "admin_email_base.html" %}
-{% set eyebrow = "Oikeudet" %}
-{% set heading = "Roolipaketti myönnetty" if action == "applied" else "Roolipaketti peruttu" if action == "revoke" else "Roolipaketti jäädytetty" %}
+{% set eyebrow = _("Oikeudet") %}
+{% set heading = _("Roolipaketti myönnetty") if action == "applied" else _("Roolipaketti peruttu") if action == "revoke" else _("Roolipaketti jäädytetty") %}
 
 {% block subject %}{{ heading }}: {{ bundle_label }}{% endblock %}
 
 {% block body %}
+{% set state = _("peruttu") if action == "revoke" else _("jäädytetty") %}
 <p>
     {% if action == "applied" %}
-    Hallinnon päätöksellä tilille on annettu roolipaketti. Oikeudet tulevat voimaan heti.
+    {% trans trimmed %}Hallinnon päätöksellä tilille on annettu roolipaketti. Oikeudet tulevat voimaan heti.{% endtrans %}
     {% else %}
-    Hallinnon päätöksellä tilin roolipaketti on {{ "peruttu" if action == "revoke" else "jäädytetty" }}. Oikeudet poistuivat heti.
+    {% trans trimmed %}Hallinnon päätöksellä tilin roolipaketti on {{ state }}. Oikeudet poistuivat heti.{% endtrans %}
     {% endif %}
 </p>
 
 <ul class="data-list">
     <li>
-        <strong>Tili</strong>
+        <strong>{{ _("Tili") }}</strong>
         {{ account_name }}
     </li>
     <li>
-        <strong>Paketti</strong>
+        <strong>{{ _("Paketti") }}</strong>
         {{ bundle_label }}
     </li>
     <li>
-        <strong>Päätös</strong>
-        {{ decision_id }}, versio {{ decision_revision }}
+        <strong>{{ _("Päätös") }}</strong>
+        {% trans trimmed %}{{ decision_id }}, versio {{ decision_revision }}{% endtrans %}
     </li>
     {% if action == "applied" and valid_until %}
     <li>
-        <strong>Voimassa asti</strong>
+        <strong>{{ _("Voimassa asti") }}</strong>
         {{ valid_until }}
     </li>
     {% endif %}
 </ul>
 
 {% if guides_url %}
-<p>Tehtäväsi ohjevideot löytyvät omasta linkistäsi. Sinun ei tarvitse kirjautua. <a href="{{ guides_url }}">Avaa ohjevideot</a>. Linkki on vain sinua varten, joten älä jaa sitä.</p>
+<p>{% trans trimmed %}Tehtäväsi ohjevideot löytyvät omasta linkistäsi. Sinun ei tarvitse kirjautua. <a href="{{ guides_url }}">Avaa ohjevideot</a>. Linkki on vain sinua varten, joten älä jaa sitä.{% endtrans %}</p>
 {% endif %}
 
 <div class="meta">
     <p>
-        Saat tämän viestin, koska olet tilin haltija tai kansallisen ylläpitotiimin jäsen.
-        {% if action == "applied" %}Pakettiin kuuluu {{ permissions|length }} oikeutta.{% endif %}
+        {% trans trimmed %}Saat tämän viestin, koska olet tilin haltija tai kansallisen ylläpitotiimin jäsen.{% endtrans %}
+        {% if action == "applied" %}{% trans trimmed count=permissions|length %}Pakettiin kuuluu {{ count }} oikeutta.{% endtrans %}{% endif %}
     </p>
 </div>
 {% endblock %}
