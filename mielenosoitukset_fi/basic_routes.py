@@ -4630,7 +4630,11 @@ def init_routes(app):
         next_target = (request.args.get("next") or "").strip()
         if next_target:
             parsed = urlsplit(next_target)
-            if not parsed.scheme and not parsed.netloc and next_target.startswith("/"):
+            # Same rule as the post-login redirect: an origin-relative path only.
+            # Backslashes and control characters are read as a host by some browsers.
+            if (not parsed.scheme and not parsed.netloc and next_target.startswith("/")
+                    and not next_target.startswith("//") and "\\" not in next_target
+                    and not any(ord(c) < 32 or ord(c) == 127 for c in next_target)):
                 return redirect(next_target)
 
         referrer = request.referrer or ""
