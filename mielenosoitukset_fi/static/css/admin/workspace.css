@@ -4910,8 +4910,4 @@ body .swal2-validation-message {
   color: var(--admin-workspace-danger);
 }
 
-.admin-case-bark > summary { list-style: none; display: inline-block; cursor: pointer; }
-.admin-case-bark > summary::-webkit-details-marker { display: none; }
-.admin-case-bark__chevron { font-size: .7em; transition: transform .15s; }
-.admin-case-bark[open] .admin-case-bark__chevron { transform: rotate(180deg); }
 .admin-case-bark__input { flex: 1 1 14rem; max-width: 28rem; }

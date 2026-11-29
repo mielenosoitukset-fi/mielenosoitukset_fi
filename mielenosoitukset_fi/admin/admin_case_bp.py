@@ -27,7 +27,7 @@ from mielenosoitukset_fi.utils.case_access import (
     managed_organization_ids,
 )
 from mielenosoitukset_fi.utils import city_admin_applications as applications
-from mielenosoitukset_fi.utils import case_notifications, admin_alerts
+from mielenosoitukset_fi.utils import case_notifications, admin_alerts, sms_gateway
 from mielenosoitukset_fi.utils import developer_requests
 
 from mielenosoitukset_fi.emailer.EmailSender import EmailSender
@@ -455,16 +455,9 @@ def cases():
         args = {"tila": state, "tyyppi": case_type or None, "q": query_text or None, "sivu": number if number > 1 else None}
         return url_for("admin_case.cases", **{key: value for key, value in args.items() if value})
 
-    always_emailed = global_case_permission(current_user, "VIEW_CASE")
-    user_doc = mongo.users.find_one({"_id": _safe_objectid(current_user.id)}, {"case_notice_emails": 1, "bark_key": 1, "bark_case_alerts": 1}) or {}
     return render_template(
         f"{_ADMIN_TEMPLATE_FOLDER}cases/all.html",
         case_rows=case_rows,
-        case_email_always=always_emailed,
-        case_emails_enabled=case_notifications.is_enabled() and case_notifications.emails_enabled(),
-        case_email_opt_in=user_doc.get("case_notice_emails") is True,
-        bark_available=admin_alerts.is_enabled(),
-        bark_active=admin_alerts.wants_bark(user_doc),
         counts=counts,
         state=state,
         case_type=case_type,
@@ -494,7 +487,7 @@ def email_notices():
         else _("Et saa enää sähköpostia uusista tapauksista."),
         "success",
     )
-    return redirect(url_for("admin_case.cases"))
+    return redirect(url_for("admin_case.notification_settings"))
 
 
 @admin_case_bp.route("/bark_alerts/", methods=["POST"])
@@ -512,14 +505,81 @@ def bark_alerts():
     if request.form.get("action") == "remove":
         mongo.users.update_one({"_id": user_id}, {"$unset": {"bark_key": "", "bark_case_alerts": ""}})
         flash_message(_("Bark-ilmoitukset poistettu käytöstä."), "success")
-        return redirect(url_for("admin_case.cases"))
+        return redirect(url_for("admin_case.notification_settings"))
     key = (request.form.get("bark_key") or "").strip()
     if not admin_alerts.valid_key(key):
         flash_message(_("Bark-avain ei kelpaa. Kopioi se Bark-sovelluksesta sellaisenaan."), "error")
-        return redirect(url_for("admin_case.cases"))
+        return redirect(url_for("admin_case.notification_settings"))
     mongo.users.update_one({"_id": user_id}, {"$set": {"bark_key": key, "bark_case_alerts": True}})
     flash_message(_("Saat jatkossa Bark-ilmoituksen uusista tapauksista."), "success")
-    return redirect(url_for("admin_case.cases"))
+    return redirect(url_for("admin_case.notification_settings"))
+
+
+@admin_case_bp.route("/notifications/", methods=["GET"])
+@login_required
+@case_permission("LIST_CASES", allow_city=True)
+def notification_settings():
+    """One page for an admin's own waiting-work alerts: e-mail, Bark and SMS."""
+    user_doc = mongo.users.find_one(
+        {"_id": _safe_objectid(current_user.id)},
+        {"case_notice_emails": 1, "bark_key": 1, "bark_case_alerts": 1, "phone": 1, "phone_pending": 1, "sms_case_notices": 1},
+    ) or {}
+    phone = user_doc.get("phone") or {}
+    pending = user_doc.get("phone_pending") or {}
+    pending_live = bool(pending) and pending.get("expires_at") is not None and pending["expires_at"] > utcnow()
+    return render_template(
+        f"{_ADMIN_TEMPLATE_FOLDER}cases/notifications.html",
+        email_always=global_case_permission(current_user, "VIEW_CASE"),
+        email_available=case_notifications.is_enabled() and case_notifications.emails_enabled(),
+        email_opt_in=user_doc.get("case_notice_emails") is True,
+        bark_available=admin_alerts.is_enabled(),
+        bark_active=admin_alerts.wants_bark(user_doc),
+        sms_available=sms_gateway.is_enabled(),
+        sms_number=sms_gateway.mask(phone.get("number")) if phone.get("number") else None,
+        sms_pending=pending_live,
+        sms_pending_number=sms_gateway.mask(pending.get("number")) if pending_live else None,
+        sms_opt_in=user_doc.get("sms_case_notices") is True,
+    )
+
+
+@admin_case_bp.route("/notifications/sms/", methods=["POST"])
+@login_required
+@case_permission("LIST_CASES", allow_city=True)
+def sms_settings():
+    """Verify, enable, disable or remove the admin's own SMS number.
+
+    Only the signed-in admin's own account is touched. The number is shown
+    masked, the code is checked against a keyed hash and nothing is logged.
+    """
+    if not sms_gateway.is_enabled():
+        abort(404)
+    user_id = _safe_objectid(current_user.id)
+    user_doc = mongo.users.find_one({"_id": user_id}) or {}
+    action = request.form.get("action")
+    back = redirect(url_for("admin_case.notification_settings"))
+    if action == "start":
+        if sms_gateway.start_verification(mongo, user_doc, request.form.get("number")):
+            flash_message(_("Vahvistuskoodi lähetettiin tekstiviestillä."), "success")
+        else:
+            flash_message(_("Numero ei kelpaa tai koodia ei voitu lähettää juuri nyt."), "error")
+    elif action == "confirm":
+        if sms_gateway.confirm_verification(mongo, user_doc, request.form.get("code")):
+            mongo.users.update_one({"_id": user_id}, {"$set": {"sms_case_notices": True}})
+            flash_message(_("Numero vahvistettu. Saat jatkossa tekstiviestin uusista tapauksista."), "success")
+        else:
+            flash_message(_("Koodi ei kelpaa tai se on vanhentunut."), "error")
+    elif action == "toggle" and (user_doc.get("phone") or {}).get("number"):
+        enabled = request.form.get("enabled") == "1"
+        mongo.users.update_one({"_id": user_id}, {"$set": {"sms_case_notices": enabled}})
+        flash_message(
+            _("Saat jatkossa tekstiviestin uusista tapauksista.") if enabled
+            else _("Et saa enää tekstiviestiä uusista tapauksista."),
+            "success",
+        )
+    elif action == "remove":
+        sms_gateway.remove_number(mongo, user_id)
+        flash_message(_("Puhelinnumero poistettu."), "success")
+    return back
 
 
 @admin_case_bp.route("/demo_search/", methods=["GET"])

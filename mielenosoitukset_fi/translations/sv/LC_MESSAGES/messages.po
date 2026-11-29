@@ -2937,7 +2937,7 @@ msgstr ""
 #: mielenosoitukset_fi/templates/users/auth/login.html:75
 #: mielenosoitukset_fi/templates/users/auth/verify_mfa.html:16
 msgid "Vahvista"
-msgstr ""
+msgstr "Verifiera"
 
 #: mielenosoitukset_fi/templates/users/auth/password_reset.html:100
 msgid "Salasanan vaihtaminen"
@@ -7445,7 +7445,7 @@ msgstr ""
 
 #: mielenosoitukset_fi/templates/admin_V2/background_jobs.html:129
 msgid "Poista käytöstä"
-msgstr ""
+msgstr "Stäng av"
 
 #: mielenosoitukset_fi/templates/admin_V2/background_jobs.html:129
 msgid "Ota käyttöön"
@@ -15843,3 +15843,122 @@ msgstr "Numrerad lista"
 #: frontend/src/app/submit-copy.ts
 msgid "Luettelomerkitty lista"
 msgstr "Punktlista"
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Ilmoitusasetukset"
+msgstr "Aviseringsinställningar"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Valitse, miten saat tiedon odottavasta työstä. Ilmoitukset kertovat vain tapauksen numeron ja tyypin, eivät henkilötietoja."
+msgstr "Välj hur du får veta att arbete väntar. Aviseringarna anger bara ärendets nummer och typ, inga personuppgifter."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Saat sähköpostin kaikista uusista tapauksista, koska sinulla on oikeus tapauksiin kaikkialla."
+msgstr "Du får e-post om alla nya ärenden eftersom du har ärenderättigheter överallt."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Sähköposti uusista tapauksista omalla alueellasi."
+msgstr "E-post om nya ärenden i ditt område."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Sähköposti-ilmoitukset eivät ole käytössä."
+msgstr "E-postaviseringar används inte."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Päällä"
+msgstr "På"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Pois päältä"
+msgstr "Av"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Lopeta sähköpostit uusista tapauksista"
+msgstr "Sluta få e-post om nya ärenden"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Tilaa sähköpostit uusista tapauksista"
+msgstr "Prenumerera på e-post om nya ärenden"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Bark-ilmoitukset eivät ole käytössä."
+msgstr "Bark-aviseringar används inte."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Push-ilmoitus puhelimeen uusista tapauksista."
+msgstr "Pushavisering till telefonen om nya ärenden."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Tekstiviesti"
+msgstr "Textmeddelande"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Tekstiviesti-ilmoitukset eivät ole käytössä."
+msgstr "Textmeddelandeaviseringar används inte."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Vahvistettu numero"
+msgstr "Verifierat nummer"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Tekstiviesti uusista tapauksista."
+msgstr "Textmeddelande om nya ärenden."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Lopeta tekstiviestit uusista tapauksista"
+msgstr "Sluta få sms om nya ärenden"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Tilaa tekstiviestit uusista tapauksista"
+msgstr "Prenumerera på sms om nya ärenden"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Poista numero"
+msgstr "Ta bort nummer"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Vahvistuskoodi numeroon"
+msgstr "Verifieringskod för nummer"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Koodi on voimassa 10 minuuttia."
+msgstr "Koden gäller i 10 minuter."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Matkapuhelinnumero"
+msgstr "Mobilnummer"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Lähetä vahvistuskoodi"
+msgstr "Skicka verifieringskod"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Numero vahvistetaan koodilla. Viesti kertoo vain tapauksen numeron ja tyypin."
+msgstr "Numret verifieras med en kod. Meddelandet anger bara ärendets nummer och typ."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Vahvistuskoodi lähetettiin tekstiviestillä."
+msgstr "En verifieringskod skickades som textmeddelande."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Numero ei kelpaa tai koodia ei voitu lähettää juuri nyt."
+msgstr "Numret är inte giltigt eller koden kunde inte skickas just nu."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Numero vahvistettu. Saat jatkossa tekstiviestin uusista tapauksista."
+msgstr "Numret är verifierat. Du får nu sms om nya ärenden."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Koodi ei kelpaa tai se on vanhentunut."
+msgstr "Koden är ogiltig eller har gått ut."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Saat jatkossa tekstiviestin uusista tapauksista."
+msgstr "Du får nu sms om nya ärenden."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Et saa enää tekstiviestiä uusista tapauksista."
+msgstr "Du får inte längre sms om nya ärenden."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Puhelinnumero poistettu."
+msgstr "Telefonnumret har tagits bort."
