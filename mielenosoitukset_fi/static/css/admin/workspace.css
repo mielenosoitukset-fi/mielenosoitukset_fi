@@ -3608,10 +3608,14 @@ main.flex-grow-1 .btn-primary[aria-busy="true"],
 .jobs-container .job-header,
 .jobs-container .history-item-header {
   display: flex;
-  flex-wrap: wrap;
   gap: 1rem;
   align-items: flex-start;
   justify-content: space-between;
+}
+
+.jobs-container .job-header > :first-child,
+.jobs-container .history-item-header > :first-child {
+  min-width: 0;
 }
 
 .admin-jobs__identity {
