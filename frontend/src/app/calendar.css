@@ -27,6 +27,7 @@
 .month-calendar-grid td a[aria-current] { background: var(--product-action-bg); color: var(--product-on-action); border-color: var(--product-action-bg); }
 .month-calendar .calendar-day-count { font-size: .8rem; border-radius: .3rem; min-width: 1.5rem; max-width: 100%; overflow-wrap: anywhere; padding: .05rem .3rem; background: var(--product-primary-soft); color: var(--product-primary-strong); }
 .month-calendar-links { margin-top: 1rem; font-size: .95rem; color: var(--product-text-muted); }
+.month-calendar-links a, .calendar-notice a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: .25rem; }
 .calendar-agenda { margin-top: 2rem; scroll-margin-top: 100px; }
 .calendar-agenda h2 { margin: 0 0 1rem; font-size: 1.6rem; }
 .calendar-notice { padding: 1.25rem; border: 1px solid var(--product-border); border-radius: .6rem; background: var(--product-surface); }

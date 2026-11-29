@@ -36,8 +36,8 @@
 .login-row a { display: inline-flex; align-items: center; min-height: 44px; }
 .login-submit .detail-button { width: 100%; justify-content: center; }
 .login-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
-.auth-form .login-remember { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 400; }
-.auth-form .login-remember input { width: 1.125rem; min-height: 1.125rem; margin: 0; }
+.auth-form .login-remember { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; font-weight: 400; }
+.auth-form .login-remember input { width: 1.5rem; height: 1.5rem; min-height: 1.5rem; margin: 0; }
 .login-dialog {
   position: fixed; inset: 0; width: min(32rem, calc(100vw - 2rem)); height: fit-content; max-height: calc(100dvh - 2rem);
   margin: auto; padding: 0; overflow: auto; border: 1px solid var(--product-border); border-radius: 12px;

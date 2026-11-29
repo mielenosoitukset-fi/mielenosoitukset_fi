@@ -3457,3 +3457,35 @@ main .logout-confirm .detail-actions {
   flex-wrap: wrap;
   gap: 0.75rem;
 }
+
+/* Tap targets (M1, M11): chips, card title links and check rows reach 44px
+   without changing the text size. */
+.demo-card-tag,
+.demo-table-tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-block: 0;
+}
+
+.demo-card-title a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.user-check-row {
+  position: relative;
+}
+
+.user-check-row .form-check-input[type="checkbox"] {
+  flex-basis: 1.5rem;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.user-check-row .form-check-label::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
