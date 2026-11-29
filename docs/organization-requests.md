@@ -151,3 +151,18 @@ marks it used and stores `invitation_id` and `invitation_case` on the request. H
 reads `invitation_case` from the request list and links the two cases. A wrong, expired or
 spent token changes nothing and says nothing, and the token proves nothing about the
 organization: the channel proof still happens in Hallinto.
+
+## Objection notice (Hallinto O3)
+
+A suggestion (`represents` false) with an organization address gets one notice before it is
+decided, and seven days to object. `POST /organization-requests/notice` (browser-session admin
+route, like `update`) mails the address once and stores `notice{sent_at, sent_by, address_hash}`;
+a repeat sends nothing. The mail (`org_objection_notice.html`) names no applicant and no one who
+handles the request; it sets `Reply-To` to hallinto@. Opted-out addresses and role boxes are
+refused (`address_not_usable`), and at most 20 notices go out a day. A handler records an
+objection that came back with `POST /organization-requests/objection {"received": true|false}`.
+The list view carries `notice{required, sent_on, ends_on, objected_on}`; Hallinto refuses to
+approve the suggestion until the notice is sent, the window is over and nobody objected.
+
+Off by default: with `ORG_NOTICE_ENABLED` false the send route answers 404 `notice_off` and
+`required` stays false, so nothing is mailed and approvals are unchanged.

@@ -1,0 +1,1 @@
+- Hallinto can now send a suggested organization a 7-day objection notice before the request is decided. Sending is off until `ORG_NOTICE_ENABLED` is switched on; nothing is mailed today.
