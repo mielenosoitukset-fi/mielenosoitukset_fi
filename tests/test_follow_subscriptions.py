@@ -8,6 +8,7 @@ import pytest
 from mielenosoitukset_fi.utils import follow_subscriptions as fs
 
 ON = {fs.MAILS_FLAG: "true", fs.DIGEST_FLAG: "true"}
+OFF = {fs.MAILS_FLAG: "0", fs.DIGEST_FLAG: "0"}
 # Monday 30.11.2026 10:00 Helsinki.
 MONDAY = datetime(2026, 11, 30, 8, 0, tzinfo=timezone.utc)
 TAMPERE = {"kind": "city", "key": "tampere"}
@@ -50,8 +51,8 @@ def test_nothing_is_queued_without_the_flags(db):
     row(db)
     confirmed(db, "b@example.test")
     demo(db, "A", "2026-12-05")
-    assert fs.send_confirmations(db, now=MONDAY, environ={}) == {"enabled": False, "queued": 0}
-    assert fs.send_digests(db, now=MONDAY, environ={}) == {"enabled": False, "queued": 0}
+    assert fs.send_confirmations(db, now=MONDAY, environ=OFF) == {"enabled": False, "queued": 0}
+    assert fs.send_digests(db, now=MONDAY, environ=OFF) == {"enabled": False, "queued": 0}
     assert db.email_queue.count_documents({}) == 0
 
 
