@@ -25,6 +25,7 @@ export default function CaseAnswerScreen({ token }: { config: AppConfig; token: 
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const requestId = useRef(newRequestId());
   const [resend, setResend] = useState<'idle' | 'busy' | 'sent' | 'failed'>('idle');
+  const resentNote = useRef<HTMLParagraphElement>(null);
   const notice = useRef<HTMLParagraphElement>(null);
 
   function load(signal?: AbortSignal) {
@@ -38,6 +39,7 @@ export default function CaseAnswerScreen({ token }: { config: AppConfig; token: 
     void load(controller.signal);
     return () => controller.abort();
   }, [token]);
+  useEffect(() => { if (resend === 'sent') resentNote.current?.focus(); }, [resend]);
   useEffect(() => { if (message) notice.current?.focus(); }, [message]);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -85,9 +87,9 @@ export default function CaseAnswerScreen({ token }: { config: AppConfig; token: 
     {link.state === 'refused' && <section className="public-prose-card auth-card" role="alert"><p>{link.reason === 'closed' ? copy.closedLink : copy[link.reason]}</p>
       {(link.reason === 'expired' || link.reason === 'replaced') ? <>
         <p className="auth-hint">{copy.resendHint}</p>
-        {resend === 'sent' ? <p role="status">{copy.resent}</p> : <>
-          {resend === 'failed' && <p role="alert" className="case-answer-resend-error">{copy.resendFailed}</p>}
-          <div className="detail-actions"><button type="button" className="detail-button detail-button--primary" disabled={resend === 'busy'} aria-busy={resend === 'busy'} onClick={() => void onResend()}>{resend === 'busy' ? copy.resending : copy.resend}</button></div>
+        {resend === 'sent' ? <p role="status" tabIndex={-1} ref={resentNote}>{copy.resent}</p> : <>
+          {resend === 'failed' && <p role="status" className="case-answer-resend-error">{copy.resendFailed}</p>}
+          <div className="detail-actions"><button type="button" className="detail-button detail-button--primary" aria-disabled={resend === 'busy'} aria-busy={resend === 'busy'} onClick={() => void onResend()}>{resend === 'busy' ? copy.resending : copy.resend}</button></div>
         </>}
       </> : link.reason === 'closed' ? null : <p className="auth-hint">{copy.refusedHint}</p>}
     </section>}
