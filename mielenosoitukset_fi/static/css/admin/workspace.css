@@ -4883,3 +4883,29 @@ th.sortable.desc::after {
 .rule-diff { display: block; }
 .rule-diff--add { background: rgba(25, 135, 84, .22); }
 .rule-diff--del { background: rgba(220, 53, 69, .22); text-decoration: line-through; }
+
+/* SweetAlert2 dialogs open on <body>, outside the admin containers. Follow the
+   admin theme so they are not a white box in dark mode. */
+body .swal2-popup {
+  background: var(--admin-workspace-surface);
+  color: var(--admin-workspace-text);
+  border: 1px solid var(--admin-workspace-border);
+}
+
+body .swal2-title,
+body .swal2-html-container {
+  color: var(--admin-workspace-text);
+}
+
+body .swal2-input,
+body .swal2-textarea,
+body .swal2-select {
+  background: var(--admin-workspace-surface-muted);
+  color: var(--admin-workspace-text);
+  border: 1px solid var(--admin-workspace-border);
+}
+
+body .swal2-validation-message {
+  background: var(--admin-workspace-surface-muted);
+  color: var(--admin-workspace-danger);
+}
