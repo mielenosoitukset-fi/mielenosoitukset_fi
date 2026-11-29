@@ -2,6 +2,7 @@ import os
 import json
 import re
 import pytz
+from mielenosoitukset_fi.background_jobs.labels import localize as localize_job
 from collections import defaultdict
 from typing import Any, Dict
 from mielenosoitukset_fi.utils.time_utils import utcnow
@@ -1344,7 +1345,10 @@ def pseudonym_lookup():
 def background_jobs():
     """Dashboard for observing and controlling background jobs."""
     job_manager = _get_job_manager_or_abort()
-    jobs = sorted(job_manager.list_jobs(), key=lambda job: job["name"].lower())
+    jobs = sorted(
+        (localize_job(job) for job in job_manager.list_jobs()),
+        key=lambda job: job["name"].lower(),
+    )
     selected_job = request.args.get("job")
     job_keys = {job["key"] for job in jobs}
     if selected_job not in job_keys:
@@ -1398,7 +1402,7 @@ def background_jobs():
 def background_job_detail(job_key):
     job_manager = _get_job_manager_or_abort()
     try:
-        job = job_manager.get_job_info(job_key)
+        job = localize_job(job_manager.get_job_info(job_key))
     except KeyError:
         abort(404)
 

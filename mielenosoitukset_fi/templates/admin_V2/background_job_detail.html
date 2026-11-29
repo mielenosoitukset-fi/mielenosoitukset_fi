@@ -58,7 +58,7 @@
           </div>
         </header>
         <div class="admin-section-card__body">
-          <form method="post" action="{{ url_for('admin.run_background_job', job_key=job.key) }}" class="admin-inline-form">
+          <form method="post" action="{{ url_for('admin.run_background_job', job_key=job.key) }}" class="admin-inline-form" onsubmit="return confirm({{ (_('Ajetaanko työ nyt? Työ voi lähettää sähköposteja tai muuttaa tietoja.'))|tojson|forceescape }});">
             <button type="submit" class="btn btn-primary admin-job-detail__run" {% if not job.allow_manual_trigger %}disabled{% endif %}>
               <i class="fa-solid fa-play" aria-hidden="true"></i>{{ _('Aja työ nyt') }}
             </button>
