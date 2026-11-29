@@ -2902,6 +2902,7 @@ msgstr "Two-factor authentication code"
 
 #: mielenosoitukset_fi/templates/users/auth/login.html:75 mielenosoitukset_fi/templates/users/auth/verify_mfa.html:16
 msgid "Vahvista"
+msgstr "Verify"
 msgstr "Confirm"
 
 #: mielenosoitukset_fi/templates/users/auth/password_reset.html:100
@@ -6973,6 +6974,7 @@ msgstr "Run now"
 
 #: mielenosoitukset_fi/templates/admin_V2/background_jobs.html:129
 msgid "Poista käytöstä"
+msgstr "Turn off"
 msgstr "Disable"
 
 #: mielenosoitukset_fi/templates/admin_V2/background_jobs.html:129
@@ -15626,6 +15628,129 @@ msgstr "Numbered list"
 #: frontend/src/app/submit-copy.ts
 msgid "Luettelomerkitty lista"
 msgstr "Bulleted list"
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Ilmoitusasetukset"
+msgstr "Notification settings"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Valitse, miten saat tiedon odottavasta työstä. Ilmoitukset kertovat vain tapauksen numeron ja tyypin, eivät henkilötietoja."
+msgstr "Choose how you hear about waiting work. Notices only give the case number and type, never personal data."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Saat sähköpostin kaikista uusista tapauksista, koska sinulla on oikeus tapauksiin kaikkialla."
+msgstr "You get an email about every new case because you have case rights everywhere."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Sähköposti uusista tapauksista omalla alueellasi."
+msgstr "Email about new cases in your area."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Sähköposti-ilmoitukset eivät ole käytössä."
+msgstr "Email notices are not in use."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Päällä"
+msgstr "On"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Pois päältä"
+msgstr "Off"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Lopeta sähköpostit uusista tapauksista"
+msgstr "Stop emails about new cases"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Bark-ilmoitukset eivät ole käytössä."
+msgstr "Bark notifications are not in use."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Push-ilmoitus puhelimeen uusista tapauksista."
+msgstr "Phone push about new cases."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Tekstiviesti"
+msgstr "Text message"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Tekstiviesti-ilmoitukset eivät ole käytössä."
+msgstr "Text message notices are not in use."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Vahvistettu numero"
+msgstr "Verified number"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Tekstiviesti uusista tapauksista."
+msgstr "Text message about new cases."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Lopeta tekstiviestit uusista tapauksista"
+msgstr "Stop texts about new cases"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Tilaa tekstiviestit uusista tapauksista"
+msgstr "Subscribe to texts about new cases"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Poista numero"
+msgstr "Remove number"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Vahvistuskoodi numeroon"
+msgstr "Verification code for number"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Koodi on voimassa 10 minuuttia."
+msgstr "The code is valid for 10 minutes."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Matkapuhelinnumero"
+msgstr "Mobile number"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Lähetä vahvistuskoodi"
+msgstr "Send verification code"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Numero vahvistetaan koodilla. Viesti kertoo vain tapauksen numeron ja tyypin."
+msgstr "The number is verified with a code. The message only gives the case number and type."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Vahvistuskoodi lähetettiin tekstiviestillä."
+msgstr "A verification code was sent by text message."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Numero ei kelpaa tai koodia ei voitu lähettää juuri nyt."
+msgstr "The number is not valid or the code could not be sent right now."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Numero vahvistettu. Saat jatkossa tekstiviestin uusista tapauksista."
+msgstr "Number verified. You will now get a text about new cases."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Koodi ei kelpaa tai se on vanhentunut."
+msgstr "The code is not valid or has expired."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Saat jatkossa tekstiviestin uusista tapauksista."
+msgstr "You will now get a text about new cases."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Et saa enää tekstiviestiä uusista tapauksista."
+msgstr "You no longer get texts about new cases."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Puhelinnumero poistettu."
+msgstr "Phone number removed."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "6 numeroa"
+msgstr "6 digits"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Peruuta ja vaihda numero"
+msgstr "Cancel and change number"
 
 #: mielenosoitukset_fi/basic_routes.py
 msgid "Olet jo lähettänyt tämän mielenosoituksen. Tarkistamme ilmoituksen parhaillaan."
@@ -16319,7 +16444,7 @@ msgstr "Published upcoming"
 msgid "Hätäsulku"
 msgstr "Emergency stop"
 
-#: mielenosoitukset_fi/templates/admin_V2/cases/all.html mielenosoitukset_fi/templates/manuals/cases.html
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html mielenosoitukset_fi/templates/manuals/cases.html
 msgid "Tilaa sähköpostit uusista tapauksista"
 msgstr "Subscribe to emails about new cases"
 

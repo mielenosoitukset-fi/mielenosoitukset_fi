@@ -1090,7 +1090,8 @@ def test_every_full_admin_v2_page_uses_canonical_hero_macro():
     # The pseudonym lookup (global admins find old records of one IP or email) adds one more.
     assert Path('mielenosoitukset_fi/templates/admin_V2/pseudonym_lookup.html') in pages
     # The moderator rules pages (list, view, history, edit) add four more.
-    assert len(pages) == 64
+    # The shared notification settings page (e-mail, Bark, SMS) adds one more.
+    assert len(pages) == 65
     for locale in ("en", "fi", "sv"):
         catalog = Path(
             f"mielenosoitukset_fi/translations/{locale}/LC_MESSAGES/messages.po"

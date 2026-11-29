@@ -254,14 +254,14 @@ def test_city_admin_toggles_case_emails(app, db, seeded_data, monkeypatch):
     monkeypatch.setenv("CASE_NOTIFICATION_EMAILS_ENABLED", "1")
     city = _create_scoped_admin(db, ["helsinki"], ["LIST_CASES", "VIEW_CASE"])
     client = _client_for_user(app, city)
-    assert "Tilaa sähköpostit uusista tapauksista" in client.get("/admin/case/").get_data(as_text=True)
+    assert "Tilaa sähköpostit uusista tapauksista" in client.get("/admin/case/notifications/").get_data(as_text=True)
     assert client.post("/admin/case/email_notices/", data={"enabled": "1"}).status_code == 302
     assert db.users.find_one({"_id": city})["case_notice_emails"] is True
-    assert "Lopeta sähköpostit uusista tapauksista" in client.get("/admin/case/").get_data(as_text=True)
+    assert "Lopeta sähköpostit uusista tapauksista" in client.get("/admin/case/notifications/").get_data(as_text=True)
     client.post("/admin/case/email_notices/", data={"enabled": "0"})
     assert db.users.find_one({"_id": city})["case_notice_emails"] is False
     # Global admins are always mailed and get no toggle.
-    admin_page = _client_for_user(app, seeded_data["admin_id"]).get("/admin/case/").get_data(as_text=True)
+    admin_page = _client_for_user(app, seeded_data["admin_id"]).get("/admin/case/notifications/").get_data(as_text=True)
     assert "sähköpostit uusista tapauksista" not in admin_page
 
 
@@ -338,7 +338,7 @@ def test_admin_saves_and_removes_bark_key(app, db, seeded_data, monkeypatch):
     monkeypatch.setenv("BARK_CASE_ALERTS_ENABLED", "0")
     assert client.post("/admin/case/bark_alerts/", data={"bark_key": "AbCdEfGhIjKlMn"}).status_code == 404
     monkeypatch.setenv("BARK_CASE_ALERTS_ENABLED", "1")
-    assert "Bark-ilmoitukset puhelimeen" in client.get("/admin/case/").get_data(as_text=True)
+    assert "Bark-ilmoitukset puhelimeen" in client.get("/admin/case/notifications/").get_data(as_text=True)
     # Bad key is refused, nothing stored.
     client.post("/admin/case/bark_alerts/", data={"bark_key": "a/b"})
     assert "bark_key" not in db.users.find_one({"_id": city})
@@ -346,7 +346,32 @@ def test_admin_saves_and_removes_bark_key(app, db, seeded_data, monkeypatch):
     client.post("/admin/case/bark_alerts/", data={"bark_key": "AbCdEfGhIjKlMn"})
     doc = db.users.find_one({"_id": city})
     assert doc["bark_key"] == "AbCdEfGhIjKlMn" and doc["bark_case_alerts"] is True
-    assert "AbCdEfGhIjKlMn" not in client.get("/admin/case/").get_data(as_text=True)
+    assert "AbCdEfGhIjKlMn" not in client.get("/admin/case/notifications/").get_data(as_text=True)
     client.post("/admin/case/bark_alerts/", data={"action": "remove"})
     doc = db.users.find_one({"_id": city})
     assert "bark_key" not in doc and "bark_case_alerts" not in doc
+
+
+def test_notification_page_sms_flow_is_own_account_only(app, db, seeded_data, monkeypatch):
+    from mielenosoitukset_fi.utils import sms_gateway
+    city = _create_scoped_admin(db, ["helsinki"], ["LIST_CASES", "VIEW_CASE"])
+    other = _create_scoped_admin(db, ["helsinki"], ["LIST_CASES", "VIEW_CASE"])
+    client = _client_for_user(app, city)
+    page = client.get("/admin/case/notifications/")
+    assert page.status_code == 200
+    body = page.get_data(as_text=True)
+    assert "Sähköposti" in body and "Tekstiviesti" in body
+    # Gateway off: the SMS route does not exist for the admin.
+    monkeypatch.delenv(sms_gateway.ENV_FLAG, raising=False)
+    assert client.post("/admin/case/notifications/sms/", data={"action": "remove"}).status_code == 404
+    monkeypatch.setenv(sms_gateway.ENV_FLAG, "1")
+    # Verified number shows masked and can be switched off and removed; the other admin is untouched.
+    db.users.update_one({"_id": city}, {"$set": {"phone": {"number": "+358401234567"}, "sms_case_notices": True}})
+    db.users.update_one({"_id": other}, {"$set": {"phone": {"number": "+358407654321"}, "sms_case_notices": True}})
+    body = client.get("/admin/case/notifications/").get_data(as_text=True)
+    assert "+358401234567" not in body and "+358407654321" not in body
+    client.post("/admin/case/notifications/sms/", data={"action": "toggle", "enabled": "0"})
+    assert db.users.find_one({"_id": city})["sms_case_notices"] is False
+    client.post("/admin/case/notifications/sms/", data={"action": "remove"})
+    assert "phone" not in db.users.find_one({"_id": city})
+    assert db.users.find_one({"_id": other})["sms_case_notices"] is True

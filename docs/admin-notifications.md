@@ -35,7 +35,16 @@ CITY-02 outbox alerts.
 - Each push is claimed in `admin_alert_events` (one row per event and admin) before it is sent, so a rerun never pushes twice and a failed push is not retried. The 20-per-hour cap counts these claims.
 - Hallinto decides who may review; the push goes to global admins who opted in, because Flask cannot see the Hallinto roster.
 
+## Shared preferences page
+
+`/admin/case/notifications/` ("Ilmoitusasetukset", linked from the case list) holds all
+three channels on one page: e-mail opt-in (city admins; global case admins always get
+mail), the Bark key, and SMS (type number, confirm the 6-digit code, switch on or off,
+remove number). The e-mail and Bark controls moved there from the case list, so each
+action has one place. SMS uses `utils/sms_gateway.py` and is hidden (404) unless
+`SMS_GATEWAY_ENABLED` is on. The page only touches the signed-in admin's own account and
+shows the number masked.
+
 ## Not done
 
-Bark for non-case events (overdue reviews, city admin applications), retry queue,
-one shared preferences page for all channels (needs SMS #1484 merged first).
+Retry queue for pushes.
