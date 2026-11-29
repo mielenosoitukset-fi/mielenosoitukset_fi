@@ -27,7 +27,7 @@ const fi: SubmitMessages = {
   languageLabel: 'Sisällön kieli', languageHelper: 'Valitse, millä kielellä kirjoitat otsikon, tagit ja kuvauksen. Varsinaiset käännökset voi lisätä myöhemmin.',
   editorToolbar: { bold: 'Lihavointi', italic: 'Kursivointi', link: 'Lisää linkki', blockquote: 'Lainaus', orderedList: 'Numeroitu lista', bulletList: 'Luettelomerkitty lista' },
   descriptionLabel: 'Kuvausteksti', descriptionHelper: 'Kuvaile mielenosoituksen tarkoitus ja tavoitteet',
-  imageLabel: 'Kuva (valinnainen)', imageHelper: 'JPEG, PNG, WebP tai GIF, enintään 8 Mt ja 40 megapikseliä. Suositus: vaakakuva, vähintään 1200 × 675 px.', removeImage: 'Poista kuva',
+  imageLabel: 'Kuva (valinnainen)', imageHelper: 'Vaakasuuntainen kuva näkyy parhaiten. Kuvan koko saa olla enintään 8 Mt.', removeImage: 'Poista kuva',
   timePlaceTitle: 'Aika ja paikka', timePlaceLead: 'Milloin ja missä mielenosoitus järjestetään? Tarkat tiedot auttavat osallistujia löytämään perille.',
   dateLabel: 'Päivämäärä', datePlaceholder: 'pp.kk.vvvv', dateFormatHelper: 'Valitse päivä kalenterista tai kirjoita muodossa pp.kk.vvvv.',
   startTimeLabel: 'Alkamisaika', endTimeLabel: 'Päättymisaika (valinnainen)', endTimeHelper: 'Anna arvioitu päättymisaika.',
