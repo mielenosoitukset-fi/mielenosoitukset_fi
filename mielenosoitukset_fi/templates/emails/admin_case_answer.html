@@ -1,0 +1,34 @@
+{% extends "admin_email_base.html" %}
+{% set eyebrow = "Tapaukset" %}
+{% set heading = "Ilmoittaja vastasi kysymykseesi" %}
+
+{% block subject %}Ilmoittaja vastasi tapauksessa #{{ running_num }}{% endblock %}
+
+{% block body %}
+<p>
+    Mielenosoituksen ilmoittaja on vastannut tapauksessa esitettyyn kysymykseen. Avaa tapaus ylläpidossa lukeaksesi vastauksen.
+</p>
+
+<ul class="data-list">
+    <li>
+        <strong>Tapaus</strong>
+        #{{ running_num }}
+    </li>
+    {% if demo_title %}
+    <li>
+        <strong>Mielenosoitus</strong>
+        {{ demo_title }}
+    </li>
+    {% endif %}
+</ul>
+
+<div class="btn-group">
+    <a href="{{ case_link }}" class="btn btn-primary">Avaa tapaus</a>
+</div>
+
+<div class="meta">
+    <p>
+        Saat tämän viestin, koska sinulla on oikeus nähdä tapaus. Sama ilmoitus näkyy myös sivuston ilmoituksissa.
+    </p>
+</div>
+{% endblock %}

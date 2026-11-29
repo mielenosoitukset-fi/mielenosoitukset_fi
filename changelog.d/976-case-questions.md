@@ -1,0 +1,1 @@
+- Admins can ask the submitter of a new demonstration for more information inside the case. The submitter gets the question by e-mail and answers on a private page (`/vastaa/<link>`) without signing in; the page shows only the questions, the answers and a plain status. Answers notify the current case handlers. Off until `CASE_QUESTIONS_ENABLED` is set (issue #976).

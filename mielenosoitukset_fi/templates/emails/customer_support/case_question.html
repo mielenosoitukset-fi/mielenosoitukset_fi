@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+    <meta charset="UTF-8">
+    <title>Kysymys ilmoittamastasi mielenosoituksesta</title>
+    <style>
+        body { font-family: Arial, sans-serif; line-height: 1.6; background-color: #f8f8f8; color: #333; padding: 20px; }
+        .container { max-width: 700px; margin: 0 auto; background-color: #fff; border-radius: 8px; padding: 30px; }
+        .message { background-color: #f1f1f1; padding: 15px; border-radius: 6px; margin: 20px 0; white-space: pre-line; }
+        .button { display: inline-block; background-color: #0033A0; color: #ffffff; padding: 12px 20px; border-radius: 6px; text-decoration: none; }
+        .small { font-size: 13px; color: #555; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Kysymys ilmoittamastasi mielenosoituksesta</h2>
+        <p>Hei! Mielenosoituksen{% if demo_title %} <strong>{{ demo_title }}</strong>{% endif %} käsittelijä tarvitsee sinulta lisätietoa:</p>
+        <div class="message">{{ question }}</div>
+        <p><a class="button" href="{{ page_url }}">Vastaa kysymykseen</a></p>
+        <p class="small">Linkki on henkilökohtainen ja voimassa {{ valid_days }} päivää. Älä jaa sitä muille: sillä näkee tämän ilmoituksen kysymykset ja vastaukset ja voi vastata niihin. Uusi kysymys korvaa vanhan linkin uudella. Vastauksen antaminen ei muuta ilmoituksen käsittelyaikaa.</p>
+        <p class="small">Tämä viesti liittyy ilmoitukseesi (tapaus #{{ running_num }}). Jos et ole ilmoittanut mielenosoitusta, voit jättää viestin huomiotta.</p>
+        <p>Ystävällisin terveisin<br>Mielenosoitukset.fi-tiimi</p>
+    </div>
+</body>
+</html>
