@@ -14361,3 +14361,47 @@ msgstr "Den sammanslagna kopian var godkänd, men dina behörigheter räcker int
 #: mielenosoitukset_fi/admin
 msgid "Ylläpito-oikeudet myönnetään Hallinnossa. Luo tili tavallisena käyttäjänä."
 msgstr "Administratörsbehörigheter beviljas i Hallinto. Skapa kontot som en vanlig användare."
+
+#: mielenosoitukset_fi/admin
+msgid "Kirjoita viesti ennen lähettämistä."
+msgstr "Skriv ett meddelande innan du skickar."
+
+#: mielenosoitukset_fi/admin
+msgid "Viesti on liian pitkä."
+msgstr "Meddelandet är för långt."
+
+#: mielenosoitukset_fi/admin
+msgid "Tähän tapaukseen ei voi lähettää viestiä ilmoittajalle."
+msgstr "Det går inte att skicka ett meddelande till anmälaren i det här ärendet."
+
+#: mielenosoitukset_fi/admin
+msgid "Ilmoittajan sähköpostiosoitetta ei löydy."
+msgstr "Anmälarens e-postadress hittades inte."
+
+#: mielenosoitukset_fi/admin
+msgid "Sama viesti lähetettiin juuri. Tarkista tapauksen tila ennen uutta yritystä."
+msgstr "Samma meddelande skickades just. Kontrollera ärendets status innan du försöker igen."
+
+#: mielenosoitukset_fi/admin
+msgid "Tähän tapaukseen on lähetetty tänään jo enimmäismäärä viestejä. Yritä huomenna uudelleen."
+msgstr "Det maximala antalet meddelanden har redan skickats i det här ärendet i dag. Försök igen i morgon."
+
+#: mielenosoitukset_fi/admin
+msgid "Viestin jonotusta ei voitu vahvistaa. Mitään ei lähetetty."
+msgstr "Det gick inte att bekräfta att meddelandet köades. Ingenting skickades."
+
+#: mielenosoitukset_fi/admin
+msgid "Viestiä ei voitu lähettää."
+msgstr "Meddelandet kunde inte skickas."
+
+#: mielenosoitukset_fi/admin
+msgid "Viesti lisätty lähetysjonoon. Toimitusta ei ole vielä vahvistettu."
+msgstr "Meddelandet har lagts i sändningskön. Leveransen har ännu inte bekräftats."
+
+#: mielenosoitukset_fi/admin
+msgid "Vastauslinkki peruttu. Uusi viesti luo uuden linkin."
+msgstr "Svarslänken har återkallats. Ett nytt meddelande skapar en ny länk."
+
+#: mielenosoitukset_fi/admin
+msgid "Voimassa olevaa vastauslinkkiä ei ole."
+msgstr "Det finns ingen giltig svarslänk."

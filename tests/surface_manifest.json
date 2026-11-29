@@ -157,14 +157,14 @@
       "sha256": "8f0ac8f63b7f475c436d01b673910693f88d8f297708999d7bf0a9bfa700acbd"
     },
     "mielenosoitukset_fi/admin/admin_case_bp.py": {
-      "count": 24,
+      "count": 26,
       "coverage": [
         "integration",
         "e2e-admin",
         "tests/test_demo_suggestion_cases.py",
         "tests/test_case_resolving_actions.py"
       ],
-      "sha256": "8f4101cdde6694b8833f6bed7a76ddd75c5002a1afe4bc6c9396086c512e68bb"
+      "sha256": "94f0b5d4b319a4f1473be099428cd4ea71bf86f7fc3be5109df70fdf43e4bcf9"
     },
     "mielenosoitukset_fi/admin/admin_city_bp.py": {
       "count": 1,
@@ -318,6 +318,14 @@
         "tests/test_appeal_form.py"
       ],
       "sha256": "a600fb267d56427ac133ac56a6453c591a52d1d4861bcd96561ded730cf44792"
+    },
+    "mielenosoitukset_fi/case_answer_bp.py": {
+      "count": 2,
+      "coverage": [
+        "integration",
+        "tests/test_case_questions.py"
+      ],
+      "sha256": "21298e4787b95fe17ffe8d63a7729bf6cad44225f3060f1c978d011c57e285a3"
     },
     "mielenosoitukset_fi/developer_bp.py": {
       "count": 9,

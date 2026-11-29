@@ -14176,3 +14176,47 @@ msgstr "The merged copy was approved, but you do not have sufficient permissions
 #: mielenosoitukset_fi/admin
 msgid "Ylläpito-oikeudet myönnetään Hallinnossa. Luo tili tavallisena käyttäjänä."
 msgstr "Administrator permissions are granted in Hallinto. Create the account as a regular user."
+
+#: mielenosoitukset_fi/admin
+msgid "Kirjoita viesti ennen lähettämistä."
+msgstr "Write a message before sending."
+
+#: mielenosoitukset_fi/admin
+msgid "Viesti on liian pitkä."
+msgstr "The message is too long."
+
+#: mielenosoitukset_fi/admin
+msgid "Tähän tapaukseen ei voi lähettää viestiä ilmoittajalle."
+msgstr "A message to the reporter cannot be sent for this case."
+
+#: mielenosoitukset_fi/admin
+msgid "Ilmoittajan sähköpostiosoitetta ei löydy."
+msgstr "The reporter's email address was not found."
+
+#: mielenosoitukset_fi/admin
+msgid "Sama viesti lähetettiin juuri. Tarkista tapauksen tila ennen uutta yritystä."
+msgstr "The same message was just sent. Check the case before trying again."
+
+#: mielenosoitukset_fi/admin
+msgid "Tähän tapaukseen on lähetetty tänään jo enimmäismäärä viestejä. Yritä huomenna uudelleen."
+msgstr "The maximum number of messages has already been sent for this case today. Try again tomorrow."
+
+#: mielenosoitukset_fi/admin
+msgid "Viestin jonotusta ei voitu vahvistaa. Mitään ei lähetetty."
+msgstr "The message could not be confirmed as queued. Nothing was sent."
+
+#: mielenosoitukset_fi/admin
+msgid "Viestiä ei voitu lähettää."
+msgstr "The message could not be sent."
+
+#: mielenosoitukset_fi/admin
+msgid "Viesti lisätty lähetysjonoon. Toimitusta ei ole vielä vahvistettu."
+msgstr "Message added to the sending queue. Delivery has not been confirmed yet."
+
+#: mielenosoitukset_fi/admin
+msgid "Vastauslinkki peruttu. Uusi viesti luo uuden linkin."
+msgstr "Reply link revoked. A new message creates a new link."
+
+#: mielenosoitukset_fi/admin
+msgid "Voimassa olevaa vastauslinkkiä ei ole."
+msgstr "There is no valid reply link."
