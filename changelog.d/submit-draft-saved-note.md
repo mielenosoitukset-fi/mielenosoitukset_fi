@@ -1,0 +1,1 @@
+- Ilmoituslomake: jokaisen vaiheen alla kerrotaan, että tiedot tallentuvat tähän selaimeen ja lomakkeelle voi palata myöhemmin. Näin puhelimen Takaisin-painike ei jätä lomakkeen täyttäjää epätietoiseksi.
