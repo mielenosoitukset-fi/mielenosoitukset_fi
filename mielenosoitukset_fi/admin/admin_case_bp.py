@@ -268,6 +268,10 @@ def _build_case_row(case_obj, demo_doc=None, org_doc=None):
             ]
             if part
         )
+    elif case_obj.case_type == "demo_error_report" and (case_obj.meta or {}).get("recurring_parent_id"):
+        title = _("Toistuvan mielenosoituksen tiedot puutteelliset")
+        description = (case_obj.error_report or {}).get("error") or _("Ei lisätietoja")
+        meta_line = (case_obj.meta or {}).get("recurring_parent_title") or _("Toistuva mielenosoitus")
     elif case_obj.case_type == "demo_error_report":
         title = _("Virheilmoitus")
         description = (case_obj.error_report or {}).get("error") or _("Ei lisätietoja")
@@ -655,8 +659,8 @@ def single_case(case_id):
         case_data["demo"] = _stringify_demo(demo)
         case_data["submitter"] = stringify_object_ids(submitter) if submitter else {}
 
-    elif case.case_type == "demo_error_report" and case.demo_id:
-        demo = mongo.demonstrations.find_one({"_id": _safe_objectid(case.demo_id)})
+    elif case.case_type == "demo_error_report":
+        demo = mongo.demonstrations.find_one({"_id": _safe_objectid(case.demo_id)}) if case.demo_id else None
         case_data["demo"] = _stringify_demo(demo)
         case_data["error_report"] = stringify_object_ids(case.error_report or {})
 

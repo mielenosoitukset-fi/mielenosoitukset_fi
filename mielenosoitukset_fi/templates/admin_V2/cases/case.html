@@ -386,15 +386,23 @@
           {% endif %}
           {% elif case.case_type == "demo_error_report" %}
           <div class="detail-grid">
-            <div class="detail-item"><strong>{{ _('Liittyvä mielenosoitus') }}</strong><span>{{ demo.title or '-' }}</span></div>
+            <div class="detail-item"><strong>{{ _('Liittyvä mielenosoitus') }}</strong><span>{{ demo.title or case.meta.recurring_parent_title or '-' }}</span></div>
             <div class="detail-item"><strong>{{ _('Raportoija') }}</strong><span>{{ error_report.user or _('Anonyymi') }}</span></div>
+            {% if not (case.meta and case.meta.recurring_parent_id) %}
             <div class="detail-item"><strong>{{ _('IP') }}</strong><span>{{ error_report.ip or '-' }}</span></div>
+            {% endif %}
             <div class="detail-item"><strong>{{ _('Aikaleima') }}</strong><span>{% if error_report.date %}{{ error_report.date|datetimeformat }}{% else %}-{% endif %}</span></div>
           </div>
           <div class="detail-item">
             <strong>{{ _('Virheilmoituksen sisältö') }}</strong>
             <div class="note-box">{{ error_report.error or _('Ei sisältöä') }}</div>
           </div>
+          {% if case.meta and case.meta.recurring_parent_id %}
+          <div class="admin-row-actions">
+            <a class="btn btn-primary" href="{{ url_for('admin_recu_demo.edit_recu_demo', demo_id=case.meta.recurring_parent_id) }}"><i class="fa-solid fa-pen me-1" aria-hidden="true"></i>{{ _('Täydennä toistuvan mielenosoituksen tiedot') }}</a>
+          </div>
+          <p class="admin-field__help">{{ _('Kun tiedot on täydennetty, tapaus sulkeutuu automaattisesti seuraavassa päivityksessä.') }}</p>
+          {% endif %}
           {% if demo._id %}
           <div class="admin-row-actions">
             <a class="btn btn-primary" href="{{ url_for('admin_demo.edit_demo', demo_id=demo._id) }}"><i class="fa-solid fa-pen me-1" aria-hidden="true"></i>{{ _('Korjaa mielenosoitusta') }}</a>

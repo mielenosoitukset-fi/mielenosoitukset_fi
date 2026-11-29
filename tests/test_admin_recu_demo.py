@@ -758,12 +758,11 @@ def test_break_ranges_are_bounded_by_the_edit_form_part_limit():
     assert len(_collect_break_dates(ok)) <= MAX_BREAK_DATES
 
 
-def test_recurring_runner_skips_and_flags_parent_without_city_and_address(monkeypatch, db):
+def test_recurring_runner_skips_parent_without_city_and_address_and_opens_one_case(monkeypatch, db):
     from mielenosoitukset_fi.scripts import repeat_v2
 
     db.recu_demos.delete_many({})
     db.demonstrations.delete_many({})
-    db.recurring_demo_problems.delete_many({})
     parent_id = ObjectId()
     parent = {
         "_id": parent_id,
@@ -778,19 +777,27 @@ def test_recurring_runner_skips_and_flags_parent_without_city_and_address(monkey
         "organizers": [],
     }
     db.recu_demos.insert_one(parent)
+    db.cases.delete_many({"_id": parent_id})
     monkeypatch.setattr(repeat_v2, "demonstrations_collection", db.demonstrations)
     monkeypatch.setattr(repeat_v2, "recu_demos_collection", db.recu_demos)
-    monkeypatch.setattr(repeat_v2, "recurring_problems_collection", db.recurring_demo_problems)
+    monkeypatch.setattr(repeat_v2, "cases_collection", db.cases)
     monkeypatch.setattr(repeat_v2, "stats_collection", db.recu_stats)
     monkeypatch.setattr(repeat_v2, "DRY_RUN", False)
 
     repeat_v2.process_demo(db.recu_demos.find_one({"_id": parent_id}))
     repeat_v2.process_demo(db.recu_demos.find_one({"_id": parent_id}))
 
-    flags = list(db.recurring_demo_problems.find({}))
-    assert len(flags) == 1
-    assert flags[0]["_id"] == parent_id
-    assert flags[0]["missing_fields"] == ["city", "address"]
-    assert flags[0]["resolved"] is False
+    cases = list(db.cases.find({"_id": parent_id}))
+    assert len(cases) == 1
+    assert cases[0]["type"] == "demo_error_report"
+    assert cases[0]["meta"]["recurring_parent_id"] == str(parent_id)
+    assert cases[0]["meta"]["missing_fields"] == ["city", "address"]
+    assert not cases[0]["meta"].get("closed")
     assert db.recu_demos.find_one({"_id": parent_id}) == parent
     assert db.demonstrations.count_documents({"parent": parent_id}) == 0
+
+    # Completing the parent closes the case on the next run, without editing data otherwise.
+    db.recu_demos.update_one({"_id": parent_id}, {"$set": {"city": "Helsinki", "address": "Testikatu 1"}})
+    repeat_v2.process_demo(db.recu_demos.find_one({"_id": parent_id}))
+    closed = db.cases.find_one({"_id": parent_id})
+    assert closed["meta"]["closed"] is True
