@@ -50,7 +50,7 @@ jobs:
           cache: "npm"
 
       - name: Verify frontend types and committed build
-        if: matrix.shard == 1
+        if: matrix.shard == 1 && !inputs.browser
         run: |
           npm ci
           npm run build
@@ -58,7 +58,7 @@ jobs:
           test -z "$(git ls-files --others --exclude-standard -- mielenosoitukset_fi/static/frontend mielenosoitukset_fi/templates/kampanja/_*_fallback.html)"
 
       - name: Verify the React public host build
-        if: matrix.shard == 1
+        if: matrix.shard == 1 && !inputs.browser
         run: |
           python3 -m pip install "$(sed -n '/^Markdown==/p' requirements.txt)"
           npm run app:build
@@ -74,6 +74,7 @@ jobs:
           python -m pip install -r requirements-dev.txt
 
       - name: Cache Playwright browsers
+        if: inputs.browser
         id: playwright-cache
         uses: actions/cache@v4
         with:
@@ -81,6 +82,9 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('requirements-dev.txt', 'requirements.txt') }}
 
       - name: Install Chromium for Playwright
+        # The required check deselects every Chromium test, so only the
+        # non-required Browser tests job needs the browser.
+        if: inputs.browser
         run: |
           if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
             python -m playwright install-deps chromium
@@ -186,7 +190,7 @@ jobs:
         run: python -m tests._ci_mongo_reset start
 
       - name: Verify Go public API and MongoDB boundaries
-        if: matrix.shard == 1
+        if: matrix.shard == 1 && !inputs.browser
         working-directory: go-api
         env:
           TEST_MONGODB_URI: ${{ env.TEST_MONGO_URI }}
