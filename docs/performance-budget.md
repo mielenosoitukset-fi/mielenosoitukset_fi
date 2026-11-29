@@ -70,6 +70,10 @@ Chromium at 390 px width (reproduce with the steps in "How to measure").
    sat in the first screen while the route chunk loaded, then dropped out of it
    when the cards rendered. Locally the CLS of `/demonstrations` went from 0.64
    to 0 after the fix in the same pull request as this page.
+   Fix, same pull request series: the host now renders the shell and the first
+   page of results on the server and the browser hydrates it. Same slow
+   profile: first paint and LCP 4.7 s to 2.15 s (listing, city); locally
+   448 ms to 136 ms. No hydration errors in the console; CLS stays 0.
 3. Making `style.css`, Font Awesome and Bootstrap render-blocking instead of
    `preload`-then-swap changed neither CLS nor first paint on the slow profile,
    so it was not shipped. Do not retry it without new evidence.
@@ -82,14 +86,60 @@ Chromium at 390 px width (reproduce with the steps in "How to measure").
    it hid the real traffic in Cloudflare analytics: read analytics from 29
    November onwards, or filter out `hallinto.mielenosoitukset.fi`.
 
+## Origin measurements (29 November 2026, Helsinki 14:10-14:14, read-only)
+
+Taken on moso-prod by the ops session. Apache `%D` over the 24 hours before:
+38,292 requests, p50 3 ms, p95 8 ms, p99 13 ms. Per family p99: `/` 11 ms,
+`/demonstrations` 21, `/demonstration/*` 11, `/city/*` 14, `/tag/*` 13,
+`/organization/*` 15, `/calendar/*` 16, `/api/*` 14 ms. Nine requests took over
+500 ms, three of them in the minute Flask restarted. Twenty sequential curls
+on the host: Go API 0.5-1.0 ms median, React host pages 0.8-1.1 ms median.
+`/api/session` through Cloudflare: 38-103 ms (median 51 ms, 28 ms after TLS).
+Load 0.3-1.4 on 8 CPUs, no swap, CPU steal 0-2%.
+
+What this means:
+
+- The origin is not the cause of the browser TTFB tail (p95 1150 ms, p99
+  3800 ms). The time is spent before the request reaches Apache: DNS, TLS,
+  the Cloudflare edge. This matches the 27 November Helsinki edge delay in
+  `incidents/2026-11-27-edge-slow/`. Changing the React host or the Go API will
+  not move TTFB. Do not spend effort on a session/data "waterfall" in the host.
+- LCP is therefore dominated by what the browser does after the document
+  arrives: download and run the bundle, render, then fetch results.
+- Not checked: mongod slow-query lines (log is root-only), per-request Go API
+  duration (not logged), Flask session at the origin (socket is not readable
+  by the ops user). Cookie visitors call Flask on every page; cookieless ones
+  reuse a cached anonymous session, so these timings understate them.
+- 51% of `/demonstration/*` requests (1315 of 2572) and 30% of `/calendar/*`
+  are 404. Probably crawlers and old links; worth a separate look at cache
+  rules, since 404s are not cached by the "Cache demonstrations" rule.
+
+## Cloudflare settings (read on 29 November 2026, nothing changed)
+
+Free plan. Already on: HTTP/3, HTTP/2, 0-RTT, Early Hints, Brotli, TLS 1.3,
+ECH, IPv6, tiered cache (smart topology). Off by design or unavailable:
+Argo (paid), Polish, minify, Rocket Loader. Cache level is aggressive; the
+"Cache demonstrations" rule respects origin headers, so HTML is cached only
+when the origin sends `Cache-Control`.
+
+- There is no missing transport setting to switch on; the edge delay in the
+  November incident was inside Cloudflare, before the request reached us.
+- Edge-caching anonymous HTML would not remove that delay (it sits between the
+  visitor and the edge) and the host embeds session state in the document, so
+  it needs a cookie bypass and purge on every demonstration change. Treat it as
+  a separate design, not a quick setting.
+- Caching 404s briefly (a status-code edge TTL in a cache rule) is safe and
+  would absorb the crawler 404s on `/demonstration/*` and `/calendar/*`.
+
 ## Order of work
 
-1. CLS on listing pages (done in this change); then `/cities`,
+1. CLS on listing pages (done); then `/cities`,
    `/organization/<id>`, `/calendar/*`, `/demonstration/<id>`.
-2. LCP: server-render the shell and the first page of results on the listing
-   routes so something paints without waiting for the bundle.
-3. TTFB on `/organization/<id>`, `/tag/<tag>`, `/demonstration/<id>`: find the
-   slow query (the Go API exposes timing per endpoint).
+2. LCP: server-rendered shell and first results on the listing routes (done
+   for `/demonstrations`, `/city/*`, `/tag/*`); next the front page, today,
+   organization, cities and calendar routes.
+3. TTFB: origin is fast (see above); work with Cloudflare instead (edge slowness
+   ticket, HTML caching for anonymous visitors where safe).
 4. p99 of `/demonstrations`: find the 30 s requests.
 
 ## How to measure
