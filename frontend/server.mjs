@@ -215,8 +215,10 @@ const server = createServer(async (request, response) => {
     sendHTML(response, result.status, result.html, headOnly, result.headers);
   } catch (error) {
     console.error('Page rendering failed', error);
-    sendHTML(response, 503, '<!DOCTYPE html><title>Palvelu ei ole juuri nyt käytettävissä</title>'
-      + '<h1>Palvelu ei ole juuri nyt käytettävissä</h1>', headOnly);
+    sendHTML(response, 503, '<!DOCTYPE html><html lang="fi"><meta name="viewport" content="width=device-width, initial-scale=1">'
+      + '<title>Palvelu ei ole juuri nyt käytettävissä</title>'
+      + '<main><h1>Palvelu ei ole juuri nyt käytettävissä</h1>'
+      + '<p>Yritä hetken kuluttua uudelleen.</p></main>', headOnly);
   }
 });
 

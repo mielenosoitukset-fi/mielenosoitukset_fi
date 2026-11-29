@@ -17,7 +17,7 @@ def _serialize_requested_at(value):
     if value is None:
         return None
     if isinstance(value, datetime):
-        return value.isoformat()
+        return value.strftime("%d.%m.%Y %H:%M")
     return str(value)
 
 

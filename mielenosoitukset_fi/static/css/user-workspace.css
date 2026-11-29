@@ -2543,9 +2543,9 @@ textarea.user-field__control {
 }
 
 .user-check-row .form-check-input[type="checkbox"] {
-  flex: 0 0 1.2rem;
-  width: 1.2rem;
-  height: 1.2rem;
+  flex: 0 0 1.5rem;
+  width: 1.5rem;
+  height: 1.5rem;
   margin: 0;
   border-color: var(--product-border);
   border-radius: 0.25rem;
