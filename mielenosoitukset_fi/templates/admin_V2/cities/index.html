@@ -80,7 +80,7 @@
         </thead>
         <tbody>
           {% for row in city_rows %}
-          <tr data-city-row data-city-name="{{ row.name|lower }}" data-enabled="{{ 'true' if row.enabled else 'false' }}" data-relevant="{{ 'true' if row.demo_count or row.grant_count else 'false' }}" data-coverage="{{ row.coverage }}">
+          <tr data-city-row data-city-name="{{ row.name|lower }}" data-demo-count="{{ row.demo_count }}" data-grant-count="{{ row.grant_count }}" data-enabled="{{ 'true' if row.enabled else 'false' }}" data-relevant="{{ 'true' if row.demo_count or row.grant_count else 'false' }}" data-coverage="{{ row.coverage }}">
             <td>
               <div class="city-admin-city-identity">
                 <span class="city-admin-row-icon"><i class="fa-solid fa-location-dot" aria-hidden="true"></i></span>

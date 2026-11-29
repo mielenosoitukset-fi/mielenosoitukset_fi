@@ -42,8 +42,8 @@ def test_admin_city_control_aggregates_counts_and_offers_bulk_tools(app, db, see
 
     assert response.status_code == 200
     page = response.get_data(as_text=True)
-    assert 'data-city-name="Helsinki" data-demo-count="4" data-grant-count="1"' in page
-    assert 'data-city-name="Turku" data-demo-count="0" data-grant-count="1"' in page
+    assert 'data-city-name="helsinki" data-demo-count="4" data-grant-count="1"' in page
+    assert 'data-city-name="turku" data-demo-count="0" data-grant-count="1"' in page
     assert '<option value="relevant" selected>' in page
     assert "Ota näkyvät käyttöön" not in page
     assert "Näytetään" in page
