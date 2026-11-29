@@ -23,6 +23,7 @@
 }
 .account-tabs a[aria-selected="true"] { border-color: var(--product-border); border-bottom-color: var(--product-surface); background: var(--product-surface); }
 .account-tabs a:focus-visible { outline: 3px solid var(--product-primary); outline-offset: 2px; }
+@media (max-width: 30rem) { .account-tabs { gap: 0.125rem; } .account-tabs a { padding: 0 0.6rem; } }
 .account-panel[hidden] { display: none; }
 
 .account-check { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; }

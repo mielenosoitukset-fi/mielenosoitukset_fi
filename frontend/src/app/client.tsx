@@ -72,7 +72,7 @@ if (container) {
       }).catch(error => console.error('Could not start the cities page', error));
     } else if (route?.name === 'status') {
       void import('./StatusScreen').then(({ default: StatusScreen }) => {
-        hydrateRoot(container, <Root {...props} serverPage={<StatusScreen status={props.serviceStatus ?? null} />} />);
+        hydrateRoot(container, <Root {...props} serverPage={<StatusScreen status={props.serviceStatus ?? null} locale={props.config.locale} />} />);
       }).catch(error => console.error('Could not start the status page', error));
     } else if (route?.name === 'information') {
       void import('./InformationScreen').then(({ default: InformationScreen }) => {
@@ -81,7 +81,7 @@ if (container) {
     } else if (route?.name === 'suggest-change' && props.suggestionDemo) {
       const demo = props.suggestionDemo;
       void import('./SuggestChangeScreen').then(({ default: SuggestChangeScreen }) => {
-        hydrateRoot(container, <Root {...props} serverPage={<SuggestChangeScreen demo={demo} />} />);
+        hydrateRoot(container, <Root {...props} serverPage={<SuggestChangeScreen demo={demo} locale={props.config.locale} />} />);
       });
     } else if (route?.name === 'cancel-link' && props.cancelLink) {
       const link = props.cancelLink;
@@ -164,7 +164,7 @@ if (container) {
     } else if (route?.name === 'organization-fill' && props.organizationFill) {
       const profile = props.organizationFill;
       void import('./OrganizationFillScreen').then(({ default: OrganizationFillScreen }) => {
-        hydrateRoot(container, <Root {...props} serverPage={<OrganizationFillScreen profile={profile} />} />);
+        hydrateRoot(container, <Root {...props} serverPage={<OrganizationFillScreen profile={profile} locale={props.config.locale} />} />);
       }).catch(error => console.error('Could not start the organization fill-in form', error));
     } else if (route?.name === 'city-admin') {
       void import('./CityAdminApplyScreen').then(({ default: CityAdminApplyScreen }) => {

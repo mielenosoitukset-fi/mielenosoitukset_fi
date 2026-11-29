@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { suggestionCopyEn } from './suggest-change';
 
 /**
  * Notice shown after the suggestion forms. The Go handlers cannot set Flask's
@@ -15,15 +16,16 @@ const notices: Record<string, SuggestionNotice> = {
   too_long: { category: 'error', message: 'Kuvaus on liian pitkä. Lyhennä sitä ja yritä uudelleen.' },
 };
 
-export function suggestionNoticeFromSearch(search: string): SuggestionNotice | null {
+export function suggestionNoticeFromSearch(search: string, locale: string = 'fi'): SuggestionNotice | null {
   const flag = new URLSearchParams(search).get('suggestion');
-  return flag !== null && Object.hasOwn(notices, flag) ? notices[flag] : null;
+  if (flag === null || !Object.hasOwn(notices, flag)) return null;
+  return locale === 'en' ? { ...notices[flag], message: suggestionCopyEn.notices[flag] ?? notices[flag].message } : notices[flag];
 }
 
 /** Read after hydration so the server-rendered and first client render match. */
-export function SuggestionNoticeBanner() {
+export function SuggestionNoticeBanner({ locale = 'fi' }: { locale?: string }) {
   const [notice, setNotice] = useState<SuggestionNotice | null>(null);
-  useEffect(() => setNotice(suggestionNoticeFromSearch(window.location.search)), []);
+  useEffect(() => setNotice(suggestionNoticeFromSearch(window.location.search, locale)), [locale]);
   if (!notice) return null;
   return <div className={`flash-message flash-message--inline flash-${notice.category}`}
     role={notice.category === 'error' ? 'alert' : 'status'}><span className="flash-text">{notice.message}</span></div>;

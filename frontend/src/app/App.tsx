@@ -103,7 +103,7 @@ export function App({ config, session, route, path, detail, series, home, listin
         <CalendarScreen calendar={calendar} config={config} session={session} />
       </Suspense>}
       {route.name === 'calendar-year' && calendar && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>{config.locale === 'en' ? 'Loading calendar…' : 'Ladataan kalenteria…'}</p>}>
-        <YearCalendarScreen calendar={calendar} />
+        <YearCalendarScreen calendar={calendar} locale={config.locale} />
       </Suspense>}
       {route.name === 'submit' && submission && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>{config.locale === 'en' ? 'Loading form…' : 'Ladataan lomaketta…'}</p>}>
         <SubmitScreen config={config} submission={submission} />

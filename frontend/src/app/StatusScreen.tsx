@@ -1,22 +1,25 @@
-import { statusTitle, statusLead, statusUnavailable, uncheckedServicesNote, type ServiceStatus } from './status';
+import { statusTitle, statusLead, statusUnavailable, statusCopyEn, uncheckedServicesNote, type ServiceStatus } from './status';
 import './status.css';
 
-export default function StatusScreen({ status }: { status: ServiceStatus | null }) {
-  const note = uncheckedServicesNote(status);
+export default function StatusScreen({ status, locale = 'fi' }: { status: ServiceStatus | null; locale?: string }) {
+  const en = locale === 'en';
+  const copy = statusCopyEn;
+  const note = uncheckedServicesNote(status, locale);
   return <article className="public-page-shell service-status" aria-labelledby="status-title">
     <header className="service-status-header">
-      <h1 id="status-title">{statusTitle}</h1><p>{statusLead}</p>
+      <h1 id="status-title">{en ? copy.title : statusTitle}</h1><p>{en ? copy.lead : statusLead}</p>
     </header>
     <p className={`service-status-summary service-status--${status?.overall_ok ? 'ok' : 'err'}`} role="status">
-      {status ? (status.overall_ok ? 'Tarkistetut palvelut toimivat' : 'Jokin tarkistettu palvelu ei vastaa') : statusUnavailable}
+      {status ? (status.overall_ok ? (en ? copy.ok : 'Tarkistetut palvelut toimivat') : (en ? copy.err : 'Jokin tarkistettu palvelu ei vastaa')) : (en ? copy.unavailable : statusUnavailable)}
     </p>
     {status && <>
       <dl className="service-status-list">{status.services.map(service => <div key={service.name}>
-        <dt>{service.name}</dt><dd className={`service-status--${service.status}`}>{service.message}</dd>
+        <dt>{en ? copy.names[service.name] ?? service.name : service.name}</dt>
+        <dd className={`service-status--${service.status}`}>{en ? copy.messages[service.message] ?? service.message : service.message}</dd>
       </div>)}</dl>
-      <p className="service-status-meta">Päivitetty: {status.updated_at} · Viive {status.latency_ms} ms</p>
+      <p className="service-status-meta">{en ? `${copy.updated}: ${status.updated_at} · ${copy.latency} ${status.latency_ms} ms` : `Päivitetty: ${status.updated_at} · Viive ${status.latency_ms} ms`}</p>
     </>}
     {note && <p>{note}</p>}
-    <a className="detail-button" href="/demonstrations">Kaikki mielenosoitukset</a>
+    <a className="detail-button" href="/demonstrations">{en ? copy.all : 'Kaikki mielenosoitukset'}</a>
   </article>;
 }

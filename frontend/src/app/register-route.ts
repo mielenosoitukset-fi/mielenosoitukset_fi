@@ -50,7 +50,7 @@ export const registerCopy = {
 
 export const registerCopyEn: Record<keyof typeof registerCopy, string> = {
   title: 'Create a new account',
-  lead: 'With an account you can manage your notices, follow how they are processed and take part in organizations.',
+  lead: 'With an account you can manage your submissions, follow how they are processed and take part in organizations.',
   detailsTitle: 'Account details',
   detailsLead: 'Your username is shown in the service. Your email is used to confirm the account and for important messages.',
   username: 'Username',
@@ -62,9 +62,9 @@ export const registerCopyEn: Record<keyof typeof registerCopy, string> = {
   passwordTitle: 'Protect your account',
   passwordLead: 'Use at least 12 characters and three different character types.',
   password: 'Password',
-  passwordPlaceholder: 'Create a strong password',
+  passwordPlaceholder: 'Password',
   confirm: 'Confirm password',
-  confirmPlaceholder: 'Enter the password again',
+  confirmPlaceholder: 'Repeat password',
   showPassword: 'Show password',
   generate: 'Generate a strong password',
   generated: 'A password was generated and is shown in the field. Save it in your password manager.',

@@ -18,13 +18,13 @@ export const passwordResetRequestCopy = {
 
 export const passwordResetRequestCopyEn: Record<keyof typeof passwordResetRequestCopy, string> = {
   title: 'Forgot your password?',
-  lead: 'Enter your email address and we will send you password reset instructions',
+  lead: 'Enter your email address and we will send you password reset instructions.',
   emailLabel: 'Email address',
   emailPlaceholder: 'name@example.com',
-  emailHint: 'Use the email address you use with Mielenosoitukset.fi',
+  emailHint: 'Use the email address you use with Mielenosoitukset.fi.',
   submit: 'Send reset link',
   remembered: 'Remembered your password?',
   backToLogin: 'Back to sign-in',
-  footer: 'You will receive an email within a few minutes if your account exists',
+  footer: 'You will receive an email within a few minutes if your account exists.',
 };
 export const passwordResetRequestCopyFor = (locale: AppLocale): Record<keyof typeof passwordResetRequestCopy, string> => locale === 'en' ? passwordResetRequestCopyEn : passwordResetRequestCopy;

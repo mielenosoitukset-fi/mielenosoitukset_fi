@@ -57,14 +57,14 @@ export const loginCopy = {
 
 export const loginCopyEn: Record<keyof typeof loginCopy, string> = {
   title: 'Sign in',
-  lead: 'Sign in to manage your notices, organizations and account.',
+  lead: 'Sign in to manage your submissions, organizations and account.',
   passkey: 'Continue with a passkey',
   passkeyHint: 'If a passkey is saved on your device, your browser may also suggest it in the username field.',
   divider: 'or with a password',
   username: 'Username',
   usernamePlaceholder: 'Enter your username',
   password: 'Password',
-  passwordPlaceholder: 'Enter your password',
+  passwordPlaceholder: 'Password',
   showPassword: 'Show password',
   remember: 'Remember me',
   forgot: 'Forgot your password?',

@@ -84,12 +84,14 @@ function CityPicker({ id, value, cities, onChange }: { id: string; value: string
   </div>;
 }
 
-function GeneralPanel({ data, report, message }: { data: AccountSettingsRead; report: (message: Message) => void; message: Message }) {
+function GeneralPanel({ data, report, message, languages }: { data: AccountSettingsRead; languages: ('fi' | 'en')[]; report: (message: Message) => void; message: Message }) {
   const locale = useLocale();
   const copy = accountCopyFor(locale);
   const [displayName, setDisplayName] = useState(data.general.displayName);
   const [city, setCity] = useState(data.general.city ?? '');
   const [darkMode, setDarkMode] = useState(data.general.darkMode === true);
+  // The stored language is kept; a Finnish-only page keeps the old fixed Finnish value.
+  const [language, setLanguage] = useState<string>(languages.length > 1 ? (data.general.language === 'fi' || data.general.language === 'en' ? data.general.language : locale) : 'fi');
   const [busy, setBusy] = useState(false);
   const saved = useRef({ displayName: data.general.displayName, city: data.general.city ?? '' });
   const ids = { name: useId(), nameHelp: useId(), city: useId(), language: useId(), dark: useId() };
@@ -98,7 +100,7 @@ function GeneralPanel({ data, report, message }: { data: AccountSettingsRead; re
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     report(null); setBusy(true);
-    const payload = generalPayload({ displayName, city, language: 'fi', darkMode });
+    const payload = generalPayload({ displayName, city, language, darkMode });
     // With the Go write route on (token present) the settings go to Go, which also queues the change mail.
     const result = data.csrf ? await postGeneralToGo(data.csrf, changedGeneralPayload(payload, saved.current), copy.saveFailed, undefined, locale)
       : await postFlaskJson(accountGeneralWriteApi, payload, copy.saveFailed);
@@ -122,7 +124,11 @@ function GeneralPanel({ data, report, message }: { data: AccountSettingsRead; re
       </div>
       <div className="suggest-change-field">
         <label htmlFor={ids.language}>{copy.language}</label>
-        <select id={ids.language} value="fi" onChange={() => undefined}><option value="fi">{copy.finnish}</option></select>
+        {languages.length > 1
+          ? <select id={ids.language} value={language} onChange={event => setLanguage(event.target.value)}>
+            {languages.map(code => <option key={code} value={code}>{code === 'en' ? copy.english : copy.finnish}</option>)}
+          </select>
+          : <select id={ids.language} value="fi" onChange={() => undefined}><option value="fi">{copy.finnish}</option></select>}
         {notice('info', <><strong>{copy.translationsTitle}</strong> {copy.translationsBody} {copy.translationsFollow}{' '}
           <a href={accountTranslationsUrl} target="_blank" rel="noopener noreferrer">{copy.translationsLink}</a></>)}
       </div>
@@ -351,7 +357,7 @@ function toBase64(file: File): Promise<string> {
   });
 }
 
-function Tabs({ data }: { data: AccountSettingsRead }) {
+function Tabs({ data, languages }: { data: AccountSettingsRead; languages: ('fi' | 'en')[] }) {
   const locale = useLocale();
   const copy = accountCopyFor(locale);
   const [active, setActive] = useState<AccountTabId>('general');
@@ -385,7 +391,7 @@ function Tabs({ data }: { data: AccountSettingsRead }) {
     </ul>
     {accountTabs.map(tab => <div key={tab.id} id={tab.panel} role="tabpanel" aria-labelledby={`settings-tab-${tab.id}`}
       hidden={active !== tab.id} className="account-panel">
-      {tab.id === 'general' && <GeneralPanel data={data} report={setMessage} message={message} />}
+      {tab.id === 'general' && <GeneralPanel data={data} languages={languages} report={setMessage} message={message} />}
       {tab.id === 'security' && <SecurityPanel data={data} />}
       {tab.id === 'tokens' && <TokensPanel />}
       {tab.id === 'profile' && <ProfilePanel data={data} report={setMessage} message={message} />}
@@ -449,6 +455,6 @@ export default function AccountSettingsScreen({ config, session: initial }: { co
       <div className="detail-actions"><button type="button" className="detail-button"
         onClick={() => { if (standing === 'unknown') void refresh(); else setReloads(count => count + 1); }}>{copy.retry}</button></div>
     </>}
-    {load.state === 'ready' && <Tabs data={load.data} />}
+    {load.state === 'ready' && <Tabs data={load.data} languages={config.locale === 'en' ? ['fi', 'en'] : ['fi']} />}
   </article>;
 }

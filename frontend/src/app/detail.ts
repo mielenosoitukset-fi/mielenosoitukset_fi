@@ -78,7 +78,7 @@ const fi: DetailMessages = {
 
 const en: DetailMessages = {
   follow: 'Follow', following: 'Following', followSeries: 'Follow series',
-  followDisabled: 'Following is temporarily unavailable in this view. You can go to the organizer\'s profile and follow the organization there.',
+  followDisabled: 'Following is not available in this view right now. You can go to the organizer\'s profile and follow the organization there.',
   loading: 'Loading demonstration details...', error: 'Could not load the demonstration details.',
   retry: 'Try again', notFound: 'This demonstration does not exist or is not public.',
   allEvents: 'All demonstrations',
