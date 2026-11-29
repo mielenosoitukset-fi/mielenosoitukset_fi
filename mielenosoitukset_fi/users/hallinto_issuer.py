@@ -740,7 +740,12 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
         payload, error = admin_payload()
         if error:
             return error
-        return jsonify(items=case_escalation.hallinto_list(db, f"{origin.scheme}://{origin.netloc}"))
+        from mielenosoitukset_fi.utils import case_reasons
+
+        return jsonify(
+            items=case_escalation.hallinto_list(db, f"{origin.scheme}://{origin.netloc}"),
+            reject_reasons=case_reasons.hallinto_reject_choices(),
+        )
 
     @bp.post("/escalated-cases/update")
     def escalated_cases_update():

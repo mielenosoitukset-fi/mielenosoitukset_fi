@@ -46,6 +46,16 @@ def choices(keys):
     return [(key, LABELS[key]) for key in keys if key != "jory_decision"]
 
 
+def hallinto_reject_choices():
+    """The list Hallinto offers: the same fixed reasons, minus the ones that name another record.
+
+    Flask owns the one list; Hallinto reads it with every escalated-case list.
+    A duplicate needs the original demonstration and a Johtoryhmä decision is
+    found by the server, so neither is picked from a plain list.
+    """
+    return [{"key": key, "label": label} for key, label in choices(REJECT_KEYS) if key != "duplicate"]
+
+
 def reject_choices(db, demo):
     """Reject reasons for one demonstration, with a matching Johtoryhmä decision first.
 
