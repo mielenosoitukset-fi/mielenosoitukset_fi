@@ -173,3 +173,27 @@ def test_login_code_refused_for_privileged_account(db):
         user = _user(db, **extra)
         assert not sms.send_login_code(db, user, environ=LOGIN_ENV)
         assert not sms.verify_login_code(db, user, "123456", environ=LOGIN_ENV)
+
+
+def _mfa_check_sms(app, db, seeded_data, monkeypatch, flag, **user_fields):
+    from mielenosoitukset_fi.users.models import UserMFA
+    for key, value in (LOGIN_ENV if flag else {}).items():
+        monkeypatch.setenv(key, value)
+    uid = seeded_data["user_id"]
+    UserMFA(uid).add_device()
+    db.users.update_one({"_id": uid}, {"$set": {"mfa_enabled": True, "role": "user",
+        "phone": {"number": NUMBER, "verified_at": utcnow()}, **user_fields}})
+    reply = app.test_client().post("/users/auth/2fa_check", data={"username": "alice", "password": "UserPass1!"})
+    return reply.get_json()
+
+
+def test_mfa_check_offers_sms_only_when_allowed(app, db, seeded_data, monkeypatch):
+    assert _mfa_check_sms(app, db, seeded_data, monkeypatch, True)["sms"] is True
+    assert _mfa_check_sms(app, db, seeded_data, monkeypatch, True, global_admin=True)["sms"] is False
+    assert _mfa_check_sms(app, db, seeded_data, monkeypatch, True, phone=None)["sms"] is False
+
+
+def test_mfa_check_hides_sms_when_flag_off(app, db, seeded_data, monkeypatch):
+    for key in LOGIN_ENV:
+        monkeypatch.delenv(key, raising=False)
+    assert _mfa_check_sms(app, db, seeded_data, monkeypatch, False)["sms"] is False

@@ -1,0 +1,1 @@
+- Login: when SMS codes are on and the account may use them, the code step shows "Lähetä koodi tekstiviestinä" for users who cannot reach their authenticator app. Hidden otherwise.
