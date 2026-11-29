@@ -480,7 +480,7 @@
   .guide-section:last-child { margin-bottom: 0; border-bottom: 0; }
   .guide-section-heading { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.2rem; margin-bottom: 2rem; }
   .guide-section-number { color: var(--guide-orange); font-family: "Montserrat", sans-serif; font-size: 1rem; font-weight: 800; }
-  .guide-section-heading h2 { margin: 0; font-size: clamp(1.65rem, 3vw, 2.35rem); letter-spacing: -.025em; }
+  .guide-section-heading h2 { margin: 0; color: var(--guide-blue-strong); text-align: left; font-size: clamp(1.65rem, 3vw, 2.35rem); letter-spacing: -.025em; }
   .guide-section-heading p:last-child { max-width: 760px; margin: .6rem 0 0; color: var(--guide-text-muted); }
   .guide-kicker { color: var(--guide-blue-strong); }
 
@@ -574,6 +574,13 @@
     .guide-hero .guide-eyebrow { padding: .4rem .6rem; gap: .4rem; }
     .guide-hero-summary li { flex-wrap: wrap; }
     .guide-button, .guide-content * { white-space: normal; overflow-wrap: anywhere; }
+    .guide-page { padding-left: .5rem; padding-right: .5rem; }
+    .guide-nav { padding: .4rem; }
+    .guide-nav a { flex-wrap: wrap; gap: .3rem; padding: .5rem .55rem; }
+    .guide-section-heading { grid-template-columns: minmax(0, 1fr); gap: .3rem; }
+    .guide-note, .guide-checklist li, .guide-org-process li { flex-direction: column; gap: .5rem; }
+    .guide-note, .guide-org-grid > div, .guide-image-spec, .guide-support-wide, .guide-feature-grid article { padding: .9rem; }
+    .guide-content { hyphens: auto; }
     .guide-steps li, .guide-troubleshooting article { flex-direction: column; gap: .5rem; }
     .guide-steps li { padding: 1rem; }
   }
