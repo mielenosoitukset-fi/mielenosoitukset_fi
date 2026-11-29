@@ -113,6 +113,9 @@
 .submit-page .ql-snow .ql-stroke { stroke: var(--product-text-muted); }
 .submit-page .ql-snow .ql-fill { fill: var(--product-text-muted); }
 .submit-page .ql-toolbar button { min-height: 28px; padding: 3px 5px; width: 28px; border: 0; background: transparent; border-radius: 3px; }
+.submit-page .ql-toolbar { display: flex; flex-wrap: wrap; }
+.submit-page .ql-toolbar .ql-formats { display: inline-flex; flex-wrap: wrap; }
+.submit-page .ql-toolbar button { min-height: 44px; min-width: 44px; width: 44px; height: 44px; padding: 10px; }
 .submit-page .ql-toolbar button:hover { background: var(--product-primary-soft); transform: none; }
 .submit-page .ql-snow .ql-tooltip { background: var(--product-surface); color: var(--product-text); border-color: var(--product-border); box-shadow: var(--product-shadow); z-index: 2; }
 .submit-page .image-preview-container { margin-top: .75rem; }
@@ -281,6 +284,19 @@
 .submit-date-calendar .flatpickr-day {
   width: 100%;
   max-width: none;
+  height: 44px;
+  line-height: 44px;
+}
+
+.submit-date-calendar .flatpickr-months .flatpickr-prev-month.flatpickr-prev-month,
+.submit-date-calendar .flatpickr-months .flatpickr-next-month.flatpickr-next-month {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
 }
 
 .public-date-calendar .flatpickr-months,
@@ -374,7 +390,7 @@
 .submit-conflict-dialog .modal-footer { padding: 1rem; }
 .submit-conflict-dialog .modal-header,
 .submit-conflict-dialog .modal-footer { gap: .75rem; }
-.submit-conflict-dialog .modal-header .btn-close { margin: 0; padding: .5rem; }
+.submit-conflict-dialog .modal-header .btn-close { margin: 0; box-sizing: border-box; width: 44px; height: 44px; padding: 14px; }
 .submit-city__trigger[aria-invalid="true"] {
   border-color: var(--product-danger);
   outline: 2px solid var(--product-danger);
