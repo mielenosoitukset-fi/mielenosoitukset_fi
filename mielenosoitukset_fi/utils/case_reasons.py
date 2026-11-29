@@ -144,5 +144,16 @@ def parse_reason(payload, keys, db, *, case_id=None, demo_id=None, can_view_case
 
     if note:
         summary += f" – {note}"
+    # Optional link to a moderator rule; stores the version in force now.
+    from mielenosoitukset_fi.utils import moderation_rules
+
+    try:
+        rule = moderation_rules.rule_ref(db, payload.get("rule_slug"))
+    except moderation_rules.RuleError as error:
+        raise ReasonError(str(error))
+    if rule:
+        metadata["rule"] = rule
+        schema["rule"] = "object"
+        summary += f" (sääntö: {rule['title']}, v{rule['version']})"
     metadata["reason"] = summary
     return metadata, schema

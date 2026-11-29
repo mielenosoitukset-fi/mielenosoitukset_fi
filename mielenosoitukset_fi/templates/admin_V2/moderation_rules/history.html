@@ -1,0 +1,33 @@
+{% extends 'admin_base.html' %}
+{% from 'admin_V2/macros.html' import admin_page_hero %}
+{% block title %}{{ _('Versiohistoria') }}: {{ rule.title }} – Mielenosoitukset.fi{% endblock %}
+{% block main_content %}
+<section class="admin-page admin-workspace">
+  {{ admin_page_hero(
+    _('Versiohistoria'),
+    rule.title,
+    _('Moderaattoriohjeet'),
+    [(_('Hallintapaneeli'), url_for('admin.admin_dashboard')), (_('Moderaattoriohjeet'), url_for('admin_moderation_rules.index')), (rule.title, url_for('admin_moderation_rules.view', slug=rule.slug)), (_('Versiohistoria'), none)],
+    back_url=url_for('admin_moderation_rules.view', slug=rule.slug),
+    back_label=rule.title,
+  ) }}
+  <ol class="list-unstyled admin-stack" reversed>
+    {% for v in versions %}
+    <li class="admin-section-card"><div class="admin-section-card__body">
+      <strong><a href="{{ url_for('admin_moderation_rules.view_version', slug=rule.slug, number=v.version) }}">{{ _('Versio') }} {{ v.version }}</a></strong>
+      <span class="muted"> · {{ v.at|datetimeformat("%d.%m.%Y %H:%M") }} · {{ v.author }}</span>
+      <div>{{ v.change_note }}</div>
+      {% if not loop.last %}<a href="{{ url_for('admin_moderation_rules.history', slug=rule.slug, a=versions[loop.index0 + 1].version, b=v.version) }}">{{ _('Näytä muutokset edelliseen versioon') }}</a>{% endif %}
+    </div></li>
+    {% endfor %}
+  </ol>
+  {% if diff %}
+  <section class="admin-section-card" aria-labelledby="diff-title"><div class="admin-section-card__body">
+    <h2 id="diff-title" class="h5">{{ _('Muutokset: versio %(a)s → %(b)s', a=diff.a, b=diff.b) }}</h2>
+    {% if diff.title_changed %}<p>{{ _('Otsikko:') }} <del>{{ diff.old_title }}</del> <ins>{{ diff.new_title }}</ins></p>{% endif %}
+    <pre class="mb-0" style="white-space: pre-wrap;">{% for line in diff.lines %}<span class="{{ 'text-success' if line.kind == 'add' else 'text-danger' if line.kind == 'del' else '' }}">{{ '+ ' if line.kind == 'add' else '- ' if line.kind == 'del' else '  ' }}{{ line.text }}</span>
+{% endfor %}</pre>
+  </div></section>
+  {% endif %}
+</section>
+{% endblock %}
