@@ -37,7 +37,19 @@ from mielenosoitukset_fi.utils.time_utils import utcnow
 
 ENV_FLAG = "CASE_QUESTIONS_ENABLED"
 ON_VALUES = {"1", "true", "yes", "on"}
-CASE_TYPE = "new_demo"
+# Every case type with someone to write to, except support tickets (they have their own mail reply).
+EXCLUDED_TYPES = frozenset({"support_ticket"})
+TYPE_LABELS = {
+    "new_demo": "Mielenosoituksen ilmoitus",
+    "demo_error_report": "Virheilmoitus",
+    "demo_edit_suggestion": "Muutosehdotus",
+    "organization_edit_suggestion": "Organisaation muutospyyntö",
+    "demo_cancellation_request": "Peruutuspyyntö",
+    "demo_cancelled": "Peruttu mielenosoitus",
+    "city_admin_application": "Kaupunkiadminhakemus",
+    "account_deletion_request": "Tilin poistopyyntö",
+    "organization_right_request": "Hyväksymisoikeuspyyntö",
+}
 PURPOSE = "case_answer"
 LINK_DAYS = 30
 MAX_BODY = 2000
@@ -80,20 +92,42 @@ def clean_body(value):
     return text
 
 
+def _valid(value):
+    value = value.strip() if isinstance(value, str) else ""
+    return value if EMAIL_PATTERN.match(value) else ""
+
+
 def submitter_email(db, case):
-    """Where the submitter can be reached: the submitter record of this demonstration."""
-    email = ""
+    """Where the reporter of this case can be reached, from what the case type stored.
+
+    The submitter record of a new demonstration, the contact on the case, the reporter of an
+    error report or suggestion, and last the e-mail of the signed-in account that opened it.
+    """
+    candidates = []
     demo_id = case.get("demo_id")
-    if demo_id and ObjectId.is_valid(str(demo_id)):
+    if case.get("type") == "new_demo" and demo_id and ObjectId.is_valid(str(demo_id)):
         record = db.submitters.find_one({"demonstration_id": ObjectId(str(demo_id))}, {"submitter_email": 1})
-        email = ((record or {}).get("submitter_email") or "").strip()
-    if not email:
-        email = ((case.get("submitter") or {}).get("submitter_email") or "").strip()
-    return email if EMAIL_PATTERN.match(email) else ""
+        candidates.append((record or {}).get("submitter_email"))
+    submitter = case.get("submitter") or {}
+    meta = case.get("meta") or {}
+    candidates += [submitter.get("submitter_email"), submitter.get("email"), meta.get("reporter_email"),
+                   meta.get("requester_email"), (case.get("error_report") or {}).get("reporter_email")]
+    if case.get("type") == "demo_edit_suggestion":
+        suggestion = db.demo_suggestions.find_one({"_id": case["_id"]}, {"reporter_email": 1})
+        candidates.append((suggestion or {}).get("reporter_email"))
+    for value in candidates:
+        if _valid(value):
+            return _valid(value)
+    owner = case.get("submitter_id")
+    if owner and ObjectId.is_valid(str(owner)):
+        account = db.users.find_one({"_id": ObjectId(str(owner))}, {"email": 1})
+        return _valid((account or {}).get("email"))
+    return ""
 
 
 def can_ask(case):
-    return bool(case) and case.get("type") == CASE_TYPE and not (case.get("meta") or {}).get("closed")
+    return (bool(case) and case.get("type") in TYPE_LABELS and case.get("type") not in EXCLUDED_TYPES
+            and not (case.get("meta") or {}).get("closed"))
 
 
 def _active_link_filter(now):
@@ -149,9 +183,9 @@ def ask(db, case, author, body, email_sender, now=None):
     try:
         queue_id = email_sender.queue_email(
             template_name=EMAIL_TEMPLATE,
-            subject=f"Kysymys ilmoittamastasi mielenosoituksesta (#{case.get('running_num')})",
+            subject=f"Viesti ilmoituksestasi (#{case.get('running_num')})",
             recipients=[recipient],
-            context={"question": text, "demo_title": _demo_title(db, case), "page_url": f"{SITE_URL}{PAGE_PATH}{token}",
+            context={"question": text, "demo_title": _demo_title(db, case) or TYPE_LABELS.get(case.get("type"), ""), "page_url": f"{SITE_URL}{PAGE_PATH}{token}",
                      "valid_days": LINK_DAYS, "running_num": case.get("running_num")},
             require_acknowledged=True,
         )
@@ -173,7 +207,7 @@ def ask(db, case, author, body, email_sender, now=None):
         "$set": {"meta.info_state": "awaiting", "meta.info_question_id": question_id,
                  "meta.info_asked_at": now, "updated_at": now},
         "$push": {"case_history": {
-            "timestamp": now, "action": "Kysymys lisätty ilmoittajalle lähetettävien jonoon.",
+            "timestamp": now, "action": "Viesti lisätty ilmoittajalle lähetettävien jonoon.",
             "user": author["label"], "mech_action": "ask_submitter",
             "metadata": {"question_id": str(question_id), "queue_id": str(queue_id)},
         }},
@@ -220,7 +254,7 @@ def resolve(db, token, now=None, touch=False):
         raise QuestionError("revoked", 410)
     if link["expires_at"] <= now:
         raise QuestionError("expired", 410)
-    case = db.cases.find_one({"_id": link["case_id"], "type": CASE_TYPE})
+    case = db.cases.find_one({"_id": link["case_id"], "type": {"$in": sorted(set(TYPE_LABELS) - EXCLUDED_TYPES)}})
     if not case:
         raise QuestionError("invalid", 404)
     if touch:
@@ -236,11 +270,13 @@ def public_status(db, case):
         demo = db.demonstrations.find_one({"_id": ObjectId(str(case["demo_id"]))},
                                           {"approved": 1, "accepted": 1, "rejected": 1, "cancelled": 1, "title": 1, "date": 1, "city": 1})
     demo = demo or {}
-    if demo.get("cancelled"):
+    # Only a new demonstration's own decision is shown; other reports say just open or closed.
+    own = case.get("type") == "new_demo"
+    if own and demo.get("cancelled"):
         status = "cancelled"
-    elif demo.get("approved") or demo.get("accepted"):
+    elif own and (demo.get("approved") or demo.get("accepted")):
         status = "approved"
-    elif demo.get("rejected"):
+    elif own and demo.get("rejected"):
         status = "rejected"
     elif meta.get("closed"):
         status = "closed"
@@ -257,7 +293,7 @@ def public_view(db, link, case):
                 for doc in db.case_questions.find({"case_id": case["_id"]}).sort([("created_at", 1), ("_id", 1)]).limit(200)]
     return {
         "status": status,
-        "demo": {"title": demo.get("title") or "", "date": str(demo.get("date") or ""), "city": demo.get("city") or ""},
+        "demo": {"title": demo.get("title") or TYPE_LABELS.get(case.get("type"), ""), "date": str(demo.get("date") or ""), "city": demo.get("city") or ""},
         "messages": messages,
         # Replying is allowed while a question is open or after the case has been answered once;
         # never after the case is closed or the demonstration decided.

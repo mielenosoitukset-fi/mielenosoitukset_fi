@@ -220,3 +220,44 @@ def test_asking_needs_rights_and_the_flag(app, db, case, user_client, admin_clie
     monkeypatch.delenv(case_questions.ENV_FLAG)
     assert admin_client.post(url, data={"question": "Hei"}).status_code == 404
 
+
+
+def test_every_case_type_with_a_contact_can_be_written_to(db, seeded_data):
+    sender = Sender()
+    cases = {
+        "demo_error_report": {"meta": {"reporter_email": "a@example.test"}},
+        "demo_cancellation_request": {"submitter": {"email": "b@example.test"}},
+        "organization_edit_suggestion": {"submitter": {"submitter_email": "c@example.test"}},
+        "account_deletion_request": {"submitter_id": seeded_data["user_id"]},
+    }
+    for case_type, extra in cases.items():
+        doc = {"type": case_type, "running_num": 1, "meta": {}, "case_history": [], **extra}
+        doc["_id"] = db.cases.insert_one(doc).inserted_id
+        case_questions.ask(db, doc, AUTHOR, f"Viesti {case_type}", sender)
+        assert sender.mails[-1]["recipients"][0]
+        # The reporter's page shows only case state, never the demonstration's decision.
+        link, case = case_questions.resolve(db, _token(sender))
+        assert case_questions.public_view(db, link, case)["status"] == "awaiting_answer"
+    assert db.cases.count_documents({"meta.info_state": "awaiting"}) == len(cases)
+
+
+def test_support_tickets_and_contactless_cases_are_refused(db, seeded_data):
+    sender = Sender()
+    for doc in ({"type": "support_ticket", "submitter": {"submitter_email": "a@example.test"}},
+                {"type": "demo_error_report", "meta": {}}):
+        doc = {**doc, "running_num": 2, "case_history": []}
+        doc["_id"] = db.cases.insert_one(doc).inserted_id
+        with pytest.raises(case_questions.QuestionError):
+            case_questions.ask(db, doc, AUTHOR, "Hei", sender)
+    assert not sender.mails
+
+
+def test_error_report_status_ignores_the_demonstration_decision(db, seeded_data):
+    sender = Sender()
+    doc = {"type": "demo_error_report", "demo_id": seeded_data["pending_demo_id"], "running_num": 3,
+           "meta": {"reporter_email": "a@example.test"}, "case_history": []}
+    doc["_id"] = db.cases.insert_one(doc).inserted_id
+    case_questions.ask(db, doc, AUTHOR, "Tarkennus?", sender)
+    db.demonstrations.update_one({"_id": seeded_data["pending_demo_id"]}, {"$set": {"approved": True}})
+    link, case = case_questions.resolve(db, _token(sender))
+    assert case_questions.public_view(db, link, case)["status"] == "awaiting_answer"

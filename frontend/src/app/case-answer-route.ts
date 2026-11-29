@@ -7,8 +7,8 @@ export const caseAnswerReplyApi = '/api/case-answer/reply';
 export const caseAnswerMaxLength = 2000;
 
 export const caseAnswerCopy = {
-  title: 'Vastaa kysymykseen',
-  lead: 'Ilmoittamasi mielenosoituksen käsittelijä on esittänyt sinulle kysymyksen. Vastaa tässä.',
+  title: 'Vastaa viestiin',
+  lead: 'Ilmoituksesi käsittelijä on lähettänyt sinulle viestin. Voit vastata siihen tässä.',
   checking: 'Tarkistetaan linkkiä…',
   checkFailed: 'Linkkiä ei voitu tarkistaa. Yritä hetken kuluttua uudelleen.',
   refusedLead: 'Tämä linkki ei toimi.',
@@ -20,7 +20,7 @@ export const caseAnswerCopy = {
   private: 'Tämä sivu on henkilökohtainen. Älä jaa linkkiä muille.',
   statusLabel: 'Ilmoituksen tila',
   messages: 'Viestit',
-  question: 'Kysymys',
+  question: 'Viesti ylläpidolta',
   answer: 'Sinun vastauksesi',
   replyLabel: 'Vastauksesi',
   replyHelp: 'Kirjoita vastaus tavallisena tekstinä. Enintään 2000 merkkiä.',

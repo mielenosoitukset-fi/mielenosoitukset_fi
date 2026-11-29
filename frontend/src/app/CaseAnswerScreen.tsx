@@ -95,7 +95,7 @@ export default function CaseAnswerScreen({ token }: { config: AppConfig; token: 
         <section className="public-prose-card auth-card">
           <label htmlFor="case-answer-text">{copy.replyLabel}</label>
           <textarea id="case-answer-text" name="body" rows={6} maxLength={caseAnswerMaxLength} required value={text}
-            aria-describedby="case-answer-help" aria-invalid={message?.kind === 'error' ? true : undefined} onChange={event => setText(event.target.value)} />
+            aria-describedby="case-answer-help" aria-invalid={message?.kind === 'error' ? true : undefined} onChange={event => { setText(event.target.value); if (message?.kind === 'error') setMessage(null); }} />
           <p className="auth-hint" id="case-answer-help">{copy.replyHelp}</p>
           <div className="detail-actions">
             <button type="submit" className="detail-button detail-button--primary" disabled={busy} aria-busy={busy}>{busy ? copy.sending : copy.submit}</button>

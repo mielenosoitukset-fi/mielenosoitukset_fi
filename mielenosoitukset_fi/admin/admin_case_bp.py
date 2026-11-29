@@ -796,7 +796,7 @@ def single_case(case_id):
         case.action_logs = [entry for entry in (case.action_logs or []) if entry.get("org_note")]
         case.case_history = [{**event, "user": None} for event in (case.case_history or [])]
     submitter_questions = None
-    if (case.case_type == case_questions.CASE_TYPE and not link and not restricted and not org_view
+    if (case.case_type in case_questions.TYPE_LABELS and case.case_type not in case_questions.EXCLUDED_TYPES and not link and not restricted and not org_view
             and can_access_case(current_user, "EDIT_CASE", case._id)):
         raw = mongo.cases.find_one({"_id": case._id}) or {}
         active = case_questions.active_link(mongo, case._id)
@@ -1081,20 +1081,20 @@ def ask_submitter(case_id):
         abort(404)
     author = {"id": current_user._id, "label": getattr(current_user, "username", None) or str(current_user)}
     messages = {
-        "empty": _("Kirjoita kysymys ennen lähettämistä."),
-        "too_long": _("Kysymys on liian pitkä."),
-        "not_available": _("Tähän tapaukseen ei voi esittää kysymystä."),
+        "empty": _("Kirjoita viesti ennen lähettämistä."),
+        "too_long": _("Viesti on liian pitkä."),
+        "not_available": _("Tähän tapaukseen ei voi lähettää viestiä ilmoittajalle."),
         "no_recipient": _("Ilmoittajan sähköpostiosoitetta ei löydy."),
-        "duplicate": _("Sama kysymys lähetettiin juuri. Tarkista tapauksen tila ennen uutta yritystä."),
-        "queue_failed": _("Kysymyksen jonotusta ei voitu vahvistaa. Mitään ei lähetetty."),
+        "duplicate": _("Sama viesti lähetettiin juuri. Tarkista tapauksen tila ennen uutta yritystä."),
+        "queue_failed": _("Viestin jonotusta ei voitu vahvistaa. Mitään ei lähetetty."),
     }
     try:
         case_questions.ask(mongo, case_doc, author, request.form.get("question"), email_sender)
     except case_questions.QuestionError as error:
-        flash_message(messages.get(error.code, _("Kysymystä ei voitu lähettää.")), "warning")
+        flash_message(messages.get(error.code, _("Viestiä ei voitu lähettää.")), "warning")
         return back
     log_admin_action_V2(f"{current_user.username} esitti ilmoittajalle kysymyksen tapauksessa {case_doc.get('running_num')}", case_id)
-    flash_message(_("Kysymys lisätty lähetysjonoon. Toimitusta ei ole vielä vahvistettu."), "success")
+    flash_message(_("Viesti lisätty lähetysjonoon. Toimitusta ei ole vielä vahvistettu."), "success")
     return back
 
 
@@ -1112,7 +1112,7 @@ def revoke_submitter_link(case_id):
     author = {"id": current_user._id, "label": getattr(current_user, "username", None) or str(current_user)}
     if case_questions.revoke(mongo, case_doc, author):
         log_admin_action_V2(f"{current_user.username} peruutti ilmoittajan vastauslinkin tapauksessa {case_doc.get('running_num')}", case_id)
-        flash_message(_("Vastauslinkki peruttu. Uusi kysymys luo uuden linkin."), "success")
+        flash_message(_("Vastauslinkki peruttu. Uusi viesti luo uuden linkin."), "success")
     else:
         flash_message(_("Voimassa olevaa vastauslinkkiä ei ole."), "info")
     return redirect(url_for("admin_case.single_case", case_id=case_id) + "#submitter-questions")

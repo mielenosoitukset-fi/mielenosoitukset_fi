@@ -16,3 +16,4 @@
 .case-answer-form textarea { box-sizing: border-box; max-width: 100%; }
 .auth-page .case-answer-notice { box-sizing: border-box; width: 100%; max-width: 100%; margin-left: 0; margin-right: 0; }
 .public-prose-card .case-answer-list { margin: 0; padding: 0; }
+.case-answer-form textarea[aria-invalid="true"] { border-color: var(--product-danger, #b91c1c); }
