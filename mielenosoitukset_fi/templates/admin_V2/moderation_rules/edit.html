@@ -9,16 +9,16 @@
     _('Jokainen tallennus luo uuden version. Kirjoita muutosmerkintä: mitä muutit ja miksi.'),
     _('Moderaattoriohjeet'),
     [(_('Hallintapaneeli'), url_for('admin.admin_dashboard')), (_('Moderaattoriohjeet'), url_for('admin_moderation_rules.index')), (page_title, none)],
-    back_url=url_for('admin_moderation_rules.index'),
-    back_label=_('Moderaattoriohjeet'),
+    back_url=url_for('admin_moderation_rules.view', slug=rule.slug) if rule else url_for('admin_moderation_rules.index'),
+    back_label=_('Sääntö') if rule else _('Moderaattoriohjeet'),
   ) }}
   {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
   <form method="post" class="admin-stack" style="max-width: 75ch;">
     <input type="hidden" name="csrf_token" value="{{ csrf_token_value }}">
-    {% if rule %}<input type="hidden" name="version" value="{{ rule.version }}">{% endif %}
+    {% if rule %}<input type="hidden" name="version" value="{{ form.version }}">{% endif %}
     {% if not rule %}
     <div class="admin-field"><label for="rule-slug">{{ _('Tunnus (osoitteessa)') }}</label>
-      <input id="rule-slug" name="slug" class="form-control" value="{{ form.slug }}" required pattern="[a-z0-9][a-z0-9-]{1,62}" placeholder="esim. ei-vihapuhetta"></div>
+      <input id="rule-slug" name="slug" class="form-control" value="{{ form.slug }}" required pattern="[a-z0-9][a-z0-9\-]{1,62}" placeholder="esim. ei-vihapuhetta"></div>
     {% endif %}
     <div class="admin-field"><label for="rule-title">{{ _('Otsikko') }}</label>
       <input id="rule-title" name="title" class="form-control" value="{{ form.title }}" maxlength="120" required></div>

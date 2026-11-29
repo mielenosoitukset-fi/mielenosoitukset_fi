@@ -2,6 +2,11 @@
 {% from 'admin_V2/macros.html' import admin_page_hero %}
 {% block title %}{{ _('Versiohistoria') }}: {{ rule.title }} – Mielenosoitukset.fi{% endblock %}
 {% block main_content %}
+<style>
+  .rule-diff { display: block; }
+  .rule-diff--add { background: rgba(25, 135, 84, .22); }
+  .rule-diff--del { background: rgba(220, 53, 69, .22); text-decoration: line-through; }
+</style>
 <section class="admin-page admin-workspace">
   {{ admin_page_hero(
     _('Versiohistoria'),
@@ -9,7 +14,7 @@
     _('Moderaattoriohjeet'),
     [(_('Hallintapaneeli'), url_for('admin.admin_dashboard')), (_('Moderaattoriohjeet'), url_for('admin_moderation_rules.index')), (rule.title, url_for('admin_moderation_rules.view', slug=rule.slug)), (_('Versiohistoria'), none)],
     back_url=url_for('admin_moderation_rules.view', slug=rule.slug),
-    back_label=rule.title,
+    back_label=_('Sääntö'),
   ) }}
   <ol class="list-unstyled admin-stack" reversed>
     {% for v in versions %}
@@ -25,7 +30,7 @@
   <section class="admin-section-card" aria-labelledby="diff-title"><div class="admin-section-card__body">
     <h2 id="diff-title" class="h5">{{ _('Muutokset: versio %(a)s → %(b)s', a=diff.a, b=diff.b) }}</h2>
     {% if diff.title_changed %}<p>{{ _('Otsikko:') }} <del>{{ diff.old_title }}</del> <ins>{{ diff.new_title }}</ins></p>{% endif %}
-    <pre class="mb-0" style="white-space: pre-wrap;">{% for line in diff.lines %}<span class="{{ 'text-success' if line.kind == 'add' else 'text-danger' if line.kind == 'del' else '' }}">{{ '+ ' if line.kind == 'add' else '- ' if line.kind == 'del' else '  ' }}{{ line.text }}</span>
+    <pre class="mb-0" style="white-space: pre-wrap; overflow-wrap: anywhere;">{% for line in diff.lines %}<span class="rule-diff rule-diff--{{ line.kind }}">{{ '+ ' if line.kind == 'add' else '- ' if line.kind == 'del' else '  ' }}{{ line.text }}</span>
 {% endfor %}</pre>
   </div></section>
   {% endif %}

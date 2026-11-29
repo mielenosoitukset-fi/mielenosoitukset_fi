@@ -29,6 +29,19 @@ BODY_MAX = 20000
 NOTE_MAX = 300
 
 
+def can_read(user) -> bool:
+    """Who may read rules and attach them to cases: global case access only.
+
+    Organisation admins and city-scoped users have case access of their own but
+    never see the internal rules, so they cannot attach them either.
+    """
+    if not getattr(user, "is_authenticated", False):
+        return False
+    from mielenosoitukset_fi.utils.wrappers import has_global_permission
+
+    return has_global_permission(user, "LIST_CASES")
+
+
 class RuleError(ValueError):
     """Input that cannot be saved; the message is shown to the admin."""
 

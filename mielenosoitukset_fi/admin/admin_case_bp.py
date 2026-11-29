@@ -822,7 +822,7 @@ def single_case(case_id):
         reject_reasons=case_reasons.reject_choices(
             mongo, mongo.demonstrations.find_one({"_id": ObjectId(str(case.demo_id))}) if case.demo_id and ObjectId.is_valid(str(case.demo_id)) else None),
         close_reasons=case_reasons.choices(case_reasons.CLOSE_KEYS),
-        rule_choices=[] if link else moderation_rules.choices(mongo),
+        rule_choices=moderation_rules.choices(mongo) if not link and moderation_rules.can_read(current_user) else [],
     )
 
 
@@ -852,6 +852,8 @@ def add_action(case_id):
     }
     rule_slug = request.form.get("rule_slug", "")
     if rule_slug:
+        if not moderation_rules.can_read(current_user):
+            abort(403)
         try:
             action_entry["rule"] = moderation_rules.rule_ref(mongo, rule_slug)
         except moderation_rules.RuleError as error:
@@ -1094,6 +1096,7 @@ def close_case(case_id):
     try:
         metadata, schema = case_reasons.parse_reason(
             request.get_json(silent=True), case_reasons.CLOSE_KEYS, mongo, case_id=case._id,
+            allow_rules=moderation_rules.can_read(current_user),
             can_view_case=lambda other_id: can_access_case(current_user, "VIEW_CASE", other_id),
         )
     except case_reasons.ReasonError as error:
@@ -1328,6 +1331,7 @@ def demo_action(case_id):
         try:
             metadata, schema = case_reasons.parse_reason(
                 data, case_reasons.REJECT_KEYS, mongo, demo_id=case.demo_id,
+                allow_rules=moderation_rules.can_read(current_user),
             )
         except case_reasons.ReasonError as error:
             return jsonify({"error": str(error)}), 400

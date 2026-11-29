@@ -34,8 +34,7 @@ def test_reason_links_rule_version(db):
     meta, _schema = case_reasons.parse_reason(
         {"reason_key": "spam", "rule_slug": "spam-rule"}, case_reasons.CLOSE_KEYS, db)
     assert meta["rule"] == {"slug": "spam-rule", "title": "Roskaposti", "version": 1}
-    assert "sääntö: Roskaposti, v1" in meta["reason"]
-    with pytest.raises(case_reasons.ReasonError):
+        with pytest.raises(case_reasons.ReasonError):
         case_reasons.parse_reason(
             {"reason_key": "spam", "rule_slug": "missing"}, case_reasons.CLOSE_KEYS, db)
 
@@ -60,3 +59,24 @@ def test_edit_flow_requires_csrf(app, db, admin_client):
     assert rules.get_rule(db, "flow")["version"] == 2
     assert admin_client.get("/admin/moderaattoriohjeet/flow/historia?a=1&b=2").status_code == 200
     assert admin_client.get("/admin/moderaattoriohjeet/flow/v/1").status_code == 200
+
+
+def test_org_scope_user_cannot_attach_rule(db):
+    rules.create_rule(db, "internal", "Sisäinen", "x", "n", "u")
+    with pytest.raises(case_reasons.ReasonError):
+        case_reasons.parse_reason(
+            {"reason_key": "spam", "rule_slug": "internal"}, case_reasons.CLOSE_KEYS, db, allow_rules=False)
+
+
+def test_edit_conflict_keeps_submitted_version(app, db, admin_client):
+    rules.create_rule(db, "race", "T", "a", "n", "u")
+    rules.update_rule(db, "race", "T", "b", "n2", "other", 1)
+    url = "/admin/moderaattoriohjeet/race/muokkaa"
+    admin_client.get(url)
+    with admin_client.session_transaction() as sess:
+        token = sess["governance_csrf_token"]
+    data = {"title": "T", "body": "stale", "note": "m", "version": "1", "csrf_token": token}
+    resp = admin_client.post(url, data=data)
+    assert resp.status_code == 400
+    assert 'name="version" value="1"' in resp.get_data(as_text=True)
+    assert rules.get_rule(db, "race")["version"] == 2

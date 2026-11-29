@@ -12,7 +12,7 @@ from flask_login import current_user, login_required
 
 from mielenosoitukset_fi.utils import moderation_rules as rules
 from mielenosoitukset_fi.utils.flashing import flash_message
-from mielenosoitukset_fi.utils.wrappers import admin_required, permission_required
+from mielenosoitukset_fi.utils.wrappers import admin_required, global_permission_required
 
 from .board_compliance import governance_csrf_token
 from .utils import mongo
@@ -44,7 +44,7 @@ def _rule_or_404(slug):
 @admin_moderation_rules_bp.route("/")
 @login_required
 @admin_required
-@permission_required("LIST_CASES")
+@global_permission_required("LIST_CASES")
 def index():
     return render_template(
         "admin_V2/moderation_rules/index.html",
@@ -80,7 +80,7 @@ def new():
 @admin_moderation_rules_bp.route("/<slug>/")
 @login_required
 @admin_required
-@permission_required("LIST_CASES")
+@global_permission_required("LIST_CASES")
 def view(slug):
     rule = _rule_or_404(slug)
     return render_template(
@@ -95,7 +95,7 @@ def view(slug):
 @admin_moderation_rules_bp.route("/<slug>/v/<int:number>")
 @login_required
 @admin_required
-@permission_required("LIST_CASES")
+@global_permission_required("LIST_CASES")
 def view_version(slug, number):
     rule = _rule_or_404(slug)
     old = rules.get_version(mongo, slug, number)
@@ -110,7 +110,7 @@ def view_version(slug, number):
 @admin_moderation_rules_bp.route("/<slug>/historia")
 @login_required
 @admin_required
-@permission_required("LIST_CASES")
+@global_permission_required("LIST_CASES")
 def history(slug):
     rule = _rule_or_404(slug)
     rows = rules.versions(mongo, slug)
@@ -148,7 +148,7 @@ def edit(slug):
     if not _can_edit():
         abort(403)
     rule = _rule_or_404(slug)
-    form = {"title": rule["title"], "body": rule["body"], "note": ""}
+    form = {"title": rule["title"], "body": rule["body"], "note": "", "version": str(rule["version"])}
     error = None
     if request.method == "POST":
         _check_csrf()
@@ -156,7 +156,7 @@ def edit(slug):
         try:
             rules.update_rule(
                 mongo, slug, form["title"], form["body"], form["note"],
-                current_user.username, request.form.get("version", "0"),
+                current_user.username, form["version"],
             )
         except (rules.RuleError, ValueError) as exc:
             error = str(exc) if isinstance(exc, rules.RuleError) else "Virheellinen versio."
