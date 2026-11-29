@@ -1,6 +1,7 @@
 """Exercise the isolated issuer against the existing Flask login owner."""
 
 import json
+import os
 from base64 import urlsafe_b64encode
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
@@ -183,7 +184,8 @@ def test_protected_config_uses_dedicated_database_and_server_https(app_factory, 
     from mielenosoitukset_fi.users import hallinto_issuer_config as config
 
     name = "hallinto_issuer_" + str(ObjectId())
-    state = db.client[name]
+    shared = os.environ.get("MOSO_CI_MONGO_SLOT")
+    state = db.client[f"{db.name}_issuer" if shared else name]
     settings = _production_settings(name)
     path = tmp_path / "issuer.json"
     path.write_text(json.dumps(settings))
@@ -193,7 +195,9 @@ def test_protected_config_uses_dedicated_database_and_server_https(app_factory, 
 
     def connect(uri, **kw):
         opened.append((uri, kw))
-        return db.client
+        # Keep production name validation exercised while using the CI role's
+        # separately granted database for the fixture's issuer state.
+        return {name: state} if shared else db.client
 
     monkeypatch.setattr(config, "mongo_client", connect)
     subject = db.users.insert_one({
@@ -223,7 +227,7 @@ def test_protected_config_uses_dedicated_database_and_server_https(app_factory, 
         assert opened[0][1]["connect"] is False and opened[0][1]["w"] == "majority"
     finally:
         db.users.delete_one({"_id": subject})
-        db.client.drop_database(name)
+        db.client.drop_database(state.name)
 
 
 @pytest.mark.parametrize("file_kind", ["world-readable", "symlink", "invalid-json"])
@@ -355,13 +359,23 @@ def test_account_search_needs_a_live_admin_sign_in(owner, db):
         "email": "member@example.test", "password_hash": "x", "active": True, "confirmed": True,
     }).inserted_id
     try:
-        # An ordinary account and a wrong client see nothing.
-        assert _accounts(app.test_client(), claims, "search", {"q": "hallinto"}).status_code == 403
+        # A wrong client sees nothing. An ordinary account with a live Hallinto sign-in can search:
+        # Hallinto decides who may use its forms, so no admin role is needed here.
+        assert _accounts(app.test_client(), claims, "search", {"q": "hallinto"}).status_code == 200
         assert _accounts(app.test_client(), claims, "search", {"q": "hallinto"}, auth=(CLIENT, "x" * 40)).status_code == 401
         db.users.update_one({"_id": ObjectId(subject)}, {"$set": {"role": "admin"}})
         assert _accounts(app.test_client(), claims, "search", {"q": "h"}).status_code == 400
         found = _accounts(app.test_client(), claims, "search", {"q": "jäsen"}).json["items"]
         assert found == [{"sub": str(member), "username": "hallinto-member", "name": "Jäsen Esimerkki", "active": True}]
+        # A @username and a whole email address find the same account; part of an address does not.
+        assert _accounts(app.test_client(), claims, "search", {"q": "@hallinto-mem"}).json["items"] == found
+        assert _accounts(app.test_client(), claims, "search", {"q": "Member@Example.test"}).json["items"] == found
+        assert _accounts(app.test_client(), claims, "search", {"q": "member@example"}).json["items"] == []
+        # The search lists the roles a role removal could take, and nothing more.
+        db.users.update_one({"_id": member}, {"$set": {"role": "city_admin"}})
+        listed = _accounts(app.test_client(), claims, "search", {"q": "jäsen"}).json["items"]
+        assert listed[0]["roles"] == ["city_admin"] and "email" not in listed[0]
+        db.users.update_one({"_id": member}, {"$set": {"role": "user"}})
         # A regex in the query is literal text.
         assert _accounts(app.test_client(), claims, "search", {"q": ".*.*"}).json["items"] == []
         db.users.update_one({"_id": member}, {"$set": {"security_suspension": {"active": True}}})
@@ -497,6 +511,43 @@ def test_organization_request_status_mail_once(owner, db, monkeypatch):
         assert mails[0]["context"]["message"] == "Ei sopiva." and mails[0]["context"]["status"] == "rejected"
     finally:
         db.organization_requests.delete_one({"_id": rid})
+
+
+def _appeals(owner_client, claims, path, body, auth=(CLIENT, SECRET)):
+    return owner_client.post(PREFIX + "/appeals/" + path, base_url=ORIGIN, auth=auth,
+                             json={"sub": claims["sub"], "sid": claims["sid"], **body})
+
+
+def test_appeals_are_typed_in_listed_without_the_address_and_answered_once(owner, db):
+    app, subject = owner
+    browser = app.test_client()
+    _login(browser)
+    claims = _identity(browser)
+    body = {"kind": "valitus", "title": "Mielenosoitus Tampereella", "text": "Päätös oli virheellinen.",
+            "email": "Valittaja@Example.test", "name": "Vilma"}
+    letter = {"body": "Operatiivinen tiimi", "decision_ref": "MOSO/002/RAT/2026/003", "case_ref": "MOSO/002/VLT/2026/001",
+              "decided_on": "2026-11-24", "subject": "Mielenosoitus Tampereella", "outcome": "rejected",
+              "reasoning": "Ilmoitus ei täyttänyt julkaisuperiaatteita.", "final": False}
+    created = None
+    try:
+        assert _appeals(app.test_client(), claims, "create", body, auth=("x", "y")).status_code == 401
+        assert _appeals(app.test_client(), claims, "create", {**body, "email": "nope"}).status_code == 400
+        response = _appeals(app.test_client(), claims, "create", body)
+        assert response.status_code == 201
+        created = ObjectId(response.json["item"]["id"])
+        assert "valittaja" not in str(response.json).lower()
+        listed = _appeals(app.test_client(), claims, "list", {}).json["items"]
+        assert any(i["id"] == str(created) for i in listed) and "valittaja" not in str(listed).lower()
+        step = {"id": str(created), "status": "decided", "case": "c1", "letter": letter,
+                "text": "PÄÄTÖS MOSO/002/RAT/2026/003"}
+        for _ in range(2):
+            assert _appeals(app.test_client(), claims, "update", step).status_code == 200
+        assert db.email_queue.count_documents({"_id": f"appeal-decision:{created}"}) == 1
+        assert db.email_queue.count_documents({"_id": f"appeal-received:{created}"}) == 1
+    finally:
+        if created:
+            db.appeals.delete_one({"_id": created})
+            db.email_queue.delete_many({"_id": {"$in": [f"appeal-decision:{created}", f"appeal-received:{created}"]}})
 
 
 def test_recovery_requests_stay_apart_from_account_requests(owner, db):

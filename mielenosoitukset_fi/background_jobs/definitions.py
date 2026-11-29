@@ -27,7 +27,6 @@ from mielenosoitukset_fi.scripts.process_email_queue import run as process_email
 from mielenosoitukset_fi.scripts.escalate_city_assignments import main as escalate_city_assignments
 from mielenosoitukset_fi.scripts.expire_undecided_demos import main as expire_undecided_demos
 from mielenosoitukset_fi.scripts.notify_overdue_moderation_reviews import main as notify_overdue_moderation_reviews
-from mielenosoitukset_fi.scripts.deliver_city_admin_applications import main as deliver_city_admin_applications
 from mielenosoitukset_fi.scripts.purge_city_admin_applications import main as purge_city_admin_applications
 from mielenosoitukset_fi.scripts.deliver_case_notices import main as deliver_case_notices
 from mielenosoitukset_fi.scripts.sync_org_admins import main as sync_org_admins
@@ -36,6 +35,9 @@ from mielenosoitukset_fi.scripts.send_fundraising_reminders import main as send_
 from mielenosoitukset_fi.scripts.purge_fundraising_reminders import main as purge_fundraising_reminders
 from mielenosoitukset_fi.scripts.purge_campaign_volunteers import main as purge_campaign_volunteers
 from mielenosoitukset_fi.scripts.purge_suggestion_ips import main as purge_suggestion_ips
+from mielenosoitukset_fi.scripts.purge_personal_logs import main as purge_personal_logs
+from mielenosoitukset_fi.scripts.purge_inactive_accounts import main as purge_inactive_accounts
+from mielenosoitukset_fi.utils.appeals import purge_job as purge_appeals
 from mielenosoitukset_fi.scripts.purge_erased_accounts import main as purge_erased_accounts
 from mielenosoitukset_fi.scripts.scrub_admin_log_secrets import main as scrub_admin_log_secrets
 from mielenosoitukset_fi.scripts.backfill_org_history import main as backfill_org_history
@@ -206,13 +208,6 @@ JOB_DEFINITIONS: List[JobDefinition] = [
         allow_interval_override=True,
     ),
     JobDefinition(
-        key="deliver_city_admin_applications",
-        name="City admin applications to cases",
-        description="Creates a review case and national team inbox notices for each city admin application stored by the Go API.",
-        func=deliver_city_admin_applications,
-        default_trigger=_interval(minutes=2),
-    ),
-    JobDefinition(
         key="sync_org_admins",
         name="Organisation admin roles",
         description="Keeps each account's org_admin grants equal to its owner/admin memberships, including changes made by the Go API. Switch off with ORG_ADMIN_ROLE_ENABLED=0.",
@@ -266,6 +261,27 @@ JOB_DEFINITIONS: List[JobDefinition] = [
         name="Suggestion IP retention",
         description="Removes the IP address and User-Agent from organisation and demonstration suggestions (and their cases) older than 90 days. Never deletes the suggestions. Does nothing unless SUGGESTION_IP_PURGE_ENABLED is set.",
         func=purge_suggestion_ips,
+        default_trigger=_interval(days=1),
+    ),
+    JobDefinition(
+        key="purge_personal_logs",
+        name="Personal log retention",
+        description="Deletes login logs and malicious reports older than 12 months (not for users with an open security case), removes form snapshots from submission errors after 30 days and deletes them after 90, and removes IP and User-Agent from reminder subscriptions after 90 days. Does nothing unless PERSONAL_LOG_RETENTION_ENABLED is set.",
+        func=purge_personal_logs,
+        default_trigger=_interval(days=1),
+    ),
+    JobDefinition(
+        key="purge_inactive_accounts",
+        name="Inactive account deletion",
+        description="Warns ordinary accounts with no login for 24 months, warns again after 23 days and deletes them after 30 days unless they log in. Never touches admins, org_admins, accounts with extra rights, organization owners or admins, accounts with an open case or accounts without an email. Does nothing unless INACTIVE_ACCOUNT_DELETION_ENABLED is set.",
+        func=purge_inactive_accounts,
+        default_trigger=_interval(days=1),
+    ),
+    JobDefinition(
+        key="purge_appeals",
+        name="Appeal retention",
+        description="Deletes the complainant's name, address, own text and status link from decided or withdrawn valitukset 3 years after the päätös (APPEAL_RETENTION_DAYS, default 1095). Keeps the päätös and the case record. Never touches an open appeal.",
+        func=purge_appeals,
         default_trigger=_interval(days=1),
     ),
     JobDefinition(
