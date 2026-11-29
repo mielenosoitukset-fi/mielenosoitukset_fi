@@ -263,6 +263,7 @@ func main() {
 	reminder := startFundraisingReminder(client.Database(database), submissionConfig)
 	handler = fundraisingReminderHandler(handler, client.Database(database), submissionConfig, reminder)
 	handler = prideBannerHandler(handler, client.Database(database), submissionConfig, startPrideBannerSignup(client.Database(database), submissionConfig))
+	handler = followHandler(handler, client.Database(database), submissionConfig, startFollowSignup(client.Database(database), submissionConfig))
 	handler = openingInterestHandler(handler, client.Database(database), submissionConfig, startOpeningInterestSignup(client.Database(database), submissionConfig))
 	authConfig, err := authBridgeConfigFromEnv()
 	if err != nil {

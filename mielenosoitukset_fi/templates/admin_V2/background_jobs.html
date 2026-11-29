@@ -101,7 +101,7 @@
 
               {% if can_manage %}
                 <div class="admin-row-actions admin-jobs__actions">
-                  <form class="admin-inline-form" method="post" action="{{ url_for('admin.run_background_job', job_key=job.key) }}">
+                  <form class="admin-inline-form" method="post" action="{{ url_for('admin.run_background_job', job_key=job.key) }}" onsubmit="return confirm({{ (_('Ajetaanko työ nyt? Työ voi lähettää sähköposteja tai muuttaa tietoja.'))|tojson|forceescape }});">
                     <button type="submit" class="btn btn-primary" {% if not job.allow_manual_trigger %}disabled{% endif %}>
                       <i class="fa-solid fa-play"></i>
                       {{ _('Aja nyt') }}

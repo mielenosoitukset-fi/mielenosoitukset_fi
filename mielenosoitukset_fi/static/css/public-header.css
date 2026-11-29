@@ -77,10 +77,12 @@
   }
 
   .public-site-header .branding .logo {
+    /* Block box so the width limit applies (it does not on an inline link);
+       the name wraps instead of running under the menu button at large text. */
+    display: block;
     max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    margin-right: 0; /* style.css adds 1em that would eat the room */
+    overflow-wrap: anywhere;
   }
 
   .public-site-header .branding .logo {
@@ -504,13 +506,15 @@
       width: fit-content;
     }
 
+    /* The name is about 12.1 em wide (13.5 leaves slack). Shrink it only when the room beside the
+       menu button (which grows with the root font size) is too small. */
     .public-site-header .branding .logo {
-      font-size: 1.35rem;
+      font-size: min(1.35rem, calc((100vw - 5.25rem) / 13.5));
     }
 
     @media (max-width: 420px) {
       .public-site-header .branding .logo {
-        font-size: 1.15rem;
+        font-size: min(1.15rem, calc((100vw - 5.25rem) / 13.5));
       }
     }
 
@@ -790,4 +794,12 @@
     outline: 2px solid var(--product-on-action);
     outline-offset: 2px;
   }
+}
+
+/* Large text (root font 150-200%): a long word in a heading breaks instead of
+   running past the screen edge and being clipped. */
+h1,
+h2,
+h3 {
+  overflow-wrap: anywhere;
 }

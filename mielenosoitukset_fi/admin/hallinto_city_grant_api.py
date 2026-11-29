@@ -35,7 +35,7 @@ from flask import Blueprint, current_app, g, jsonify, request, url_for
 
 from . import (
     city_grants, elevated_grants, flask_orders, grant_proofs, moderator_appointments, org_admin_grants,
-    org_outreach, org_recovery, org_rights, role_bundles,
+    org_outreach, org_recovery, org_rights, role_bundles, sms_exceptions,
 )
 
 HELSINKI = ZoneInfo("Europe/Helsinki")
@@ -57,6 +57,8 @@ ORG_ADMIN_END_ATTESTATION_CONTEXT = b"hallinto-org-admin-end-v1-attestation\n"
 ORG_RIGHT_ATTESTATION_CONTEXT = b"hallinto-org-right-v1-attestation\n"
 ORG_RIGHT_REFUSAL_ATTESTATION_CONTEXT = b"hallinto-org-right-refusal-v1-attestation\n"
 ORG_RIGHT_END_ATTESTATION_CONTEXT = b"hallinto-org-right-end-v1-attestation\n"
+SMS_EXCEPTION_ATTESTATION_CONTEXT = b"hallinto-sms-login-exception-v1-attestation\n"
+SMS_EXCEPTION_END_ATTESTATION_CONTEXT = b"hallinto-sms-login-exception-end-v1-attestation\n"
 
 
 def attestation_message(intent_digest: str) -> bytes:
@@ -125,6 +127,16 @@ def org_right_refusal_attestation_message(intent_digest: str) -> bytes:
 def org_right_end_attestation_message(intent_digest: str) -> bytes:
     """A grant signature can never end a right."""
     return ORG_RIGHT_END_ATTESTATION_CONTEXT + intent_digest.encode("ascii")
+
+
+def sms_exception_attestation_message(intent_digest: str) -> bytes:
+    """Granting an SMS login exception signs its own context."""
+    return SMS_EXCEPTION_ATTESTATION_CONTEXT + intent_digest.encode("ascii")
+
+
+def sms_exception_end_attestation_message(intent_digest: str) -> bytes:
+    """A grant signature can never end an exception."""
+    return SMS_EXCEPTION_END_ATTESTATION_CONTEXT + intent_digest.encode("ascii")
 
 
 def bundle_end_attestation_message(intent_digest: str) -> bytes:
@@ -516,6 +528,57 @@ def build_blueprint(db) -> Blueprint:
         state = org_rights.read_state(db, organization_id)
         return jsonify(state) if state is not None else _error("unsupported_scope")
 
+    def _sms_exception_on() -> bool:
+        return current_app.config.get("SMS_LOGIN_EXCEPTION_HALLINTO_ENABLED") is True
+
+    @bp.post("/sms-login-exceptions")
+    def grant_sms_exception():
+        if not _sms_exception_on():
+            return "", 404
+        key = request.headers.get("Idempotency-Key", "")
+        body = request.get_json(silent=True)
+        digest = sms_exceptions.grant_digest(body)
+        if digest is None or not city_grants.IDEMPOTENCY_KEY.match(key) or body["grant_id"] != key:
+            return _error("unsupported_scope")
+        actor_id = grant_proofs.consume_proof(
+            db, _bearer(), audience=AUDIENCE, action=grant_proofs.ACTION_SMS_EXCEPTION_V1,
+            intent_digest=digest, idempotency_key=key,
+        )
+        if actor_id is None or not _attestation_ok(body["authority_attestation"], digest,
+                                                   sms_exception_attestation_message):
+            return _error("denied")
+        return _reply(sms_exceptions.apply_grant(
+            db, integration=INTEGRATION, actor_id=actor_id, idempotency_key=key, request=body,
+        ))
+
+    @bp.post("/sms-login-exceptions/<grant_id>/end")
+    def end_sms_exception(grant_id):
+        if not _sms_exception_on():
+            return "", 404
+        key = request.headers.get("Idempotency-Key", "")
+        body = request.get_json(silent=True)
+        digest = sms_exceptions.end_digest(body)
+        if digest is None or not city_grants.IDEMPOTENCY_KEY.match(key) or body["grant_id"] != grant_id:
+            return _error("unsupported_scope")
+        actor_id = grant_proofs.consume_proof(
+            db, _bearer(), audience=AUDIENCE, action=grant_proofs.ACTION_SMS_EXCEPTION_END_V1,
+            intent_digest=digest, idempotency_key=key,
+        )
+        if actor_id is None or not _attestation_ok(body["authority_attestation"], digest,
+                                                   sms_exception_end_attestation_message):
+            return _error("denied")
+        return _reply(sms_exceptions.apply_end(
+            db, integration=INTEGRATION, actor_id=actor_id, idempotency_key=key, request=body,
+        ))
+
+    @bp.get("/sms-login-exceptions/<account_id>")
+    def read_sms_exception(account_id):
+        """Read only, workload identity only: status and this month's SMS count (cost view)."""
+        if not _sms_exception_on():
+            return "", 404
+        state = sms_exceptions.read_state(db, account_id)
+        return jsonify(state) if state is not None else _error("unsupported_scope")
+
     def _outreach_on() -> bool:
         return current_app.config.get("ORG_OUTREACH_ENABLED") is True
 
@@ -673,6 +736,10 @@ def _decode_fields(raw: str):
         if current_app.config.get("ORG_ADMIN_HALLINTO_ENABLED") is not True:
             return None
         return fields if set(fields) == org_admin_grants.END_APPROVAL_FIELDS else None
+    if sms_exceptions.is_exception_fields(fields):
+        if current_app.config.get("SMS_LOGIN_EXCEPTION_HALLINTO_ENABLED") is not True:
+            return None
+        return fields if sms_exceptions.field_kind(fields) else None
     if org_rights.is_right_fields(fields):
         if current_app.config.get("ORG_APPROVAL_RIGHT_ENABLED") is not True:
             return None
@@ -753,6 +820,18 @@ def build_approval_blueprint(db) -> Blueprint:
         state_param = request.values.get("state", "")
         if fields is None or not STATE.match(state_param):
             abort(400)
+        if sms_exceptions.is_exception_fields(fields):
+            state = sms_exceptions.approval_state(db, fields)
+            if state is None:
+                abort(400)
+            terms = {**fields, "authority_attestation": "-"}
+            digest = (sms_exceptions.grant_digest({**terms, "expected_state": state["expected_state"]})
+                      if state["kind"] == "grant" else sms_exceptions.end_digest(terms))
+            if digest is None:
+                abort(400)
+            if state["kind"] == "end":
+                state = {**state, "eligible": True}
+            return fields, state_param, state, digest
         if org_rights.is_right_fields(fields):
             state = org_rights.approval_state(db, fields)
             if state is None:
@@ -877,6 +956,7 @@ def build_approval_blueprint(db) -> Blueprint:
         is_elevated = _is_elevated(fields)
         is_org_admin = org_admin_grants.is_org_admin_fields(fields)
         is_org_right = org_rights.is_right_fields(fields)
+        is_sms_exception = sms_exceptions.is_exception_fields(fields)
         right_kind = state.get("kind") if is_org_right else ""
         is_bundle = _is_bundle(fields)
         bundle = role_bundles.BUNDLES.get(fields.get("template")) if is_bundle else None
@@ -898,6 +978,8 @@ def build_approval_blueprint(db) -> Blueprint:
                       else "Vahvista tilin hätälukitus" if fields.get("kind") == flask_orders.KIND_ACCOUNT_LOCK
                       else "Vahvista ylläpitotilien tarkistus" if fields.get("kind") == flask_orders.KIND_ACCESS_REVIEW
                       else "Vahvista hallitustiimin päivitys" if is_order
+                      else ("Vahvista tekstiviestipoikkeuksen myöntäminen" if state["kind"] == "grant"
+                            else "Vahvista tekstiviestipoikkeuksen päättäminen") if is_sms_exception
                       else {"grant": "Vahvista hyväksymisoikeuden myöntäminen", "refusal": "Vahvista hyväksymisoikeuspyynnön hylkääminen",
                             "end": "Vahvista hyväksymisoikeuden päättäminen"}[right_kind] if is_org_right
                       else "Vahvista organisaation ylläpito-oikeuden päättäminen" if is_org_admin
@@ -921,6 +1003,7 @@ def build_approval_blueprint(db) -> Blueprint:
             recovery_replaced=(state.get("replaced_owners", 0) if is_recovery else 0),
             is_elevated=is_elevated, elevated_label=elevated_grants.TEMPLATES.get(fields.get("template"), ""),
             is_moderator=is_moderator, approver_names=approver_names,
+            is_sms_exception=is_sms_exception, sms_state=(state if is_sms_exception else {}),
             is_org_right=is_org_right, right_kind=right_kind, right_state=(state if is_org_right else {}),
             is_org_admin=is_org_admin, org_admin_organization=(state.get("organization_name", "") if is_org_admin else ""),
             is_bundle=is_bundle, bundle_label=(bundle or {}).get("label", ""), permission_copy=permission_copy,
@@ -947,7 +1030,9 @@ def build_approval_blueprint(db) -> Blueprint:
         is_end = "kind" in fields and not is_order and not is_invite
         is_bundle = _is_bundle(fields)
         is_org_right = org_rights.is_right_fields(fields)
-        action = ({"grant": grant_proofs.ACTION_ORG_RIGHT_V1, "refusal": grant_proofs.ACTION_ORG_RIGHT_REFUSAL_V1,
+        is_sms_exception = sms_exceptions.is_exception_fields(fields)
+        action = (({"grant": grant_proofs.ACTION_SMS_EXCEPTION_V1, "end": grant_proofs.ACTION_SMS_EXCEPTION_END_V1}[state["kind"]])
+                  if is_sms_exception else {"grant": grant_proofs.ACTION_ORG_RIGHT_V1, "refusal": grant_proofs.ACTION_ORG_RIGHT_REFUSAL_V1,
                    "end": grant_proofs.ACTION_ORG_RIGHT_END_V1}[state["kind"]] if is_org_right
                   else grant_proofs.ACTION_ORG_ADMIN_END_V1 if org_admin_grants.is_org_admin_fields(fields)
                   else grant_proofs.ACTION_ELEVATED_V1 if _is_elevated(fields)
@@ -963,7 +1048,10 @@ def build_approval_blueprint(db) -> Blueprint:
             intent_digest=digest, factor=factor, subject=fields.get("account_id"),
         )
         returned = {"state": state_param, "proof": proof}
-        if is_org_right:
+        if is_sms_exception:
+            if state["kind"] == "grant":
+                returned["expected_state"] = state["expected_state"]
+        elif is_org_right:
             if state["kind"] == "grant":
                 returned["expected_state"] = state["expected_state"]
         elif not is_end and not is_order and not is_invite:

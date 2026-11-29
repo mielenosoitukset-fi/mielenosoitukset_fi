@@ -1,0 +1,1 @@
+- Removed a tracked `scripts/.env` file from the repository; it is already listed in `.gitignore`. No code read it.

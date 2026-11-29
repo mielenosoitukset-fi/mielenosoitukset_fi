@@ -5,6 +5,7 @@ import { currentMonth } from './calendar';
 import { findCity } from './cities';
 import { informationPageForPath, informationPages } from './information';
 import { contactCopy, contactPath } from './contact-route';
+import { followCopy, followPagePath } from './follow';
 import { campaignCopy, campaignPath } from './campaign-route';
 import { cityAdminCopy, cityAdminPath } from './city-admin-route';
 import { orgRecoveryCopy, orgRecoveryPath, orgRequestCopy, orgRequestPath, orgRequestStatusPath } from './org-request-route';
@@ -39,6 +40,7 @@ export type AppRoute =
   | { name: 'pride' }
   | { name: 'information'; page: InformationPage }
   | { name: 'contact' }
+  | { name: 'follow' }
   | { name: 'city-admin' }
   | { name: 'org-request' }
   | { name: 'org-request-status' }
@@ -105,6 +107,7 @@ export function routeForPath(path: string): AppRoute | null {
   if (informationPage) return { name: 'information', page: informationPage };
   if (path === '/auth/god') return { name: 'god-auth' };
   if (path === contactPath) return { name: 'contact' };
+  if (path === followPagePath) return { name: 'follow' };
   if (path === cityAdminPath) return { name: 'city-admin' };
   if (path === orgRequestPath) return { name: 'org-request' };
   if (path === orgRequestStatusPath) return { name: 'org-request-status' };
@@ -266,6 +269,10 @@ export function routeMeta(route: AppRoute, config: AppConfig, text: Catalog): Ro
     return { title: `${cityAdminCopy.title} | Mielenosoitukset.fi`, description: cityAdminCopy.description,
       robots: 'index, follow', canonical: config.origin + cityAdminPath };
   }
+  if (route.name === 'follow') {
+    return { title: `${followCopy.title} | Mielenosoitukset.fi`, description: followCopy.description,
+      robots: 'index, follow', canonical: config.origin + followPagePath };
+  }
   if (route.name === 'contact') {
     return { title: `${contactCopy.title} | Mielenosoitukset.fi`, description: contactCopy.description,
       robots: 'index, follow', canonical: config.origin + contactPath };
@@ -285,7 +292,7 @@ export function routeMeta(route: AppRoute, config: AppConfig, text: Catalog): Ro
       robots: 'index, follow', canonical: config.origin + campaignPath, image: config.origin + campaignCopy.image };
   }
   return {
-    title: text.meta.title,
+    title: route.name === 'home' ? text.meta.homeTitle : text.meta.title,
     description: text.meta.description,
     robots: 'index, follow',
     canonical: route.name === 'home' ? `${config.origin}/` : null,

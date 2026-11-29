@@ -230,7 +230,7 @@
 .pride-page .pride-field label.pride-check, .pride-page .pride-check { display: flex; gap: .65rem; align-items: flex-start; margin: .5rem 0 0; font-weight: 400; }
 .pride-page .pride-field label.pride-check--inline { margin-top: .6rem; }
 .pride-page .pride-field label.pride-check { margin-bottom: 0; font-weight: 400; }
-.pride-page .pride-check input { flex: 0 0 auto; width: 1.25rem; height: 1.25rem; margin: .2rem 0 0; accent-color: var(--product-primary); }
+.pride-page .pride-check input { flex: 0 0 auto; width: 1.5rem; height: 1.5rem; margin: .2rem 0 0; accent-color: var(--product-primary); }
 .pride-page .pride-check.pride-check--consent { padding: .85rem 1rem; border: 1px solid var(--product-border); border-radius: .5rem; background: var(--product-surface-muted); }
 .pride-page .is-invalid .pride-check--consent { border-color: var(--product-danger); }
 .pride-page .pride-privacy { margin: .75rem 0 1.25rem; color: var(--product-text-muted); font-size: .9rem; }

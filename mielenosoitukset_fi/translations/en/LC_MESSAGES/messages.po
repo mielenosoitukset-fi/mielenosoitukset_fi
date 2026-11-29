@@ -8268,6 +8268,14 @@ msgstr ""
 msgid "Toimintaloki"
 msgstr ""
 
+#: mielenosoitukset_fi/admin/admin_moderation_rules_bp.py
+msgid "Sääntö lisätty."
+msgstr "Rule added."
+
+#: mielenosoitukset_fi/admin/admin_moderation_rules_bp.py
+msgid "Uusi versio tallennettu."
+msgstr "New version saved."
+
 #: mielenosoitukset_fi/templates/admin_V2/cases/case.html:368 mielenosoitukset_fi/templates/admin_V2/cases/case.html:395
 msgid "Jarjestelma"
 msgstr ""
@@ -10600,7 +10608,7 @@ msgstr ""
 #: mielenosoitukset_fi/templates/admin_V2/recu_demonstrations/_form_v2.html:370
 #: mielenosoitukset_fi/templates/admin_V2/recu_demonstrations/_form_v2.html:429
 msgid "Sarjan taukopäivä"
-msgstr ""
+msgstr "Series break day"
 
 #: mielenosoitukset_fi/templates/admin_V2/recu_demonstrations/_form_v2.html:376
 msgid "Lisää taukopäivä"
@@ -13655,7 +13663,6 @@ msgstr "Queued at"
 msgid "Ei vielä vastauksia."
 msgstr "No replies yet."
 
-
 #: templates/_layouts/demonstration-list.html
 msgid "Lista avautuu JavaScriptillä. Jos se ei lataudu, päivitä sivu."
 msgstr "The list requires JavaScript. If it does not load, refresh the page."
@@ -13764,7 +13771,6 @@ msgstr "A submission must not contain discrimination or hate speech."
 #: mielenosoitukset_fi/templates/pride-nakyvaksi/index.html
 msgid "Lue käyttöehdot"
 msgstr "Read the terms of use"
-
 
 #: mielenosoitukset_fi/templates/admin_V2/site_analytics.html
 msgid "Avainsana"
@@ -14482,6 +14488,7 @@ msgid "Vastaa tähän viestiin liittyvän hakemuksen tilasivun kautta tai lähet
 msgstr "Reply through the status page of the application linked to this message, or submit a new application."
 
 #: mielenosoitukset_fi/templates/emails
+#: email subject
 msgid "Käyttäjänimi ja näyttönimi on vaihdettava"
 msgstr "Your username and display name must be changed"
 
@@ -14502,6 +14509,7 @@ msgid "Jos et halua kutsuja: <a href=\"%(optout_url)s\">lopeta kutsut</a>."
 msgstr "If you do not want invitations: <a href=\"%(optout_url)s\">stop invitations</a>."
 
 #: mielenosoitukset_fi/templates/emails
+#: email subject
 msgid "Käyttäjäasetusten muutokset"
 msgstr "Changes to user settings"
 
@@ -14666,6 +14674,7 @@ msgid "Hyväksymisoikeus jäädytetty"
 msgstr "Approval right frozen"
 
 #: mielenosoitukset_fi/templates/emails
+#: email subject
 msgid "Henkilökohtainen linkkisi ohjevideoihin"
 msgstr "Your personal link to the guide videos"
 
@@ -14946,6 +14955,7 @@ msgid "%(date)s asti (UTC)"
 msgstr "until %(date)s (UTC)"
 
 #: mielenosoitukset_fi/templates/emails
+#: email subject
 msgid "Vahvista rekisteröitymisesi"
 msgstr "Confirm your registration"
 
@@ -15090,6 +15100,7 @@ msgid "Aika:"
 msgstr "Time:"
 
 #: mielenosoitukset_fi/templates/emails
+#: email subject
 msgid "Salasanan palautuspyyntö"
 msgstr "Password reset request"
 
@@ -15414,6 +15425,7 @@ msgid "Salasanasi on vaihdettu onnistuneesti. Jos et tehnyt tätä muutosta, ota
 msgstr "Your password has been changed successfully. If you did not make this change, please contact our support immediately."
 
 #: mielenosoitukset_fi/templates/emails
+#: email subject
 msgid "Kiitos mielenosoituksen ilmoittamisesta"
 msgstr "Thank you for submitting your demonstration"
 
@@ -15456,3 +15468,203 @@ msgstr "The Mielenosoitukset.fi administration"
 #: mielenosoitukset_fi/templates/emails/org_objection_notice.html
 msgid "Lähetämme tämän viestin vain kerran tästä ehdotuksesta."
 msgstr "We send this message only once about this proposal."
+
+#: mielenosoitukset_fi/templates/emails/sms_exception_notification.html
+msgid "Kirjautuminen"
+msgstr "Login"
+
+#: mielenosoitukset_fi/templates/emails/sms_exception_notification.html
+msgid "Tekstiviestikirjautumisen poikkeus myönnetty"
+msgstr "SMS login exception granted"
+
+#: mielenosoitukset_fi/templates/emails/sms_exception_notification.html
+msgid "Tekstiviestikirjautumisen poikkeus peruttu"
+msgstr "SMS login exception revoked"
+
+#: mielenosoitukset_fi/templates/emails/sms_exception_notification.html
+msgid "Tekstiviestikirjautumisen poikkeus jäädytetty"
+msgstr "SMS login exception frozen"
+
+#: mielenosoitukset_fi/templates/emails/sms_exception_notification.html
+msgid "Hallinto on myöntänyt sinulle poikkeuksen: voit pyytää kirjautumiskoodin tekstiviestillä, jos et voi käyttää tunnistautumissovellusta. Tekstiviestit maksavat, joten poikkeus on voimassa vain rajatun ajan."
+msgstr "Hallinto has granted you an exception: you can ask for a login code by text message if you cannot use an authenticator app. Text messages cost money, so the exception is valid only for a limited time."
+
+#: mielenosoitukset_fi/templates/emails/sms_exception_notification.html
+msgid "Hallinnon päätöksellä tekstiviestikirjautumisen poikkeuksesi on peruttu. Voit kirjautua jatkossa tunnistautumissovelluksella tai muulla käyttöönotetulla tavalla."
+msgstr "By a decision of Hallinto your SMS login exception has been revoked. From now on you can log in with an authenticator app or another method you have set up."
+
+#: mielenosoitukset_fi/templates/emails/sms_exception_notification.html
+msgid "Hallinnon päätöksellä tekstiviestikirjautumisen poikkeuksesi on jäädytetty. Voit kirjautua jatkossa tunnistautumissovelluksella tai muulla käyttöönotetulla tavalla."
+msgstr "By a decision of Hallinto your SMS login exception has been frozen. From now on you can log in with an authenticator app or another method you have set up."
+
+#: mielenosoitukset_fi/templates/emails/sms_exception_notification.html
+#, python-format
+msgid "%(until)s asti (UTC)"
+msgstr "until %(until)s (UTC)"
+
+#: mielenosoitukset_fi/templates/emails/sms_exception_notification.html
+msgid "Saat tämän viestin, koska poikkeus koskee tiliäsi."
+msgstr "You are receiving this message because the exception concerns your account."
+
+#: email subject
+msgid "Kiitos ilmoittautumisesta! Vahvista sähköpostisi"
+msgstr "Thank you for signing up! Confirm your email"
+
+#: email subject
+msgid "Kutsu käyttämään Mielenosoitukset.fi-palvelua"
+msgstr "An invitation to use Mielenosoitukset.fi"
+
+#: email subject
+msgid "Kutsu liittyä organisaatioon %(name)s"
+msgstr "Invitation to join the organization %(name)s"
+
+#: email subject
+msgid "Kutsu liittyä organisaatioon %(organization_name)s"
+msgstr "Invitation to join the organization %(organization_name)s"
+
+#: email subject
+msgid "Käyttäjätilisi tunnistetiedot on päivitetty"
+msgstr "Your account's identifying details have been updated"
+
+#: email subject
+msgid "Mielenosoitukset.fi: tilisi poistetaan viikon kuluttua"
+msgstr "Mielenosoitukset.fi: your account will be deleted in a week"
+
+#: email subject
+msgid "Mielenosoitukset.fi: tilisi poistetaan, jos et kirjaudu"
+msgstr "Mielenosoitukset.fi: your account will be deleted if you do not log in"
+
+#: email subject
+msgid "Mielenosoitukset.fi:n pienkeräys on nyt auki"
+msgstr "The Mielenosoitukset.fi small-scale fundraiser is now open"
+
+#: email subject
+msgid "Muokkauslinkki mielenosoitukseen: %(title)s"
+msgstr "Edit link for the demonstration: %(title)s"
+
+#: email subject
+msgid "Organisaatiollesi on luotu tili mielenosoitukset.fi-palveluun"
+msgstr "An account has been created for your organization on mielenosoitukset.fi"
+
+#: email subject
+msgid "Salasanan vaihto"
+msgstr "Changing your password"
+
+#: email subject
+msgid "Salasanasi on vaihdettu"
+msgstr "Your password has been changed"
+
+#: email subject
+msgid "Scope-pyyntö sovellukselle %(name)s"
+msgstr "Scope request for the application %(name)s"
+
+#: email subject
+msgid "Sinulle on luotu tili mielenosoitukset.fi-palveluun"
+msgstr "An account has been created for you on mielenosoitukset.fi"
+
+#: email subject
+msgid "Tapaus #%(number)s odottaa OT:n päätöstä"
+msgstr "Case #%(number)s is waiting for the national team's decision"
+
+#: email subject
+msgid "Tilisi tiedot on päivitetty"
+msgstr "Your account details have been updated"
+
+#: email subject
+msgid "URGENT tukipyyntö %(ticket_label)s: %(subject)s"
+msgstr "URGENT support request %(ticket_label)s: %(subject)s"
+
+#: email subject
+msgid "Uusi ehdotus mielenosoitukselle: %(title)s"
+msgstr "New suggestion for the demonstration: %(title)s"
+
+#: email subject
+msgid "Uusi mielenosoitus odottaa hyväksyntää: %(city)s"
+msgstr "A new demonstration is waiting for approval: %(city)s"
+
+#: email subject
+msgid "Uusi organisaatiotietojen muokkauspyyntö: %(name)s"
+msgstr "New request to edit organization details: %(name)s"
+
+#: email subject
+msgid "Uusi tukipyyntö!"
+msgstr "New support request!"
+
+#: email subject
+msgid "Vahvista ilmoittautumisesi banderollin kantajaksi"
+msgstr "Confirm your sign-up as a banner carrier"
+
+#: email subject
+msgid "Vahvista ilmoittautumisesi kampanjan avajaisiin"
+msgstr "Confirm your sign-up for the campaign opening"
+
+#: email subject
+msgid "Vahvista muistutuksen tilaus: Mielenosoitukset.fi:n pienkeräys"
+msgstr "Confirm your reminder subscription: the Mielenosoitukset.fi small-scale fundraiser"
+
+#: email subject
+msgid "Vahvistus tukipyynnöstä %(ticket_label)s"
+msgstr "Confirmation of your support request %(ticket_label)s"
+
+msgid "Tuntematon päätös."
+msgstr "Unknown decision."
+
+msgid "Hylkäämiseen tarvitaan perustelu."
+msgstr "A reason is required to reject."
+
+msgid "Pyyntö on jo käsitelty."
+msgstr "The request has already been handled."
+
+msgid "Pyyntöä ei löytynyt."
+msgstr "Request not found."
+
+msgid "Päätöstä ei voitu tallentaa."
+msgstr "The decision could not be saved."
+
+msgid "Päätös tallennettu."
+msgstr "Decision saved."
+
+msgid "Avaa tapaus uudelleen tehdäksesi päätöksen."
+msgstr "Reopen the case to make a decision."
+
+msgid "Kehittäjäpyynnön päätös"
+msgstr "Developer request decision"
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Bark-ilmoitukset poistettu käytöstä."
+msgstr "Bark notifications switched off."
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Bark-avain ei kelpaa. Kopioi se Bark-sovelluksesta sellaisenaan."
+msgstr "The Bark key is not valid. Copy it from the Bark app as it is."
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Saat jatkossa Bark-ilmoituksen uusista tapauksista."
+msgstr "You will now get a Bark notification about new cases."
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Bark-ilmoitukset puhelimeen"
+msgstr "Bark notifications to your phone"
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "päällä"
+msgstr "on"
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Bark-laiteavain"
+msgstr "Bark device key"
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Liitä avain Bark-sovelluksesta"
+msgstr "Paste the key from the Bark app"
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Ilmoitus kertoo vain tapauksen numeron ja tyypin. Avainta ei näytetä uudelleen."
+msgstr "The notification shows only the case number and type. The key is not shown again."
+
+msgid "Tapauslinkki"
+msgstr "Case link"
+
+#: mielenosoitukset_fi/templates/index.html:2
+msgid "Tulevat mielenosoitukset Suomessa | Mielenosoitukset.fi"
+msgstr "Upcoming demonstrations in Finland | Mielenosoitukset.fi"

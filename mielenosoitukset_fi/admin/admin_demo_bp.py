@@ -523,7 +523,7 @@ def _decision_urls(demo_ids):
     return urls
 
 
-def _apply_demo_decision(demo_id, decision, source, used_token_id=None, reason=None):
+def _apply_demo_decision(demo_id, decision, source, used_token_id=None, reason=None, reason_details=None):
     """Route adapter for the shared idempotent moderation service."""
     from mielenosoitukset_fi.utils.demo_takedown import can_take_down_demo
 
@@ -565,6 +565,7 @@ def _apply_demo_decision(demo_id, decision, source, used_token_id=None, reason=N
             ),
             used_token_id=used_token_id,
             reason=reason,
+            reason_details=reason_details,
         )
     except PublishingBlocked as blocked:
         # Johtoryhmä decided in advance that this is not published.
@@ -1051,7 +1052,14 @@ def suggestion_view(suggestion_id):
         suggestions_home_url=_suggestions_home_url(suggestion_id),
         suggestions_home_label=_suggestions_home_label(suggestion_id),
         suggestion_breadcrumbs=_suggestion_breadcrumbs(suggestion_id),
+        reject_reasons=_suggestion_reject_choices(),
     )
+
+
+def _suggestion_reject_choices():
+    from mielenosoitukset_fi.utils import case_reasons
+
+    return case_reasons.choices(case_reasons.SUGGESTION_KEYS)
 
 
 @admin_demo_bp.route('/suggestions/<suggestion_id>/apply', methods=['POST'])
@@ -1158,8 +1166,22 @@ def suggestion_status_update(suggestion_id):
         flash_message('Ehdotus on jo käsitelty.', 'error')
         return redirect(url_for('admin_demo.suggestion_view', suggestion_id=suggestion_id))
 
+    reason_fields = {}
+    if status == 'rejected':
+        from mielenosoitukset_fi.utils import case_reasons
+
+        try:
+            details, _schema = case_reasons.parse_reason(
+                {'reason_key': request.form.get('reason_key'), 'note': request.form.get('note')},
+                case_reasons.SUGGESTION_KEYS, mongo,
+            )
+        except case_reasons.ReasonError as error:
+            flash_message(str(error), 'error')
+            return redirect(url_for('admin_demo.suggestion_view', suggestion_id=suggestion_id))
+        reason_fields = {'rejection_reason': details['reason'], 'rejection_reason_key': details['reason_key'], 'rejection_note': details['note']}
+
     try:
-        mongo.demo_suggestions.update_one({'_id': ObjectId(suggestion_id)}, {'$set': {'status': status, 'reviewed_by': str(getattr(current_user, '_id', 'unknown')), 'reviewed_at': utcnow()}})
+        mongo.demo_suggestions.update_one({'_id': ObjectId(suggestion_id)}, {'$set': {'status': status, 'reviewed_by': str(getattr(current_user, '_id', 'unknown')), 'reviewed_at': utcnow(), **reason_fields}})
         if s_for_check:
             log_demo_audit_entry(
                 s_for_check.get('demo_id'),
@@ -3933,7 +3955,7 @@ def send_edit_link(demo_id):
         # Render and send this one sensitive message directly instead.
         email_sender.send_now(
             template_name="demo_edit_link.html",
-            subject=f"Muokkauslinkki mielenosoitukseen: {demo.title}",
+            subject=email_subject("Muokkauslinkki mielenosoitukseen: %(title)s", title=demo.title),
             context={"edit_link": edit_link, "demo_id": demo_id},
             recipients=[email],
             raise_on_error=True,
@@ -5537,6 +5559,10 @@ def manage_magic_tokens():
         tokens=tokens,
         filters=filters,
         actions=distinct_actions,
+        action_labels={
+            'approve': _('Hyväksyntä'), 'reject': _('Hylkäys'), 'edit': _('Muokkaus'),
+            'preview': _('Esikatselu'), 'case': _('Tapauslinkki'), 'cancel': _('Peruutus'), 'decide': _('Käsittely'),
+        },
         action_counts=action_counts,
         active_filters=active_filters,
         clear_filters_url=url_for(
@@ -5815,6 +5841,7 @@ def submission_errors_dashboard():
 
 from flask import Blueprint, request, jsonify
 from bson import ObjectId
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 admin_demo_api_bp = Blueprint("admin_demo_api", __name__) #URL: /api/admin/demo/
 
@@ -5901,7 +5928,19 @@ def reject_demo(demo_id):
         return jsonify({"success": False, "error": _("Mielenosoitusta ei löytynyt")}), 404
     _abort_if_demo_forbidden(demo["_id"], "ACCEPT_DEMO")
 
-    result = _apply_demo_decision(demo_id, "rejected", source="admin_api")
+    # Every rejection names a reason from the fixed list, on every path.
+    from mielenosoitukset_fi.utils import case_reasons
+
+    try:
+        details, _schema = case_reasons.parse_reason(
+            request.get_json(silent=True), case_reasons.REJECT_KEYS, mongo, demo_id=demo["_id"],
+        )
+    except case_reasons.ReasonError as error:
+        return jsonify({"success": False, "error": str(error)}), 400
+
+    result = _apply_demo_decision(
+        demo_id, "rejected", source="admin_api", reason=details["reason"], reason_details=details
+    )
     return jsonify(
         {
             "success": True,

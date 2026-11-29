@@ -446,6 +446,8 @@ def process_demo(demo: dict, only_calculate: bool = False):
                 new_demo_data = demo.copy()
                 new_demo_data.update({"date": next_date_str,"parent":demo["_id"],"recurring":True})
                 new_demo_data.pop("_id", None)
+                # Pending translation proposals belong to the parent only.
+                new_demo_data.pop("translation_proposals", None)
                 child_slug = _recurring_occurrence_slug(demo, next_date_str)
                 if child_slug:
                     new_demo_data["slug"] = child_slug

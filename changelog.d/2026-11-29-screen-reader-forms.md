@@ -1,0 +1,3 @@
+- Ilmoituslomakkeen kuvauskenttä on nyt näytönlukijalle nimetty tekstikenttä, ja sen työkalurivin painikkeilla on suomenkieliset nimet (aiemmin *bold*, *italic*).
+- Lomakkeen vaiheet ja mielenosoituksen sivun sijaintiosio eivät enää ole erillisiä sivupalkkimaamerkkejä.
+- Virhesivulla, jos palvelu ei vastaa, on nyt sisältöalue, lyhyt ohje ja linkki palvelun tilaan.

@@ -40,13 +40,13 @@ export const cityAdminApplyCopy = {
 };
 
 export type Catalog = {
-  meta: { title: string; description: string };
+  meta: { title: string; homeTitle: string; description: string };
   nav: { home: string; demonstrations: string; cities: string; submit: string };
   account: { profile: string; settings: string; admin: string; logout: string; login: string; register: string };
   header: HeaderMessages;
   footer: {
     rights: string; navigation: string; info: string; privacy: string; contact: string;
-    guides: string; developer: string; social: string; account: string;
+    guides: string; developer: string; social: string; account: string; follow: string;
   };
   fundraising: string;
   fundraisingBar: FundraisingBarText;
@@ -61,6 +61,7 @@ export type Catalog = {
 const fi: Catalog = {
   meta: {
     title: 'Mielenosoitukset.fi',
+    homeTitle: 'Tulevat mielenosoitukset Suomessa | Mielenosoitukset.fi',
     description: 'Mielenosoitukset.fi - Tietoa mielenosoituksista ja aktivismista Suomessa.',
   },
   nav: { home: 'Etusivu', demonstrations: 'Mielenosoitukset', cities: 'Kaupungit', submit: 'Ilmoita mielenosoituksesta' },
@@ -81,7 +82,7 @@ const fi: Catalog = {
     rights: 'Kaikki oikeudet pidätetään.', navigation: 'Sivuston alatunniste',
     info: 'Tietoa sivustosta', privacy: 'Tietosuojaseloste', contact: 'Ota yhteyttä',
     guides: 'Ohjeet', developer: 'Kehittäjille', social: 'Mielenosoitukset.fi sosiaalisessa mediassa',
-    account: 'Käyttäjätili',
+    account: 'Käyttäjätili', follow: 'Seuraa sähköpostilla',
   },
   fundraising: 'Tutustu pienkeräykseen',
   fundraisingBar: {
@@ -127,6 +128,7 @@ const en: Catalog = {
   ...fi,
   meta: {
     title: 'Mielenosoitukset.fi',
+    homeTitle: 'Upcoming demonstrations in Finland | Mielenosoitukset.fi',
     description: 'Mielenosoitukset.fi - Information about demonstrations and activism in Finland.',
   },
   nav: { home: 'Home', demonstrations: 'Demonstrations', cities: 'Cities', submit: 'Submit a demonstration' },
@@ -148,6 +150,7 @@ const en: Catalog = {
     rights: 'All rights reserved.', navigation: 'Site footer', info: 'About the site',
     privacy: 'Privacy policy', contact: 'Contact us', guides: 'Guides', developer: 'For developers',
     social: 'Mielenosoitukset.fi on social media', account: 'User account',
+    follow: 'Follow by e-mail',
   },
   fundraising: 'Read about the fundraiser',
   // Finnish until a human translator provides this copy.
@@ -181,6 +184,7 @@ const sv: Catalog = {
   ...fi,
   meta: {
     title: 'Mielenosoitukset.fi',
+    homeTitle: 'Kommande demonstrationer i Finland | Mielenosoitukset.fi',
     description: 'Mielenosoitukset.fi - Information om demonstrationer och aktivism i Finland.',
   },
   nav: { home: 'Framsidan', demonstrations: 'Demonstrationer', cities: 'Städer', submit: 'Anmäl en demonstration' },
@@ -202,6 +206,7 @@ const sv: Catalog = {
     rights: 'Alla rättigheter förbehållna.', navigation: 'Sidfot', info: 'Om webbplatsen',
     privacy: 'Dataskyddsbeskrivning', contact: 'Kontakta oss', guides: 'Anvisningar',
     developer: 'För utvecklare', social: 'Mielenosoitukset.fi i sociala medier', account: 'Användarkonto',
+    follow: 'Följ via e-post',
   },
   fundraising: 'Läs om insamlingen',
   // Finnish until a human translator provides this copy.

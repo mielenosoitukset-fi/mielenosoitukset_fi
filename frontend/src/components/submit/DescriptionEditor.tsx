@@ -125,6 +125,17 @@ export const DescriptionEditor = forwardRef<DescriptionEditorHandle, Description
       }
     }, [initialDelta, initialHtml]);
 
+    // Quill ignores aria props on its wrapper. The editable area needs a role and a name of its own.
+    useEffect(() => {
+      const editor = getEditor();
+      if (!editor) return;
+      const root = editor.root;
+      root.setAttribute('role', 'textbox');
+      root.setAttribute('aria-multiline', 'true');
+      root.setAttribute('aria-label', ariaLabel);
+      if (describedBy) root.setAttribute('aria-describedby', describedBy);
+    }, [ariaLabel, describedBy]);
+
     return (
       <div className="editor-container" id="editor-container">
         <ReactQuill

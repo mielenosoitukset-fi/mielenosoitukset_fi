@@ -40,6 +40,7 @@ from mielenosoitukset_fi.utils.validators import (
 )
 from mielenosoitukset_fi.utils.time_utils import utcnow
 from mielenosoitukset_fi.utils.webauthn_utils import PASSKEY_COLLECTION
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 ISSUER_PATH = "/hallinto-oidc"
 SESSION_MARKER = "hallinto_owner_login"
@@ -720,7 +721,7 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
         try:
             invite_sender().queue_email(
                 template_name="hallinto_account_invite.html",
-                subject="Sinulle on luotu tili mielenosoitukset.fi-palveluun",
+                subject=email_subject("Sinulle on luotu tili mielenosoitukset.fi-palveluun"),
                 recipients=[email],
                 context={"user_name": name, "username": username, "reset_url": reset_url,
                          "reset_request_url": f"{origin.scheme}://{origin.netloc}"
@@ -741,7 +742,12 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
         payload, error = admin_payload()
         if error:
             return error
-        return jsonify(items=case_escalation.hallinto_list(db, f"{origin.scheme}://{origin.netloc}"))
+        from mielenosoitukset_fi.utils import case_reasons
+
+        return jsonify(
+            items=case_escalation.hallinto_list(db, f"{origin.scheme}://{origin.netloc}"),
+            reject_reasons=case_reasons.hallinto_reject_choices(),
+        )
 
     @bp.post("/escalated-cases/update")
     def escalated_cases_update():
@@ -755,7 +761,9 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
             return error
         case_id, action = payload.get("id"), payload.get("action")
         reason, message = payload.get("reason") or "", payload.get("message") or ""
-        if (not isinstance(case_id, str) or not _ACCOUNT_ID.fullmatch(case_id)
+        reason_key, duplicate_of = payload.get("reason_key") or "", payload.get("duplicate_of") or ""
+        if (not isinstance(reason_key, str) or not isinstance(duplicate_of, str)
+                or not isinstance(case_id, str) or not _ACCOUNT_ID.fullmatch(case_id)
                 or action not in case_escalation.HALLINTO_ACTIONS
                 or not isinstance(reason, str) or not isinstance(message, str)):
             return jsonify(error="invalid_request"), 400
@@ -764,10 +772,36 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
         try:
             item = case_escalation.hallinto_update(
                 db, case_id, action, reason=reason, message=message, actor=actor,
+                reason_key=reason_key, duplicate_of=duplicate_of,
                 base_url=f"{origin.scheme}://{origin.netloc}", email_sender=invite_sender())
         except case_escalation.HallintoCaseError as exc:
             return jsonify(error=exc.code), exc.status
         return jsonify(item=item)
+
+    @bp.post("/escalated-cases/resolve-demo")
+    def escalated_cases_resolve_demo():
+        """Find the original of a duplicate from a pasted link, Lyhytlinkki,
+        number or id, before the decision is recorded in Hallinto."""
+        from mielenosoitukset_fi.utils import case_reasons
+
+        payload, error = admin_payload()
+        if error:
+            return error
+        case_id, reference = payload.get("id"), payload.get("reference")
+        if (not isinstance(case_id, str) or not _ACCOUNT_ID.fullmatch(case_id)
+                or not isinstance(reference, str)):
+            return jsonify(error="invalid_request"), 400
+        if not reference.strip():
+            return jsonify(error="original_missing"), 400
+        original = case_reasons.demo_by_reference(db, reference)
+        if not original:
+            return jsonify(error="original_not_found"), 400
+        case = db.cases.find_one({"_id": ObjectId(case_id), "type": "new_demo"}, {"meta": 1, "demo_id": 1})
+        if not case:
+            return jsonify(error="not_found"), 404
+        if str(case.get("demo_id") or "") == str(original["_id"]):
+            return jsonify(error="original_is_case"), 400
+        return jsonify(demo={"id": str(original["_id"]), "title": original.get("title") or ""})
 
     @bp.post("/moderation-reviews/list")
     def moderation_reviews_list():
@@ -1136,7 +1170,7 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
         def send_invite(email, context):
             invite_sender().queue_email(
                 template_name="invite_to_organization.html",
-                subject=f"Kutsu liittyä organisaatioon {context['organization_name']}",
+                subject=email_subject("Kutsu liittyä organisaatioon %(organization_name)s", organization_name=context['organization_name']),
                 recipients=[email],
                 context={"invite_url": base + url_for("users.user_orgs.accept_invite",
                                                       organization_id=context["organization_id"]),
@@ -1146,7 +1180,7 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
         def send_account_invite(user_doc, email):
             invite_sender().queue_email(
                 template_name="hallinto_account_invite.html",
-                subject="Organisaatiollesi on luotu tili mielenosoitukset.fi-palveluun",
+                subject=email_subject("Organisaatiollesi on luotu tili mielenosoitukset.fi-palveluun"),
                 recipients=[email],
                 context={"user_name": user_doc.get("displayname") or user_doc["username"],
                          "username": user_doc["username"],

@@ -1,0 +1,50 @@
+{% extends "admin_email_base.html" %}
+{% set eyebrow = _("Kirjautuminen") %}
+{% if event == "granted" %}
+{% set heading = _("Tekstiviestikirjautumisen poikkeus myönnetty") %}
+{% elif event == "revoked" %}
+{% set heading = _("Tekstiviestikirjautumisen poikkeus peruttu") %}
+{% else %}
+{% set heading = _("Tekstiviestikirjautumisen poikkeus jäädytetty") %}
+{% endif %}
+
+{% block subject %}{{ heading }}{% endblock %}
+
+{% block body %}
+{% if event == "granted" %}
+<p>
+    {% trans trimmed %}Hallinto on myöntänyt sinulle poikkeuksen: voit pyytää kirjautumiskoodin tekstiviestillä, jos et voi käyttää tunnistautumissovellusta. Tekstiviestit maksavat, joten poikkeus on voimassa vain rajatun ajan.{% endtrans %}
+</p>
+{% elif event == "revoked" %}
+<p>
+    {% trans trimmed %}Hallinnon päätöksellä tekstiviestikirjautumisen poikkeuksesi on peruttu. Voit kirjautua jatkossa tunnistautumissovelluksella tai muulla käyttöönotetulla tavalla.{% endtrans %}
+</p>
+{% else %}
+<p>
+    {% trans trimmed %}Hallinnon päätöksellä tekstiviestikirjautumisen poikkeuksesi on jäädytetty. Voit kirjautua jatkossa tunnistautumissovelluksella tai muulla käyttöönotetulla tavalla.{% endtrans %}
+</p>
+{% endif %}
+
+<ul class="data-list">
+    <li>
+        <strong>{{ _("Päätös") }}</strong>
+        {{ decision_id }}
+    </li>
+    {% if event == "granted" and valid_until %}
+    <li>
+        <strong>{{ _("Voimassa") }}</strong>
+        {% trans trimmed until=valid_until[:10] %}{{ until }} asti (UTC){% endtrans %}
+    </li>
+    {% endif %}
+    {% if event == "granted" and reason %}
+    <li>
+        <strong>{{ _("Syy") }}</strong>
+        {{ reason }}
+    </li>
+    {% endif %}
+</ul>
+
+<div class="meta">
+    <p>{% trans trimmed %}Saat tämän viestin, koska poikkeus koskee tiliäsi.{% endtrans %}</p>
+</div>
+{% endblock %}

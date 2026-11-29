@@ -52,6 +52,12 @@
         <h2>{% trans trimmed %}Valitettavasti mielenosoituksesi on hylätty{% endtrans %}</h2>
         <p>{% trans trimmed %}Ilmoittamasi mielenosoitus ei täyttänyt hyväksymiskriteereitämme tai ylläpito on hylännyt sen.{% endtrans %}</p>
 
+        {% if reason %}
+        <div class="details">
+            <p><strong>{{ _("Syy:") }}</strong> {{ reason }}</p>
+        </div>
+        {% endif %}
+
         <div class="details">
             <p><strong>{{ _("Otsikko:") }}</strong> {{ title }}</p>
             <p><strong>{{ _("Päivämäärä:") }}</strong> {{ date }}</p>
