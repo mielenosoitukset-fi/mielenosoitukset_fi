@@ -209,4 +209,5 @@ def test_freeze_and_unfreeze_child_write_demo_audit_entries(admin_client, db, se
         entry["action"]
         for entry in db.demo_audit_logs.find({"demo_id": str(child_id)})
     ]
-    assert actions == ["freeze_demo", "unfreeze_demo"]
+    # Entries can be stored out of insertion order (same-timestamp ids); compare as a set.
+    assert sorted(actions) == ["freeze_demo", "unfreeze_demo"]
