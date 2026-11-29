@@ -19,6 +19,7 @@ from flask_babel import gettext as _
 
 from config import Config
 from mielenosoitukset_fi.users.models import MFAToken, PendingMFA, User, UserMFA
+from mielenosoitukset_fi.utils import sms_gateway
 from mielenosoitukset_fi.utils.auth import (
     reset_invalidation_enabled,
     token_issued_before,
@@ -1018,7 +1019,13 @@ def mfa_check():
         else:
             _clear_pending_mfa_login()
 
-        return jsonify({"enabled": user.mfa_enabled, "valid": True})
+        answer = {"enabled": user.mfa_enabled, "valid": True}
+        if user.mfa_enabled:
+            # Only after the password check: whether this account may ask for an SMS code.
+            # Present only when true, so the answer keeps its old shape for everyone else.
+            if sms_gateway.login_codes_enabled() and sms_gateway.code_login_allowed(user_doc):
+                answer["sms_available"] = True
+        return jsonify(answer)
 
     except Exception as e:
         return jsonify({"enabled": False, "valid": False})
@@ -1119,7 +1126,8 @@ def login():
                 return redirect(url_for("users.auth.login", next=safe_next_page))
 
             username = user.username
-            if not UserMFA(user._id).verify_token(mfa_code):
+            if not (UserMFA(user._id).verify_token(mfa_code)
+                    or sms_gateway.verify_login_code(_get_mongo(), _get_mongo().users.find_one({"_id": user._id}), mfa_code)):
                 log_login_attempt(
                     username,
                     success=False,
@@ -1424,6 +1432,24 @@ def meow(user):
         return False
 
     return True
+
+
+@auth_bp.route("/sms_code", methods=["POST"])
+def sms_login_code():
+    """Text a one-time code for the pending MFA login (fallback for ordinary accounts).
+
+    Needs the live password-verified proof from /2fa_check. Each call spends one of
+    the proof's bounded attempts, so one login can request only a few texts. The
+    answer never says why nothing was sent.
+    """
+    if not sms_gateway.login_codes_enabled():
+        return jsonify({"sent": False}), 404
+    user = _get_pending_mfa_user()
+    if not user:
+        return jsonify({"sent": False}), 400
+    db = _get_mongo()
+    sent = sms_gateway.send_login_code(db, db.users.find_one({"_id": user._id}))
+    return jsonify({"sent": bool(sent)})
 
 
 @auth_bp.route("/verify_mfa", methods=["GET", "POST"])

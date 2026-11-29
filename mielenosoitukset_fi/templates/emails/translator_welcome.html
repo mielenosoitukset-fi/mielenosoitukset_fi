@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tervetuloa käännöstiimiin</title>
+    <title>{{ _("Tervetuloa käännöstiimiin") }}</title>
     <style>
         body {
             background: #f4f4f4;
@@ -60,30 +60,30 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>Tervetuloa käännöstiimiin!</h1>
+            <h1>{{ _("Tervetuloa käännöstiimiin!") }}</h1>
         </div>
         <div class="content">
-            <p>Hei {{ user_name }},</p>
-            <p>Liityit juuri mukaan Mielenosoitukset.fi:n käännöstyöhön. Kiitos avustasi!</p>
-            <p>Käyttäjällesi on nyt avattu mahdollisuus kääntää</p>
+            <p>{% trans trimmed %}Hei {{ user_name }},{% endtrans %}</p>
+            <p>{% trans trimmed %}Liityit juuri mukaan Mielenosoitukset.fi:n käännöstyöhön. Kiitos avustasi!{% endtrans %}</p>
+            <p>{% trans trimmed %}Käyttäjällesi on nyt avattu mahdollisuus kääntää{% endtrans %}</p>
             <ul>
-                <li><strong>mielenosoitustapahtumien tekstejä</strong> (otsikot ja kuvaustekstit) sekä</li>
-                <li><strong>sivuston käyttöliittymän käännöksiä</strong>.</li>
+                <li>{% trans trimmed %}<strong>mielenosoitustapahtumien tekstejä</strong> (otsikot ja kuvaustekstit) sekä{% endtrans %}</li>
+                <li>{% trans trimmed %}<strong>sivuston käyttöliittymän käännöksiä</strong>.{% endtrans %}</li>
             </ul>
             <div class="info">
-                <p>Pääset käännöstyöhön tästä:</p>
+                <p>{% trans trimmed %}Pääset käännöstyöhön tästä:{% endtrans %}</p>
                 <p style="text-align: center;">
-                    <a href="{{ translations_url }}" class="btn">Avaa käännössivu</a>
+                    <a href="{{ translations_url }}" class="btn">{% trans trimmed %}Avaa käännössivu{% endtrans %}</a>
                 </p>
             </div>
-            <p>Käännösten <strong>tarkistusoikeudet</strong> myönnetään erikseen kokeneimmille kääntäjille.
-                Otamme mielellämme yhteyttä, kun toimintasi on vakiintunut.</p>
-            <p>Jos sinulla on kysyttävää tai haluat auttaa muissa tehtävissä, vastaa tähän sähköpostiin tai
-                ota yhteyttä: <a href="mailto:kaannoshanke@mielenosoitukset.fi">kaannoshanke@mielenosoitukset.fi</a>.</p>
-            <p>Ystävällisin terveisin<br>Mielenosoitukset.fi-tiimi</p>
+            <p>{% trans trimmed %}Käännösten <strong>tarkistusoikeudet</strong> myönnetään erikseen kokeneimmille kääntäjille.
+                Otamme mielellämme yhteyttä, kun toimintasi on vakiintunut.{% endtrans %}</p>
+            <p>{% trans trimmed %}Jos sinulla on kysyttävää tai haluat auttaa muissa tehtävissä, vastaa tähän sähköpostiin tai
+                ota yhteyttä: <a href="mailto:kaannoshanke@mielenosoitukset.fi">kaannoshanke@mielenosoitukset.fi</a>.{% endtrans %}</p>
+            <p>{% trans trimmed %}Ystävällisin terveisin<br>Mielenosoitukset.fi-tiimi{% endtrans %}</p>
         </div>
         <div class="footer">
-            <p>Tämä on automaattinen viesti. Tarkista aina tietoturvaohjeemme ennen tuntemattomien linkkien avaamista.</p>
+            <p>{% trans trimmed %}Tämä on automaattinen viesti. Tarkista aina tietoturvaohjeemme ennen tuntemattomien linkkien avaamista.{% endtrans %}</p>
         </div>
     </div>
 </body>

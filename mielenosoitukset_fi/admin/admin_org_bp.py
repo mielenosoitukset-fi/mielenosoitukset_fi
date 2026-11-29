@@ -1215,6 +1215,10 @@ def review_suggestion(org_id, suggestion_id):
         f"{_ADMIN_TEMPLATE_FOLDER}organizations/review_suggestion.html",
         org=org,
         suggestion=suggestion,
+        suggestion_case=mongo.cases.find_one(
+            {"type": "organization_edit_suggestion", "meta.suggestion_id": str(suggestion_id)},
+            {"running_num": 1},
+        ),
     )
 
 from datetime import datetime

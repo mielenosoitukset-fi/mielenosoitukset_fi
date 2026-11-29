@@ -2,7 +2,7 @@
 <html lang="fi">
 <head>
     <meta charset="UTF-8">
-    <title>Kiitos mielenosoituksen ilmoittamisesta</title>
+    <title>{% trans trimmed %}Kiitos mielenosoituksen ilmoittamisesta{% endtrans %}</title>
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -40,29 +40,29 @@
 </head>
 <body>
     <div class="container">
-        <h2>Kiitos ilmoituksestasi!</h2>
-        <p>Olet ilmoittanut uuden mielenosoituksen palveluumme. Tiimimme tarkistaa ilmoituksen ja julkaisee sen pian.</p>
+        <h2>{% trans trimmed %}Kiitos ilmoituksestasi!{% endtrans %}</h2>
+        <p>{% trans trimmed %}Olet ilmoittanut uuden mielenosoituksen palveluumme. Tiimimme tarkistaa ilmoituksen ja julkaisee sen pian.{% endtrans %}</p>
 
         <hr>
 
         <div class="details">
-            <p><strong>Otsikko:</strong> {{ title }}</p>
-            <p><strong>Päivämäärä:</strong> {% if date is string and date|length == 10 and date[4] == '-' and date[7] == '-' %}{{ date[8:10]|int }}.{{ date[5:7]|int }}.{{ date[0:4] }}{% else %}{{ date }}{% endif %}</p>
-            <p><strong>Kaupunki:</strong> {{ city }}</p>
-            <p><strong>Osoite:</strong> {{ address }}</p>
+            <p><strong>{{ _("Otsikko:") }}</strong> {{ title }}</p>
+            <p><strong>{{ _("Päivämäärä:") }}</strong> {% if date is string and date|length == 10 and date[4] == '-' and date[7] == '-' %}{{ date[8:10]|int }}.{{ date[5:7]|int }}.{{ date[0:4] }}{% else %}{{ date }}{% endif %}</p>
+            <p><strong>{{ _("Kaupunki:") }}</strong> {{ city }}</p>
+            <p><strong>{{ _("Osoite:") }}</strong> {{ address }}</p>
         </div>
 
         <hr>
 
-        <p>Pidämme sinut ajan tasalla mielenosoitukseen liittyvistä muutoksista ja ilmoitamme, kun se on hyväksytty ja julkaistu.</p>
+        <p>{% trans trimmed %}Pidämme sinut ajan tasalla mielenosoitukseen liittyvistä muutoksista ja ilmoitamme, kun se on hyväksytty ja julkaistu.{% endtrans %}</p>
 
-        <p>Ystävällisin terveisin<br>Mielenosoitukset.fi-tiimi</p>
+        <p>{% trans trimmed %}Ystävällisin terveisin<br>Mielenosoitukset.fi-tiimi{% endtrans %}</p>
 
         <hr>
 
         <small>
-            Käyttöehdot – Mielenosoitukset.fi<br>
-            Kaikkien sivustolla julkaistavien mielenosoitusten on oltava Suomen lakien ja asetusten mukaisia. Sivustomme pidättää oikeuden olla julkaisematta ilmoitusta ilman erillistä perustelua.
+            {{ _("Käyttöehdot – Mielenosoitukset.fi") }}<br>
+            {% trans trimmed %}Kaikkien sivustolla julkaistavien mielenosoitusten on oltava Suomen lakien ja asetusten mukaisia. Sivustomme pidättää oikeuden olla julkaisematta ilmoitusta ilman erillistä perustelua.{% endtrans %}
         </small>
     </div>
 </body>
