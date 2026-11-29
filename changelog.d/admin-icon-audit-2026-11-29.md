@@ -1,0 +1,1 @@
+- Admin icons now match what the buttons do: the sidebar task list no longer uses the megaphone for demos waiting approval, "Tallenna" buttons use a save icon instead of a check, rejecting a suggestion uses a cross, confirming a deletion a trash can, republishing an upload arrow, coordinates a location target and the email links button an envelope.
