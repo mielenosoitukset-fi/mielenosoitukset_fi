@@ -206,7 +206,7 @@ function confirmAction(action, taskId) {
       {% if current_user.has_permission("LIST_DEMOS") %}
         <li class="nav-item">
           <a class="nav-link admin-sidebar-link {% if admin_endpoint == 'admin_demo.demo_control' or admin_endpoint == 'admin_demo.demo_command_center' %}active{% endif %}" href="{{ url_for('admin_demo.demo_control') }}">
-            <i class="fas fa-bullhorn me-2"></i>{{ _('Mielenosoitukset') }}
+            <i class="fas fa-people-group me-2"></i>{{ _('Mielenosoitukset') }}
           </a>
         </li>
       {% endif %}
