@@ -692,6 +692,7 @@ def test_resume_next_run_keeps_the_daily_rhythm_across_restarts():
     # Overdue (even with a naive stored time): runs shortly after boot.
     overdue = {"last_run_started_at": datetime(2026, 11, 27, 12, 0)}
     assert resume_next_run(overdue, "interval", daily, now=now, grace_seconds=120) == now + timedelta(seconds=120)
-    # Never ran, or not an interval job: APScheduler's default applies.
-    assert resume_next_run({}, "interval", daily, now=now) is None
+    # Never ran: also starts shortly after boot, not one interval later.
+    assert resume_next_run({}, "interval", daily, now=now, grace_seconds=90) == now + timedelta(seconds=90)
+    # Not an interval job: APScheduler's default applies.
     assert resume_next_run(recent, "cron", {"hour": 3}, now=now) is None

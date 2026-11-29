@@ -35,7 +35,8 @@ def resume_next_run(doc, trigger, trigger_args, now=None, grace_seconds=120):
     starts, so a daily job never runs on a day with a deploy (the app reloads, the
     clock restarts). With a stored ``last_run_started_at`` the job resumes on its
     original rhythm: last start + interval, or shortly after startup when that is
-    already past. A job that never ran keeps the default.
+    already past. A job that never ran starts shortly after startup too, so a string
+    of quick deploys cannot keep pushing its first run away.
     """
     if trigger != "interval":
         return None
@@ -48,11 +49,13 @@ def resume_next_run(doc, trigger, trigger_args, now=None, grace_seconds=120):
         weeks=args.get("weeks") or 0,
     )
     last = (doc or {}).get("last_run_started_at")
-    if not isinstance(last, datetime) or interval <= timedelta(0):
+    if interval <= timedelta(0):
         return None
+    now = now or datetime.now(timezone.utc)
+    if not isinstance(last, datetime):
+        return now + timedelta(seconds=grace_seconds)
     if last.tzinfo is None:
         last = last.replace(tzinfo=timezone.utc)
-    now = now or datetime.now(timezone.utc)
     return max(last + interval, now + timedelta(seconds=grace_seconds))
 
 
@@ -204,8 +207,9 @@ class BackgroundJobManager:
         if job_def.first_run_delay_seconds and trigger == "interval":
             extra["next_run_time"] = datetime.now(timezone.utc) + timedelta(seconds=job_def.first_run_delay_seconds)
         else:
-            # Overdue jobs start a few minutes after boot, spread out by key so they do not all fire at once.
-            resumed = resume_next_run(doc, trigger, trigger_args, grace_seconds=120 + zlib.crc32(job_key.encode()) % 900)
+            # Overdue jobs start 1 to 5 minutes after boot, spread out by key so they do not all fire at once.
+            # Keep this short: every reload restarts the wait, and deploys can come every 10 to 15 minutes.
+            resumed = resume_next_run(doc, trigger, trigger_args, grace_seconds=60 + zlib.crc32(job_key.encode()) % 240)
             if resumed:
                 extra["next_run_time"] = resumed
         scheduler_job = self.scheduler.add_job(
