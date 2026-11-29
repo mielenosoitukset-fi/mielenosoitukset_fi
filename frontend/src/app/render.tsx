@@ -266,9 +266,12 @@ function notFoundDocument() {
 
 function unavailableDocument() {
   return '<!DOCTYPE html><html lang="fi"><head><meta charset="UTF-8" />'
+    + '<meta name="viewport" content="width=device-width, initial-scale=1" />'
     + '<meta name="robots" content="noindex, follow" />'
     + '<title>Palvelu ei ole juuri nyt käytettävissä</title></head>'
-    + '<body><h1>Palvelu ei ole juuri nyt käytettävissä</h1></body></html>';
+    + '<body><main id="main-content"><h1>Palvelu ei ole juuri nyt käytettävissä</h1>'
+    + '<p>Yritä hetken kuluttua uudelleen.</p>'
+    + '<p><a href="/status">Katso palvelun tila</a></p></main></body></html>';
 }
 
 export async function renderPage(input: RenderInput, assets: RenderAssets): Promise<RenderResult> {

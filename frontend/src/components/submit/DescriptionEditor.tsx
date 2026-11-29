@@ -30,6 +30,16 @@ type DescriptionEditorProps = {
   describedBy?: string;
 };
 
+/** Quill names its toolbar buttons in English; screen readers read these instead. */
+const TOOLBAR_LABELS: Record<string, string> = {
+  '.ql-bold': 'Lihavointi',
+  '.ql-italic': 'Kursivointi',
+  '.ql-link': 'Lisää linkki',
+  '.ql-blockquote': 'Lainaus',
+  '.ql-list[value="ordered"]': 'Numeroitu luettelo',
+  '.ql-list[value="bullet"]': 'Luettelo',
+};
+
 const TOOLBAR = [
   ['bold', 'italic'],
   ['link', 'blockquote'],
@@ -82,6 +92,21 @@ export const DescriptionEditor = forwardRef<DescriptionEditorHandle, Description
         editor.setContents(editor.clipboard.convert({ html: initialHtml }), 'silent');
       }
     }, [initialDelta, initialHtml]);
+
+    // Quill ignores aria props on its wrapper. The editable area needs a role and a name of its own.
+    useEffect(() => {
+      const editor = getEditor();
+      if (!editor) return;
+      const root = editor.root;
+      root.setAttribute('role', 'textbox');
+      root.setAttribute('aria-multiline', 'true');
+      root.setAttribute('aria-label', ariaLabel);
+      if (describedBy) root.setAttribute('aria-describedby', describedBy);
+      const toolbar = root.closest('.quill')?.querySelector('.ql-toolbar');
+      for (const [selector, label] of Object.entries(TOOLBAR_LABELS)) {
+        toolbar?.querySelector(selector)?.setAttribute('aria-label', label);
+      }
+    }, [ariaLabel, describedBy]);
 
     return (
       <div className="editor-container" id="editor-container">
