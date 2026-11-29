@@ -41,7 +41,7 @@ export default function OrganizationScreen({ organization, config, session: init
     <SuggestionNoticeBanner />
     {notices.map((notice, index) => <div key={index} className={`flash-message flash-message--inline flash-${notice.category}`}
       role={notice.category === 'error' ? 'alert' : 'status'}><span className="flash-text">{notice.message}</span></div>)}
-    <OrganizationPage organization={organization.profile} authenticated={session.authenticated} privateState={privateState}
+    <OrganizationPage locale={config.locale} organization={organization.profile} authenticated={session.authenticated} privateState={privateState}
       urls={{ login: `${config.urls.login}?next=${encodeURIComponent(path)}`, fill: `${path}/fill`,
         follow: `/api/follow/organization/${id}`, unfollow: `/api/unfollow/organization/${id}`,
         acceptInvite: `/users/orgs/accept_invite/${id}`, declineInvite: `/users/orgs/decline_invite?organization_id=${id}`,
@@ -55,6 +55,6 @@ export default function OrganizationScreen({ organization, config, session: init
             JSON.stringify({ event: 'demo_search', resource_id: search.slice(0, 120) }),
           ], { type: 'application/json' })); } catch { /* Optional analytics. */ }
         } }} />
-    <OrganizationChat authenticated={session.authenticated} />
+    <OrganizationChat authenticated={session.authenticated} locale={config.locale} />
   </div>;
 }

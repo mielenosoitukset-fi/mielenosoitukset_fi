@@ -1,0 +1,1 @@
+- Ilmoituslomakkeen "Kiitos ilmoituksestasi" -otsikko ja palvelimen virheilmoitukset tuodaan nyt näkyviin puhelimella, eivätkä ne jää ylätunnisteen alle. Kohdistus siirtyy otsikkoon tai virheilmoitukseen, joten ruudunlukija lukee ne.

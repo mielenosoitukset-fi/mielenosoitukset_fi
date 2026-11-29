@@ -1,3 +1,5 @@
+import type { AppLocale } from './config';
+
 /** Organization account requests (docs/organization-requests.md, slice O2). */
 /** The request form. Must equal config.urls.orgRequest. */
 export const orgRequestPath = '/organisaatiot/hae';
@@ -64,3 +66,53 @@ export const orgRecoveryNeeds: { value: string; label: string; hint: string }[] 
   { value: 'owner_change', label: 'Hallinnoija vaihtuu', hint: 'Organisaatiolle nimetään uusi hallinnoija.' },
   { value: 'add_member', label: 'Lisää jäsen', hint: 'Organisaation tiliin lisätään uusi henkilö.' },
 ];
+
+const orgRequestCopyEn: typeof orgRequestCopy = {
+  title: 'Apply for an organization account',
+  description: 'An organization can submit its demonstrations under its own name and manage its details. The application is reviewed before the account is opened.',
+  statusTitle: 'Application status',
+  noscript: 'The form needs JavaScript. You can also contact the moderators with the contact form.',
+};
+
+const orgRequestStatusLabelsEn: Record<string, string> = {
+  unconfirmed: 'Waiting for email confirmation',
+  received: 'Received',
+  verifying: 'Verifying the organization',
+  in_review: 'Under review',
+  needs_info: 'We need more information',
+  approved: 'Approved',
+  rejected: 'Rejected',
+  withdrawn: 'Withdrawn',
+};
+
+const orgRequestStatusHelpEn: Record<string, string> = {
+  received: 'The application is in the queue. We will handle it as soon as possible.',
+  verifying: 'We are making sure that the organization is behind the application. Contact us from the organization\'s email address or official social media, or confirm the message we send to the organization.',
+  in_review: 'The moderators are reviewing the application.',
+  needs_info: 'We need more information. You will get a message from us.',
+  approved: 'The application was approved. We will send an invitation to start using the account.',
+  rejected: 'The application was not approved. You will get the reasons by email. You can request reconsideration of the decision within 30 days.',
+  withdrawn: 'The application has been withdrawn.',
+};
+
+const orgRequestAccessLabelsEn: Record<string, string> = {
+  organization_account: 'Organization account',
+  own_account: 'My own user account',
+  invite: 'Invitation link to another address',
+};
+
+const orgRecoveryCopyEn: typeof orgRecoveryCopy = {
+  title: 'Request access to an organization account',
+  description: 'If the manager of the organization account has changed, nobody can get into the account any more, or a member needs to be added to it, ask for help with this form.',
+};
+
+const orgRecoveryNeedsEn: typeof orgRecoveryNeeds = [
+  { value: 'lost_access', label: 'I cannot get into the organization account', hint: 'I act on behalf of the organization and access to the account has been lost.' },
+  { value: 'owner_change', label: 'The manager is changing', hint: 'A new manager is appointed for the organization.' },
+  { value: 'add_member', label: 'Add a member', hint: 'A new person is added to the organization account.' },
+];
+
+/** Copy of the organization request pages in the visitor's language. */
+export const orgRequestText = (locale: AppLocale) => locale === 'en'
+  ? { copy: orgRequestCopyEn, statusLabels: orgRequestStatusLabelsEn, statusHelp: orgRequestStatusHelpEn, accessLabels: orgRequestAccessLabelsEn, recoveryCopy: orgRecoveryCopyEn, recoveryNeeds: orgRecoveryNeedsEn }
+  : { copy: orgRequestCopy, statusLabels: orgRequestStatusLabels, statusHelp: orgRequestStatusHelp, accessLabels: orgRequestAccessLabels, recoveryCopy: orgRecoveryCopy, recoveryNeeds: orgRecoveryNeeds };

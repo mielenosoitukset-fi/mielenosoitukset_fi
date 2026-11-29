@@ -21,6 +21,27 @@ export const notificationsCopy = {
   noscript: 'Ilmoitukset näkyvät, kun JavaScript on käytössä.',
 };
 
+export type NotificationsCopy = { [K in keyof typeof notificationsCopy]: string };
+
+/** English copy. Swedish keeps the Finnish copy until a translator supplies it. */
+export const notificationsCopyEn: NotificationsCopy = {
+  title: 'All notifications',
+  lead: 'Notifications about invitations, friend requests and changes to demonstrations you follow.',
+  loading: 'Loading notifications…',
+  empty: 'No notifications',
+  unavailable: 'Could not load notifications.',
+  retry: 'Try again',
+  loginLead: 'Sign in to see your notifications.',
+  login: 'Sign in',
+  markRead: 'Mark all as read',
+  marking: 'Marking…',
+  markError: 'Could not mark notifications as read.',
+  unread: 'Unread',
+  noscript: 'Notifications are shown when JavaScript is enabled.',
+};
+
+export const notificationsCopyFor = (locale: string = 'fi'): NotificationsCopy => locale === 'en' ? notificationsCopyEn : notificationsCopy;
+
 export type Notice = { id: string; type: string; link: string; message: string; time: string; read: boolean };
 
 /** Keeps only well-formed notices; anything else makes the whole answer unusable. */

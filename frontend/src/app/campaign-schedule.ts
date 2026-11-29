@@ -132,3 +132,22 @@ export function fiWeekday(iso: string): string {
 export const fiWeekdayEssive = (iso: string) => `${fiWeekday(iso)}na`;
 /** Two-letter weekday abbreviation: `La`. */
 export const fiWeekdayShort = (iso: string) => { const w = fiWeekday(iso); return w[0].toUpperCase() + w[1]; };
+
+const monthsEn = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const weekdaysEn = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+/** `2026-11-16` -> `16 November 2026`. */
+export const enDate = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return `${d} ${monthsEn[m - 1]} ${y}`; };
+/** `2026-11-16` -> `16 November`. */
+export const enDayMonth = (iso: string) => enDate(iso).replace(/ \d{4}$/, '');
+/** `2027-05-03`, `2027-05-09` -> `3–9 May 2027`. */
+export function enRange(start: string, end: string, withYear = true): string {
+  const [, sm, sd] = start.split('-').map(Number);
+  const [ey, em, ed] = end.split('-').map(Number);
+  const tail = withYear ? ` ${ey}` : '';
+  return sm === em ? `${sd}–${ed} ${monthsEn[em - 1]}${tail}` : `${sd} ${monthsEn[sm - 1]}–${ed} ${monthsEn[em - 1]}${tail}`;
+}
+/** Weekday name of an ISO date in English. */
+export function enWeekday(iso: string): string {
+  const [year, month, day] = iso.split('-').map(Number);
+  return weekdaysEn[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
+}

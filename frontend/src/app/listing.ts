@@ -1,6 +1,6 @@
-import { cityCatalog, findCity } from './cities';
+import { cityCatalog, findCity, placePhrase } from './cities';
 import type { ListingMessages, ListingProps, Page } from '../components/listings/types';
-import type { AppConfig } from './config';
+import type { AppConfig, AppLocale } from './config';
 import type { SessionSummary } from './session';
 import { ttlCache } from './server-cache';
 import { listingQuery as parseQuery } from '../components/listings/query';
@@ -22,7 +22,7 @@ export function listingFixed(route: ListingRoute): Record<string, string> {
   return {};
 }
 
-const messages: ListingMessages = {
+const fi: ListingMessages = {
   search: 'Hae mielenosoituksia', searchPlaceholder: 'Hae mielenosoituksia…', city: 'Kaupunki',
   location: 'Sijainti', startDate: 'Alkupäivä (pp.kk.vvvv)', endDate: 'Loppupäivä (pp.kk.vvvv)',
   dateError: 'Valitse kelvollinen päivämääräväli tulevaisuudesta', year: 'Vuosi', month: 'Kuukausi',
@@ -35,16 +35,58 @@ const messages: ListingMessages = {
   filters: 'Suodattimet', clearFilters: 'Poista suodattimet', submitEvent: 'Ilmoita uusi mielenosoitus', cancelled: 'Peruttu', today: 'Tänään',
   startingFrom: 'alkaen', endTime: 'Päättymisaika', loginPrompt: 'Kirjaudu sisään käyttääksesi sosiaalisia toimintoja',
   attendingSuffix: 'osallistuu', loadingFriends: 'Ladataan kavereita…', invite: 'Kutsu kavereita',
-  allEvents: 'Kaikki mielenosoitukset',
+  allEvents: 'Kaikki mielenosoitukset', calendar: 'Kalenteri', results: 'Hakutulokset',
+};
+
+const en: ListingMessages = {
+  search: 'Search demonstrations', searchPlaceholder: 'Search demonstrations', city: 'City',
+  location: 'Location', startDate: 'Start (dd.mm.yyyy)', endDate: 'End (dd.mm.yyyy)',
+  dateError: 'Choose a valid date range in the future', year: 'Year', month: 'Month',
+  submitSearch: 'Search', removeFilter: 'Remove filter', loading: 'Loading demonstrations…',
+  loadMore: 'Show more', loadingMore: 'Loading…', previous: 'Previous',
+  summary: 'Showing demonstrations __START__–__END__ (__COUNT__ in total).',
+  loadError: 'Could not load demonstrations. Please try again.', retry: 'Try again',
+  emptyTitle: 'No demonstrations found', empty: 'There are no demonstrations right now. Check back later.',
+  filteredEmpty: 'Try removing filters or searching with a different word.',
+  filters: 'Filters', clearFilters: 'Clear filters', submitEvent: 'Submit a new demonstration', cancelled: 'Cancelled', today: 'Today',
+  startingFrom: 'onwards', endTime: 'Ends at', loginPrompt: 'Sign in to use social features',
+  attendingSuffix: 'is attending', loadingFriends: 'Loading friends…', invite: 'Invite friends',
+  allEvents: 'All demonstrations', calendar: 'Calendar', results: 'Search results',
+};
+
+/** Swedish stays Finnish until human translators supply it. */
+const messages: Record<AppLocale, ListingMessages> = { fi, en, sv: fi };
+
+/** Titles and empty-state copy that depend on the route. Finnish is the source; sv inherits it. */
+const routeCopy = {
+  fi: {
+    todayIn: (place: string) => `Mielenosoitukset ${place} tänään`, finland: 'Suomessa',
+    tag: (tag: string) => `#${tag}: Mielenosoitukset`, city: (city: string) => `${city}: Mielenosoitukset`,
+    organization: 'Mielenosoitukset', all: 'Tulevat mielenosoitukset', coverAlt: 'Tagin kansikuva',
+    tagEmpty: 'Tällä tagilla ei ole näkyvillä olevia mielenosoituksia.',
+    todayEmptyTitle: 'Ei mielenosoituksia tänään',
+    todayEmpty: 'Tälle päivälle ei ole ilmoitettu mielenosoituksia. Katso myös tulevat tapahtumat.',
+    orgEmptyTitle: 'Ei tulevia mielenosoituksia', orgEmpty: 'Tämä järjestäjä ei ole vielä ilmoittanut tulevia mielenosoituksia.',
+  },
+  en: {
+    todayIn: (place: string) => `Demonstrations ${place} today`, finland: 'in Finland',
+    tag: (tag: string) => `#${tag}: Demonstrations`, city: (city: string) => `${city}: Demonstrations`,
+    organization: 'Demonstrations', all: 'Upcoming demonstrations', coverAlt: 'Tag cover image',
+    tagEmpty: 'There are no visible demonstrations with this tag.',
+    todayEmptyTitle: 'No demonstrations today',
+    todayEmpty: 'No demonstrations have been announced for this day. See upcoming events too.',
+    orgEmptyTitle: 'No upcoming demonstrations', orgEmpty: 'This organizer has not announced any upcoming demonstrations yet.',
+  },
 };
 
 export function listingProps(route: ListingRoute, config: AppConfig, session: SessionSummary): ListingProps {
   const fixed = listingFixed(route);
   const today = route.scope === 'today' || route.scope === 'city-today';
-  const title = today ? `Mielenosoitukset ${route.scope === 'city-today' ? findCity(route.value!)?.phrase ?? fixed.city : 'Suomessa'} tänään`
-    : route.scope === 'tag' ? `#${route.value}: Mielenosoitukset`
-    : route.scope === 'city' ? `${fixed.city}: Mielenosoitukset`
-      : route.scope === 'organization' ? 'Mielenosoitukset' : 'Tulevat mielenosoitukset';
+  const copy = routeCopy[config.locale === 'en' ? 'en' : 'fi'];
+  const title = today ? copy.todayIn(route.scope === 'city-today' ? placePhrase(findCity(route.value!), fixed.city, config.locale) : copy.finland)
+    : route.scope === 'tag' ? copy.tag(route.value!)
+    : route.scope === 'city' ? copy.city(fixed.city)
+      : route.scope === 'organization' ? copy.organization : copy.all;
   const feed = new URLSearchParams(fixed).toString();
   return {
     title, locale: config.locale, fixed, cities, authenticated: session.authenticated,
@@ -55,11 +97,10 @@ export function listingProps(route: ListingRoute, config: AppConfig, session: Se
       ? `/city/${findCity(route.value!)!.key}/calendar/` : route.scope === 'all' || route.scope === 'today' ? '/calendar/' : undefined,
     headingLevel: route.scope === 'organization' ? 2 : 1,
     detailUrl: config.urls.detail, seriesUrl: config.urls.series, tagUrl: config.urls.tag,
-    cover: null, coverAlt: 'Tagin kansikuva',
-    messages: { ...messages, ...(route.scope === 'tag' ? { empty: 'Tällä tagilla ei ole näkyvillä olevia mielenosoituksia.' } : {}),
-      ...(today ? { emptyTitle: 'Ei mielenosoituksia tänään', empty: 'Tälle päivälle ei ole ilmoitettu mielenosoituksia. Katso myös tulevat tapahtumat.' } : {}),
-      ...(route.scope === 'organization' ? { emptyTitle: 'Ei tulevia mielenosoituksia',
-        empty: 'Tämä järjestäjä ei ole vielä ilmoittanut tulevia mielenosoituksia.' } : {}) },
+    cover: null, coverAlt: copy.coverAlt,
+    messages: { ...messages[config.locale] ?? fi, ...(route.scope === 'tag' ? { empty: copy.tagEmpty } : {}),
+      ...(today ? { emptyTitle: copy.todayEmptyTitle, empty: copy.todayEmpty } : {}),
+      ...(route.scope === 'organization' ? { emptyTitle: copy.orgEmptyTitle, empty: copy.orgEmpty } : {}) },
   };
 }
 

@@ -1,0 +1,1 @@
+- Ilmoituslomake: kalenterin painikkeet ja kentät kuulostavat nyt suomeksi ruudunlukijalla ("Kuukausi", "Vuosi", "Tunti", "Minuutti", "Edellinen kuukausi"), ja päiväkentässä nuoli alas avaa kalenterin ja siirtää tarkennuksen päivään. Nuolinäppäimet siirtyvät päivästä toiseen, Enter valitsee ja Esc sulkee.

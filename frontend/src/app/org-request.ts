@@ -1,6 +1,7 @@
 /** Request helpers for the organization request pages, kept free of React and CSS so Node can test them. */
 import { orgRequestStatusReadPath } from './org-request-route.ts';
 import type { OrgRequestSummary } from './org-request-route.ts';
+import type { AppLocale } from './config.ts';
 
 /** The ?kutsu= token of an invitation mail, or '' when it does not look like one. */
 export function invitationToken(search: string): string {
@@ -50,7 +51,8 @@ export function statusToken(hash: string): string {
   return /^[A-Za-z0-9_-]{16,64}$/.test(token) ? token : '';
 }
 
-export async function readStatus(token: string, fetcher: typeof fetch = fetch): Promise<OrgRequestState> {
+export async function readStatus(token: string, fetcher: typeof fetch = fetch, locale: AppLocale = 'fi'): Promise<OrgRequestState> {
+  const en = locale === 'en';
   try {
     const response = await fetcher(orgRequestStatusReadPath, {
       method: 'POST', credentials: 'same-origin', cache: 'no-store',
@@ -60,18 +62,19 @@ export async function readStatus(token: string, fetcher: typeof fetch = fetch): 
     const data = await response.json().catch(() => ({}));
     if (response.ok && data.success && data.request) return { kind: 'ready', request: data.request as OrgRequestSummary };
     if (response.status === 404) return { kind: 'missing' };
-    return { kind: 'error', message: typeof data.message === 'string' ? data.message : 'Hakemuksen tilaa ei voitu hakea. Yritä uudelleen.' };
+    return { kind: 'error', message: typeof data.message === 'string' ? data.message : en ? 'The application status could not be loaded. Try again.' : 'Hakemuksen tilaa ei voitu hakea. Yritä uudelleen.' };
   } catch {
-    return { kind: 'error', message: 'Hakemuksen tilaa ei voitu hakea. Tarkista yhteys ja yritä uudelleen.' };
+    return { kind: 'error', message: en ? 'The application status could not be loaded. Check your connection and try again.' : 'Hakemuksen tilaa ei voitu hakea. Tarkista yhteys ja yritä uudelleen.' };
   }
 }
 
 /** The logo the visitor picked, or null; refused when it is not a small PNG or JPEG. */
-export function pickedLogo(form: FormData): { file: File | null; problem: string } {
+export function pickedLogo(form: FormData, locale: AppLocale = 'fi'): { file: File | null; problem: string } {
+  const en = locale === 'en';
   const file = form.get('logo');
   if (!(file instanceof File) || file.size === 0) return { file: null, problem: '' };
-  if (!['image/png', 'image/jpeg'].includes(file.type)) return { file: null, problem: 'Logon pitää olla PNG- tai JPEG-kuva.' };
-  if (file.size > 1024 * 1024) return { file: null, problem: 'Logo voi olla enintään 1 Mt.' };
+  if (!['image/png', 'image/jpeg'].includes(file.type)) return { file: null, problem: en ? 'The logo must be a PNG or JPEG image.' : 'Logon pitää olla PNG- tai JPEG-kuva.' };
+  if (file.size > 1024 * 1024) return { file: null, problem: en ? 'The logo can be at most 1 MB.' : 'Logo voi olla enintään 1 Mt.' };
   return { file, problem: '' };
 }
 

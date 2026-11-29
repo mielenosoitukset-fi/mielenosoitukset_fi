@@ -283,7 +283,8 @@
 .detail-organizers a {
   display:inline-flex;
   gap:.5rem;
-  align-items:center
+  align-items:center;
+  min-height:44px
 }
 .detail-organizers a.detail-organizer__mail {
   flex-wrap:wrap;
@@ -627,7 +628,7 @@
 .detail-form input:not([type=checkbox]),.detail-form textarea { width:100%;min-height:44px;padding:.7rem;border:1px solid var(--product-border);border-radius:7px;background:var(--product-surface);color:var(--product-text);font:inherit; }
 .detail-form textarea { resize:vertical; }
 .detail-checkbox { display:flex;align-items:center;gap:.7rem;min-height:44px;font-weight:400!important; }
-.detail-checkbox input { flex-shrink:0;width:18px;height:18px;accent-color:var(--product-primary); }
+.detail-checkbox input { flex-shrink:0;width:24px;height:24px;accent-color:var(--product-primary); }
 .detail-friend-list { max-height:40vh;overflow-y:auto; }
 .detail-feedback { padding:.75rem 0;margin:.75rem 0 0;overflow-wrap:anywhere; }
 .detail-feedback.is-success { color:var(--product-success); }

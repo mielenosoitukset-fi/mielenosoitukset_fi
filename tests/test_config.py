@@ -68,7 +68,21 @@ class ConfigReloadTests(unittest.TestCase):
         finally:
             DatabaseManager._instance = original
 
-    def test_reload_supports_translation_catalogs_but_publishes_finnish_only(self):
+    def test_reload_publishes_reviewed_locales_unless_hidden(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            config_path = Path(temp_dir) / "config.yaml"
+            with patch.object(config_module, "REVIEWED_PUBLIC_LOCALES", ("en",)):
+                for text, expected in (
+                    ("{}", ["fi", "en"]),
+                    ("BABEL:\n  PUBLIC_LOCALES: [fi]\n", ["fi", "en"]),
+                    ("BABEL:\n  HIDE_REVIEWED_LOCALES: true\n", ["fi"]),
+                ):
+                    config_path.write_text(text, encoding="utf-8")
+                    with patch.dict(os.environ, {"CONFIG_YAML_PATH": str(config_path)}):
+                        config_module.Config.reload()
+                    self.assertEqual(config_module.Config.BABEL_PUBLIC_LOCALES, expected)
+
+    def test_reload_supports_translation_catalogs(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             config_path = Path(temp_dir) / "config.yaml"
             config_path.write_text("{}", encoding="utf-8")

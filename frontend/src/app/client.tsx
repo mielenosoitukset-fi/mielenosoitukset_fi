@@ -19,7 +19,7 @@ function Root(props: Bootstrap) {
       const name = routeForPath(path)?.name;
       // Pages whose address carries a secret token never load the third-party tracker,
       // which would send the full URL off-site.
-      const secretPath = name === 'password-reset' || name === 'cancel-link' || name === 'volunteer-confirm'
+      const secretPath = name === 'password-reset' || name === 'case-answer' || name === 'cancel-link' || name === 'volunteer-confirm'
         || name === 'email-confirm' || name === 'org-invite' || name === 'follow';
       // Matomo loads only after the visitor accepts analytics cookies; consent.js shows the bar.
       if (session.matomoEnabled && !secretPath && !document.getElementById('public-app-consent')) {
@@ -68,7 +68,7 @@ if (container) {
       // The server rendered the unfiltered directory; a filtered URL falls through to a client render.
       const cities = props.cities;
       void import('../pages/CitiesPage').then(({ default: CitiesPage }) => {
-        hydrateRoot(container, <Root {...props} serverPage={<CitiesPage initialData={cities} endpoint={`${props.config.apiBase}/cities`} />} />);
+        hydrateRoot(container, <Root {...props} serverPage={<CitiesPage initialData={cities} endpoint={`${props.config.apiBase}/cities`} locale={props.config.locale} />} />);
       }).catch(error => console.error('Could not start the cities page', error));
     } else if (route?.name === 'status') {
       void import('./StatusScreen').then(({ default: StatusScreen }) => {
@@ -97,7 +97,7 @@ if (container) {
     } else if (route?.name === 'email-confirm') {
       const token = route.token;
       void import('./EmailConfirmScreen').then(({ default: EmailConfirmScreen }) => {
-        hydrateRoot(container, <Root {...props} serverPage={<EmailConfirmScreen token={token} loginUrl={props.config.urls.login} />} />);
+        hydrateRoot(container, <Root {...props} serverPage={<EmailConfirmScreen token={token} loginUrl={props.config.urls.login} locale={props.config.locale} />} />);
       }).catch(error => console.error('Could not start the e-mail confirmation page', error));
     } else if (route?.name === 'org-invite') {
       const organizationId = props.orgInvite?.organizationId ?? null;
@@ -121,6 +121,11 @@ if (container) {
       void import('./LoginScreen').then(({ default: LoginScreen }) => {
         hydrateRoot(container, <Root {...props} serverPage={<LoginScreen config={props.config} search={window.location.search} />} />);
       }).catch(error => console.error('Could not start the login page', error));
+    } else if (route?.name === 'case-answer') {
+      const token = route.token;
+      void import('./CaseAnswerScreen').then(({ default: CaseAnswerScreen }) => {
+        hydrateRoot(container, <Root {...props} serverPage={<CaseAnswerScreen config={props.config} token={token} />} />);
+      }).catch(error => console.error('Could not start the answer page', error));
     } else if (route?.name === 'password-reset') {
       const token = route.token;
       void import('./PasswordResetScreen').then(({ default: PasswordResetScreen }) => {
@@ -163,7 +168,7 @@ if (container) {
       }).catch(error => console.error('Could not start the organization fill-in form', error));
     } else if (route?.name === 'city-admin') {
       void import('./CityAdminApplyScreen').then(({ default: CityAdminApplyScreen }) => {
-        hydrateRoot(container, <Root {...props} serverPage={<CityAdminApplyScreen session={props.session} apiBase={props.config.apiBase} />} />);
+        hydrateRoot(container, <Root {...props} serverPage={<CityAdminApplyScreen session={props.session} apiBase={props.config.apiBase} locale={props.config.locale} />} />);
       }).catch(error => console.error('Could not start the city admin application page', error));
     } else if (route?.name === 'org-request') {
       void import('./OrgRequestScreen').then(({ default: OrgRequestScreen }) => {
@@ -183,7 +188,7 @@ if (container) {
       }).catch(error => console.error('Could not start the contact page', error));
     } else if (route?.name === 'follow') {
       void import('./FollowScreen').then(({ default: FollowScreen }) => {
-        hydrateRoot(container, <Root {...props} serverPage={<FollowScreen />} />);
+        hydrateRoot(container, <Root {...props} serverPage={<FollowScreen locale={props.config.locale} />} />);
       }).catch(error => console.error('Could not start the follow page', error));
     } else if (route?.name === 'fundraising') {
       void import('./FundraisingScreen').then(({ default: FundraisingScreen }) => {

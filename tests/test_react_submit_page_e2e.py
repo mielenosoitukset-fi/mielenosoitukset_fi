@@ -413,3 +413,113 @@ def test_typed_date_and_time_are_sent_after_tapping_away(app, live_server, brows
     type_then_tap_away("date", "31.02.2099")
     assert hidden("date") == ""
     assert page.locator("#date-display").input_value() in ("", "31.02.2099")
+
+
+def test_tab_leaves_the_description_editor(app, live_server, browser_page):
+    """Regression: Quill swallowed Tab and Shift+Tab, trapping keyboard users (WCAG 2.1.2)."""
+    enable_react(app)
+    page = browser_page
+    open_react_form(page, live_server)
+    fill_page_two(page)
+    page.locator("#page-3").get_by_role("button", name=re.compile("Edellinen")).click()
+    expect(page.locator("#page-2")).to_be_visible()
+    editor = page.locator("#page-2 .ql-editor")
+    editor.click()
+    page.keyboard.type("abc")
+    page.keyboard.press("Tab")
+    assert page.evaluate("!!document.activeElement.closest('.ql-editor')") is False
+    editor.click()
+    page.keyboard.press("Shift+Tab")
+    assert page.evaluate("!!document.activeElement.closest('.ql-editor')") is False
+    assert page.evaluate("document.querySelector('#page-2 .ql-editor').innerText.includes('\\t')") is False
+
+
+def test_past_date_and_bad_organizer_email_are_refused_on_their_own_step(app, live_server, browser_page):
+    enable_react(app)
+    page = browser_page
+    open_react_form(page, live_server)
+    fill_page_two(page)
+
+    # A day that is already over is refused on step 3, with the date field focused.
+    page.evaluate("document.getElementById('date-display')._flatpickr.setDate('01.01.2020', true)")
+    page.evaluate("document.getElementById('start_time-display')._flatpickr.setDate('12:00', true)")
+    page.locator("#type").select_option("paikallaan")
+    page.locator("#city-trigger").click()
+    page.locator(".submit-city__option", has_text="Helsinki").first.click()
+    page.locator("#address").fill("A public square")
+    page.locator("#page-3").get_by_role("button", name=re.compile("Seuraava")).click()
+    expect(page.locator("#page-3")).to_be_visible()
+    expect(page.locator("#date-display")).to_have_attribute("aria-invalid", "true")
+    expect(page.locator("#submit-feedback")).to_contain_text("jo mennyt")
+
+    page.evaluate("document.getElementById('date-display')._flatpickr.setDate('01.01.2099', true)")
+    page.locator("#page-3").get_by_role("button", name=re.compile("Seuraava")).click()
+    expect(page.locator("#page-4")).to_be_visible()
+
+    # A malformed organiser e-mail is caught on step 4, not step 5.
+    page.locator("#organizer_name_1").fill("Example organizer")
+    page.locator("#organizer_email_1").fill("not-an-address")
+    page.locator("#page-4").get_by_role("button", name=re.compile("Seuraava")).click()
+    expect(page.locator("#page-4")).to_be_visible()
+    expect(page.locator("#organizer_email_1")).to_be_focused()
+    expect(page.locator("#organizer_email_1")).to_have_attribute("aria-invalid", "true")
+    expect(page.locator("#submit-feedback")).to_contain_text("sähköpostiosoite")
+
+    # Enter inside a field acts on the current step only, never on the final check.
+    page.locator("#organizer_email_1").fill("organizer@example.test")
+    page.locator("#organizer_email_1").press("Enter")
+    expect(page.locator("#page-5")).to_be_visible()
+
+
+def test_refused_step_shows_a_sentence_under_each_wrong_field(app, live_server, browser_page):
+    """Each missing field names itself under the field and is tied to it for screen readers."""
+    enable_react(app)
+    page = browser_page
+    open_react_form(page, live_server)
+    page.get_by_role("button", name="Lisää tiedot itse").click()
+    page.locator("#page-2").get_by_role("button", name=re.compile("Seuraava")).click()
+    expect(page.locator("#name-error")).to_contain_text("nimi")
+    expect(page.locator("#tags-error")).to_contain_text("aihe")
+    expect(page.locator("#name")).to_have_attribute("aria-describedby", "name-error")
+    page.locator("#name").fill("React demonstration")
+    expect(page.locator("#name-error")).to_have_count(0)
+
+
+def test_calendar_is_finnish_and_reachable_with_the_keyboard(app, live_server, browser_page):
+    """Arrow Down in the date field opens the calendar on a day; Enter picks it; labels are Finnish."""
+    enable_react(app)
+    page = browser_page
+    open_react_form(page, live_server)
+    fill_page_two(page)
+    page.locator("#date-display").focus()
+    page.keyboard.press("ArrowDown")
+    assert page.evaluate("document.activeElement.classList.contains('flatpickr-day')") is True
+    labels = page.evaluate(
+        "[...document.querySelectorAll('.flatpickr-calendar [aria-label]')].map(e => e.getAttribute('aria-label'))"
+    )
+    assert "Kuukausi" in labels and "Vuosi" in labels
+    assert "Edellinen kuukausi" in labels and "Seuraava kuukausi" in labels
+    page.keyboard.press("ArrowRight")
+    page.keyboard.press("Enter")
+    assert page.evaluate("document.activeElement.id") == "date-display"
+    assert page.evaluate("document.getElementById('date').value") != ""
+
+
+def test_city_list_does_not_hold_the_tab_key(app, live_server, browser_page):
+    """The chosen town is in the button name, and Tab leaves the open list instead of stepping through every town."""
+    enable_react(app)
+    page = browser_page
+    open_react_form(page, live_server)
+    fill_page_two(page)
+    page.locator("#city-trigger").focus()
+    page.keyboard.press("Enter")
+    assert page.evaluate("document.querySelectorAll('.submit-city__option:not([tabindex=\"-1\"])').length") == 0
+    page.keyboard.type("Hels")
+    page.keyboard.press("Enter")
+    assert page.evaluate("document.activeElement.id") == "city-trigger"
+    assert "Helsinki" in page.evaluate(
+        "document.getElementById('city-trigger').getAttribute('aria-labelledby').split(' ').map(i => document.getElementById(i).textContent).join(' ')"
+    )
+    page.keyboard.press("Enter")
+    page.keyboard.press("Tab")
+    assert page.locator(".submit-city__panel").count() == 0

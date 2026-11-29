@@ -7,8 +7,8 @@
       "_event-image-CaSmxgHi.js"
     ]
   },
-  "_VolunteerForm-C9Cowp7j.js": {
-    "file": "assets/VolunteerForm-C9Cowp7j.js",
+  "_VolunteerForm-DNpYTzf9.js": {
+    "file": "assets/VolunteerForm-DNpYTzf9.js",
     "name": "VolunteerForm",
     "imports": [
       "_mount-island-Bd8CA551.js"
@@ -22,9 +22,9 @@
     "file": "assets/mount-island-Bd8CA551.js",
     "name": "mount-island"
   },
-  "_public-detail-DMRVyElB.css": {
-    "file": "assets/public-detail-DMRVyElB.css",
-    "src": "_public-detail-DMRVyElB.css"
+  "_public-detail-CnffcPvv.css": {
+    "file": "assets/public-detail-CnffcPvv.css",
+    "src": "_public-detail-CnffcPvv.css"
   },
   "src/components/detail/DetailMap.tsx": {
     "file": "assets/DetailMap-uKjRRwbO.js",
@@ -36,13 +36,13 @@
     ]
   },
   "src/entries/campaign.tsx": {
-    "file": "assets/campaign-so3hN9Mv.js",
+    "file": "assets/campaign-CVIAh6Bp.js",
     "name": "campaign",
     "src": "src/entries/campaign.tsx",
     "isEntry": true,
     "imports": [
       "_mount-island-Bd8CA551.js",
-      "_VolunteerForm-C9Cowp7j.js"
+      "_VolunteerForm-DNpYTzf9.js"
     ]
   },
   "src/entries/confirmation.tsx": {
@@ -55,7 +55,7 @@
     ]
   },
   "src/entries/detail.tsx": {
-    "file": "assets/detail-C2RsUNJf.js",
+    "file": "assets/detail-CiJ09kVc.js",
     "name": "detail",
     "src": "src/entries/detail.tsx",
     "isEntry": true,
@@ -68,7 +68,7 @@
     ]
   },
   "src/entries/header.tsx": {
-    "file": "assets/header-1_9VG6rU.js",
+    "file": "assets/header-C_MMOZ-5.js",
     "name": "header",
     "src": "src/entries/header.tsx",
     "isEntry": true,
@@ -77,7 +77,7 @@
     ]
   },
   "src/entries/home.tsx": {
-    "file": "assets/home-B-JtR7d7.js",
+    "file": "assets/home-C287xLlb.js",
     "name": "home",
     "src": "src/entries/home.tsx",
     "isEntry": true,
@@ -86,11 +86,11 @@
       "_DemonstrationCard-DKaveblO.js"
     ],
     "css": [
-      "assets/public-detail-DMRVyElB.css"
+      "assets/public-detail-CnffcPvv.css"
     ]
   },
   "src/entries/listing.tsx": {
-    "file": "assets/listing-TrNLNlXs.js",
+    "file": "assets/listing-CNwiaoca.js",
     "name": "listing",
     "src": "src/entries/listing.tsx",
     "isEntry": true,
@@ -99,7 +99,7 @@
       "_DemonstrationCard-DKaveblO.js"
     ],
     "css": [
-      "assets/public-detail-DMRVyElB.css"
+      "assets/public-detail-CnffcPvv.css"
     ]
   },
   "src/entries/pride.tsx": {
@@ -113,7 +113,7 @@
     ]
   },
   "src/entries/submit-react.tsx": {
-    "file": "assets/submitReact-BjX7lAls.js",
+    "file": "assets/submitReact-BLvsKDq3.js",
     "name": "submitReact",
     "src": "src/entries/submit-react.tsx",
     "isEntry": true,
@@ -134,13 +134,13 @@
     ]
   },
   "src/entries/volunteer.tsx": {
-    "file": "assets/volunteer-C-mfnPT1.js",
+    "file": "assets/volunteer-Cfu_MuRn.js",
     "name": "volunteer",
     "src": "src/entries/volunteer.tsx",
     "isEntry": true,
     "imports": [
       "_mount-island-Bd8CA551.js",
-      "_VolunteerForm-C9Cowp7j.js"
+      "_VolunteerForm-DNpYTzf9.js"
     ]
   }
 }

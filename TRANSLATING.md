@@ -1,6 +1,6 @@
 ## Translating
 
-Translation catalogs and published languages are configured separately. Keep
+Translation catalogs and published languages are configured separately. Locales that are complete in every surface (Flask catalog and React copy) are listed in `REVIEWED_PUBLIC_LOCALES` in `config.py` and are published by the code (English is not yet: the React pages still lack English copy, visual review 29 Nov 2026); `BABEL: HIDE_REVIEWED_LOCALES: true` in `config.yaml` hides them again. Keep
 unfinished catalogs in `SUPPORTED_LOCALES`, but list only completed languages in
 `PUBLIC_LOCALES`. Production should keep English hidden until its catalog has
 been reviewed:
@@ -107,3 +107,14 @@ of a mail's only recipient (users setting), but only when that language is in
 `PUBLIC_LOCALES`; everything else, including mail to several recipients, stays
 Finnish. A subject is translated when the catalog has its Finnish text. Moderation mail (`admin_*.html`) is converted; the other
 templates still need the same treatment.
+
+### Machine translation of demonstrations
+
+When no human translator has picked up an upcoming approved demonstration after
+`DEMO_AUTO_TRANSLATE_GRACE_HOURS` (default 24), the `auto_translate_demos` job
+translates it with Claude. The text is published with a visible machine
+translation note and also queued as a pending proposal (`machine: true`) in
+Käännöstyöjono. Approving or replacing the proposal removes the note. It needs
+`DEMO_AUTO_TRANSLATE_ENABLED: true` and `ANTHROPIC_API_KEY` in the server config
+and does nothing without them. See `example.config.yaml` for the other settings
+and `mielenosoitukset_fi/utils/demo_auto_translate.py` for the rules.

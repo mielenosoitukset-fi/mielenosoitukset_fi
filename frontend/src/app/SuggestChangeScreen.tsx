@@ -78,7 +78,7 @@ export default function SuggestChangeScreen({ demo }: { demo: SuggestionDemo }) 
         <ListEditor name="route" label="Reitti (marsseille)" initial={demo.fields.route} placeholder="Kirjoita reittipiste ja paina Enter"
           help="Lisää marssin pysähdykset tai kadut oikeassa järjestyksessä. Sama katu voi esiintyä useamman kerran." />
         <ListEditor name="tags" label="Aihetunnisteet" initial={demo.fields.tags} placeholder="Kirjoita tagi ja paina Enter"
-          help="Kirjoita tagit ilman #-merkkiä. Jos lisäät sen, poistamme sen automaattisesti." />
+          help="Kirjoita aiheet ilman #-merkkiä. Jos lisäät sen, poistamme sen automaattisesti." />
       </fieldset>
       <fieldset><legend>Järjestäjät</legend><p>Kerro, kuka tai ketkä mielenosoituksen järjestävät.</p>
         {demo.organizersCurrent !== undefined && <p className="suggest-change-current"><strong>Nykyiset järjestäjät:</strong> {demo.organizersCurrent}</p>}

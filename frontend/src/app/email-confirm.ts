@@ -1,6 +1,7 @@
 // E-mail address confirmation page, /users/auth/confirm_email/<token>. Opening the link
 // only shows a button; the POST to Go does the write, so a mail scanner or link
 // preview cannot confirm an account. The copy is Flask's flash messages for this route.
+import type { AppLocale } from './config';
 export const emailConfirmPath = '/api/account/confirm-email';
 /** A signed JWT: three base64url parts, at most a little over 2 KB. */
 export const emailConfirmTokenPattern = /^[A-Za-z0-9_-]{1,1000}\.[A-Za-z0-9_-]{1,1000}\.[A-Za-z0-9_-]{1,1000}$/;
@@ -24,6 +25,25 @@ export const emailConfirmCopy = {
   rateLimited: 'Yrityksiä on liian monta. Odota hetki ja yritä uudelleen.',
   noscript: 'Vahvistus tarvitsee JavaScriptin. Ota JavaScript käyttöön tai kirjoita meille osoitteeseen tuki@mielenosoitukset.fi.',
 } as const;
+
+export const emailConfirmCopyEn: Record<keyof typeof emailConfirmCopy, string> = {
+  title: 'Confirm your email address',
+  intro: 'Press the button to confirm your email address. After that you can sign in.',
+  button: 'Confirm email address',
+  working: 'Confirming…',
+  confirmedTitle: 'Your email address is confirmed',
+  confirmed: 'Your email address has been confirmed. You can now sign in.',
+  login: 'Sign in',
+  invalidTitle: 'The confirmation link is not valid',
+  invalid: 'The confirmation link is invalid or has expired.',
+  invalidHelp: 'You can request a new confirmation message from the sign-in page.',
+  notFoundTitle: 'User not found',
+  notFound: 'User not found.',
+  error: 'Confirmation failed. Please try again in a moment.',
+  rateLimited: 'Too many attempts. Wait a moment and try again.',
+  noscript: 'Confirmation needs JavaScript. Enable JavaScript or write to us at tuki@mielenosoitukset.fi.',
+};
+export const emailConfirmCopyFor = (locale: AppLocale): Record<keyof typeof emailConfirmCopy, string> => locale === 'en' ? emailConfirmCopyEn : emailConfirmCopy;
 
 export type EmailConfirmOutcome = 'confirmed' | 'invalid' | 'user-not-found' | 'error' | 'rate-limited';
 

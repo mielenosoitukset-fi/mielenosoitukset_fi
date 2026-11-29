@@ -242,6 +242,48 @@ def notify_case(db, case, users=None, email_sender=None):
     return notified
 
 
+ANSWER_NOTICE_TYPE = "case_answer"
+ANSWER_EMAIL_TEMPLATE = "admin_case_answer.html"
+
+
+def notify_answer(db, case, email_sender=None, now=None):
+    """Tell the current handlers that the submitter answered a question (issue #976).
+
+    Same recipients as a new case (``case_recipients``: only accounts that may view the
+    case now), but the notice is reset to unread by every answer. Mail follows the
+    ``wants_email`` rule and carries no answer text; the answer is read in the case.
+    Returns the number of notified accounts.
+    """
+    now = now or utcnow()
+    payload = _payload(db, case)
+    count = 0
+    for doc, user in case_recipients(db, case["_id"]):
+        # Only those who can read the answer hear about it (not organisation admins with view-only rights).
+        scope = case_scope_query(user, "EDIT_CASE")
+        if scope is None or db.cases.find_one({"$and": [scope, {"_id": case["_id"]}]}, {"_id": 1}) is None:
+            continue
+        notice_id = f"answer:{case['_id']}:{doc['_id']}"
+        db.notifications.update_one({"_id": notice_id}, {"$set": {
+            "user_id": doc["_id"], "type": ANSWER_NOTICE_TYPE, "payload": payload,
+            "link": f"/admin/case/{case['_id']}/", "created_at": now, "read": False,
+        }}, upsert=True)
+        count += 1
+        email = (doc.get("email") or "").strip()
+        if email_sender is not None and email and wants_email(doc, user):
+            try:
+                email_sender.queue_email(
+                    template_name=ANSWER_EMAIL_TEMPLATE,
+                    subject=email_subject("Ilmoittaja vastasi tapauksessa #%(running_num)s", running_num=payload.get("running_num") or ""),
+                    recipients=[email],
+                    context={"running_num": payload.get("running_num") or "", "demo_title": payload.get("demo_title") or "",
+                             "case_link": f"{SITE_URL}/admin/case/{case['_id']}/"},
+                    track={"case_id": case["_id"], "user_id": doc["_id"]},
+                )
+            except Exception:
+                logger.exception("Failed to queue answer notice mail for case %s", case.get("_id"))
+    return count
+
+
 def deliver_pending(db, now=None, limit=100, email_sender=None):
     """Notify about open cases created recently that have not been notified yet."""
     now = now or utcnow()

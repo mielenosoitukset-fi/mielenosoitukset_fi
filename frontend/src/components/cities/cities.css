@@ -31,7 +31,7 @@
 .city-discovery .discovery-breadcrumbs a { color: var(--product-primary-strong); }
 .city-discovery .today-context { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin: 0 0 1rem; }
 .city-discovery .today-context p { margin: 0; font-weight: 600; color: var(--product-text-muted); }
-.city-discovery .today-context a { color: var(--product-primary-strong); font-weight: 650; }
+.city-discovery .today-context a { color: var(--product-primary-strong); font-weight: 650; display: inline-flex; align-items: center; min-height: 44px; }
 @media (max-width: 768px) {
   .city-discovery .city-intro { flex-direction: column; align-items: stretch; gap: 1.25rem; margin-top: .5rem; }
   .city-discovery .city-search-row { flex-direction: column; }

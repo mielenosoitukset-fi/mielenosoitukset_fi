@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { confirmOpening, openingLinkCopy as c, readOpeningLink, removeOpening } from '../app/opening-interest';
+import { confirmOpening, openingLinkCopyFor, readOpeningLink, removeOpening } from '../app/opening-interest';
 import type { OpeningLinkMode } from '../app/opening-interest';
+import { useLocale } from '../app/locale';
 
 /**
  * Confirmation and removal links from the opening interest mails. It works whatever the form
@@ -8,6 +9,7 @@ import type { OpeningLinkMode } from '../app/opening-interest';
  * the action needs a button press, and the token is in the fragment.
  */
 export function OpeningLink() {
+  const c = openingLinkCopyFor(useLocale());
   const [link, setLink] = useState<{ mode: OpeningLinkMode; token: string } | null>(null);
   const [state, setState] = useState<'idle' | 'working' | 'done' | 'expired'>('idle');
   const [message, setMessage] = useState('');

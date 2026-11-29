@@ -128,3 +128,12 @@ BABEL:
 # Admin rights are managed in Hallinto; the site admin shows them read-only (default true).
 # Optional link to Hallinto in the "change rights" dialog.
 # HALLINTO_URL: https://hallinto.example
+
+# Claude machine translation of demonstrations nobody translated (off by default).
+# The key is a credential: put it only in the server config, never in the repository.
+# DEMO_AUTO_TRANSLATE_ENABLED: true
+# ANTHROPIC_API_KEY: ""
+# DEMO_AUTO_TRANSLATE_MODEL: "claude-sonnet-5-5"
+# DEMO_AUTO_TRANSLATE_LANGUAGES: ["en"]
+# DEMO_AUTO_TRANSLATE_GRACE_HOURS: 24   # translators get this long first
+# DEMO_AUTO_TRANSLATE_DAILY_LIMIT: 30   # demonstrations per UTC day (cost cap)

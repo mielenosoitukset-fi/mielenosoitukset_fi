@@ -1,4 +1,4 @@
-import type { AppConfig } from './config';
+import type { AppConfig, AppLocale } from './config';
 import type { CampaignPageProps } from '../pages/CampaignPage';
 import { campaignSchedule } from './campaign-schedule';
 
@@ -8,6 +8,23 @@ export const campaignCopy = {
   title: 'Yhdessä näkyväksi – Mielenosoitukset.fi',
   description: 'Tule tekemään Mielenosoitukset.fi-palvelua tunnetuksi. Voit auttaa omalla paikkakunnallasi tai verkossa.',
   image: '/static/kampanja/og-banner.png',
+};
+
+const campaignCopyEn: typeof campaignCopy = {
+  title: 'Visible together – Mielenosoitukset.fi',
+  description: 'Help make Mielenosoitukset.fi known. You can help in your own city or online.',
+  image: '/static/kampanja/og-banner.png',
+};
+
+export const campaignCopyFor = (locale: AppLocale) => locale === 'en' ? campaignCopyEn : campaignCopy;
+
+const volunteerMessagesEn = {
+  required: 'Name and email address are required.',
+  invalid: 'Check the highlighted details and try again.',
+  success: 'Thank you for signing up. Check your email to confirm your sign-up.',
+  failed: 'Signing up failed. Try again.',
+  network: 'The connection to the service failed. Try again later.',
+  sending: 'Sending…',
 };
 
 /**
@@ -24,7 +41,7 @@ export function campaignProps(config: AppConfig, today: string, data?: unknown):
     urls: { home: config.urls.home, fundraising: config.urls.fundraising, privacy: config.urls.privacy, pride: config.urls.pride },
     volunteer: {
       endpoint: '/kampanja/api/volunteers',
-      messages: {
+      messages: config.locale === 'en' ? volunteerMessagesEn : {
         required: 'Nimi ja sähköpostiosoite ovat pakollisia.',
         invalid: 'Tarkista korostetut tiedot ja yritä uudelleen.',
         success: 'Kiitos ilmoittautumisestasi. Tarkista sähköpostisi vahvistaaksesi ilmoittautumisen.',

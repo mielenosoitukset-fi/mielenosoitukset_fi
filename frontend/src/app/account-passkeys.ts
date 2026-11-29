@@ -5,6 +5,7 @@
  * `static/js/webauthn.js`. Pure logic, no React: PasskeysCard.tsx is the interface.
  */
 import { base64UrlToBuffer, bufferToBase64Url } from './account-stepup.ts';
+import type { AppLocale } from './config';
 
 export const passkeyApi = {
   registerOptions: '/users/auth/api/v2/passkeys/register/options',
@@ -35,6 +36,38 @@ export const passkeyCopy = {
   cancel: 'Peruuta',
   refreshFailed: 'Passkey-listan päivitys epäonnistui. Lataa sivu uudelleen.',
 } as const;
+
+export const passkeyCopyEn: Record<keyof typeof passkeyCopy, string> = {
+  add: 'Add a passkey',
+  adding: 'Adding…',
+  nameLabel: 'Passkey name',
+  unsupported: 'Your browser does not support passkeys.',
+  added: 'Passkey added.',
+  addFailed: 'Could not add the passkey',
+  optionsFailed: 'Could not load the registration options',
+  saveFailed: 'Could not save the passkey',
+  rename: 'Rename',
+  renamePrompt: 'New name for the passkey',
+  renameSave: 'Save name',
+  renameFailed: 'Could not rename the passkey',
+  nameRequired: 'Give the passkey a name.',
+  remove: 'Remove',
+  removeTitle: 'Remove passkey',
+  removeAsk: 'Do you want to remove this passkey?',
+  removeFailed: 'Could not remove the passkey',
+  cancel: 'Cancel',
+  refreshFailed: 'Could not refresh the passkey list. Reload the page.',
+};
+export const passkeyCopyFor = (locale: AppLocale): Record<keyof typeof passkeyCopy, string> => locale === 'en' ? passkeyCopyEn : passkeyCopy;
+
+/** The account-settings strings this card shows, in English (the Finnish ones stay in accountCopy). */
+export const passkeyAccountCopyEn: Record<'passkeysTitle' | 'passkeysLead' | 'noPasskeys' | 'passkeyDevice' | 'lastUsed', string> = {
+  passkeysTitle: 'Passkeys',
+  passkeysLead: 'Sign in without a password using your phone, computer or security key.',
+  noPasskeys: 'No passkeys yet.',
+  passkeyDevice: 'Authenticator',
+  lastUsed: 'Last used',
+};
 
 export const passkeyDefaultName = 'Authenticator';
 
@@ -102,22 +135,24 @@ export async function registerPasskey(
   withStepUp: (request: () => Promise<Response>) => Promise<Response | null>,
   fetcher: typeof fetch = fetch,
   create: (options: CredentialCreationOptions) => Promise<Credential | null> = options => navigator.credentials.create(options),
+  locale: AppLocale = 'fi',
 ): Promise<RegisterResult> {
+  const words = passkeyCopyFor(locale);
   try {
     const optionsResponse = await withStepUp(passkeyOptionsRequest(fetcher));
     if (!optionsResponse) return null;
     const optionsBody = await readBody(optionsResponse);
     if (!optionsResponse.ok || optionsBody.status !== 'success' || !isObject(optionsBody.options)) {
-      return { ok: false, message: messageOf(optionsBody, passkeyCopy.optionsFailed) };
+      return { ok: false, message: messageOf(optionsBody, words.optionsFailed) };
     }
     const credential = await create({ publicKey: decodeCreationOptions(optionsBody.options) });
-    if (!credential) return { ok: false, message: passkeyCopy.addFailed };
+    if (!credential) return { ok: false, message: words.addFailed };
     const verifyResponse = await jsonPost(passkeyApi.registerVerify,
       { credential: formatRegistrationCredential(credential as PublicKeyCredential), name: name || passkeyDefaultName }, fetcher);
     const verifyBody = await readBody(verifyResponse);
-    if (verifyResponse.ok && verifyBody.status === 'success') return { ok: true, message: passkeyCopy.added };
-    return { ok: false, message: messageOf(verifyBody, passkeyCopy.saveFailed) };
+    if (verifyResponse.ok && verifyBody.status === 'success') return { ok: true, message: words.added };
+    return { ok: false, message: messageOf(verifyBody, words.saveFailed) };
   } catch {
-    return { ok: false, message: passkeyCopy.addFailed };
+    return { ok: false, message: words.addFailed };
   }
 }
