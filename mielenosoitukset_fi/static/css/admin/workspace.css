@@ -4874,3 +4874,12 @@ th.sortable.desc::after {
 .admin-rights-dialog h2 { font-size: 1.25rem; margin: 0 0 .75rem; }
 .admin-rights-dialog__actions { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; margin-top: 1rem; }
 @media (max-width: 560px) { .admin-rights-summary > div { grid-template-columns: 1fr; } }
+
+/* Moderator rules: reading width, wrapping and diff lines. */
+.rule-text { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 75ch; }
+.rule-form { max-width: 75ch; }
+.rule-note { overflow-wrap: anywhere; }
+.rule-diff-view { white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 0; }
+.rule-diff { display: block; }
+.rule-diff--add { background: rgba(25, 135, 84, .22); }
+.rule-diff--del { background: rgba(220, 53, 69, .22); text-decoration: line-through; }

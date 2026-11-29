@@ -118,7 +118,7 @@
     ]
   },
   "background_jobs": {
-    "count": 36,
+    "count": 39,
     "coverage": [
       "jobs",
       "tests/test_urgent_review_delivery.py",
@@ -135,9 +135,10 @@
       "tests/test_expire_undecided_demos.py",
       "tests/test_appeals.py",
       "tests/test_inactive_accounts.py",
-      "tests/test_sms_gateway.py"
+      "tests/test_sms_gateway.py",
+      "tests/test_follow_subscriptions.py"
     ],
-    "sha256": "d2f452dc89dd76d4d40ab19421e82a69691c9c5779aabf65fc58440bbced0c03"
+    "sha256": "e964c865a7866d4591d77b66166022c7ad1a65c34e66573e43fda40e29b07f2a"
   },
   "routes": {
     "mielenosoitukset_fi/access_review_reply_bp.py": {
@@ -396,6 +397,13 @@
         "e2e-user"
       ],
       "sha256": "b37c2cb18bafe4543983980a245b92d19c33181847f234469a10e63f4013d874"
+    },
+    "mielenosoitukset_fi/admin/admin_moderation_rules_bp.py": {
+      "count": 6,
+      "coverage": [
+        "integration"
+      ],
+      "sha256": "e9b1c85d66da11504cd975fb0f7307f6f933bfff44d7df4599c0f5e463afbe7d"
     }
   },
   "socketio": {
