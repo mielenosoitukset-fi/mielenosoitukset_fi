@@ -15787,3 +15787,7 @@ msgstr "Beslut om utvecklarbegäran"
 
 msgid "Tapauslinkki"
 msgstr "Ärendelänk"
+
+#: mielenosoitukset_fi/templates/index.html:2
+msgid "Tulevat mielenosoitukset Suomessa | Mielenosoitukset.fi"
+msgstr "Kommande demonstrationer i Finland | Mielenosoitukset.fi"
