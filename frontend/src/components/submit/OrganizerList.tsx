@@ -11,6 +11,8 @@ type OrganizerListProps = {
   messages: SubmitMessages;
   /** Zero-based row whose e-mail was refused, or -1. */
   invalidEmailIndex?: number;
+  /** The sentence shown under that row's e-mail field. */
+  emailError?: string;
 };
 
 /**
@@ -20,7 +22,7 @@ type OrganizerListProps = {
  * email" rule are unchanged; `_collect_submission_organizers` on the server
  * relies on the index-suffixed keys.
  */
-export function OrganizerList({ organizers, onChange, orgSearchUrl, messages, invalidEmailIndex = -1 }: OrganizerListProps) {
+export function OrganizerList({ organizers, onChange, orgSearchUrl, messages, invalidEmailIndex = -1, emailError }: OrganizerListProps) {
   const update = (index: number, patch: Partial<Organizer>) => {
     onChange(organizers.map((row, position) => (position === index ? { ...row, ...patch } : row)));
   };
@@ -46,6 +48,7 @@ export function OrganizerList({ organizers, onChange, orgSearchUrl, messages, in
             organizer={organizer}
             index={index + 1}
             emailInvalid={index === invalidEmailIndex}
+            emailError={index === invalidEmailIndex ? emailError : undefined}
             messages={messages}
             orgSearchUrl={orgSearchUrl}
             onChange={(patch) => update(index, patch)}
@@ -65,12 +68,13 @@ type OrganizerCardProps = {
   index: number;
   messages: SubmitMessages;
   emailInvalid?: boolean;
+  emailError?: string;
   orgSearchUrl: string;
   onChange: (patch: Partial<Organizer>) => void;
   onRemove?: () => void;
 };
 
-function OrganizerCard({ organizer, index, messages, emailInvalid, orgSearchUrl, onChange, onRemove }: OrganizerCardProps) {
+function OrganizerCard({ organizer, index, messages, emailInvalid, emailError, orgSearchUrl, onChange, onRemove }: OrganizerCardProps) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResult[] | null>(null);
   const [status, setStatus] = useState<'idle' | 'loading' | 'empty' | 'error'>('idle');
@@ -231,8 +235,10 @@ function OrganizerCard({ organizer, index, messages, emailInvalid, orgSearchUrl,
           placeholder="email@example.com"
           maxLength={254}
           aria-invalid={emailInvalid || undefined}
+          aria-describedby={emailInvalid && emailError ? field('email_error') : undefined}
           onChange={(event) => onChange({ email: event.target.value })}
         />
+        {emailInvalid && emailError && <p className="field-error" id={field('email_error')}>{emailError}</p>}
       </div>
       <div className="privacy-options">
         <label className="privacy-checkbox">
