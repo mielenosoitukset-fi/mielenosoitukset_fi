@@ -486,6 +486,8 @@
 
   .guide-steps { display: grid; gap: .9rem; margin: 0 0 1.5rem; padding: 0; list-style: none; }
   .guide-steps li { display: flex; gap: 1rem; padding: 1.25rem; border: 1px solid var(--guide-border); border-radius: 1rem; background: var(--guide-surface); }
+  .guide-content { text-align: left; }
+  .guide-content h3 { color: var(--guide-blue-strong); text-align: left; }
   .guide-content * { min-width: 0; overflow-wrap: break-word; }
   .guide-content i, .guide-content .guide-step-number, .guide-content li > span:first-child, .guide-content article > span:first-child { flex: 0 0 auto; min-width: 1.4em; }
   .guide-steps h3, .guide-troubleshooting h3, .guide-feature-grid h3, .guide-org-grid h3 { color: var(--guide-blue-strong); }
@@ -569,12 +571,14 @@
 
   @media (max-width: 480px) {
     .guide-page .guide-hero h1 { font-size: min(1.9rem, 9vw); hyphens: auto; }
-    .guide-page .guide-hero { padding: 1.5rem 1rem; }
-    .guide-hero-summary { padding: 1rem .75rem; }
+    .guide-page .guide-hero { padding: 1.25rem .75rem; }
+    .guide-hero-summary { padding: .75rem .5rem; }
+    .guide-hero-summary li { padding: .5rem; gap: .4rem; }
     .guide-hero .guide-eyebrow { padding: .4rem .6rem; gap: .4rem; }
     .guide-hero-summary li { flex-wrap: wrap; }
     .guide-button, .guide-content * { white-space: normal; overflow-wrap: anywhere; }
-    .guide-page { padding-left: .5rem; padding-right: .5rem; }
+    .guide-page { padding-left: .25rem; padding-right: .25rem; }
+    .guide-summary-title { font-size: clamp(1.05rem, 5.5vw, 1.4rem); }
     .guide-nav { padding: .4rem; }
     .guide-nav a { flex-wrap: wrap; gap: .3rem; padding: .5rem .55rem; }
     .guide-section-heading { grid-template-columns: minmax(0, 1fr); gap: .3rem; }
