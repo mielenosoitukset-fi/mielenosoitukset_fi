@@ -1,12 +1,13 @@
 # TODO
 
-Everything still to do, in one list. Updated 17 November 2026.
+Everything still to do, in one list. Updated 17 November 2026; status notes added 29 November 2026 (see below).
 
 This refresh checks current main, GitHub issue/PR states, the latest coordinator
 conversation and handover, and recorded production evidence. Checked means the
 specific item is done; it does not close its wider workstream. In-flight PRs are
 a dated snapshot: check their live state before acting.
 
+- **29 November 2026 status:** since 17 November main moved on (#1477): public UI is fully React (see `docs/decisions.md`), privacy notice rewrite and retention jobs merged (#1473, #1474; flags `PERSONAL_LOG_RETENTION_ENABLED` and `INACTIVE_ACCOUNT_DELETION_ENABLED` still off until the dry run at `/admin/retention-preview` is reviewed), silent server Bark alerts merged (#1448; admin-facing Bark push below is still open). Entries below that say otherwise are older than this note; check main before acting.
 - **Sources:** `roadmap.md` (IDs like UI-06), `docs/decisions.md`, current GitHub issues and PRs, deployment evidence and coordinator notes. The old `BLOCKERS.md` on `claude/vibrant-gates-syjhk4` is historical context, not a current status source.
 - **Where status lives:** priorities, owners and acceptance evidence stay in `roadmap.md`; this file is the checklist. When an item lands, tick it here and update the roadmap entry.
 - **Approval:** merging and deploying need no separate approval once tests pass (plus a visual SHIP for UI). Items marked *(approval)* touch data, authentication, sessions, privileges or real email and need the maintainer's go-ahead (see `docs/development-workflow.md`).
