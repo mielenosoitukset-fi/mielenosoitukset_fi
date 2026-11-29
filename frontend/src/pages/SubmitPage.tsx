@@ -54,6 +54,11 @@ function endDateFits(start: string, end: string): boolean {
 }
 
 const ADDRESS_PATTERN = /^.+(?:,\s*\d{3,5})?$/;
+/** Today's date as YYYY-MM-DD in Finland, to refuse events that are already over. */
+function todayIso(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Helsinki', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 type ImportEvent = {
@@ -256,6 +261,7 @@ export function SubmitPage(props: SubmitPageProps) {
     if (target === 3) {
       require('date', messages.errorRequired);
       require('startTime', messages.errorRequired);
+      if (fields.date && fields.date < todayIso()) problems.push({ name: 'date', message: messages.errorPastDate });
       require('eventType', messages.errorRequired);
       require('city', messages.errorRequired);
       require('address', messages.errorRequired);
@@ -269,6 +275,8 @@ export function SubmitPage(props: SubmitPageProps) {
     if (target === 4) {
       const named = organizers.filter((organizer) => organizer.name.trim());
       if (named.length === 0) problems.push({ name: 'organizers', message: messages.errorRequired });
+      const badEmail = organizers.findIndex((organizer) => organizer.email.trim() && !EMAIL_PATTERN.test(organizer.email.trim()));
+      if (badEmail >= 0) problems.push({ name: 'organizerEmail', message: messages.errorOrganizerEmail, id: `organizer_email_${badEmail + 1}` });
     }
     if (target === 5) {
       require('submitterRole', messages.errorRequired);
@@ -288,7 +296,7 @@ export function SubmitPage(props: SubmitPageProps) {
     setFeedback({ message: problems[0]?.message ?? messages.errorRequired, category: 'error' });
     const first = problems[0];
     if (!first) return;
-    const id = first.name === 'organizers'
+    const id = first.id ? first.id : first.name === 'organizers'
       ? `organizer_name_${organizers.findIndex((organizer) => !organizer.name.trim()) + 1}`
       : FIELD_IDS[first.name];
     const element = id ? document.getElementById(id) : null;
@@ -664,7 +672,7 @@ export function SubmitPage(props: SubmitPageProps) {
         id="myForm"
         className="user-form"
         noValidate
-        onSubmit={submit}
+        onSubmit={(event) => { if (step < 5) { event.preventDefault(); next(); } else void submit(event); }}
       >
         <input type="hidden" name="submission_token" value={token} />
 
@@ -695,15 +703,15 @@ export function SubmitPage(props: SubmitPageProps) {
               <p>{messages.choiceLead}</p>
             </div>
             <div className="import-choice-cards">
-              <button type="button" className="import-choice-card" onClick={chooseImport}>
-                <span className="import-choice-icon"><i className="fa-brands fa-facebook" aria-hidden="true" /></span>
-                <span className="import-choice-title">{messages.importTitle}</span>
-                <span className="import-choice-desc">{messages.importDescription}</span>
-              </button>
               <button type="button" className="import-choice-card" onClick={chooseManual}>
                 <span className="import-choice-icon"><i className="fa-solid fa-pen" aria-hidden="true" /></span>
                 <span className="import-choice-title">{messages.manualTitle}</span>
                 <span className="import-choice-desc">{messages.manualDescription}</span>
+              </button>
+              <button type="button" className="import-choice-card" onClick={chooseImport}>
+                <span className="import-choice-icon"><i className="fa-brands fa-facebook" aria-hidden="true" /></span>
+                <span className="import-choice-title">{messages.importTitle}</span>
+                <span className="import-choice-desc">{messages.importDescription}</span>
               </button>
             </div>
           </div>

@@ -432,3 +432,39 @@ def test_tab_leaves_the_description_editor(app, live_server, browser_page):
     page.keyboard.press("Shift+Tab")
     assert page.evaluate("!!document.activeElement.closest('.ql-editor')") is False
     assert page.evaluate("document.querySelector('#page-2 .ql-editor').innerText.includes('\\t')") is False
+
+
+def test_past_date_and_bad_organizer_email_are_refused_on_their_own_step(app, live_server, browser_page):
+    enable_react(app)
+    page = browser_page
+    open_react_form(page, live_server)
+    fill_page_two(page)
+
+    # A day that is already over is refused on step 3, with the date field focused.
+    page.evaluate("document.getElementById('date-display')._flatpickr.setDate('01.01.2020', true)")
+    page.evaluate("document.getElementById('start_time-display')._flatpickr.setDate('12:00', true)")
+    page.locator("#type").select_option("paikallaan")
+    page.locator("#city-trigger").click()
+    page.locator(".submit-city__option", has_text="Helsinki").first.click()
+    page.locator("#address").fill("A public square")
+    page.locator("#page-3").get_by_role("button", name=re.compile("Seuraava")).click()
+    expect(page.locator("#page-3")).to_be_visible()
+    expect(page.locator("#date-display")).to_have_attribute("aria-invalid", "true")
+    expect(page.locator("#submit-feedback")).to_contain_text("jo mennyt")
+
+    page.evaluate("document.getElementById('date-display')._flatpickr.setDate('01.01.2099', true)")
+    page.locator("#page-3").get_by_role("button", name=re.compile("Seuraava")).click()
+    expect(page.locator("#page-4")).to_be_visible()
+
+    # A malformed organiser e-mail is caught on step 4, not step 5.
+    page.locator("#organizer_name_1").fill("Example organizer")
+    page.locator("#organizer_email_1").fill("not-an-address")
+    page.locator("#page-4").get_by_role("button", name=re.compile("Seuraava")).click()
+    expect(page.locator("#page-4")).to_be_visible()
+    expect(page.locator("#organizer_email_1")).to_be_focused()
+    expect(page.locator("#submit-feedback")).to_contain_text("sähköpostiosoite")
+
+    # Enter inside a field acts on the current step only, never on the final check.
+    page.locator("#organizer_email_1").fill("organizer@example.test")
+    page.locator("#organizer_email_1").press("Enter")
+    expect(page.locator("#page-5")).to_be_visible()

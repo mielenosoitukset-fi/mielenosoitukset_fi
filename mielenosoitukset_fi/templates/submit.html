@@ -1030,7 +1030,7 @@
     'steps': submit_steps, 'previous': _('Edellinen'), 'next': _('Seuraava'),
     'importTitle': _('Tuo tiedot Facebookista'),
     'importDescription': _('Liitä linkki julkiseen Facebook-tapahtumaan, niin täytämme lomakkeen puolestasi.'),
-    'manualTitle': _('Lisää tiedot itse'), 'manualDescription': _('Täytä lomake käsin alusta loppuun.')
+    'manualTitle': _('Lisää tiedot itse'), 'manualDescription': _('Täytä lomake itse alusta loppuun. Se vie noin 5 minuuttia.')
   } | tojson }}</script>
   <aside class="progress-container" data-react-island="submit-progress" data-props-id="submit-flow-props">
     <p class="submit-step-status" aria-live="polite" aria-atomic="true"><strong>{{ submit_steps[0] }}</strong><span>1 / 6</span></p>
@@ -1083,7 +1083,7 @@
           <button type="button" class="import-choice-card" onclick="chooseManual()">
             <span class="import-choice-icon"><i class="fa-solid fa-pen"></i></span>
             <span class="import-choice-title">{{ _('Lisää tiedot itse') }}</span>
-            <span class="import-choice-desc">{{ _('Täytä lomake käsin alusta loppuun.') }}</span>
+            <span class="import-choice-desc">{{ _('Täytä lomake itse alusta loppuun. Se vie noin 5 minuuttia.') }}</span>
           </button>
         </div>
       </div>

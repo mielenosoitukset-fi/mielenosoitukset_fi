@@ -4024,7 +4024,7 @@ msgid "Lisää tiedot itse"
 msgstr ""
 
 #: submit.html:1767
-msgid "Täytä lomake käsin alusta loppuun."
+msgid "Täytä lomake itse alusta loppuun. Se vie noin 5 minuuttia."
 msgstr ""
 
 #: submit.html:1650

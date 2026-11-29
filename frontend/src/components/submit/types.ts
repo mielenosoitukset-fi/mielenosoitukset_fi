@@ -105,6 +105,8 @@ export type SubmitMessages = {
   endDateLabel: string;
   endDateHelper: string;
   endDateInvalid: string;
+  errorPastDate: string;
+  errorOrganizerEmail: string;
   typeLabel: string;
   typePlaceholder: string;
   typeOption: Record<string, string>;
@@ -210,4 +212,4 @@ export type ConflictData = {
 };
 
 /** A validation failure the page can focus. */
-export type InvalidField = { name: keyof SubmitFields | 'organizers'; message: string };
+export type InvalidField = { name: keyof SubmitFields | 'organizers' | 'organizerEmail'; message: string; id?: string };

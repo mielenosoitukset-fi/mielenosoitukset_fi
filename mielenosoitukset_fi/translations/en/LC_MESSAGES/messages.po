@@ -3703,8 +3703,8 @@ msgid "Lisää tiedot itse"
 msgstr "Enter details manually"
 
 #: submit.html:1767
-msgid "Täytä lomake käsin alusta loppuun."
-msgstr "Fill in the form yourself from start to finish."
+msgid "Täytä lomake itse alusta loppuun. Se vie noin 5 minuuttia."
+msgstr "Fill in the form yourself from start to finish. It takes about 5 minutes."
 
 #: submit.html:1650
 msgid "Aloitus"
