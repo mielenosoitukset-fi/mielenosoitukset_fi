@@ -58,6 +58,12 @@ if (container) {
       const html = document.getElementById('api-docs-page')?.innerHTML;
       if (!html) throw new Error('Missing API documentation');
       hydrateRoot(container, <Root {...props} serverPage={<div id="api-docs-page" dangerouslySetInnerHTML={{ __html: html }} />} />);
+    } else if (route?.name === 'listing' && props.listing) {
+      // The server rendered the first page of results; hydrate the same tree.
+      const listing = props.listing;
+      void import('./ListingScreen').then(({ default: ListingScreen }) => {
+        hydrateRoot(container, <Root {...props} serverPage={<ListingScreen route={route} config={props.config} session={props.session} listing={listing} />} />);
+      }).catch(error => console.error('Could not start the listing page', error));
     } else if (route?.name === 'status') {
       void import('./StatusScreen').then(({ default: StatusScreen }) => {
         hydrateRoot(container, <Root {...props} serverPage={<StatusScreen status={props.serviceStatus ?? null} />} />);

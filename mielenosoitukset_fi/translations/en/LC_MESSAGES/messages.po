@@ -20,6 +20,33 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
+#: mielenosoitukset_fi/templates/emails/customer_support/case_question.html
+#, python-format
+msgid "Hei! Ilmoituksesi "%(demo_title)s" käsittelijä on lähettänyt sinulle viestin:"
+msgstr "Hello! The handler of your report "%(demo_title)s" has sent you a message:"
+
+#: mielenosoitukset_fi/templates/emails/customer_support/case_question.html
+msgid "Hei! Ilmoituksesi käsittelijä on lähettänyt sinulle viestin:"
+msgstr "Hello! The handler of your report has sent you a message:"
+
+#: mielenosoitukset_fi/templates/emails/customer_support/case_question.html
+msgid "Viesti ilmoituksestasi"
+msgstr "A message about your report"
+
+#: mielenosoitukset_fi/templates/emails/customer_support/case_question.html
+msgid "Avaa viesti ja vastaa"
+msgstr "Open the message and reply"
+
+#: mielenosoitukset_fi/templates/emails/customer_support/case_question.html
+#, python-format
+msgid "Tämä viesti liittyy ilmoitukseesi (tapaus #%(running_num)s). Jos et ole ilmoittanut mielenosoitusta, voit jättää viestin huomiotta."
+msgstr "This message relates to your report (case #%(running_num)s). If you did not report a demonstration, you can ignore this message."
+
+#: mielenosoitukset_fi/templates/emails/customer_support/case_question.html
+#, python-format
+msgid "Linkki on henkilökohtainen ja voimassa %(valid_days)s päivää. Älä jaa sitä muille: sillä näkee tämän ilmoituksen viestit ja vastaukset ja voi vastata niihin. Uusi viesti korvaa vanhan linkin uudella. Vastauksen antaminen ei muuta ilmoituksen käsittelyaikaa."
+msgstr "The link is personal and valid for %(valid_days)s days. Do not share it: it shows the messages and replies of this report and lets the holder reply. A new message replaces the old link with a new one. Replying does not change the processing time of the report."
+
 #: mielenosoitukset_fi/admin
 msgid "Kirjoita viesti ennen lähettämistä."
 msgstr "Write a message before sending."

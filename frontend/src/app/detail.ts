@@ -42,7 +42,7 @@ const fi: DetailMessages = {
   date: 'Ajankohta', location: 'Sijainti', startingFrom: 'alkaen',
   cancelled: 'Tämä mielenosoitus on peruttu.', description: 'Kuvaus',
   organizers: 'Järjestäjät', noOrganizers: 'Järjestäjätietoja ei ole ilmoitettu',
-  organizerProfile: 'Organisaation profiili', website: 'Verkkosivusto',
+  organizerProfile: 'Organisaation profiili', website: 'Verkkosivusto', sendEmail: 'Lähetä sähköpostia',
   route: 'Reitti', map: 'Kartta', showMap: 'Näytä kartta', mapLoading: 'Ladataan karttaa...',
   mapError: 'Karttaa ei voitu ladata.',
   directions: 'Avaa reittiohjeet', series: 'Kaikki tapahtuman ajankohdat',

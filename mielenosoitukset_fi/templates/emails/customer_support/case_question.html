@@ -2,7 +2,7 @@
 <html lang="fi">
 <head>
     <meta charset="UTF-8">
-    <title>Viesti ilmoituksestasi</title>
+    <title>{{ _("Viesti ilmoituksestasi") }}</title>
     <style>
         body { font-family: Arial, sans-serif; line-height: 1.6; background-color: #f8f8f8; color: #333; padding: 20px; }
         .container { max-width: 700px; margin: 0 auto; background-color: #fff; border-radius: 8px; padding: 30px; }
@@ -13,13 +13,17 @@
 </head>
 <body>
     <div class="container">
-        <h2>Viesti ilmoituksestasi</h2>
-        <p>Hei! Ilmoituksesi{% if demo_title %} <strong>{{ demo_title }}</strong>{% endif %} käsittelijä on lähettänyt sinulle viestin:</p>
+        <h2>{{ _("Viesti ilmoituksestasi") }}</h2>
+        {% if demo_title %}
+        <p>{% trans trimmed %}Hei! Ilmoituksesi "{{ demo_title }}" käsittelijä on lähettänyt sinulle viestin:{% endtrans %}</p>
+        {% else %}
+        <p>{% trans trimmed %}Hei! Ilmoituksesi käsittelijä on lähettänyt sinulle viestin:{% endtrans %}</p>
+        {% endif %}
         <div class="message">{{ question }}</div>
-        <p><a class="button" href="{{ page_url }}">Avaa viesti ja vastaa</a></p>
-        <p class="small">Linkki on henkilökohtainen ja voimassa {{ valid_days }} päivää. Älä jaa sitä muille: sillä näkee tämän ilmoituksen viestit ja vastaukset ja voi vastata niihin. Uusi viesti korvaa vanhan linkin uudella. Vastauksen antaminen ei muuta ilmoituksen käsittelyaikaa.</p>
-        <p class="small">Tämä viesti liittyy ilmoitukseesi (tapaus #{{ running_num }}). Jos et ole ilmoittanut mielenosoitusta, voit jättää viestin huomiotta.</p>
-        <p>Ystävällisin terveisin<br>Mielenosoitukset.fi-tiimi</p>
+        <p><a class="button" href="{{ page_url }}">{{ _("Avaa viesti ja vastaa") }}</a></p>
+        <p class="small">{% trans trimmed %}Linkki on henkilökohtainen ja voimassa {{ valid_days }} päivää. Älä jaa sitä muille: sillä näkee tämän ilmoituksen viestit ja vastaukset ja voi vastata niihin. Uusi viesti korvaa vanhan linkin uudella. Vastauksen antaminen ei muuta ilmoituksen käsittelyaikaa.{% endtrans %}</p>
+        <p class="small">{% trans trimmed %}Tämä viesti liittyy ilmoitukseesi (tapaus #{{ running_num }}). Jos et ole ilmoittanut mielenosoitusta, voit jättää viestin huomiotta.{% endtrans %}</p>
+        <p>{% trans trimmed %}Ystävällisin terveisin<br>Mielenosoitukset.fi-tiimi{% endtrans %}</p>
     </div>
 </body>
 </html>
