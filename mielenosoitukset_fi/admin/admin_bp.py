@@ -2,7 +2,7 @@ import os
 import json
 import re
 import pytz
-from mielenosoitukset_fi.background_jobs.labels import localize as localize_job
+from mielenosoitukset_fi.background_jobs.labels import localize as localize_job, localize_run
 from collections import defaultdict
 from typing import Any, Dict
 from mielenosoitukset_fi.utils.time_utils import utcnow
@@ -1368,7 +1368,7 @@ def background_jobs():
     total_pages = max(1, (total_runs + limit - 1) // limit)
     page = min(page, total_pages)
     skip = (page - 1) * limit
-    runs = job_manager.get_recent_runs(selected_job, limit=limit, skip=skip)
+    runs = [localize_run(run) for run in job_manager.get_recent_runs(selected_job, limit=limit, skip=skip)]
     result_start = skip + 1 if total_runs else 0
     result_end = skip + len(runs)
 
@@ -1425,11 +1425,14 @@ def background_job_detail(job_key):
         },
     )
     page = pagination["current_page"]
-    runs = job_manager.get_recent_runs(
-        job_key,
-        limit=per_page,
-        skip=pagination["slice_start"],
-    )
+    runs = [
+        localize_run(run)
+        for run in job_manager.get_recent_runs(
+            job_key,
+            limit=per_page,
+            skip=pagination["slice_start"],
+        )
+    ]
     selected_run = None
     if selected_run_id and not any(
         run.get("id") == selected_run_id for run in runs

@@ -50,3 +50,11 @@ def localize(job):
     if not label:
         return job
     return {**job, "name": label[0], "description": label[1]}
+
+
+def localize_run(run):
+    """Return a stored run with the Finnish job name when its job key is known."""
+    label = LABELS.get(run.get("job_key"))
+    if not label:
+        return run
+    return {**run, "job_name": label[0]}

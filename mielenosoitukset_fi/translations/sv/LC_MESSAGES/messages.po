@@ -14588,3 +14588,6 @@ msgstr "Ett förslag om demonstrationen <strong>%(title)s</strong> har kommit in
 #: mielenosoitukset_fi/templates/emails
 msgid "Tarkista alla olevat muutokset ja merkitse pyyntö käsitellyksi admin-paneelin ehdotusnäkymässä."
 msgstr "Granska ändringarna nedan och markera begäran som hanterad i adminpanelens förslagsvy."
+
+msgid "Tapauslinkki"
+msgstr "Ärendelänk"
