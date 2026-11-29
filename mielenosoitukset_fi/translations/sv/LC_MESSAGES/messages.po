@@ -14361,3 +14361,21 @@ msgstr "Den sammanslagna kopian var godkänd, men dina behörigheter räcker int
 #: mielenosoitukset_fi/admin
 msgid "Ylläpito-oikeudet myönnetään Hallinnossa. Luo tili tavallisena käyttäjänä."
 msgstr "Administratörsbehörigheter beviljas i Hallinto. Skapa kontot som en vanlig användare."
+
+msgid "Tuntematon päätös."
+msgstr "Okänt beslut."
+
+msgid "Hylkäämiseen tarvitaan perustelu."
+msgstr "En motivering krävs för att avslå."
+
+msgid "Pyyntö on jo käsitelty."
+msgstr "Begäran har redan behandlats."
+
+msgid "Pyyntöä ei löytynyt."
+msgstr "Begäran hittades inte."
+
+msgid "Päätöstä ei voitu tallentaa."
+msgstr "Beslutet kunde inte sparas."
+
+msgid "Päätös tallennettu."
+msgstr "Beslutet har sparats."

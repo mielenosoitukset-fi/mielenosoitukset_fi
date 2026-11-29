@@ -14176,3 +14176,21 @@ msgstr "The merged copy was approved, but you do not have sufficient permissions
 #: mielenosoitukset_fi/admin
 msgid "Ylläpito-oikeudet myönnetään Hallinnossa. Luo tili tavallisena käyttäjänä."
 msgstr "Administrator permissions are granted in Hallinto. Create the account as a regular user."
+
+msgid "Tuntematon päätös."
+msgstr "Unknown decision."
+
+msgid "Hylkäämiseen tarvitaan perustelu."
+msgstr "A reason is required to reject."
+
+msgid "Pyyntö on jo käsitelty."
+msgstr "The request has already been handled."
+
+msgid "Pyyntöä ei löytynyt."
+msgstr "Request not found."
+
+msgid "Päätöstä ei voitu tallentaa."
+msgstr "The decision could not be saved."
+
+msgid "Päätös tallennettu."
+msgstr "Decision saved."
