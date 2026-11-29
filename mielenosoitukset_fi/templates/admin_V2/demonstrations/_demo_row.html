@@ -65,7 +65,7 @@
     {% endif %}
 
     <td class="actions-cell">
-        <div class="d-flex align-items-center gap-2 flex-wrap">
+        <div class="d-flex align-items-center gap-2">
             {% if can_view %}
             {% if is_public %}
             <a class="btn btn-sm btn-outline-primary"
@@ -73,13 +73,13 @@
                target="_blank" rel="noopener"
                title="{{ _('Avaa julkinen sivu') }}"
                aria-label="{{ _('Avaa julkinen sivu') }}: {{ demo.title }}">
-                <i class="fa-solid fa-eye" aria-hidden="true"></i> <span class="admin-action-label">{{ _('Julkinen sivu') }}</span>
+                <i class="fa-solid fa-eye" aria-hidden="true"></i>
             </a>
             <button type="button" class="btn btn-sm btn-outline-secondary"
                     data-copy-public-link="{{ url_for('demonstration_detail', demo_id=(demo.slug or demo._id), _external=True) }}"
                     title="{{ _('Kopioi julkinen linkki') }}"
                     aria-label="{{ _('Kopioi julkinen linkki') }}: {{ demo.title }}">
-                <i class="fa-solid fa-copy" aria-hidden="true"></i> <span class="admin-action-label" data-copy-label>{{ _('Kopioi linkki') }}</span>
+                <i class="fa-solid fa-copy" aria-hidden="true"></i>
             </button>
             {% else %}
             <a class="btn btn-sm btn-outline-primary"
@@ -87,14 +87,14 @@
                target="_blank" rel="noopener"
                title="{{ _('Esikatsele (ei julkinen)') }}"
                aria-label="{{ _('Esikatsele (ei julkinen)') }}: {{ demo.title }}">
-                <i class="fa-solid fa-eye-low-vision" aria-hidden="true"></i> <span class="admin-action-label">{{ _('Esikatsele') }}</span>
+                <i class="fa-solid fa-eye-low-vision" aria-hidden="true"></i>
             </a>
             {% endif %}
             <a class="btn btn-sm btn-outline-primary command-center-btn"
                href="{{ url_for('admin_demo.demo_command_center', demo_id=demo._id) }}"
                title="{{ _('Hallintanäkymä') }}"
                aria-label="{{ _('Hallintanäkymä') }}: {{ demo.title }}">
-                <i class="fa-solid fa-table-columns" aria-hidden="true"></i> <span class="admin-action-label">{{ _('Hallinta') }}</span>
+                <i class="fa-solid fa-table-columns" aria-hidden="true"></i>
             </a>
             {% endif %}
             {% if group != 'rejected' and 'GENERATE_EDIT_LINK' in grants %}
@@ -103,7 +103,7 @@
                     data-demo-edit-link-trigger data-demo-id="{{ demo._id }}" data-demo-title="{{ demo.title }}"
                     title="{{ _('Luo ja kopioi muokkauslinkki') }}"
                     aria-label="{{ _('Luo ja kopioi muokkauslinkki') }}: {{ demo.title }}">
-                <i class="fa-solid fa-link" aria-hidden="true"></i> <span class="admin-action-label">{{ _('Muokkauslinkki') }}</span>
+                <i class="fa-solid fa-share-nodes" aria-hidden="true"></i>
             </button>
             {% endif %}
             <div class="dropdown">

@@ -1,1 +1,0 @@
-- Admin demonstration list row actions now show a text label next to each icon ("Kopioi linkki", "Muokkauslinkki", "Hallinta", "Esikatsele", "Julkinen sivu"); copying a link shows "Kopioitu" with a check. The sidebar "Mielenosoitukset" and the "Osumia" card no longer reuse the megaphone icon.
