@@ -26,6 +26,7 @@
 
 .follow-form fieldset {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.35rem;
   min-width: 0;
   margin: 0;
@@ -35,6 +36,17 @@
 
 .follow-form fieldset fieldset {
   margin-top: 0.75rem;
+}
+
+/* At large text the card is narrower than its longest words and the flex text column cannot
+   shrink: let text wrap inside the form instead of being clipped by the card. */
+.follow-form {
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+
+.follow-form .follow-choice > span {
+  min-width: 0;
 }
 
 .follow-form .follow-hint,
