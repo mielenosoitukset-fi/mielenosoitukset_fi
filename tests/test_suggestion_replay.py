@@ -35,7 +35,7 @@ def test_applied_field_is_not_applied_twice_but_other_fields_still_can_be(
 
 
 def test_rejected_suggestion_cannot_be_applied(admin_client, db, seeded_data):
-    admin_client.post(_url(seeded_data, "status"), data={"status": "rejected"})
+    admin_client.post(_url(seeded_data, "status"), data={"status": "rejected", "reason_key": "spam"})
     assert _suggestion(db, seeded_data)["status"] == "rejected"
     before = db.demonstrations.find_one({"_id": seeded_data["demo_id"]})
     admin_client.post(_url(seeded_data, "apply"), data={"apply_field": ["title"]})
@@ -45,5 +45,5 @@ def test_rejected_suggestion_cannot_be_applied(admin_client, db, seeded_data):
 
 def test_applied_suggestion_cannot_be_rejected_afterwards(admin_client, db, seeded_data):
     admin_client.post(_url(seeded_data, "apply"), data={"apply_field": ["title"]})
-    admin_client.post(_url(seeded_data, "status"), data={"status": "rejected"})
+    admin_client.post(_url(seeded_data, "status"), data={"status": "rejected", "reason_key": "spam"})
     assert _suggestion(db, seeded_data)["status"] == "applied"

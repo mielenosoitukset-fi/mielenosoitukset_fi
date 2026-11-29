@@ -92,7 +92,7 @@ export function App({ config, session, route, path, detail, series, home, listin
   return <>
     {route.name !== 'fundraising' && session.fundraisingBar.enabled
       && <FundraisingBar bar={session.fundraisingBar} fundraisingUrl={config.urls.fundraising} text={text.fundraisingBar} />}
-    <SiteHeader {...headerProps(config, shell, text, path)} hydrating={route.name === 'listing' || route.name === 'api-docs' || route.name === 'status' || route.name === 'information' || route.name === 'campaign' || route.name === 'fundraising' || route.name === 'contact' || route.name === 'city-admin' || route.name === 'organization-fill' || route.name === 'suggest-change' || route.name === 'cancel-link' || route.name === 'volunteer-confirm' || route.name === 'email-confirm' || route.name === 'org-invite' || route.name === 'developer' || route.name === 'profile' || route.name === 'account-settings' || route.name === 'password-reset-request' || route.name === 'login' || route.name === 'notifications' || route.name === 'register' || route.name === 'password-reset' || route.name === 'logout' || route.name === 'register-next-steps' || route.name === 'forced-password' || route.name === 'forced-identity'} />
+    <SiteHeader {...headerProps(config, shell, text, path)} hydrating={route.name === 'listing' || route.name === 'cities' || route.name === 'api-docs' || route.name === 'status' || route.name === 'information' || route.name === 'campaign' || route.name === 'fundraising' || route.name === 'contact' || route.name === 'city-admin' || route.name === 'organization-fill' || route.name === 'suggest-change' || route.name === 'cancel-link' || route.name === 'volunteer-confirm' || route.name === 'email-confirm' || route.name === 'org-invite' || route.name === 'developer' || route.name === 'profile' || route.name === 'account-settings' || route.name === 'password-reset-request' || route.name === 'login' || route.name === 'notifications' || route.name === 'register' || route.name === 'password-reset' || route.name === 'logout' || route.name === 'register-next-steps' || route.name === 'forced-password' || route.name === 'forced-identity'} />
     <main className={`container-main-content ${route.name === 'submit' ? 'submit-workspace' : route.name === 'detail' || route.name === 'series' ? 'public-detail-main' : 'public-layout-wide'}`} id="main-content" tabIndex={-1}>
       {serverPage}
       {route.name === 'god-auth' && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>Ladataan kirjautumista…</p>}><GodScreen /></Suspense>}
@@ -105,7 +105,7 @@ export function App({ config, session, route, path, detail, series, home, listin
       {route.name === 'submit' && submission && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>Ladataan lomaketta…</p>}>
         <SubmitScreen config={config} submission={submission} />
       </Suspense>}
-      {route.name === 'cities' && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>Ladataan kaupunkeja…</p>}>
+      {route.name === 'cities' && !serverPage && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>Ladataan kaupunkeja…</p>}>
         <CitiesPage initialData={cities ?? null} endpoint={`${config.apiBase}/cities`} />
       </Suspense>}
       {route.name === 'today' && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>Ladataan mielenosoituksia…</p>}>

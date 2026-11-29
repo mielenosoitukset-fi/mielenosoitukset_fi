@@ -8268,6 +8268,14 @@ msgstr ""
 msgid "Toimintaloki"
 msgstr ""
 
+#: mielenosoitukset_fi/admin/admin_moderation_rules_bp.py
+msgid "Sääntö lisätty."
+msgstr "Rule added."
+
+#: mielenosoitukset_fi/admin/admin_moderation_rules_bp.py
+msgid "Uusi versio tallennettu."
+msgstr "New version saved."
+
 #: mielenosoitukset_fi/templates/admin_V2/cases/case.html:368 mielenosoitukset_fi/templates/admin_V2/cases/case.html:395
 msgid "Jarjestelma"
 msgstr ""
@@ -15457,10 +15465,126 @@ msgstr "The Mielenosoitukset.fi administration"
 msgid "Lähetämme tämän viestin vain kerran tästä ehdotuksesta."
 msgstr "We send this message only once about this proposal."
 
-#: mielenosoitukset_fi/admin/admin_moderation_rules_bp.py
-msgid "Sääntö lisätty."
-msgstr "Rule added."
+#: email subject
+msgid "Henkilökohtainen linkkisi ohjevideoihin"
+msgstr "Your personal link to the guide videos"
 
-#: mielenosoitukset_fi/admin/admin_moderation_rules_bp.py
-msgid "Uusi versio tallennettu."
-msgstr "New version saved."
+#: email subject
+msgid "Kiitos ilmoittautumisesta! Vahvista sähköpostisi"
+msgstr "Thank you for signing up! Confirm your email"
+
+#: email subject
+msgid "Kiitos mielenosoituksen ilmoittamisesta"
+msgstr "Thank you for submitting your demonstration"
+
+#: email subject
+msgid "Kutsu käyttämään Mielenosoitukset.fi-palvelua"
+msgstr "An invitation to use Mielenosoitukset.fi"
+
+#: email subject
+msgid "Kutsu liittyä organisaatioon %(name)s"
+msgstr "Invitation to join the organization %(name)s"
+
+#: email subject
+msgid "Kutsu liittyä organisaatioon %(organization_name)s"
+msgstr "Invitation to join the organization %(organization_name)s"
+
+#: email subject
+msgid "Käyttäjäasetusten muutokset"
+msgstr "Changes to your user settings"
+
+#: email subject
+msgid "Käyttäjänimi ja näyttönimi on vaihdettava"
+msgstr "Your username and display name must be changed"
+
+#: email subject
+msgid "Käyttäjätilisi tunnistetiedot on päivitetty"
+msgstr "Your account's identifying details have been updated"
+
+#: email subject
+msgid "Mielenosoitukset.fi: tilisi poistetaan viikon kuluttua"
+msgstr "Mielenosoitukset.fi: your account will be deleted in a week"
+
+#: email subject
+msgid "Mielenosoitukset.fi: tilisi poistetaan, jos et kirjaudu"
+msgstr "Mielenosoitukset.fi: your account will be deleted if you do not log in"
+
+#: email subject
+msgid "Mielenosoitukset.fi:n pienkeräys on nyt auki"
+msgstr "The Mielenosoitukset.fi small-scale fundraiser is now open"
+
+#: email subject
+msgid "Muokkauslinkki mielenosoitukseen: %(title)s"
+msgstr "Edit link for the demonstration: %(title)s"
+
+#: email subject
+msgid "Organisaatiollesi on luotu tili mielenosoitukset.fi-palveluun"
+msgstr "An account has been created for your organization on mielenosoitukset.fi"
+
+#: email subject
+msgid "Salasanan palautuspyyntö"
+msgstr "Password reset request"
+
+#: email subject
+msgid "Salasanan vaihto"
+msgstr "Changing your password"
+
+#: email subject
+msgid "Salasanasi on vaihdettu"
+msgstr "Your password has been changed"
+
+#: email subject
+msgid "Scope-pyyntö sovellukselle %(name)s"
+msgstr "Scope request for the application %(name)s"
+
+#: email subject
+msgid "Sinulle on luotu tili mielenosoitukset.fi-palveluun"
+msgstr "An account has been created for you on mielenosoitukset.fi"
+
+#: email subject
+msgid "Tapaus #%(number)s odottaa OT:n päätöstä"
+msgstr "Case #%(number)s is waiting for the national team's decision"
+
+#: email subject
+msgid "Tilisi tiedot on päivitetty"
+msgstr "Your account details have been updated"
+
+#: email subject
+msgid "URGENT tukipyyntö %(ticket_label)s: %(subject)s"
+msgstr "URGENT support request %(ticket_label)s: %(subject)s"
+
+#: email subject
+msgid "Uusi ehdotus mielenosoitukselle: %(title)s"
+msgstr "New suggestion for the demonstration: %(title)s"
+
+#: email subject
+msgid "Uusi mielenosoitus odottaa hyväksyntää: %(city)s"
+msgstr "A new demonstration is waiting for approval: %(city)s"
+
+#: email subject
+msgid "Uusi organisaatiotietojen muokkauspyyntö: %(name)s"
+msgstr "New request to edit organization details: %(name)s"
+
+#: email subject
+msgid "Uusi tukipyyntö!"
+msgstr "New support request!"
+
+#: email subject
+msgid "Vahvista ilmoittautumisesi banderollin kantajaksi"
+msgstr "Confirm your sign-up as a banner carrier"
+
+#: email subject
+msgid "Vahvista ilmoittautumisesi kampanjan avajaisiin"
+msgstr "Confirm your sign-up for the campaign opening"
+
+#: email subject
+msgid "Vahvista muistutuksen tilaus: Mielenosoitukset.fi:n pienkeräys"
+msgstr "Confirm your reminder subscription: the Mielenosoitukset.fi small-scale fundraiser"
+
+#: email subject
+msgid "Vahvista rekisteröitymisesi"
+msgstr "Confirm your registration"
+
+#: email subject
+msgid "Vahvistus tukipyynnöstä %(ticket_label)s"
+msgstr "Confirmation of your support request %(ticket_label)s"
