@@ -1864,6 +1864,7 @@ main.flex-grow-1 :is(.alert, .badge) {
 }
 
 .admin-field__help {
+  overflow-wrap: anywhere;
   margin: 0;
   color: var(--admin-workspace-muted);
   font-size: .75rem;
@@ -3595,6 +3596,7 @@ main.flex-grow-1 .btn-primary[aria-busy="true"],
 
 .jobs-container .job-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   padding: 1.1rem;
 }
@@ -3606,6 +3608,7 @@ main.flex-grow-1 .btn-primary[aria-busy="true"],
 .jobs-container .job-header,
 .jobs-container .history-item-header {
   display: flex;
+  flex-wrap: wrap;
   gap: 1rem;
   align-items: flex-start;
   justify-content: space-between;
@@ -3633,6 +3636,7 @@ main.flex-grow-1 .btn-primary[aria-busy="true"],
 }
 
 .jobs-container .job-description {
+  overflow-wrap: anywhere;
   margin: .35rem 0 .7rem;
   color: var(--admin-workspace-muted);
   font-size: .82rem;

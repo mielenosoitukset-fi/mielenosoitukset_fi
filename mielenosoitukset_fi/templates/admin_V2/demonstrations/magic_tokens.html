@@ -14,7 +14,7 @@
     back_label=_('Mielenosoitukset')
   ) }}
 
-  <section class="admin-workspace-toolbar" aria-label="{{ _('Kertakäyttölinkkien suodattimet') }}">
+  <section class="admin-workspace-toolbar" aria-label="{{ _('Sähköpostilinkkien suodattimet') }}">
     <form method="get" action="{{ url_for('admin_demo.manage_magic_tokens') }}" class="admin-filter-bar">
       <input type="hidden" name="page" value="1">
       <input type="hidden" name="per_page" value="{{ per_page }}">
@@ -104,7 +104,7 @@
       </table>
     </div>
 
-    {{ admin_pagination(current_page, total_pages, per_page=per_page, prev_page=prev_page, next_page=next_page, prev_page_url=prev_page_url, next_page_url=next_page_url, visible_pages=visible_pages, first_page_url=first_page_url, last_page_url=last_page_url, aria_label=_('Kertakäyttölinkkien sivutus')) }}
+    {{ admin_pagination(current_page, total_pages, per_page=per_page, prev_page=prev_page, next_page=next_page, prev_page_url=prev_page_url, next_page_url=next_page_url, visible_pages=visible_pages, first_page_url=first_page_url, last_page_url=last_page_url, aria_label=_('Sähköpostilinkkien sivutus')) }}
   </section>
 </section>
 
