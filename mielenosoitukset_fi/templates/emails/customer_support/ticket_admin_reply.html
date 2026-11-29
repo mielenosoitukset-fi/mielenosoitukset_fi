@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vastaus tukipyyntöösi</title>
+    <title>{{ _("Vastaus tukipyyntöösi") }}</title>
     <style>
         body {
             background: #f4f4f4;
@@ -86,17 +86,17 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>Vastaus tukipyyntöösi {{ ticket_id }}</h1>
+            <h1>{% trans trimmed %}Vastaus tukipyyntöösi {{ ticket_id }}{% endtrans %}</h1>
         </div>
         <div class="content">
-            <p>Hei!</p>
-            <p>Vastaamme tukipyyntöösi {{ ticket_id }}:</p>
+            <p>{% trans trimmed %}Hei!{% endtrans %}</p>
+            <p>{% trans trimmed %}Vastaamme tukipyyntöösi {{ ticket_id }}:{% endtrans %}</p>
             <div class="message">{{ message_html }}</div>
-            <p>Vastaa tähän viestiin, jos tarvitset lisäapua. Vastauksesi liitetään automaattisesti samaan tukipyyntöön ({{ ticket_id }}).</p>
-            <p>Jos asiasi on <strong>kiireellinen</strong>, kirjoita vastauksesi alkuun sana <strong>URGENT</strong> — se ohjataan välittömästi kiireellisenä eteenpäin.</p>
+            <p>{% trans trimmed %}Vastaa tähän viestiin, jos tarvitset lisäapua. Vastauksesi liitetään automaattisesti samaan tukipyyntöön ({{ ticket_id }}).{% endtrans %}</p>
+            <p>{% trans trimmed %}Jos asiasi on <strong>kiireellinen</strong>, kirjoita vastauksesi alkuun sana <strong>URGENT</strong> — se ohjataan välittömästi kiireellisenä eteenpäin.{% endtrans %}</p>
         </div>
         <div class="footer">
-            <p>Mielenosoitukset.fi</p>
+            <p>{{ _("Mielenosoitukset.fi") }}</p>
         </div>
     </div>
 </body>

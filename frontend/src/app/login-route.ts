@@ -4,6 +4,7 @@
 export const loginPath = '/users/auth/login';
 export const loginApi = {
   mfaCheck: '/users/auth/2fa_check',
+  smsCode: '/users/auth/sms_code',
   resendConfirmation: '/users/auth/resend_confirmation',
   passwordReset: '/users/auth/password_reset_request',
   passkeyOptions: '/users/auth/api/v2/passkeys/login/options',
@@ -37,6 +38,11 @@ export const loginCopy = {
   mfaLabel: 'Vahvistuskoodi',
   mfaHint: 'Avaa todennussovelluksesi ja syötä näkyvä koodi.',
   mfaSubmit: 'Vahvista ja kirjaudu',
+  sms: 'Lähetä koodi tekstiviestinä',
+  smsBusy: 'Lähetetään…',
+  smsHint: 'Käytä tätä, jos et pääse todennussovellukseesi. Koodi lähetetään tilillesi vahvistettuun numeroon.',
+  smsSent: 'Jos tilillesi on vahvistettu puhelinnumero, lähetimme siihen koodin. Se on voimassa 5 minuuttia. Syötä se samaan kenttään.',
+  smsFailed: 'Koodin lähetys epäonnistui. Kirjaudu uudelleen ja yritä hetken kuluttua.',
   back: 'Takaisin kirjautumiseen',
   unsupportedPasskey: 'Selaimesi ei tue passkey-kirjautumista.',
   loginSuccess: 'Kirjautuminen onnistui. Ohjataan eteenpäin…',
@@ -101,6 +107,11 @@ export function classifyMfaCheck(status: number, value: unknown): MfaCheck {
   if (data.valid === true) return 'valid';
   if (status >= 500) return 'error';
   return 'invalid';
+}
+
+/** True only when Flask's /2fa_check answer says the verified account may be offered an SMS code. */
+export function smsOffered(value: unknown): boolean {
+  return !!value && typeof value === 'object' && (value as Record<string, unknown>).sms_available === true;
 }
 
 function bufferToB64url(buffer: ArrayBuffer): string {

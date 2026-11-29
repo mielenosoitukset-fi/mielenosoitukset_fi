@@ -321,3 +321,8 @@
         transition-duration: 0.01ms !important;
     }
 }
+
+.org-follow-login a {
+    color: var(--product-primary);
+    text-decoration: underline;
+}
