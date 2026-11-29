@@ -45,9 +45,26 @@
     document.head.appendChild(s);
   }
 
+  // Tell the page how much room the bar takes, so fixed controls (the public
+  // toolbox) sit above it and body content can scroll clear of it.
+  function reserveSpace() {
+    var bar = document.getElementById('moso-consent');
+    var root = document.documentElement;
+    if (!bar) {
+      root.style.removeProperty('--moso-consent-h');
+      if (document.body) document.body.style.removeProperty('padding-bottom');
+      return;
+    }
+    var h = Math.ceil(bar.getBoundingClientRect().height) + 24;
+    root.style.setProperty('--moso-consent-h', h + 'px');
+    if (document.body) document.body.style.paddingBottom = h + 'px';
+  }
+
   function closeBar() {
     var bar = document.getElementById('moso-consent');
     if (bar) bar.remove();
+    window.removeEventListener('resize', reserveSpace);
+    reserveSpace();
   }
 
   function choose(value) {
@@ -96,6 +113,8 @@
       if (btn) choose(btn.getAttribute('data-choice'));
     });
     document.body.appendChild(bar);
+    reserveSpace();
+    window.addEventListener('resize', reserveSpace);
   }
 
   window.mosoConsent = {
