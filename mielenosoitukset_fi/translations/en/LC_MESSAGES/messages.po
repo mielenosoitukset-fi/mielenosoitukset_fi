@@ -15560,3 +15560,27 @@ msgstr "Confirm your reminder subscription: the Mielenosoitukset.fi small-scale 
 #: email subject
 msgid "Vahvistus tukipyynnöstä %(ticket_label)s"
 msgstr "Confirmation of your support request %(ticket_label)s"
+
+msgid "Tuntematon päätös."
+msgstr "Unknown decision."
+
+msgid "Hylkäämiseen tarvitaan perustelu."
+msgstr "A reason is required to reject."
+
+msgid "Pyyntö on jo käsitelty."
+msgstr "The request has already been handled."
+
+msgid "Pyyntöä ei löytynyt."
+msgstr "Request not found."
+
+msgid "Päätöstä ei voitu tallentaa."
+msgstr "The decision could not be saved."
+
+msgid "Päätös tallennettu."
+msgstr "Decision saved."
+
+msgid "Avaa tapaus uudelleen tehdäksesi päätöksen."
+msgstr "Reopen the case to make a decision."
+
+msgid "Kehittäjäpyynnön päätös"
+msgstr "Developer request decision"

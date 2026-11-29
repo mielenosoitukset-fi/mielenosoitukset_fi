@@ -15715,3 +15715,27 @@ msgstr "Bekräfta din påminnelseprenumeration: Mielenosoitukset.fi:s småinsaml
 #: email subject
 msgid "Vahvistus tukipyynnöstä %(ticket_label)s"
 msgstr "Bekräftelse av ditt supportärende %(ticket_label)s"
+
+msgid "Tuntematon päätös."
+msgstr "Okänt beslut."
+
+msgid "Hylkäämiseen tarvitaan perustelu."
+msgstr "En motivering krävs för att avslå."
+
+msgid "Pyyntö on jo käsitelty."
+msgstr "Begäran har redan behandlats."
+
+msgid "Pyyntöä ei löytynyt."
+msgstr "Begäran hittades inte."
+
+msgid "Päätöstä ei voitu tallentaa."
+msgstr "Beslutet kunde inte sparas."
+
+msgid "Päätös tallennettu."
+msgstr "Beslutet har sparats."
+
+msgid "Avaa tapaus uudelleen tehdäksesi päätöksen."
+msgstr "Öppna ärendet igen för att fatta beslut."
+
+msgid "Kehittäjäpyynnön päätös"
+msgstr "Beslut om utvecklarbegäran"
