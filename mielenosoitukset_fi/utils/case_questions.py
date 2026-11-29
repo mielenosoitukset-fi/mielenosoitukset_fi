@@ -33,6 +33,7 @@ from datetime import timedelta
 
 from bson import ObjectId
 
+from mielenosoitukset_fi.emailer.environment import email_subject
 from mielenosoitukset_fi.utils.logger import logger
 from mielenosoitukset_fi.utils.time_utils import utcnow
 
@@ -193,7 +194,7 @@ def ask(db, case, author, body, email_sender, now=None):
     try:
         queue_id = email_sender.queue_email(
             template_name=EMAIL_TEMPLATE,
-            subject=f"Viesti ilmoituksestasi (#{case.get('running_num')})",
+            subject=email_subject("Viesti ilmoituksestasi (#%(running_num)s)", running_num=case.get("running_num")),
             recipients=[recipient],
             context={"question": text, "demo_title": _demo_title(db, case) or TYPE_LABELS.get(case.get("type"), ""), "page_url": f"{SITE_URL}{PAGE_PATH}{token}",
                      "valid_days": LINK_DAYS, "running_num": case.get("running_num")},

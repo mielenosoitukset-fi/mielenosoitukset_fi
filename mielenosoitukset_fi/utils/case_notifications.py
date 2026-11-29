@@ -273,7 +273,7 @@ def notify_answer(db, case, email_sender=None, now=None):
             try:
                 email_sender.queue_email(
                     template_name=ANSWER_EMAIL_TEMPLATE,
-                    subject=f"Ilmoittaja vastasi tapauksessa #{payload.get('running_num') or ''}",
+                    subject=email_subject("Ilmoittaja vastasi tapauksessa #%(running_num)s", running_num=payload.get("running_num") or ""),
                     recipients=[email],
                     context={"running_num": payload.get("running_num") or "", "demo_title": payload.get("demo_title") or "",
                              "case_link": f"{SITE_URL}/admin/case/{case['_id']}/"},

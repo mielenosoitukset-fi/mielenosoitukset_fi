@@ -18,6 +18,11 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.16.0\n"
 
+#: mielenosoitukset_fi/utils/case_questions.py
+#, python-format
+msgid "Viesti ilmoituksestasi (#%(running_num)s)"
+msgstr "Ett meddelande om din anmälan (#%(running_num)s)"
+
 #: mielenosoitukset_fi/templates/emails/customer_support/case_question.html
 #, python-format
 msgid "Hei! Ilmoituksesi "%(demo_title)s" käsittelijä on lähettänyt sinulle viestin:"
