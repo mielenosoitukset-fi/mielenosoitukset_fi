@@ -30,6 +30,7 @@ from mielenosoitukset_fi.scripts.notify_overdue_moderation_reviews import main a
 from mielenosoitukset_fi.scripts.purge_city_admin_applications import main as purge_city_admin_applications
 from mielenosoitukset_fi.scripts.deliver_case_notices import main as deliver_case_notices
 from mielenosoitukset_fi.scripts.sync_org_admins import main as sync_org_admins
+from mielenosoitukset_fi.scripts.deliver_sms import main as deliver_sms
 from mielenosoitukset_fi.scripts.deliver_fundraising_reminder_confirmations import main as deliver_fundraising_reminder_confirmations
 from mielenosoitukset_fi.scripts.send_fundraising_reminders import main as send_fundraising_reminders
 from mielenosoitukset_fi.scripts.purge_fundraising_reminders import main as purge_fundraising_reminders
@@ -220,6 +221,13 @@ JOB_DEFINITIONS: List[JobDefinition] = [
         description="Opens a case for each open demonstration suggestion (DEMO_SUGGESTION_CASES_ENABLED) and sends a site inbox notice about each new case to the admins who may view it (CASE_NOTIFICATIONS_ENABLED). Does nothing unless a switch is set. Sends no e-mail.",
         func=deliver_case_notices,
         default_trigger=_interval(minutes=2),
+    ),
+    JobDefinition(
+        key="deliver_sms",
+        name="Send queued SMS",
+        description="Sends queued text messages through the Android phones of our own SMS gateway, with failover between phones. Does nothing unless SMS_GATEWAY_ENABLED is set.",
+        func=deliver_sms,
+        default_trigger=_interval(minutes=1),
     ),
     JobDefinition(
         key="purge_city_admin_applications",

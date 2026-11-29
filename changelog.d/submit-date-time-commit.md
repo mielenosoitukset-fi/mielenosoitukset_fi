@@ -1,0 +1,1 @@
+- Ilmoituslomake lähettää nyt aina sen päivän ja kellonajan, jonka kentässä näkee. Aiemmin kirjoitettu päivä tai kellonaika saattoi jäädä tallentumatta, kun napautti kentän ulkopuolelle, ja lomake sanoi silti kentän puuttuvan tai lähetti vanhan arvon. Mahdoton päivä (esim. 31.2.2027) tyhjennetään eikä vaihdeta hiljaa toiseksi.

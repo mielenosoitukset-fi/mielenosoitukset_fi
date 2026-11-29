@@ -2,7 +2,7 @@
 <html lang="fi">
 <head>
     <meta charset="UTF-8">
-    <title>Mielenosoituksesi julkaistiin</title>
+    <title>{% trans trimmed %}Mielenosoituksesi julkaistiin{% endtrans %}</title>
     <style>
         body { font-family: Arial, sans-serif; line-height: 1.6; background-color: #f8f8f8; color: #333; padding: 20px; }
         .container { max-width: 700px; margin: 0 auto; background-color: #fff; border-radius: 8px; padding: 30px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
@@ -12,17 +12,17 @@
 </head>
 <body>
     <div class="container">
-        <h2>Mielenosoituksesi julkaistiin</h2>
-        <p>Ylläpidon toimintaryhmä tarkisti ilmoituksesi hylkäyksen ja kumosi sen. Mielenosoituksesi on nyt julkaistu. Perustelu:</p>
+        <h2>{% trans trimmed %}Mielenosoituksesi julkaistiin{% endtrans %}</h2>
+        <p>{% trans trimmed %}Ylläpidon toimintaryhmä tarkisti ilmoituksesi hylkäyksen ja kumosi sen. Mielenosoituksesi on nyt julkaistu. Perustelu:{% endtrans %}</p>
         <div class="message">{{ message }}</div>
-{% if url %}        <p><a href="{{ url }}">Avaa mielenosoitus</a></p>
+{% if url %}        <p><a href="{{ url }}">{% trans trimmed %}Avaa mielenosoitus{% endtrans %}</a></p>
 {% endif %}
         <div class="details">
-            <p><strong>Otsikko:</strong> {{ title }}</p>
-            <p><strong>Päivämäärä:</strong> {{ date }}</p>
-            <p><strong>Kaupunki:</strong> {{ city }}</p>
+            <p><strong>{{ _("Otsikko:") }}</strong> {{ title }}</p>
+            <p><strong>{{ _("Päivämäärä:") }}</strong> {{ date }}</p>
+            <p><strong>{{ _("Kaupunki:") }}</strong> {{ city }}</p>
         </div>
-        <p>Ystävällisin terveisin<br>Mielenosoitukset.fi-tiimi</p>
+        <p>{% trans trimmed %}Ystävällisin terveisin<br>Mielenosoitukset.fi-tiimi{% endtrans %}</p>
     </div>
 </body>
 </html>

@@ -678,3 +678,20 @@ def test_job_does_not_run_twice_at_once_and_records_start_immediately(app, db, m
     # Lock released: the next run goes through.
     job_manager._execute_job("prep", triggered_by="third")
     assert db.background_job_runs.count_documents({"job_key": "prep", "triggered_by": "third"}) == 1
+
+
+def test_resume_next_run_keeps_the_daily_rhythm_across_restarts():
+    from datetime import timezone
+    from mielenosoitukset_fi.background_jobs.manager import resume_next_run
+
+    now = datetime(2026, 11, 29, 12, 0, tzinfo=timezone.utc)
+    daily = {"days": 1, "hours": 0, "minutes": 0}
+    # Ran 5 hours ago: next run is 19 hours away, not 24 hours after this restart.
+    recent = {"last_run_started_at": now - timedelta(hours=5)}
+    assert resume_next_run(recent, "interval", daily, now=now) == now + timedelta(hours=19)
+    # Overdue (even with a naive stored time): runs shortly after boot.
+    overdue = {"last_run_started_at": datetime(2026, 11, 27, 12, 0)}
+    assert resume_next_run(overdue, "interval", daily, now=now, grace_seconds=120) == now + timedelta(seconds=120)
+    # Never ran, or not an interval job: APScheduler's default applies.
+    assert resume_next_run({}, "interval", daily, now=now) is None
+    assert resume_next_run(recent, "cron", {"hour": 3}, now=now) is None

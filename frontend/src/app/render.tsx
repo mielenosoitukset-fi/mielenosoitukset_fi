@@ -129,7 +129,7 @@ const serialize = (value: unknown) => JSON.stringify(value)
   .replaceAll('&', '\\u0026').replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029');
 
 /** The existing detail stylesheet; the host page uses the same markup. */
-const DETAIL_STYLESHEET = '/static/css/public-detail.css?v=20261129-targets-2';
+const DETAIL_STYLESHEET = '/static/css/public-detail.css?v=20261129-email-1';
 
 /**
  * The home batch is the same for every anonymous visitor, so the server reads it
@@ -431,7 +431,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     {
       extraHead = (assets.campaign ?? '')
         + '<link rel="stylesheet" href="/static/css/campaign.css?v=20261110-volunteer-message-1">'
-        + '<link rel="stylesheet" href="/static/css/campaign-v2.css?v=20261120-campaign-v2-8">'
+        + '<link rel="stylesheet" href="/static/css/campaign-v2.css?v=20261129-campaign-v2-9">'
         + '<link rel="stylesheet" href="/static/css/campaign-opening.css?v=20261116-opening-1">';
       noscript = '<noscript><p class="container-main-content">Sivu toimii parhaiten, kun JavaScript on käytössä. '
         + 'Ilmoittautuminen tarvitsee sen.</p></noscript>';

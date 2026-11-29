@@ -375,3 +375,41 @@ def test_calendar_panel_is_readable_in_both_themes(app, live_server, browser_pag
     if theme == "dark":
         # The panel must not keep Flatpickr's light default.
         assert contrast["bg"] != [255, 255, 255], contrast
+
+
+def test_typed_date_and_time_are_sent_after_tapping_away(app, live_server, browser_page):
+    """Regression: the hidden value must equal what the field shows.
+
+    Flatpickr fires no change callback when typed text is committed by tapping
+    away, so the form used to send the previously picked value (or none).
+    """
+    enable_react(app)
+    page = browser_page
+    open_react_form(page, live_server)
+    fill_page_two(page)
+
+    def hidden(field):
+        return page.evaluate("id => document.getElementById(id).value", field)
+
+    def type_then_tap_away(field, text):
+        page.locator(f"#{field}-display").click()
+        page.keyboard.press("Control+A")
+        page.keyboard.type(text)
+        page.locator("#page-3 h2").first.click()
+
+    # Pick a day in the calendar, then retype another: the typed one wins.
+    page.evaluate("document.getElementById('date-display')._flatpickr.setDate('05.12.2099', true)")
+    assert hidden("date") == "2099-12-05"
+    type_then_tap_away("date", "19.12.2099")
+    assert page.locator("#date-display").input_value() == "19.12.2099"
+    assert hidden("date") == "2099-12-19"
+
+    page.evaluate("document.getElementById('start_time-display')._flatpickr.setDate('12:00', true)")
+    type_then_tap_away("start_time", "18:30")
+    assert page.locator("#start_time-display").input_value() == "18:30"
+    assert hidden("start_time") == "18:30"
+
+    # An impossible day is not stored as a different day.
+    type_then_tap_away("date", "31.02.2099")
+    assert hidden("date") == ""
+    assert page.locator("#date-display").input_value() in ("", "31.02.2099")
