@@ -365,12 +365,13 @@
   }
   .guide-eyebrow {
     display: inline-flex;
+    width: fit-content;
     max-width: 100%;
-    flex-wrap: wrap;
-    overflow-wrap: anywhere;
+    flex-wrap: nowrap;
+    white-space: nowrap;
     gap: .55rem;
     align-items: center;
-    padding: .42rem .75rem;
+    padding: .42rem .9rem;
     border: 1px solid rgba(255, 255, 255, .24);
     border-radius: 999px;
     color: #fff;
@@ -558,7 +559,6 @@
   @media (max-width: 480px) {
     .guide-page .guide-hero h1 { font-size: min(1.9rem, 9vw); hyphens: auto; }
     .guide-page .guide-hero { padding: 1.5rem 1rem; }
-    .guide-eyebrow { white-space: normal; }
   }
   @media (max-width: 720px) {
     .guide-page { padding: .75rem .75rem 4rem; }
