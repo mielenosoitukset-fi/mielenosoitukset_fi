@@ -12713,11 +12713,11 @@ msgid "Käyttäjäprofiilia ei löytynyt."
 msgstr ""
 
 #: mielenosoitukset_fi/users/BPs/profile.py:672
-msgid "This route is deprecated. Please use the new API: `/api/follow/`."
+msgid "Tämä reitti on poistumassa käytöstä. Käytä uutta rajapintaa: `/api/follow/`."
 msgstr ""
 
 #: mielenosoitukset_fi/users/BPs/profile.py:704
-msgid "This route is deprecated. Please use the new API: `/api/unfollow/`."
+msgid "Tämä reitti on poistumassa käytöstä. Käytä uutta rajapintaa: `/api/unfollow/`."
 msgstr ""
 
 #: mielenosoitukset_fi/utils/notifications.py:67
@@ -12750,7 +12750,7 @@ msgid "Sinun käyttöoikeutesi eivät riitä tämän toiminnon suorittamiseen."
 msgstr ""
 
 #: mielenosoitukset_fi/utils/wrappers.py:550
-msgid "This endpoint is deprecated and no longer available."
+msgid "Tämä päätepiste on poistettu käytöstä."
 msgstr ""
 
 #: mielenosoitukset_fi/templates/admin_V2/site_analytics.html:179

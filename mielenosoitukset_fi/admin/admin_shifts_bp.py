@@ -9,10 +9,12 @@ import hmac
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, redirect, render_template, request, session, url_for
+from flask_babel import lazy_gettext as N_
 from flask_login import current_user, login_required
 
 from mielenosoitukset_fi.utils import duty_shifts
+from mielenosoitukset_fi.utils.flashing import flash_message
 from mielenosoitukset_fi.utils.duty_shifts import DutyError
 
 from .board_compliance import governance_csrf_token
@@ -23,19 +25,19 @@ admin_shifts_bp = Blueprint("admin_shifts", __name__, url_prefix="/admin/vuorot"
 HELSINKI = ZoneInfo("Europe/Helsinki")
 
 ERRORS = {
-    "invalid_window": "Tarkista vuoron alku ja loppu: lopun pitää olla alun jälkeen ja tulevaisuudessa.",
-    "outside_appointment": "Vuoro ei mahdu nimityksen voimassaoloon.",
-    "frozen_appointment": "Nimitys on jäädytetty, vuoroja ei voi varata eikä hyväksyä.",
-    "unknown_grant": "Nimitystä ei löytynyt tai se on peruttu.",
-    "unknown_shift": "Vuoroa ei löytynyt.",
-    "not_allowed": "Sinulla ei ole oikeutta tähän vuoroon.",
-    "self_approval": "Omaa vuoroa ei voi hyväksyä.",
-    "reason_required": "Kirjoita perustelu.",
-    "invalid_starts_at": "Tarkista vuoron alku.",
-    "invalid_ends_at": "Tarkista vuoron loppu.",
-    "invalid_block": "Vuoro on aina kaksi tuntia ja alkaa parillisena kellonaikana.",
-    "already_booked": "Tämä vuoro on jo varattu tälle moderaattorille.",
-    "too_many_in_a_row": "Enintään 4 vuoroa (8 tuntia) voi varata peräkkäin.",
+    "invalid_window": N_("Tarkista vuoron alku ja loppu: lopun pitää olla alun jälkeen ja tulevaisuudessa."),
+    "outside_appointment": N_("Vuoro ei mahdu nimityksen voimassaoloon."),
+    "frozen_appointment": N_("Nimitys on jäädytetty, vuoroja ei voi varata eikä hyväksyä."),
+    "unknown_grant": N_("Nimitystä ei löytynyt tai se on peruttu."),
+    "unknown_shift": N_("Vuoroa ei löytynyt."),
+    "not_allowed": N_("Sinulla ei ole oikeutta tähän vuoroon."),
+    "self_approval": N_("Omaa vuoroa ei voi hyväksyä."),
+    "reason_required": N_("Kirjoita perustelu."),
+    "invalid_starts_at": N_("Tarkista vuoron alku."),
+    "invalid_ends_at": N_("Tarkista vuoron loppu."),
+    "invalid_block": N_("Vuoro on aina kaksi tuntia ja alkaa parillisena kellonaikana."),
+    "already_booked": N_("Tämä vuoro on jo varattu tälle moderaattorille."),
+    "too_many_in_a_row": N_("Enintään 4 vuoroa (8 tuntia) voi varata peräkkäin."),
 }
 DAYS = ["Maanantai", "Tiistai", "Keskiviikko", "Torstai", "Perjantai", "Lauantai", "Sunnuntai"]
 BLOCK_HOURS = list(range(0, 24, 2))
@@ -114,15 +116,15 @@ def shifts():
                     mongo, grant_id=request.form.get("grant_id"), starts_at=start,
                     ends_at=start + duty_shifts.SHIFT_LENGTH,
                     source={"decision": "Vuorovaraus", "via": "admin"}, actor=_actor())
-                flash("Vuoro varattu.", "success")
+                flash_message("Vuoro varattu.", "success")
             elif action == "cancel":
                 duty_shifts.cancel_shift(mongo, shift_id=request.form.get("shift_id"),
                                          reason=request.form.get("reason", ""), actor=_actor())
-                flash("Vuoro peruttu. Oikeudet päättyivät heti.", "success")
+                flash_message("Vuoro peruttu. Oikeudet päättyivät heti.", "success")
             else:
                 abort(400)
         except DutyError as exc:
-            flash(ERRORS.get(exc.code, "Muutosta ei voitu tehdä."), "danger")
+            flash_message(str(ERRORS.get(exc.code) or "Muutosta ei voitu tehdä."), "danger")
         week = request.form.get("viikko")
         return redirect(url_for("admin_shifts.shifts", **({"viikko": week} if week else {})), code=303)
     monday = _week_start(request.args.get("viikko"))

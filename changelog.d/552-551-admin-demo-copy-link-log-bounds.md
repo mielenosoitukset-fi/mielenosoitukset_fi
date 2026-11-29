@@ -1,0 +1,2 @@
+- Admin demo list: public demos get a "Kopioi julkinen linkki" button on each row.
+- Admin log API (`/admin/api/logs`) uses the same 20/50/100 page sizes as the log views and no longer fails on non-numeric values; the Matomo live feed limit is clamped to 1–50.

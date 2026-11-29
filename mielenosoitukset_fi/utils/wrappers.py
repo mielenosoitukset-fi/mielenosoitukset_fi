@@ -605,7 +605,7 @@ def depracated_endpoint(f):
 
         """
         logger.warning(f"Deprecated route accessed: {f.__name__}")
-        flash_message("This endpoint is deprecated and no longer available.")
+        flash_message("Tämä päätepiste on poistettu käytöstä.")
         return abort(410)  # 410 Gone
 
     return decorated_function

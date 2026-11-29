@@ -1994,6 +1994,14 @@ def stats_summary_api():
     )
 
 
+def _bounded_int(value, *, default, low, high):
+    """Parse a query value to an int clamped to ``low..high``; junk gives ``default``."""
+    try:
+        return min(max(int(value), low), high)
+    except (TypeError, ValueError):
+        return default
+
+
 def _matomo_config():
     url = current_app.config.get("MATOMO_API_URL") or os.getenv("MATOMO_API_URL")
     token = current_app.config.get("MATOMO_API_TOKEN") or os.getenv("MATOMO_API_TOKEN")
@@ -2022,7 +2030,7 @@ def stats_matomo_live():
         "date": "today",
         "format": "JSON",
         "token_auth": cfg["token"],
-        "filter_limit": int(request.args.get("limit", 5)),
+        "filter_limit": _bounded_int(request.args.get("limit"), default=5, low=1, high=50),
     }
     try:
         resp = requests.get(cfg["url"], params=params, timeout=5)
@@ -2342,33 +2350,33 @@ def api_logs():
     page : int, optional
         The page number to retrieve, by default 1
     per_page : int, optional
-        The number of items per page, by default 20
+        The number of items per page: 20, 50 or 100, by default 20
 
     Returns
     -------
     dict
         A dictionary containing the logs and pagination info
     """
+    # Same page-size allowlist as the HTML views; bad numbers fall back to
+    # defaults instead of failing with a 500.
+    page, per_page = parse_admin_pagination(request.args)
+    filters = {
+        "user": request.args.get("user"),
+        "start_date": request.args.get("start_date"),
+        "end_date": request.args.get("end_date"),
+        "action_type": request.args.get("action_type"),
+        "category": request.args.get("category"),
+        "q": request.args.get("q"),
+    }
     try:
-        page = max(int(request.args.get("page", 1)), 1)
-        per_page = min(max(int(request.args.get("per_page", 20)), 1), 100)
-        filters = {
-            "user": request.args.get("user"),
-            "start_date": request.args.get("start_date"),
-            "end_date": request.args.get("end_date"),
-            "action_type": request.args.get("action_type"),
-            "category": request.args.get("category"),
-            "q": request.args.get("q"),
-        }
         query = _build_logs_query(filters)
         logs = get_admin_activity(page, per_page, query)
         total_logs = mongo.admin_logs.count_documents(query)
         total_pages = (total_logs + per_page - 1) // per_page
-
     except Exception as e:
         logger.error(e)
         _log_admin_event("admin_logs_api_error", reason=str(e))
-        raise Exception from e
+        raise
 
     _log_admin_event(
         "admin_logs_api",
