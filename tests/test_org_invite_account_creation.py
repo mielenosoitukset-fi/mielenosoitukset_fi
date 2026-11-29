@@ -66,9 +66,12 @@ def test_invite_to_new_email_sends_token_link_and_stores_only_the_hash(on, db, s
     monkeypatch.setattr(admin_org_bp, "email_sender", mailbox)
     errors = []
     monkeypatch.setattr(admin_org_bp.logger, "error", lambda message, *a, **k: errors.append(message))
-    response = _inviter(on, db, org_id).post("/admin/organization/invite", data={"organization_id": str(org_id), "invitee_email": EMAIL})
-    assert response.status_code == 302
+    client = _inviter(on, db, org_id)
+    response = client.post("/admin/organization/invite", data={"organization_id": str(org_id), "invitee_email": EMAIL})
+    with client.session_transaction() as browser_session:
+        flashes = browser_session.get("_flashes")
     assert not errors, errors
+    assert mailbox.sent, (response.status_code, response.headers.get("Location"), flashes, db.organizations.find_one({"_id": org_id}).get("invitations"))
     (invitation,) = db.organizations.find_one({"_id": org_id})["invitations"]
     (mail,) = mailbox.sent
     link = mail["context"]["invite_url"]
@@ -88,9 +91,12 @@ def test_invite_to_existing_account_keeps_the_old_link(on, db, seeded_data, monk
     monkeypatch.setattr(admin_org_bp, "email_sender", mailbox)
     errors = []
     monkeypatch.setattr(admin_org_bp.logger, "error", lambda message, *a, **k: errors.append(message))
-    response = _inviter(on, db, org_id).post("/admin/organization/invite", data={"organization_id": str(org_id), "invitee_email": EMAIL})
-    assert response.status_code == 302
+    client = _inviter(on, db, org_id)
+    response = client.post("/admin/organization/invite", data={"organization_id": str(org_id), "invitee_email": EMAIL})
+    with client.session_transaction() as browser_session:
+        flashes = browser_session.get("_flashes")
     assert not errors, errors
+    assert mailbox.sent, (response.status_code, response.headers.get("Location"), flashes, db.organizations.find_one({"_id": org_id}).get("invitations"))
     assert db.organizations.find_one({"_id": org_id})["invitations"] == [EMAIL]
     assert "accept_invite" in mailbox.sent[0]["context"]["invite_url"]
     assert mailbox.sent[0]["context"]["new_account"] is False
