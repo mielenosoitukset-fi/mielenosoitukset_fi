@@ -143,7 +143,7 @@ def status_of(user_doc: Optional[dict], now=None) -> str:
     if row.get("status") == LIVE:
         until = row.get("valid_until")
         return LIVE if until and until > (now or utcnow()) else "expired"
-    return row.get("status") if row.get("status") in END_REASONS.values() or row.get("status") in END_KINDS.values() else "revoked"
+    return row["status"] if row.get("status") in END_REASONS else "revoked"
 
 
 def expected_state(user_doc: dict) -> str:
