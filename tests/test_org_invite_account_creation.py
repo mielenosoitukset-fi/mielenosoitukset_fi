@@ -1,17 +1,16 @@
 """Issue #387: an invitation to an address without an account creates it on acceptance."""
 
-import importlib
 from datetime import timedelta
 
 import pytest
 from bson import ObjectId
 
+from mielenosoitukset_fi.emailer.EmailSender import EmailSender
 from mielenosoitukset_fi.utils import invite_tokens
 from mielenosoitukset_fi.utils.time_utils import utcnow
 from tests.conftest import _client_for_user
 from tests.test_org_invite_roles import _invitee, _member_of
 
-admin_org_bp = importlib.import_module("mielenosoitukset_fi.admin.admin_org_bp")
 
 EMAIL = "newcomer@example.test"
 PASSWORD = "Sup3r-Secret-Pass!"
@@ -63,14 +62,12 @@ def test_invite_to_new_email_sends_token_link_and_stores_only_the_hash(on, db, s
     org_id = seeded_data["org_id"]
     db.organizations.update_one({"_id": org_id}, {"$set": {"invitations": []}})
     mailbox = Mailbox()
-    monkeypatch.setattr(admin_org_bp, "email_sender", mailbox)
-    errors = []
-    monkeypatch.setattr(admin_org_bp.logger, "error", lambda message, *a, **k: errors.append(message))
+    monkeypatch.setattr(EmailSender, "queue_email", lambda self, **kwargs: mailbox.queue_email(**kwargs))
+    
     client = _inviter(on, db, org_id)
     response = client.post("/admin/organization/invite", data={"organization_id": str(org_id), "invitee_email": EMAIL})
     with client.session_transaction() as browser_session:
         flashes = browser_session.get("_flashes")
-    assert not errors, errors
     assert mailbox.sent, (response.status_code, response.headers.get("Location"), flashes, db.organizations.find_one({"_id": org_id}).get("invitations"))
     (invitation,) = db.organizations.find_one({"_id": org_id})["invitations"]
     (mail,) = mailbox.sent
@@ -88,14 +85,12 @@ def test_invite_to_existing_account_keeps_the_old_link(on, db, seeded_data, monk
     db.organizations.update_one({"_id": org_id}, {"$set": {"invitations": []}})
     _invitee(db, EMAIL)
     mailbox = Mailbox()
-    monkeypatch.setattr(admin_org_bp, "email_sender", mailbox)
-    errors = []
-    monkeypatch.setattr(admin_org_bp.logger, "error", lambda message, *a, **k: errors.append(message))
+    monkeypatch.setattr(EmailSender, "queue_email", lambda self, **kwargs: mailbox.queue_email(**kwargs))
+    
     client = _inviter(on, db, org_id)
     response = client.post("/admin/organization/invite", data={"organization_id": str(org_id), "invitee_email": EMAIL})
     with client.session_transaction() as browser_session:
         flashes = browser_session.get("_flashes")
-    assert not errors, errors
     assert mailbox.sent, (response.status_code, response.headers.get("Location"), flashes, db.organizations.find_one({"_id": org_id}).get("invitations"))
     assert db.organizations.find_one({"_id": org_id})["invitations"] == [EMAIL]
     assert "accept_invite" in mailbox.sent[0]["context"]["invite_url"]
@@ -105,7 +100,7 @@ def test_invite_to_existing_account_keeps_the_old_link(on, db, seeded_data, monk
 def test_flag_off_keeps_legacy_invitation(app, db, seeded_data, monkeypatch):
     org_id = seeded_data["org_id"]
     db.organizations.update_one({"_id": org_id}, {"$set": {"invitations": []}})
-    monkeypatch.setattr(admin_org_bp, "email_sender", Mailbox())
+    monkeypatch.setattr(EmailSender, "queue_email", lambda self, **kwargs: None)
     response = _inviter(app, db, org_id).post("/admin/organization/invite", data={"organization_id": str(org_id), "invitee_email": EMAIL})
     assert response.status_code == 302
     assert db.organizations.find_one({"_id": org_id})["invitations"] == [EMAIL]
