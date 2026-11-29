@@ -1,1 +1,1 @@
-The submit form now writes one plain sentence under each field that the last step refused, for example "Kirjoita alkamisaika, esimerkiksi 18:30.", and ties it to the field for screen readers. The sentence disappears when the field is changed.
+- Ilmoituslomake: kun vaihe ei mene eteenpäin, jokaisen puuttuvan kentän alla on nyt yksi selkeä lause, esimerkiksi "Kirjoita alkamisaika, esimerkiksi 18:30." Lause on sidottu kenttään ruudunlukijaa varten ja katoaa, kun kenttää muutetaan.
