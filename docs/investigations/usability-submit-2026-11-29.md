@@ -294,9 +294,9 @@ the screenshot set (other steps, 1440 px and dark theme) is not in the repositor
 
 ### Major 2: step 2 error
 
-![Empty required fields are marked red, but the error message is above the visible area.](usability-submit-2026-11-29/a390-02c-error.jpg)
+![Empty name and tag fields are marked red. The visible red text is the Facebook link hint; the missing-fields message is above the visible area.](usability-submit-2026-11-29/a390-02c-error.jpg)
 
-`a390-02c-error.jpg`: Empty required fields are marked red, but the error message is above the visible area.
+`a390-02c-error.jpg`: Empty name and tag fields are marked red. The visible red text is the Facebook link hint; the missing-fields message is above the visible area.
 
 ### Major 2: step 4 empty name
 
@@ -306,9 +306,9 @@ the screenshot set (other steps, 1440 px and dark theme) is not in the repositor
 
 ### Major 4 and targets: past date, time picker
 
-![The past date 02.11.2026 is accepted in the field. The time picker shows no visible up or down arrows.](usability-submit-2026-11-29/a390-03e-timepicker.jpg)
+![The date field shows the past date 02.11.2026 with no warning. The time picker shows no visible up or down arrows.](usability-submit-2026-11-29/a390-03e-timepicker.jpg)
 
-`a390-03e-timepicker.jpg`: The past date 02.11.2026 is accepted in the field. The time picker shows no visible up or down arrows.
+`a390-03e-timepicker.jpg`: The date field shows the past date 02.11.2026 with no warning. The time picker shows no visible up or down arrows.
 
 ### Targets under 44 px: calendar
 
