@@ -4911,3 +4911,10 @@ body .swal2-validation-message {
 }
 
 .admin-case-bark__input { flex: 1 1 14rem; max-width: 28rem; }
+
+.admin-notice-settings__state { white-space: nowrap; }
+@media (max-width: 575.98px) {
+  .admin-notice-settings .btn,
+  .admin-notice-settings .form-control { min-height: 44px; }
+  .admin-notice-settings form > .d-flex > .btn { flex: 1 1 100%; }
+}

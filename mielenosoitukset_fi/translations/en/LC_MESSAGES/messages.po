@@ -15807,3 +15807,11 @@ msgstr "You no longer get texts about new cases."
 #: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
 msgid "Puhelinnumero poistettu."
 msgstr "Phone number removed."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "6 numeroa"
+msgstr "6 digits"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Peruuta ja vaihda numero"
+msgstr "Cancel and change number"

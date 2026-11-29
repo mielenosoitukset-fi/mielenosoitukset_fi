@@ -18,10 +18,10 @@
       {% if email_always %}
       <p class="mb-0">{{ _('Saat sähköpostin kaikista uusista tapauksista, koska sinulla on oikeus tapauksiin kaikkialla.') }}</p>
       {% elif email_available %}
-      <p>{{ _('Sähköposti uusista tapauksista omalla alueellasi.') }} <strong>{% if email_opt_in %}{{ _('Päällä') }}{% else %}{{ _('Pois päältä') }}{% endif %}</strong></p>
+      <p>{{ _('Sähköposti uusista tapauksista omalla alueellasi.') }} <span class="badge {{ 'text-bg-success' if email_opt_in else 'text-bg-secondary' }} admin-notice-settings__state">{% if email_opt_in %}{{ _('Päällä') }}{% else %}{{ _('Pois päältä') }}{% endif %}</span></p>
       <form method="POST" action="{{ url_for('admin_case.email_notices') }}">
         <input type="hidden" name="enabled" value="{{ '0' if email_opt_in else '1' }}">
-        <button type="submit" class="btn btn-sm {{ 'btn-outline-danger' if email_opt_in else 'btn-primary' }}">{{ _('Lopeta sähköpostit uusista tapauksista') if email_opt_in else _('Tilaa sähköpostit uusista tapauksista') }}</button>
+        <button type="submit" class="btn btn-sm {{ 'btn-outline-secondary' if email_opt_in else 'btn-primary' }}">{{ _('Lopeta sähköpostit uusista tapauksista') if email_opt_in else _('Tilaa sähköpostit uusista tapauksista') }}</button>
       </form>
       {% else %}
       <p class="mb-0 text-muted">{{ _('Sähköposti-ilmoitukset eivät ole käytössä.') }}</p>
@@ -31,7 +31,7 @@
     <section class="card card-body mb-3 admin-notice-settings__section" aria-labelledby="notice-bark">
       <h2 class="h5" id="notice-bark"><i class="fas fa-mobile-screen me-2" aria-hidden="true"></i>{{ _('Bark-ilmoitukset puhelimeen') }}</h2>
       {% if bark_available %}
-      <p>{{ _('Push-ilmoitus puhelimeen uusista tapauksista.') }} <strong>{% if bark_active %}{{ _('Päällä') }}{% else %}{{ _('Pois päältä') }}{% endif %}</strong></p>
+      <p>{{ _('Push-ilmoitus puhelimeen uusista tapauksista.') }} <span class="badge {{ 'text-bg-success' if bark_active else 'text-bg-secondary' }} admin-notice-settings__state">{% if bark_active %}{{ _('Päällä') }}{% else %}{{ _('Pois päältä') }}{% endif %}</span></p>
       <form method="POST" action="{{ url_for('admin_case.bark_alerts') }}">
         <label for="bark-key" class="form-label mb-1">{{ _('Bark-laiteavain') }}</label>
         <div class="d-flex flex-wrap gap-2 align-items-center">
@@ -51,7 +51,7 @@
       {% if not sms_available %}
       <p class="mb-0 text-muted">{{ _('Tekstiviesti-ilmoitukset eivät ole käytössä.') }}</p>
       {% elif sms_number %}
-      <p>{{ _('Vahvistettu numero') }}: <strong>{{ sms_number }}</strong>. {{ _('Tekstiviesti uusista tapauksista.') }} <strong>{% if sms_opt_in %}{{ _('Päällä') }}{% else %}{{ _('Pois päältä') }}{% endif %}</strong></p>
+      <p>{{ _('Vahvistettu numero') }}: <strong>{{ sms_number }}</strong>. {{ _('Tekstiviesti uusista tapauksista.') }} <span class="badge {{ 'text-bg-success' if sms_opt_in else 'text-bg-secondary' }} admin-notice-settings__state">{% if sms_opt_in %}{{ _('Päällä') }}{% else %}{{ _('Pois päältä') }}{% endif %}</span></p>
       <div class="d-flex flex-wrap gap-2">
         <form method="POST" action="{{ url_for('admin_case.sms_settings') }}">
           <input type="hidden" name="action" value="toggle">
@@ -68,10 +68,14 @@
         <input type="hidden" name="action" value="confirm">
         <label for="sms-code" class="form-label mb-1">{{ _('Vahvistuskoodi numeroon') }} {{ sms_pending_number }}</label>
         <div class="d-flex flex-wrap gap-2 align-items-center">
-          <input id="sms-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" class="form-control form-control-sm admin-case-bark__input" required>
+          <input id="sms-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="{{ _('6 numeroa') }}" class="form-control form-control-sm admin-case-bark__input" required>
           <button type="submit" class="btn btn-sm btn-primary">{{ _('Vahvista') }}</button>
         </div>
         <small class="text-muted d-block mt-2">{{ _('Koodi on voimassa 10 minuuttia.') }}</small>
+      </form>
+      <form method="POST" action="{{ url_for('admin_case.sms_settings') }}" class="mt-2">
+        <input type="hidden" name="action" value="remove">
+        <button type="submit" class="btn btn-sm btn-outline-secondary">{{ _('Peruuta ja vaihda numero') }}</button>
       </form>
       {% else %}
       <form method="POST" action="{{ url_for('admin_case.sms_settings') }}">

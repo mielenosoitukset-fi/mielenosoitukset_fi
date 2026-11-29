@@ -15962,3 +15962,11 @@ msgstr "Du får inte längre sms om nya ärenden."
 #: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
 msgid "Puhelinnumero poistettu."
 msgstr "Telefonnumret har tagits bort."
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "6 numeroa"
+msgstr "6 siffror"
+
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
+msgid "Peruuta ja vaihda numero"
+msgstr "Avbryt och byt nummer"
