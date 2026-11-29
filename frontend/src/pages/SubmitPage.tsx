@@ -220,6 +220,15 @@ export function SubmitPage(props: SubmitPageProps) {
     heading.scrollIntoView({ block: 'start', behavior: 'instant' });
   };
 
+  // Focus a step heading only after that step has rendered. Running it in the same
+  // tick as setStep() found the heading still hidden, so nothing scrolled or moved.
+  const pendingFocusStep = useRef<number | null>(null);
+  useEffect(() => {
+    if (pendingFocusStep.current !== step) return;
+    pendingFocusStep.current = null;
+    focusHeading(step);
+  }, [step]);
+
   const goTo = useCallback((next: number, { focus = false } = {}) => {
     setStep((current) => {
       if (next < 1 || next > STEP_COUNT) return current;
@@ -288,6 +297,16 @@ export function SubmitPage(props: SubmitPageProps) {
     (element as (HTMLElement & { _flatpickr?: { close: () => void } }) | null)?._flatpickr?.close();
     element?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }, [messages, organizers]);
+
+  // A message the user cannot see is no message: bring server errors and notices into view,
+  // and move focus to a server error (field errors already move focus to the field).
+  useEffect(() => {
+    if (!feedback) return;
+    const element = document.getElementById('submit-feedback');
+    if (!element) return;
+    element.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (feedback.category === 'error' && invalid.size === 0) element.focus({ preventScroll: true });
+  }, [feedback]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const next = useCallback(() => {
     const problems = validate(step);
@@ -484,8 +503,8 @@ export function SubmitPage(props: SubmitPageProps) {
     if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
     saveTimer.current = null;
     clearDraft();
+    pendingFocusStep.current = STEP_COUNT;
     setStep(STEP_COUNT);
-    window.setTimeout(() => focusHeading(STEP_COUNT), 0);
   }, []);
 
   const submit = useCallback(async (event?: FormEvent) => {

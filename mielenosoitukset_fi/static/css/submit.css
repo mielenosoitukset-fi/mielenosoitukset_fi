@@ -379,3 +379,11 @@
   outline-offset: 2px;
 }
 .dark .submit-conflict-dialog .btn-close { filter: invert(1) grayscale(1) brightness(2); }
+
+/* Sticky banner, header and menu cover about 8rem on a phone; keep focused headings and messages below them. */
+@media (max-width: 720px) {
+  .submit-page .form-page,
+  .submit-page .page-header h2,
+  .submit-page .success-page h2,
+  .submit-page #submit-feedback { scroll-margin-top: 9.5rem; }
+}
