@@ -191,6 +191,7 @@ mongo["admin_logs"].create_index("timestamp", background=True)
 mongo["super_audit_logs"].create_index("timestamp", background=True)
 
 from mielenosoitukset_fi.utils import moderation_reviews as _moderation_reviews  # noqa: E402
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 _moderation_reviews.ensure_indexes(mongo)
 
@@ -2487,7 +2488,7 @@ def init_routes(app):
                 try:
                     email_sender.queue_email(
                         template_name="demo_submitter_confirmation.html",
-                        subject="Kiitos mielenosoituksen ilmoittamisesta",
+                        subject=email_subject("Kiitos mielenosoituksen ilmoittamisesta"),
                         recipients=[submitter_email],
                         context={
                             "title": title,
@@ -2522,7 +2523,7 @@ def init_routes(app):
                         city_key,
                         city_admins,
                         template_name="admin_demo_city_assignment.html",
-                        subject=f"Uusi mielenosoitus odottaa hyväksyntää: {city}",
+                        subject=email_subject("Uusi mielenosoitus odottaa hyväksyntää: %(city)s", city=city),
                         escalate_after_hours=current_app.config.get(
                             "CITY_ASSIGNMENT_ESCALATION_HOURS", 24
                         ),
@@ -3759,7 +3760,7 @@ def init_routes(app):
                 try:
                     email_sender.queue_email(
                         template_name='admin_suggestion_notification.html',
-                        subject=f'Uusi ehdotus mielenosoitukselle: {demo_doc.get("title")}',
+                        subject=email_subject("Uusi ehdotus mielenosoitukselle: %(title)s", title=demo_doc.get("title")),
                         recipients=['tuki@mielenosoitukset.fi'],
                         context={'demo': demo_doc, 'suggestion_doc': doc},
                     )
@@ -4292,7 +4293,7 @@ def init_routes(app):
 
             email_sender.queue_email(
                 template_name="customer_support/new_ticket.html",
-                subject="Uusi tukipyyntö!",
+                subject=email_subject("Uusi tukipyyntö!"),
                 recipients=["tuki@mielenosoitukset.fi"],
                 context={
                     "name": name,
@@ -4533,7 +4534,7 @@ def init_routes(app):
 
         email_sender.queue_email(
             template_name="admin_org_suggestion_notification.html",
-            subject=f"Uusi organisaatiotietojen muokkauspyyntö: {_org.get('name')}",
+            subject=email_subject("Uusi organisaatiotietojen muokkauspyyntö: %(name)s", name=_org.get('name')),
             recipients=["tuki@mielenosoitukset.fi"],
             context=ctx_admin,
         )

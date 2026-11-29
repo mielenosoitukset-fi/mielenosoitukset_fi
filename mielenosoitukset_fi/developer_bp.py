@@ -11,6 +11,7 @@ from mielenosoitukset_fi.utils.flashing import flash_message
 from config import Config
 import smtplib
 from email.mime.text import MIMEText
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 mongo = DatabaseManager().get_instance().get_db()
 
@@ -116,7 +117,7 @@ def request_scopes(app_id):
     }
     mongo.developer_scope_requests.insert_one(doc)
     _email_admin(
-        subject=f"Scope-pyyntö sovellukselle {app.get('name')}",
+        subject=email_subject("Scope-pyyntö sovellukselle %(name)s", name=app.get('name')),
         body=f"Käyttäjä {current_user.username} pyytää scopet {', '.join(scopes)} sovellukselle {app.get('name')}.\nPerustelu: {reason}",
         to=["emilia@mielenosoitukset.fi"],
     )

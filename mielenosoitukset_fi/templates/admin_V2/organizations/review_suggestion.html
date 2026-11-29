@@ -14,7 +14,7 @@
 
   {% if suggestion_case %}
   <div class="admin-panel-inset" role="note">
-    <p class="admin-field__help mb-0">{{ _('Tämä on tapauksen #%(num)s kenttäkohtainen käsittely. Tapaus suljetaan, kun ehdotus on käsitelty.', num=suggestion_case.running_num) }} <a href="{{ url_for('admin_case.single_case', case_id=suggestion_case._id) }}">{{ _('Avaa tapaus') }}</a></p>
+    <p class="admin-field__help mb-0">{{ _('Tämä on tapauksen #%(num)s kenttäkohtainen käsittely. Tapaus suljetaan, kun ehdotus on käsitelty.', num=suggestion_case.running_num) }} <a class="link-body-emphasis fw-bold" href="{{ url_for('admin_case.single_case', case_id=suggestion_case._id) }}">{{ _('Avaa tapaus') }}</a></p>
   </div>
   {% endif %}
 
@@ -64,19 +64,37 @@
       <div class="admin-sticky-actions__copy"><strong>{{ _('Tarkista valinnat ennen päivittämistä') }}</strong><span>{{ _('Vain valitut kentät korvaavat organisaation nykyiset tiedot.') }}</span></div>
       <div class="admin-sticky-actions__buttons">
         <button type="button" class="btn btn-outline-primary" id="select-all-btn" aria-pressed="false"><i class="fa-solid fa-check-double" aria-hidden="true"></i><span id="select-all-label">{{ _('Valitse kaikki') }}</span></button>
-        <button type="submit" form="reject-suggestion-form" class="btn btn-outline-danger"><i class="fa-solid fa-xmark" aria-hidden="true"></i>{{ _('Hylkää ehdotus') }}</button>
+        <button type="button" class="btn btn-outline-danger" id="open-reject-btn" aria-controls="reject-suggestion-form" aria-expanded="false"><i class="fa-solid fa-xmark" aria-hidden="true"></i>{{ _('Hylkää ehdotus') }}</button>
         <button type="submit" class="btn btn-primary" id="apply-btn"><i class="fa-solid fa-check-circle" aria-hidden="true"></i><span id="apply-label">{{ _('Päivitä valitut kentät') }}</span></button>
       </div>
     </div>
   </form>
-  <form method="post" id="reject-suggestion-form" action="{{ url_for('admin_org.reject_suggestion', org_id=org._id, suggestion_id=suggestion._id) }}"
-        onsubmit="return confirm({{ _('Hylätäänkö ehdotus? Organisaation tiedot eivät muutu, ja tapaus sulkeutuu.')|tojson }});"></form>
+  <form method="post" id="reject-suggestion-form" class="admin-form-section" aria-labelledby="reject-heading" hidden action="{{ url_for('admin_org.reject_suggestion', org_id=org._id, suggestion_id=suggestion._id) }}">
+    <div class="admin-form-section__header"><span class="admin-form-section__icon"><i class="fa-solid fa-xmark" aria-hidden="true"></i></span><div><h2 id="reject-heading">{{ _('Hylkää ehdotus') }}</h2><p>{{ _('Organisaation tiedot eivät muutu, ja tapaus sulkeutuu.') }}</p></div></div>
+    <div class="admin-form-section__body">
+      <div>{% include 'admin/_suggestion_reject_fields.html' %}</div>
+      <div class="d-flex justify-content-end gap-2"><button type="button" class="btn btn-outline-secondary" id="close-reject-btn">{{ _('Peruuta') }}</button><button type="submit" class="btn btn-danger"><i class="fa-solid fa-xmark" aria-hidden="true"></i>{{ _('Hylkää ehdotus') }}</button></div>
+    </div>
+  </form>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
 document.addEventListener('DOMContentLoaded', () => {
+  const rejectForm = document.getElementById('reject-suggestion-form');
+  const openRejectBtn = document.getElementById('open-reject-btn');
+  document.getElementById('close-reject-btn')?.addEventListener('click', () => {
+    rejectForm.hidden = true;
+    openRejectBtn.setAttribute('aria-expanded', 'false');
+    openRejectBtn.focus();
+  });
+  openRejectBtn?.addEventListener('click', () => {
+    rejectForm.hidden = false;
+    openRejectBtn.setAttribute('aria-expanded', 'true');
+    rejectForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    document.getElementById('reject-reason-key').focus();
+  });
   const checkboxes = [...document.querySelectorAll('.field-checkbox')];
   const selectAllBtn = document.getElementById('select-all-btn');
   const selectAllLabel = document.getElementById('select-all-label');

@@ -88,8 +88,38 @@ def recipient_locale(db, recipients, public_locales):
     return language
 
 
-def translate_subject(subject, locale):
-    """The subject in ``locale`` when the catalog has it, else unchanged."""
-    if not subject or not locale or locale == DEFAULT_LOCALE:
+class EmailSubject(str):
+    """A subject that remembers its Finnish message id and values.
+
+    It reads as the finished Finnish subject everywhere a plain string is
+    used; ``translate_subject`` uses the id to find another language.
+    """
+
+    def __new__(cls, msgid, **values):
+        subject = super().__new__(cls, msgid % values if values else msgid)
+        subject.msgid = msgid
+        subject.values = values
         return subject
-    return _translations(locale).gettext(subject)
+
+
+def email_subject(msgid, **values):
+    """Mark a literal Finnish subject for extraction: ``email_subject("Hei %(name)s", name=x)``."""
+    return EmailSubject(msgid, **values)
+
+
+def translate_subject(subject, locale):
+    """The subject as a plain string in ``locale`` when the catalog has it.
+
+    A plain string is looked up as it is; an ``email_subject`` is looked up by
+    its message id and given its values afterwards.
+    """
+    if not subject:
+        return subject
+    if not isinstance(subject, EmailSubject):
+        if not locale or locale == DEFAULT_LOCALE:
+            return subject
+        return _translations(locale).gettext(subject)
+    if not locale or locale == DEFAULT_LOCALE:
+        return str(subject)
+    text = _translations(locale).gettext(subject.msgid)
+    return str(text % subject.values if subject.values else text)
