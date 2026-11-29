@@ -28,9 +28,15 @@ class Mailbox:
 @pytest.fixture
 def on(app):
     app.config["ORG_INVITE_ACCOUNT_CREATION_ENABLED"] = True
-    app.config["ORG_ADMIN_ROLE_ENABLED"] = True
     yield app
     app.config["ORG_INVITE_ACCOUNT_CREATION_ENABLED"] = False
+
+
+@pytest.fixture
+def on_with_role(on):
+    on.config["ORG_ADMIN_ROLE_ENABLED"] = True
+    yield on
+    on.config["ORG_ADMIN_ROLE_ENABLED"] = False
 
 
 def _stored(db, org_id, email=EMAIL, role=None, **overrides):
@@ -115,10 +121,10 @@ def test_register_and_join_in_one_flow(on, db, seeded_data):
     assert {"users", "organizations", "memberships"} <= collections
 
 
-def test_invited_admin_role_makes_org_admin_only_through_membership(on, db, seeded_data):
+def test_invited_admin_role_makes_org_admin_only_through_membership(on_with_role, db, seeded_data):
     org_id = seeded_data["org_id"]
     _, token = _stored(db, org_id, role="admin")
-    client = on.test_client()
+    client = on_with_role.test_client()
     client.get(f"/users/orgs/join/{org_id}/{token}")
     _register(client)
     user = db.users.find_one({"email_canonical": EMAIL})
