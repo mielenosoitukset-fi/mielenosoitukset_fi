@@ -26,6 +26,7 @@ import { CalendarFallback } from './CalendarFallback';
 import type { CalendarBootstrap } from './calendar';
 import type { HomeData } from '../pages/HomePage';
 import { PrideDetails, prideCopy, prideRoute } from './PrideScreen';
+import ListingScreen from './ListingScreen';
 import CampaignScreen from './CampaignScreen';
 import FundraisingScreen from './FundraisingScreen';
 import ContactScreen from './ContactScreen';
@@ -930,8 +931,12 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       canonical: `${config.origin}${input.path}`, robots: 'index, follow' };
     extraHead = '<link rel="stylesheet" href="/static/vendor/flatpickr/4.6.13/flatpickr.min.css">'
       + PAGE_TRANSITION_STYLESHEET + (assets.listing ?? '');
-    noscript = `<noscript><p class="container-main-content">Lista avautuu JavaScriptillä. `
-      + `<a href="${escapeHtml(props.rssUrl!)}">RSS</a> · <a href="/calendar/">Kalenteri</a></p></noscript>`;
+    noscript = `<noscript><p class="container-main-content">Haku ja suodattimet toimivat JavaScriptillä. `
+      + `<a href="${escapeHtml(props.rssUrl!)}">RSS</a> · <a href="/calendar/">Kalenteri</a></p></noscript>`;    // Render the first page of results on the server so the document paints before the bundle runs.
+    // Card links resolve against the public origin; the render is synchronous, so setting it here cannot leak between requests.
+    (globalThis as { __MOSO_ORIGIN__?: string }).__MOSO_ORIGIN__ = config.origin;
+    appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path}
+      serverPage={<ListingScreen route={route} config={config} session={session} listing={listing} />} />);
   }
   if (route.name === 'pride') {
     const query = listingQuery(prideRoute, input.search ?? '', config.locale);
