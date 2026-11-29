@@ -120,7 +120,7 @@ def test_admin_city_control_shows_admin_coverage_against_the_two_admin_target(ap
     assert "Tavoite on vähintään 2 aktiivista kaupunkiadminia" in page
 
 
-def test_city_with_admin_or_demo_is_enabled_unless_switched_off(db):
+def test_city_with_admin_or_demo_is_always_enabled(db):
     from mielenosoitukset_fi.utils.city_settings import enabled_city_keys
 
     db.city_settings.delete_many({})
@@ -130,7 +130,9 @@ def test_city_with_admin_or_demo_is_enabled_unless_switched_off(db):
     db.demonstrations.insert_one({"city_key": "lahti", "approved": True})
     assert "lahti" in enabled_city_keys(db)
     db.city_settings.insert_one({"city_key": "lahti", "enabled": False})
-    assert "lahti" not in enabled_city_keys(db)
+    assert "lahti" in enabled_city_keys(db)  # in use: no way to switch it off
+    db.demonstrations.delete_many({})
+    assert "lahti" not in enabled_city_keys(db)  # unused: the stored off applies
     db.admin_scope_grants.insert_one({"scope_type": "city", "scope_keys": ["kotka"], "user_id": "x"})
     assert "kotka" in enabled_city_keys(db)
     db.demonstrations.insert_one({"city_key": "hamina", "approved": False})

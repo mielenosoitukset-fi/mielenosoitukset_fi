@@ -39,8 +39,9 @@ def enabled_city_settings(db):
 def _city_keys_in_use(db):
     """Cities that already have live city admins or approved demonstrations.
 
-    A city someone moderates or has content in is in use, so it is on unless
-    an administrator switched it off explicitly (a stored ``enabled: False``).
+    A city someone moderates or has content in is in use, so it is always on:
+    there is no switch to turn it off. Only a city with neither admins nor
+    demonstrations can be switched off.
     """
     keys = set()
     try:
@@ -71,7 +72,7 @@ def enabled_city_keys(db):
     }
     configured_enabled = {city_key for city_key, enabled in configured.items() if enabled}
     default_without_override = DEFAULT_ACTIVE_CITY_KEYS - set(configured)
-    in_use = _city_keys_in_use(db) - set(configured)
+    in_use = _city_keys_in_use(db)
     return configured_enabled | default_without_override | in_use
 
 
