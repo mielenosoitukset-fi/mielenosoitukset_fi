@@ -266,7 +266,7 @@ JOB_DEFINITIONS: List[JobDefinition] = [
     JobDefinition(
         key="purge_personal_logs",
         name="Personal log retention",
-        description="Keeps login logs and malicious reports but, after 12 months, cuts the IP to its network and removes User-Agent and reporter email (not for users with an open security case); does the same for error reports, removes form snapshots from submission errors after 30 days and deletes them after 90, and removes IP and User-Agent from reminder subscriptions after 90 days. On by default; PERSONAL_LOG_RETENTION_ENABLED=0 switches it off. The pseudonymising needs the key in /etc/mielenosoitukset/pseudonym-pepper (or PSEUDONYM_PEPPER) and does nothing without it.",
+        description="Keeps login logs and malicious reports but, after 12 months, cuts the IP to its network and removes User-Agent and reporter email (not for users with an open security case); does the same for error reports, removes form snapshots from submission errors after 30 days, and after 90 days (reminders, submission errors) or 30 days (reset-link visits) pseudonymises their IP the same way. Never deletes rows. On by default; PERSONAL_LOG_RETENTION_ENABLED=0 switches it off. The pseudonymising needs the key in /etc/mielenosoitukset/pseudonym-pepper (or PSEUDONYM_PEPPER) and does nothing without it.",
         func=purge_personal_logs,
         default_trigger=_interval(days=1),
     ),

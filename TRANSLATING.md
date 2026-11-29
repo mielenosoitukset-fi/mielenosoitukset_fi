@@ -102,6 +102,8 @@ text like the rest of the site. Wrap text in `{% trans trimmed %}…{% endtrans 
 environment from `mielenosoitukset_fi.emailer.environment.make_email_environment()`;
 a bare `jinja2.Environment` cannot render translated templates. Pass
 `locale="en"` (or `"sv"`) to `render_email`, `queue_email` or `send_now` to pick
-the language; Finnish is the default and is what everyone gets until a recipient
-language is stored. Moderation mail (`admin_*.html`) is converted; the other
+the language. Without it, `queue_email` and `send_now` use the stored `language`
+of a mail's only recipient (users setting), but only when that language is in
+`PUBLIC_LOCALES`; everything else, including mail to several recipients, stays
+Finnish. A subject is translated when the catalog has its Finnish text. Moderation mail (`admin_*.html`) is converted; the other
 templates still need the same treatment.

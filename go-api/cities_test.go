@@ -75,11 +75,11 @@ func TestMongoCitiesAndToday(t *testing.T) {
 	if h.DemoCount != 5 || h.TodayCount != 3 || h.UpcomingCount != 3 {
 		t.Fatalf("counts: %+v", h)
 	}
-	if _, exists := seen["tampere"]; exists {
-		t.Fatal("disabled empty city included")
+	if len(seen) != len(cityCatalog) {
+		t.Fatal("every catalog city must be listed", len(seen), len(cityCatalog))
 	}
-	if _, exists := seen["espoo"]; !exists {
-		t.Fatal("enabled empty city omitted")
+	if _, exists := seen["tampere"]; !exists {
+		t.Fatal("empty city omitted")
 	}
 	data, _ := json.Marshal(payload)
 	if strings.Contains(string(data), "PRIVATE") {

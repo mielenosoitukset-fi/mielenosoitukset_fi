@@ -130,7 +130,7 @@ const serialize = (value: unknown) => JSON.stringify(value)
   .replaceAll('&', '\\u0026').replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029');
 
 /** The existing detail stylesheet; the host page uses the same markup. */
-const DETAIL_STYLESHEET = '/static/css/public-detail.css?v=20261120-detail-title-1';
+const DETAIL_STYLESHEET = '/static/css/public-detail.css?v=20261129-targets-2';
 
 /**
  * The home batch is the same for every anonymous visitor, so the server reads it
@@ -247,7 +247,7 @@ ${options.jsonLd ? `<script type="application/ld+json">${serialize(options.jsonL
 <link rel="stylesheet" href="/static/css/home.css?v=20261112-quick-picks">
 <link rel="stylesheet" href="/static/css/product-tokens.css?v=20261110-pride-contrast-1">
 <link rel="stylesheet" href="/static/css/user-workspace.css?v=20261120-user-workspace-10">
-<link rel="stylesheet" href="/static/css/public-header.css?v=20261121-mobile-bar-1">
+<link rel="stylesheet" href="/static/css/public-header.css?v=20261129-targets-2">
 <link rel="stylesheet" href="/static/css/flash.css?v=20261121-plain-info-1">
 <link rel="stylesheet" href="/static/css/public_hero.css?v=20261015-hero-width-1">
 ${options.extraHead ?? ''}
@@ -907,7 +907,6 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     jsonLd = discoveryStructuredData(meta, items);
     extraHead = (assets.cities ?? '') + `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
     noscript = `<noscript><article class="container-main-content"><p>Sivu toimii parhaiten, kun JavaScript on käytössä.</p><h1>Kaupungit</h1><p>${escapeHtml(meta.description)}</p>`
-      + `<p>Lista ei kata kaikkia Suomen kuntia. Siinä näkyvät paikkakunnat, joilla on ollut tai on tulossa mielenosoituksia, sekä paikkakunnat, joilla palvelu on otettu käyttöön, esimerkiksi kun paikkakunnalle on nimetty kaupunkiadmin.</p>`
       + '<a href="/mielenosoitukset-tanaan">Mielenosoitukset tänään</a>'
       + renderToStaticMarkup(<CityDirectory cities={cities?.cities ?? []} />)
       + '<a href="/demonstrations">Kaikki mielenosoitukset</a></article></noscript>';

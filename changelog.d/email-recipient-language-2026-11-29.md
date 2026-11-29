@@ -1,0 +1,1 @@
+- Emails now follow the recipient's saved language setting, but only for languages the site has published. Nothing changes while only Finnish is published, so nobody receives different mail yet.

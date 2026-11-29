@@ -12,9 +12,11 @@ on:
 permissions:
   contents: read
 
+# A started run finishes; only the newest waiting run is kept. Cancelling on
+# every merge left main without a browser result on busy days.
 concurrency:
   group: browser-tests-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   browser:

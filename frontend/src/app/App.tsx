@@ -70,6 +70,9 @@ export type AppProps = {
   profile?: ProfileInitial;
 };
 
+/** Keeps the footer below the first screen while a route chunk loads, so it does not jump (CLS) when the page renders. */
+const ROUTE_PLACEHOLDER = { minHeight: '100svh' } as const;
+
 function cardProps(config: AppConfig, session: SessionSummary, text: ReturnType<typeof catalog>): CardProps {
   return {
     authenticated: session.authenticated,
@@ -92,29 +95,29 @@ export function App({ config, session, route, path, detail, series, home, listin
     <SiteHeader {...headerProps(config, shell, text, path)} hydrating={route.name === 'api-docs' || route.name === 'status' || route.name === 'information' || route.name === 'campaign' || route.name === 'fundraising' || route.name === 'contact' || route.name === 'city-admin' || route.name === 'organization-fill' || route.name === 'suggest-change' || route.name === 'cancel-link' || route.name === 'volunteer-confirm' || route.name === 'email-confirm' || route.name === 'org-invite' || route.name === 'developer' || route.name === 'profile' || route.name === 'account-settings' || route.name === 'password-reset-request' || route.name === 'login' || route.name === 'notifications' || route.name === 'register' || route.name === 'password-reset' || route.name === 'case-answer' || route.name === 'logout' || route.name === 'register-next-steps' || route.name === 'forced-password' || route.name === 'forced-identity'} />
     <main className={`container-main-content ${route.name === 'submit' ? 'submit-workspace' : route.name === 'detail' || route.name === 'series' ? 'public-detail-main' : 'public-layout-wide'}`} id="main-content" tabIndex={-1}>
       {serverPage}
-      {route.name === 'god-auth' && <Suspense fallback={<p role="status">Ladataan kirjautumista…</p>}><GodScreen /></Suspense>}
-      {route.name === 'calendar' && calendar && <Suspense fallback={<p role="status">Ladataan kalenteria…</p>}>
+      {route.name === 'god-auth' && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>Ladataan kirjautumista…</p>}><GodScreen /></Suspense>}
+      {route.name === 'calendar' && calendar && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>Ladataan kalenteria…</p>}>
         <CalendarScreen calendar={calendar} config={config} session={session} />
       </Suspense>}
-      {route.name === 'calendar-year' && calendar && <Suspense fallback={<p role="status">Ladataan kalenteria…</p>}>
+      {route.name === 'calendar-year' && calendar && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>Ladataan kalenteria…</p>}>
         <YearCalendarScreen calendar={calendar} />
       </Suspense>}
-      {route.name === 'submit' && submission && <Suspense fallback={<p role="status">Ladataan lomaketta…</p>}>
+      {route.name === 'submit' && submission && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>Ladataan lomaketta…</p>}>
         <SubmitScreen config={config} submission={submission} />
       </Suspense>}
-      {route.name === 'cities' && <Suspense fallback={<p role="status">Ladataan kaupunkeja…</p>}>
+      {route.name === 'cities' && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>Ladataan kaupunkeja…</p>}>
         <CitiesPage initialData={cities ?? null} endpoint={`${config.apiBase}/cities`} />
       </Suspense>}
-      {route.name === 'today' && <Suspense fallback={<p role="status">Ladataan mielenosoituksia…</p>}>
+      {route.name === 'today' && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>Ladataan mielenosoituksia…</p>}>
         <TodayScreen city={route.value} listing={listing} config={config} session={session} />
       </Suspense>}
-      {route.name === 'organization' && organization && <Suspense fallback={<p role="status">Ladataan organisaatiota…</p>}>
+      {route.name === 'organization' && organization && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>Ladataan organisaatiota…</p>}>
         <OrganizationScreen key={path} organization={organization} config={config} session={session} />
       </Suspense>}
-      {route.name === 'pride' && <Suspense fallback={<p role="status">Ladataan mielenosoituksia…</p>}>
+      {route.name === 'pride' && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>Ladataan mielenosoituksia…</p>}>
         <PrideScreen config={config} session={session} listing={listing} />
       </Suspense>}
-      {route.name === 'listing' && <Suspense fallback={<p role="status">Ladataan mielenosoituksia…</p>}>
+      {route.name === 'listing' && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>Ladataan mielenosoituksia…</p>}>
         <ListingScreen key={path} route={route} config={config} session={session} listing={listing} />
       </Suspense>}
       {route.name === 'home' && <HomePage
