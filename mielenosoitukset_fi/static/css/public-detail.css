@@ -301,6 +301,9 @@
   margin:1.5rem 0
 }
 .detail-tags a {
+  display:inline-flex;
+  align-items:center;
+  min-height:44px;
   background:var(--product-primary-soft);
   border-radius:6px;
   padding:.35rem .65rem;
@@ -314,6 +317,11 @@
 }
 .detail-route li+li {
   margin-top:.6rem
+}
+.detail-location > a {
+  display:inline-flex;
+  align-items:center;
+  min-height:44px
 }
 .detail-aside .detail-button {
   width:100%;
