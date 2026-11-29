@@ -559,6 +559,39 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
         users = {u["_id"]: u for u in db.users.find({"_id": row.get("user_id")}, {"username": 1, "displayname": 1})}
         return jsonify(item=city_admin_applications.hallinto_view(row, users))
 
+    @bp.post("/account-deletions/list")
+    def account_deletions_list():
+        """Accounts an admin closed for deletion, and what became of them, for
+        OT's review in Hallinto. Hallinto decides who may handle them; this only
+        needs a signed-in admin. Never returns an email address."""
+        from mielenosoitukset_fi.utils import account_deletion
+
+        payload, error = admin_payload()
+        if error:
+            return error
+        return jsonify(items=account_deletion.hallinto_list(db))
+
+    @bp.post("/account-deletions/update")
+    def account_deletions_update():
+        """Link the Hallinto case to a deletion review. Nothing here erases or
+        reopens an account: only a signed order does."""
+        from mielenosoitukset_fi.utils import account_deletion
+
+        payload, error = admin_payload()
+        if error:
+            return error
+        review_id, case = payload.get("id"), payload.get("case")
+        if (not isinstance(review_id, str) or not _ACCOUNT_ID.fullmatch(review_id)
+                or not isinstance(case, str) or not 0 < len(case) <= account_deletion.CASE_MAX):
+            return jsonify(error="invalid_request"), 400
+        try:
+            row = account_deletion.hallinto_update(db, ObjectId(review_id), case, actor=payload["sub"])
+        except account_deletion.HallintoConflict:
+            return jsonify(error="conflict"), 409
+        if row is None:
+            return jsonify(error="not_found"), 404
+        return jsonify(item=account_deletion.hallinto_view(row))
+
     @bp.post("/access-reviews/list")
     def access_reviews_list():
         """Admin accounts waiting for review before 1.1.2027. Read only."""
@@ -593,6 +626,8 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
                 return jsonify(access_review.contact_preview(db, account))
             if action == "send":
                 return jsonify(contact=access_review.contact_send(db, account, by))
+            if action == "followup":
+                return jsonify(contact=access_review.contact_followup(db, account, by))
             if action == "reply":
                 return jsonify(contact=access_review.contact_reply(
                     db, account, payload.get("reply"), by, payload.get("note") or "",
@@ -986,6 +1021,49 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
         if before.get("status") != status and status in _ORG_REQUEST_MAILS:
             _mail_org_request_status(db, row, status)
         return jsonify(item=_org_request_view(row))
+
+    @bp.post("/appeals/list")
+    def appeals_list():
+        """Valitukset, newest first. The complainant's name and address stay here:
+        Hallinto decides, and this site mails the päätös."""
+        from mielenosoitukset_fi.utils import appeals
+
+        payload, error = session_payload()
+        if error:
+            return error
+        return jsonify(items=[appeals.view(row, db) for row in appeals.list_rows(db)])
+
+    @bp.post("/appeals/create")
+    def appeals_create():
+        """A valitus typed in by a Hallinto member, for one that came by mail to
+        hallinto@. It is stored like one from the web form; the complainant gets
+        the same confirmation mail. Hallinto decides who may enter them."""
+        from mielenosoitukset_fi.utils import appeals
+
+        payload, error = session_payload(32 * 1024)
+        if error:
+            return error
+        try:
+            row = appeals.create(db, payload, payload["sub"])
+        except appeals.AppealError as exc:
+            return jsonify(error=exc.code), exc.status
+        return jsonify(item=appeals.view(row, db)), 201
+
+    @bp.post("/appeals/update")
+    def appeals_update():
+        """Record Hallinto's step: its case, or the päätös. The päätös is the
+        closed set of fields in utils/appeals.py; it names a body, never a person.
+        A repeat changes nothing and sends no second mail."""
+        from mielenosoitukset_fi.utils import appeals
+
+        payload, error = session_payload(64 * 1024)
+        if error:
+            return error
+        try:
+            item, _ = appeals.record_step(db, payload, payload["sub"])
+        except appeals.AppealError as exc:
+            return jsonify(error=exc.code), exc.status
+        return jsonify(item=item)
 
     @bp.post("/organization-requests/create-organization")
     def organization_requests_create_organization():
