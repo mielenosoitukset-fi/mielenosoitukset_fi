@@ -19,7 +19,7 @@ export const passkeyCopy = {
   adding: 'Lisätään…',
   nameLabel: 'Passkeyn nimi',
   unsupported: 'Selaimesi ei tue passkeyjä.',
-  added: 'Passkey lisätty onnistuneesti.',
+  added: 'Passkey lisätty.',
   addFailed: 'Passkeyn lisääminen epäonnistui',
   optionsFailed: 'Rekisteröintiasetuksia ei saatu haettua',
   saveFailed: 'Passkeyn tallentaminen epäonnistui',
