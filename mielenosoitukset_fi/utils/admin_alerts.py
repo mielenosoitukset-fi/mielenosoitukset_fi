@@ -101,3 +101,103 @@ def push_case(db, doc, case, payload, type_label, environ=None, sender=None):
         return False
     db.notifications.update_one({"_id": f"case:{case['_id']}:{doc['_id']}"}, {"$set": {"barked_at": utcnow()}})
     return True
+
+
+# --- Other events: city admin applications and overdue moderation reviews -----
+#
+# These have no inbox notice to hang a push on, so each push is claimed in
+# ``admin_alert_events`` (one row per event and admin, claimed before sending).
+# A claimed event is never pushed twice, even when the send fails; the inbox,
+# e-mail and the Hallinto lists stay the reliable record.
+
+EVENTS = "admin_alert_events"
+EVENT_LOOKBACK = timedelta(days=2)
+
+
+def _claim(db, event_id, user_id, now):
+    from pymongo.errors import DuplicateKeyError
+
+    try:
+        db[EVENTS].insert_one({"_id": f"{event_id}:{user_id}", "user_id": user_id,
+                               "event": event_id, "claimed_at": now})
+    except DuplicateKeyError:
+        return False
+    return True
+
+
+def push_event(db, doc, event_id, title, body, url, level, environ=None, sender=None, now=None):
+    """Push one event to an opted-in admin, once. Returns True when sent."""
+    if not wants_bark(doc):
+        return False
+    now = now or utcnow()
+    if db[EVENTS].count_documents({"user_id": doc["_id"], "claimed_at": {"$gte": now - timedelta(hours=1)}}) >= HOURLY_CAP:
+        return False
+    if not _claim(db, event_id, doc["_id"], now):
+        return False
+    try:
+        (sender or send_bark)(doc["bark_key"].strip(), title, body, url, level, environ, "hallinto")
+    except Exception as error:
+        logger.warning("Bark push failed for event %s (%s)", event_id, type(error).__name__)
+        db[EVENTS].update_one({"_id": f"{event_id}:{doc['_id']}"}, {"$set": {"ok": False}})
+        return False
+    db[EVENTS].update_one({"_id": f"{event_id}:{doc['_id']}"}, {"$set": {"ok": True}})
+    return True
+
+
+def _super_admins(db):
+    from mielenosoitukset_fi.utils.system_teams import SUPER_ROLES, active_account
+
+    docs = db.users.find({"$or": [{"global_admin": True}, {"role": {"$in": sorted(SUPER_ROLES)}}],
+                          "bark_case_alerts": True})
+    return [doc for doc in docs if active_account(doc) and wants_bark(doc)]
+
+
+def deliver_application_alerts(db, now=None, environ=None, sender=None, limit=50):
+    """Push new city admin applications to opted-in admins who may view them."""
+    from mielenosoitukset_fi.utils import case_notifications
+    from mielenosoitukset_fi.utils.city_admin_applications import CASE_TYPE
+
+    now = now or utcnow()
+    sent = 0
+    cases = db.cases.find({"type": CASE_TYPE, "meta.closed": {"$ne": True},
+                           "created_at": {"$gte": now - EVENT_LOOKBACK}}).sort("created_at", 1).limit(limit)
+    for case in cases:
+        for doc, _user in case_notifications.case_recipients(db, case["_id"]):
+            if push_event(db, doc, f"application:{case['_id']}", "Uusi kaupunkiadminhakemus",
+                          f"Hakemus #{case.get('running_num') or ''} odottaa käsittelyä",
+                          f"{SITE_URL}/admin/case/{case['_id']}/", "active", environ, sender, now):
+                sent += 1
+    return sent
+
+
+def deliver_review_alerts(db, now=None, environ=None, sender=None, limit=50):
+    """Push to opted-in global admins when a moderation review passes its target or limit.
+
+    Past the two-working-day target: ordinary push. Past the five-working-day
+    limit: time-sensitive push. The text names no demonstration or person.
+    """
+    from mielenosoitukset_fi.utils.moderation_reviews import COLLECTION, OPEN_STATES
+
+    now = now or utcnow()
+    admins = _super_admins(db)
+    if not admins:
+        return 0
+    sent = 0
+    rows = db[COLLECTION].find({"status": {"$in": list(OPEN_STATES)}, "stage": "review",
+                                "due_target": {"$lt": now}}).limit(limit)
+    for row in rows:
+        late = row.get("due_max") is not None and row["due_max"] < now
+        stage, level, body = (("max", "timeSensitive", "Moderoinnin tarkistus ylitti viiden työpäivän rajan")
+                              if late else ("target", "active", "Moderoinnin tarkistus ylitti kahden työpäivän tavoitteen"))
+        for doc in admins:
+            if push_event(db, doc, f"review-{stage}:{row['_id']}", "Tarkistus myöhässä", body,
+                          f"{SITE_URL}/admin/demo/review/{row['demo_id']}", level, environ, sender, now):
+                sent += 1
+    return sent
+
+
+def deliver_event_alerts(db, now=None, environ=None, sender=None):
+    if not is_enabled(environ):
+        return {"applications": 0, "reviews": 0}
+    return {"applications": deliver_application_alerts(db, now, environ, sender),
+            "reviews": deliver_review_alerts(db, now, environ, sender)}

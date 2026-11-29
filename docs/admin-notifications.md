@@ -28,6 +28,13 @@ CITY-02 outbox alerts.
 - Delivery: one attempt when the inbox notice is first created, capped at 20 pushes per admin per hour. Failure is logged by exception type and shown as `bark: false` in the case's `notified_users`. Inbox and e-mail remain the reliable record.
 - Rollback: unset the switch.
 
+## Other Bark events (job `deliver_admin_alerts`, every 5 minutes)
+
+- New city admin application: pushed to opted-in admins who may view the case (`case_recipients`). The national-team inbox notice stays as is.
+- OT moderation review past the two-working-day target: ordinary push to opted-in global admins. Past the five-working-day limit: one more, time-sensitive. Text names no demonstration or person; the link opens the demonstration review page.
+- Each push is claimed in `admin_alert_events` (one row per event and admin) before it is sent, so a rerun never pushes twice and a failed push is not retried. The 20-per-hour cap counts these claims.
+- Hallinto decides who may review; the push goes to global admins who opted in, because Flask cannot see the Hallinto roster.
+
 ## Not done
 
 Bark for non-case events (overdue reviews, city admin applications), retry queue,
