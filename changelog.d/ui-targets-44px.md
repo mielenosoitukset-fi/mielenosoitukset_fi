@@ -1,0 +1,1 @@
+- Mielenosoituksen sivulla tunnisteet ja reittiohjeiden linkki sekä sivuston logo ovat vähintään 44 pikselin korkuisia, jotta niitä on helpompi osua puhelimella. Sivupalkki ei enää ole erillinen aluemerkintä pääsisällön sisällä (ruudunlukijat).
