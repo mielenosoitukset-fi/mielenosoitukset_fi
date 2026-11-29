@@ -9,7 +9,7 @@ from bson import ObjectId
 from mielenosoitukset_fi.utils import invite_tokens
 from mielenosoitukset_fi.utils.time_utils import utcnow
 from tests.conftest import _client_for_user
-from tests.test_org_invite_roles import _invitee
+from tests.test_org_invite_roles import _invitee, _member_of
 
 admin_org_bp = importlib.import_module("mielenosoitukset_fi.admin.admin_org_bp")
 
@@ -42,18 +42,24 @@ def _stored(db, org_id, email=EMAIL, role=None, **overrides):
     return invitation, token
 
 
+def _inviter(app, db, org_id):
+    actor = _member_of(db, org_id, "admin", ["INVITE_TO_ORGANIZATION", "EDIT_ORGANIZATION"])
+    return _client_for_user(app, actor)
+
+
 def _register(client, email=EMAIL, username="newcomer"):
     return client.post("/users/auth/register", data={
         "username": username, "email": email, "password": PASSWORD, "password_confirm": PASSWORD,
     })
 
 
-def test_invite_to_new_email_sends_token_link_and_stores_only_the_hash(on, db, seeded_data, admin_client, monkeypatch):
+def test_invite_to_new_email_sends_token_link_and_stores_only_the_hash(on, db, seeded_data, monkeypatch):
     org_id = seeded_data["org_id"]
     db.organizations.update_one({"_id": org_id}, {"$set": {"invitations": []}})
     mailbox = Mailbox()
     monkeypatch.setattr(admin_org_bp, "email_sender", mailbox)
-    admin_client.post("/admin/organization/invite", data={"organization_id": str(org_id), "invitee_email": EMAIL})
+    response = _inviter(on, db, org_id).post("/admin/organization/invite", data={"organization_id": str(org_id), "invitee_email": EMAIL})
+    assert response.status_code == 302
     (invitation,) = db.organizations.find_one({"_id": org_id})["invitations"]
     (mail,) = mailbox.sent
     link = mail["context"]["invite_url"]
@@ -65,23 +71,25 @@ def test_invite_to_new_email_sends_token_link_and_stores_only_the_hash(on, db, s
     assert db.users.count_documents({"email_canonical": EMAIL}) == 0
 
 
-def test_invite_to_existing_account_keeps_the_old_link(on, db, seeded_data, admin_client, monkeypatch):
+def test_invite_to_existing_account_keeps_the_old_link(on, db, seeded_data, monkeypatch):
     org_id = seeded_data["org_id"]
     db.organizations.update_one({"_id": org_id}, {"$set": {"invitations": []}})
     _invitee(db, EMAIL)
     mailbox = Mailbox()
     monkeypatch.setattr(admin_org_bp, "email_sender", mailbox)
-    admin_client.post("/admin/organization/invite", data={"organization_id": str(org_id), "invitee_email": EMAIL})
+    response = _inviter(on, db, org_id).post("/admin/organization/invite", data={"organization_id": str(org_id), "invitee_email": EMAIL})
+    assert response.status_code == 302
     assert db.organizations.find_one({"_id": org_id})["invitations"] == [EMAIL]
     assert "accept_invite" in mailbox.sent[0]["context"]["invite_url"]
     assert mailbox.sent[0]["context"]["new_account"] is False
 
 
-def test_flag_off_keeps_legacy_invitation(app, db, seeded_data, admin_client, monkeypatch):
+def test_flag_off_keeps_legacy_invitation(app, db, seeded_data, monkeypatch):
     org_id = seeded_data["org_id"]
     db.organizations.update_one({"_id": org_id}, {"$set": {"invitations": []}})
     monkeypatch.setattr(admin_org_bp, "email_sender", Mailbox())
-    admin_client.post("/admin/organization/invite", data={"organization_id": str(org_id), "invitee_email": EMAIL})
+    response = _inviter(app, db, org_id).post("/admin/organization/invite", data={"organization_id": str(org_id), "invitee_email": EMAIL})
+    assert response.status_code == 302
     assert db.organizations.find_one({"_id": org_id})["invitations"] == [EMAIL]
     invitation, token = invite_tokens.new_invitation(EMAIL, None)
     db.organizations.update_one({"_id": org_id}, {"$set": {"invitations": [invitation]}})
