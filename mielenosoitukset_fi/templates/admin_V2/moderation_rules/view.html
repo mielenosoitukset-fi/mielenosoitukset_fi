@@ -19,6 +19,6 @@
     · <a href="{{ url_for('admin_moderation_rules.history', slug=rule.slug) }}">{{ _('Versiohistoria') }}</a>
     {% if can_edit and not version %} · <a href="{{ url_for('admin_moderation_rules.edit', slug=rule.slug) }}">{{ _('Muokkaa') }}</a>{% endif %}
     · {{ _('Linkitetty tapauksiin: %(n)s', n=case_count) }}</p>
-  <article class="admin-section-card"><div class="admin-section-card__body" style="white-space: pre-wrap; overflow-wrap: anywhere; max-width: 75ch;">{{ shown.body }}</div></article>
+  <article class="admin-section-card"><div class="admin-section-card__body rule-text">{{ shown.body }}</div></article>
 </section>
 {% endblock %}

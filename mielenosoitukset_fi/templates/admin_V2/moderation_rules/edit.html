@@ -13,7 +13,7 @@
     back_label=_('Sääntö') if rule else _('Moderaattoriohjeet'),
   ) }}
   {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
-  <form method="post" class="admin-stack" style="max-width: 75ch;">
+  <form method="post" class="admin-stack rule-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token_value }}">
     {% if rule %}<input type="hidden" name="version" value="{{ form.version }}">{% endif %}
     {% if not rule %}
