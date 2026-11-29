@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/toolbox.css') }}" />
 <link rel="stylesheet" href="{{ url_for('static', filename='css/index.css') }}" />
 <link rel="stylesheet" href="{{ url_for('static', filename='css/buttons.css') }}" />
-<link rel="stylesheet" href="{{ url_for('static', filename='css/submit.css', v='20261129-submit-focus-checkbox-1') }}" />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/submit.css', v='20261129-submit-required-1') }}" />
 {% endblock %}
 
 {% block content %}
@@ -137,7 +137,7 @@
   'conflictTitle': _('Löytyi mahdollinen päällekkäinen ilmoitus'),
   'conflictLead': _('Tarkista osumat alta. Jos tämä on eri tapahtuma, valitse Lähetä silti. Jos olet vahingossa tekemässä samaa ilmoitusta uudelleen, voit palata korjaamaan tietoja.'),
   'conflictMatches': _('Mahdolliset osumat'),
-  'conflictCancel': _('Peruuta'),
+  'conflictCancel': _('Peruuta lähetys'),
   'conflictConfirm': _('Lähetä silti'),
 
   'errorGeneric': _('Lähetyksessä tapahtui virhe. Yritä uudelleen.'),

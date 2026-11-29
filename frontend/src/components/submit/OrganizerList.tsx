@@ -201,7 +201,7 @@ function OrganizerCard({ organizer, index, messages, emailInvalid, emailError, o
       </div>
 
       <div className="form-group">
-        <label htmlFor={field('name')}>{messages.organizerName}<span className="required-asterisk">*</span></label>
+        <label htmlFor={field('name')}>{messages.organizerName}<span className="required-asterisk" aria-hidden="true">*</span></label>
         <input
           type="text"
           id={field('name')}

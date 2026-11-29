@@ -743,6 +743,7 @@ export function SubmitPage(props: SubmitPageProps) {
             <div className="page-header">
               <h2>{messages.basicsTitle}</h2>
               <p>{messages.basicsLead}</p>
+              <p className="required-note">{messages.requiredNote}</p>
             </div>
 
             <div className="form-group">
@@ -804,7 +805,7 @@ export function SubmitPage(props: SubmitPageProps) {
             </div>
 
             <div className="form-group">
-              <label htmlFor="name">{messages.titleLabel}<span className="required-asterisk">*</span></label>
+              <label htmlFor="name">{messages.titleLabel}<span className="required-asterisk" aria-hidden="true">*</span></label>
               <input
                 type="text"
                 id="name"
@@ -821,7 +822,7 @@ export function SubmitPage(props: SubmitPageProps) {
             </div>
 
             <div className="form-group">
-              <label htmlFor="tags">{messages.tagsLabel}<span className="required-asterisk">*</span></label>
+              <label htmlFor="tags">{messages.tagsLabel}<span className="required-asterisk" aria-hidden="true">*</span></label>
               <input
                 type="text"
                 id="tags"
@@ -838,7 +839,7 @@ export function SubmitPage(props: SubmitPageProps) {
             </div>
 
             <div className="form-group">
-              <label htmlFor="default_language">{messages.languageLabel}<span className="required-asterisk">*</span></label>
+              <label htmlFor="default_language">{messages.languageLabel}<span className="required-asterisk" aria-hidden="true">*</span></label>
               <select
                 id="default_language"
                 name="default_language"
@@ -907,11 +908,12 @@ export function SubmitPage(props: SubmitPageProps) {
             <div className="page-header">
               <h2>{messages.timePlaceTitle}</h2>
               <p>{messages.timePlaceLead}</p>
+              <p className="required-note">{messages.requiredNote}</p>
             </div>
 
             <div className="form-row">
               <div className="form-group">
-                <label id="date-label" htmlFor="date-display">{messages.dateLabel}<span className="required-asterisk">*</span></label>
+                <label id="date-label" htmlFor="date-display">{messages.dateLabel}<span className="required-asterisk" aria-hidden="true">*</span></label>
                 <DateField
                   locale={props.locale}
                   placeholder={messages.dateExample}
@@ -930,7 +932,7 @@ export function SubmitPage(props: SubmitPageProps) {
                 {fieldError('date', 'date')}
               </div>
               <div className="form-group">
-                <label htmlFor="start_time-display">{messages.startTimeLabel}<span className="required-asterisk">*</span></label>
+                <label htmlFor="start_time-display">{messages.startTimeLabel}<span className="required-asterisk" aria-hidden="true">*</span></label>
                 <DateField
                   locale={props.locale}
                   placeholder={messages.timeExample}
@@ -984,7 +986,7 @@ export function SubmitPage(props: SubmitPageProps) {
             </div>
 
             <div className="form-group">
-              <label htmlFor="type">{messages.typeLabel}<span className="required-asterisk">*</span></label>
+              <label htmlFor="type">{messages.typeLabel}<span className="required-asterisk" aria-hidden="true">*</span></label>
               <select
                 id="type"
                 name="type"
@@ -1043,7 +1045,7 @@ export function SubmitPage(props: SubmitPageProps) {
             {fieldError('city', 'city')}
 
             <div className="form-group">
-              <label htmlFor="address">{messages.addressLabel}<span className="required-asterisk">*</span></label>
+              <label htmlFor="address">{messages.addressLabel}<span className="required-asterisk" aria-hidden="true">*</span></label>
               <input
                 type="text"
                 id="address"
@@ -1067,6 +1069,7 @@ export function SubmitPage(props: SubmitPageProps) {
             <div className="page-header">
               <h2>{messages.organizersTitle}</h2>
               <p>{messages.organizersLead}</p>
+              <p className="required-note">{messages.requiredNote}</p>
             </div>
             {fieldError('organizers', 'organizers')}
             <OrganizerList
@@ -1100,10 +1103,11 @@ export function SubmitPage(props: SubmitPageProps) {
             <div className="page-header">
               <h2>{messages.contactTitle}</h2>
               <p>{messages.contactLead}</p>
+              <p className="required-note">{messages.requiredNote}</p>
             </div>
 
             <div className="form-group">
-              <label htmlFor="submitter_role">{messages.roleLabel}<span className="required-asterisk">*</span></label>
+              <label htmlFor="submitter_role">{messages.roleLabel}<span className="required-asterisk" aria-hidden="true">*</span></label>
               <input
                 type="text"
                 id="submitter_role"
@@ -1121,11 +1125,12 @@ export function SubmitPage(props: SubmitPageProps) {
 
             <div className="form-row">
               <div className="form-group">
-                <label htmlFor="submitter_name">{messages.nameLabel}<span className="required-asterisk">*</span></label>
+                <label htmlFor="submitter_name">{messages.nameLabel}<span className="required-asterisk" aria-hidden="true">*</span></label>
                 <input
                   type="text"
                   id="submitter_name"
                   name="submitter_name"
+                  autoComplete="name"
                   value={fields.submitterName}
                   placeholder={messages.namePlaceholder}
                   required
@@ -1136,11 +1141,12 @@ export function SubmitPage(props: SubmitPageProps) {
                 {fieldError('submitterName', 'submitter_name')}
               </div>
               <div className="form-group">
-                <label htmlFor="submitter_email">{messages.emailLabel}<span className="required-asterisk">*</span></label>
+                <label htmlFor="submitter_email">{messages.emailLabel}<span className="required-asterisk" aria-hidden="true">*</span></label>
                 <input
                   type="email"
                   id="submitter_email"
                   name="submitter_email"
+                  autoComplete="email"
                   value={fields.submitterEmail}
                   placeholder={messages.emailPlaceholder}
                   required
@@ -1172,7 +1178,7 @@ export function SubmitPage(props: SubmitPageProps) {
                 <a href={props.termsUrl} target="_blank" rel="noreferrer">{messages.termsLink}</a>{' '}
                 {messages.acceptTermsAnd}{' '}
                 <a href={props.privacyUrl} target="_blank" rel="noreferrer">{messages.privacyLink}</a>.
-                <span className="required-asterisk">*</span>
+                <span className="required-asterisk" aria-hidden="true">*</span>
               </label>
             </div>
             {fieldError('acceptTerms', 'accept_terms')}
