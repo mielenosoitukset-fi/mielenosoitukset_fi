@@ -30,7 +30,9 @@ def test_logs_api_uses_page_size_allowlist_and_survives_junk(admin_client, db):
 
 
 def test_matomo_live_limit_is_clamped(admin_client):
-    from mielenosoitukset_fi.admin import admin_bp
+    import importlib
+
+    admin_bp = importlib.import_module("mielenosoitukset_fi.admin.admin_bp")
 
     assert admin_bp._bounded_int("abc", default=5, low=1, high=50) == 5
     assert admin_bp._bounded_int(None, default=5, low=1, high=50) == 5
