@@ -25,7 +25,7 @@ def test_escalation_retry_keeps_personal_links_and_skips_acknowledged_recipients
     from types import SimpleNamespace
     from mielenosoitukset_fi.scripts.escalate_city_assignments import _queue_escalation_email
     from mielenosoitukset_fi.utils.time_utils import utcnow
-    from jinja2 import Environment, FileSystemLoader
+    from mielenosoitukset_fi.emailer.environment import make_email_environment
     monkeypatch.setattr('mielenosoitukset_fi.utils.moderation_mail.national_recipients', lambda db: [
         {'email': 'alice@example.test'}, {'email': 'bob@example.test'}])
     demo_id = seeded_data['pending_demo_id']
@@ -37,7 +37,7 @@ def test_escalation_retry_keeps_personal_links_and_skips_acknowledged_recipients
         if len(attempts) == 2:
             raise RuntimeError('temporary delivery failure')
         return True
-    sender = SimpleNamespace(_instance_id='qa', _env=Environment(loader=FileSystemLoader('mielenosoitukset_fi/templates/emails')),
+    sender = SimpleNamespace(_instance_id='qa', _env=make_email_environment(),
                              send_email=send)
     with app.test_request_context():
         assert not _queue_escalation_email(sender, db, demo, 24)
