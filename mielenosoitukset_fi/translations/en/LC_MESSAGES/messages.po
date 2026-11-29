@@ -20,6 +20,38 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
+#: mielenosoitukset_fi/templates/emails/customer_support/case_link.html
+#, python-format
+msgid "Uusi linkki ilmoituksesi viesteihin (#%(running_num)s)"
+msgstr "New link to the messages of your report (#%(running_num)s)"
+
+#: mielenosoitukset_fi/templates/emails/customer_support/case_link.html
+msgid "Uusi linkki ilmoituksesi viesteihin"
+msgstr "New link to the messages of your report"
+
+#: mielenosoitukset_fi/templates/emails/customer_support/case_link.html
+#, python-format
+msgid "Hei! Pyysit uuden linkin ilmoituksesi \"%(demo_title)s\" viesteihin."
+msgstr "Hello! You asked for a new link to the messages of your report \"%(demo_title)s\"."
+
+#: mielenosoitukset_fi/templates/emails/customer_support/case_link.html
+msgid "Hei! Pyysit uuden linkin ilmoituksesi viesteihin."
+msgstr "Hello! You asked for a new link to the messages of your report."
+
+#: mielenosoitukset_fi/templates/emails/customer_support/case_link.html
+msgid "Avaa viestit"
+msgstr "Open the messages"
+
+#: mielenosoitukset_fi/templates/emails/customer_support/case_link.html
+#, python-format
+msgid "Linkki on henkilökohtainen ja voimassa %(valid_days)s päivää. Älä jaa sitä muille: sillä näkee tämän ilmoituksen viestit ja vastaukset ja voi vastata niihin. Aiemmat linkit lakkasivat toimimasta."
+msgstr "The link is personal and valid for %(valid_days)s days. Do not share it: it shows the messages and replies of this report and lets the holder reply. Earlier links no longer work."
+
+#: mielenosoitukset_fi/templates/emails/customer_support/case_link.html
+#, python-format
+msgid "Tämä viesti liittyy ilmoitukseesi (tapaus #%(running_num)s). Jos et pyytänyt uutta linkkiä, voit jättää viestin huomiotta."
+msgstr "This message relates to your report (case #%(running_num)s). If you did not ask for a new link, you can ignore this message."
+
 #: mielenosoitukset_fi/utils/case_questions.py
 #, python-format
 msgid "Viesti ilmoituksestasi (#%(running_num)s)"

@@ -331,12 +331,12 @@
       "sha256": "a600fb267d56427ac133ac56a6453c591a52d1d4861bcd96561ded730cf44792"
     },
     "mielenosoitukset_fi/case_answer_bp.py": {
-      "count": 2,
+      "count": 3,
       "coverage": [
         "integration",
         "tests/test_case_questions.py"
       ],
-      "sha256": "21298e4787b95fe17ffe8d63a7729bf6cad44225f3060f1c978d011c57e285a3"
+      "sha256": "d72ffd3861081dab6c2c242366041b17e7935a22688a5d8c9e48defcf0fd58c5"
     },
     "mielenosoitukset_fi/developer_bp.py": {
       "count": 9,
