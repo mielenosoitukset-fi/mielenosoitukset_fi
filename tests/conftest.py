@@ -21,6 +21,12 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+# Bind the repository-level ``scripts`` namespace package now. Importing
+# ``mielenosoitukset_fi.scripts.in_past`` later appends ``mielenosoitukset_fi/``
+# to sys.path, and a regular package of the same name found there would
+# otherwise win over the namespace package for ``import scripts.x``.
+import scripts  # noqa: E402,F401
+
 
 # pytest-xdist worker ("gw0", "gw1", ...) or None in a plain run.
 XDIST_WORKER = os.environ.get("PYTEST_XDIST_WORKER")
