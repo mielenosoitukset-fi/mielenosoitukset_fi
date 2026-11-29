@@ -5926,7 +5926,7 @@ msgstr "Choose a short, descriptive name"
 
 #: mielenosoitukset_fi/templates/submit.html:2079
 msgid "Aiheet auttavat ihmisiä löytämään tapahtumasi. Lisää ne ilman #-merkkiä."
-msgstr"Tags help people find your event. Add them without the # sign."
+msgstr "Tags help people find your event. Add them without the # sign."
 
 #: mielenosoitukset_fi/templates/submit.html:2085
 msgid "Sisällön kieli"
