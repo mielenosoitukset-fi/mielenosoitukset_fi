@@ -4053,7 +4053,12 @@ def init_routes(app):
     @app.route("/ohjeet/")
     @app.route("/ohjeet")
     def public_guides():
-        return render_template("ohjeet/index.html")
+        from mielenosoitukset_fi.utils import public_guides
+
+        versions = public_guides.versions_for_page()
+        return render_template(
+            "ohjeet/index.html", guide_versions=versions, guide_version=versions[0]
+        )
 
                 
     @app.route("/info")

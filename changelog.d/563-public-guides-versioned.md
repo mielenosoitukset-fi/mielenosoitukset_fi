@@ -1,0 +1,1 @@
+- Julkiset ohjeet (`/ohjeet`) näyttävät nyt version, päivityspäivän ja muutoshistorian. Tekstit ovat selkeämpiä: vähemmän teknisiä sanoja (ei enää PNG, WebP tai 16:9), suurempi tekstikoko ja yksi pääalue ruudunlukijalle.
