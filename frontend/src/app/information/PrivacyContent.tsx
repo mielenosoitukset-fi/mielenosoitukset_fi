@@ -45,6 +45,14 @@ export function PrivacyContent() {
           Peruste: suostumuksesi (a alakohta). Käytämme tietoja vain siihen yhteydenpitoon, johon ilmoittauduit. Voit perua ilmoittautumisen milloin tahansa viestin linkistä, jolloin tiedot poistetaan heti. IP-osoitetta ei tallenneta ilmoittautumisen yhteyteen. Väärinkäytösten estämiseksi ilmoittautumisyritysten määrää rajoitetaan tiivistetyllä tunnisteella, josta ei voi päätellä IP-osoitetta.
         </li>
         <li>
+          <strong>Mielenosoitusten seuranta sähköpostilla (kaupungit ja aihetunnisteet):</strong> sähköpostiosoite,
+          seurattavat kaupungit ja aihetunnisteet, viestien tiheys (viikoittain tai heti), suostumuksen ajankohta ja
+          tekstin versio, vahvistuksen ajankohta sekä lista jo lähetetyistä mielenosoituksista, jotta samaa ei
+          lähetetä kahdesti. Lisäksi tallennamme tilauksen tapahtumat (tilaus, vahvistus, lähetetty yhteenveto)
+          aikaleimoineen ilman henkilötietoja. IP-osoitetta ja User-Agent-tietoa ei tallenneta. Peruste: suostumuksesi
+          (a alakohta). Voit lopettaa tilauksen milloin tahansa viestin linkistä, jolloin tiedot poistetaan heti.
+        </li>
+        <li>
           <strong>Tietoturva ja lokit:</strong> IP-osoite, User-Agent-tieto, aikaleima, pyydetty osoite, kirjautumisen tai toiminnon onnistuminen sekä virheen tai väärinkäytön syy. Ylläpitäjien toimista ja tietokantamuutoksista tallennetaan muutoshistoria.
           Peruste: oikeutettu etu suojata palvelua, käyttäjiä ja tietoja sekä selvittää häiriöitä ja väärinkäytöksiä (f alakohta).
         </li>
@@ -105,6 +113,7 @@ export function PrivacyContent() {
         <li><strong>Kampanjan avajaiset:</strong> 13.3.2027.</li>
         <li><strong>Kampanjan vapaaehtoiset:</strong> 31.5.2027 jälkeen.</li>
         <li><strong>Pride-banderollin kantajat:</strong> 31.10.2027 mennessä.</li>
+        <li><strong>Mielenosoitusten seuranta:</strong> kunnes lopetat tilauksen, mutta enintään 24 kuukautta viimeisestä vahvistuksesta. Vahvistamaton tilaus poistetaan kahden viikon kuluttua.</li>
         <li><strong>Vahvistamattomat ilmoittautumiset:</strong> vapaaehtoiset ja Pride-banderollin kantajat poistetaan viikon, muistutus ja avajaiset kahden viikon kuluttua.</li>
         <li><strong>Varmuuskopiot:</strong> poistetut tiedot häviävät varmuuskopioista kierron mukana, viimeistään 90 päivässä.</li>
       </ul>

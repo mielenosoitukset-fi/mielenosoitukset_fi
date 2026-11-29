@@ -116,6 +116,11 @@ def request_scopes(app_id):
         "current_scopes": app.get("allowed_scopes", ["read"]),
     }
     mongo.developer_scope_requests.insert_one(doc)
+    try:
+        from mielenosoitukset_fi.utils import developer_requests
+        developer_requests.ensure_case(mongo, "scope", doc)
+    except Exception:
+        current_app.logger.exception("Failed to open case for scope request")
     _email_admin(
         subject=email_subject("Scope-pyyntö sovellukselle %(name)s", name=app.get('name')),
         body=f"Käyttäjä {current_user.username} pyytää scopet {', '.join(scopes)} sovellukselle {app.get('name')}.\nPerustelu: {reason}",

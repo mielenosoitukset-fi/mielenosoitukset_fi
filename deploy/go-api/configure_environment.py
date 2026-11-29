@@ -54,6 +54,9 @@ def configure(source, target):
         # Campaign opening interest signup (docs/campaign-opening-interest.md): same rules.
         if config.get("OPENING_INTEREST_SIGNUP") is True:
             values["OPENING_INTEREST_SIGNUP_ENABLED"] = "true"
+        # Following tags and cities by e-mail (docs/follow-subscriptions.md): same rules.
+        if config.get("FOLLOW_SIGNUP") is True:
+            values["FOLLOW_SIGNUP_ENABLED"] = "true"
         # Organization account requests (docs/organization-requests.md): the form
         # needs the submission origin and session socket above. On by default
         # since 21 November 2026 (maintainer: "turn everything on"), when the

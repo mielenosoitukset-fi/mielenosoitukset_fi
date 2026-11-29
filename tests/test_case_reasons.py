@@ -140,8 +140,8 @@ def test_suggestion_rejection_needs_a_fixed_reason(app, db, seeded_data):
         case_reasons.parse_reason({"reason_key": "duplicate"}, case_reasons.SUGGESTION_KEYS, db)
 
 
-def test_hallinto_reject_list_is_the_flask_list_without_references():
+def test_hallinto_reject_list_is_the_case_page_list():
     offered = case_reasons.hallinto_reject_choices()
-    keys = [row["key"] for row in offered]
-    assert keys == [key for key in case_reasons.REJECT_KEYS if key not in ("duplicate", "jory_decision")]
+    assert [row["key"] for row in offered] == [key for key, _label in case_reasons.choices(case_reasons.REJECT_KEYS)]
     assert all(row["label"] == case_reasons.LABELS[row["key"]] for row in offered)
+    assert [row["key"] for row in offered if row.get("needs_original")] == ["duplicate"]
