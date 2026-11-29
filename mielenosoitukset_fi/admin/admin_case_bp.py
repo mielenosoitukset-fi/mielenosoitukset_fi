@@ -1158,6 +1158,7 @@ def ask_submitter(case_id):
         "no_recipient": _("Ilmoittajan sähköpostiosoitetta ei löydy."),
         "duplicate": _("Sama viesti lähetettiin juuri. Tarkista tapauksen tila ennen uutta yritystä."),
         "rate_limited": _("Tähän tapaukseen on lähetetty tänään jo enimmäismäärä viestejä. Yritä huomenna uudelleen."),
+        "busy": _("Toinen viesti on juuri lähdössä tähän tapaukseen. Yritä hetken kuluttua uudelleen."),
         "queue_failed": _("Viestin jonotusta ei voitu vahvistaa. Mitään ei lähetetty."),
     }
     try:

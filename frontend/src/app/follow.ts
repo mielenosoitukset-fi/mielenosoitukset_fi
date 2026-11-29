@@ -51,7 +51,61 @@ export const followCopy = {
   working: 'Odota hetki…',
   error: 'Toiminto ei onnistunut. Yritä uudelleen hetken kuluttua.',
   noscript: 'Tilaus tarvitsee JavaScriptin. Ota JavaScript käyttöön tai kirjoita meille osoitteeseen tuki@mielenosoitukset.fi.',
+  honeypot: 'Jätä tämä kenttä tyhjäksi',
+  home: 'Etusivulle',
 } as const;
+
+export type FollowCopy = { [K in keyof typeof followCopy]: (typeof followCopy)[K] extends string ? string : (count: number) => string };
+
+/** English copy. Swedish keeps the Finnish copy until a translator supplies it. */
+export const followCopyEn: FollowCopy = {
+  title: 'Follow demonstrations by email',
+  description: 'Choose a city or tag and we will send you a summary of new demonstrations.',
+  intro: 'Choose a city, a tag or both. Once you have confirmed your address, we will send a summary of new demonstrations. We do not send one message per demonstration.',
+  formTitle: 'Subscribe to a summary',
+  city: 'City',
+  cityNone: 'No city selected',
+  tag: 'Tag',
+  tagHint: 'For example ilmasto (climate). Enter a tag that has been used on demonstrations, without the hash sign.',
+  tagPlaceholder: 'ilmasto',
+  email: 'Email address',
+  emailHint: 'We will first send a confirmation message to this address.',
+  frequency: 'How often',
+  weekly: 'Weekly',
+  weeklyHint: 'One summary on Mondays. Recommended.',
+  instant: 'As soon as new ones appear',
+  instantHint: 'At most three messages a day. New demonstrations are combined into one message.',
+  consent: 'I agree that Mielenosoitukset.fi may use my email address to send the messages of this subscription. I can stop the subscription at any time from the link in the messages.',
+  privacyBefore: 'Read more in the ',
+  privacyLink: 'privacy notice',
+  privacyAfter: '. The subscription ends automatically 24 months after the last confirmation.',
+  submit: 'Subscribe',
+  sending: 'Sending…',
+  needTarget: 'Choose a city or enter a tag.',
+  needEmail: 'Check the email address.',
+  needConsent: 'Agree to the use of your email address before submitting.',
+  errorTitle: (count: number) => count === 1 ? 'One field needs attention. ' : `${count} fields need attention. `,
+  failed: 'Could not send the subscription. Please try again in a moment.',
+  doneTitle: 'Check your email',
+  doneSent: 'If the address is valid, we sent a confirmation message to',
+  doneWait: 'Following starts only after you confirm it from the link in that message. The link is valid for 7 days.',
+  confirmTitle: 'Confirm following',
+  confirmIntro: 'Press the button to confirm the subscription. After that you will get a summary of new demonstrations.',
+  confirmButton: 'Confirm following',
+  confirmed: 'Following is confirmed. We will send you a summary of new demonstrations.',
+  removeTitle: 'Stop following',
+  removeIntro: 'When you press the button, we will delete your address and all follows linked to it. You will no longer receive messages from this subscription.',
+  removeButton: 'Delete my address',
+  removed: 'Your address has been deleted. You will no longer receive messages from this subscription.',
+  badLink: 'The link is not valid. Open it again from the email message.',
+  working: 'Please wait…',
+  error: 'The action did not succeed. Please try again in a moment.',
+  noscript: 'Subscribing needs JavaScript. Turn on JavaScript or write to us at tuki@mielenosoitukset.fi.',
+  honeypot: 'Leave this field empty',
+  home: 'Go to the front page',
+};
+
+export const followCopyFor = (locale: string = 'fi'): FollowCopy => locale === 'en' ? followCopyEn : followCopy;
 
 export type FollowMode = 'vahvista' | 'peru';
 
@@ -74,11 +128,11 @@ export function readFollowPrefill(search: string): { city: string; tag: string }
 export type FollowInput = { email: string; city: string; tag: string; frequency: 'weekly' | 'instant'; consent: boolean; website: string };
 export type FollowField = 'target' | 'email' | 'consent';
 
-export function validateFollow(input: FollowInput): Partial<Record<FollowField, string>> {
+export function validateFollow(input: FollowInput, copy: FollowCopy = followCopy): Partial<Record<FollowField, string>> {
   const errors: Partial<Record<FollowField, string>> = {};
-  if (!input.city && !input.tag.trim()) errors.target = followCopy.needTarget;
-  if (!/^[^\s@<>"(),:;\\[\]]+@[^\s@<>"(),:;\\[\]]+\.[^\s@<>"(),:;\\[\]]+$/.test(input.email) || input.email.length > 254) errors.email = followCopy.needEmail;
-  if (!input.consent) errors.consent = followCopy.needConsent;
+  if (!input.city && !input.tag.trim()) errors.target = copy.needTarget;
+  if (!/^[^\s@<>"(),:;\\[\]]+@[^\s@<>"(),:;\\[\]]+\.[^\s@<>"(),:;\\[\]]+$/.test(input.email) || input.email.length > 254) errors.email = copy.needEmail;
+  if (!input.consent) errors.consent = copy.needConsent;
   return errors;
 }
 

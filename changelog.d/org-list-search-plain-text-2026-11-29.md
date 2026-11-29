@@ -1,0 +1,1 @@
+- The public organization list API (`/api/v1/organizations`) now reads the `search` text as plain text instead of a regular expression, and refuses search text longer than 100 characters. Special characters such as brackets no longer cause an error.

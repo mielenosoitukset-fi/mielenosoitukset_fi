@@ -60,8 +60,8 @@ export function SiteHeader(props: HeaderProps & { hydrating?: boolean; skipLink?
       <div className="container"><div className="branding">
         <a href={props.home} className="logo" aria-label={text.home}>{props.brand}</a>
       </div>
-      {props.fundraising && <a className="fundraising-header-link" href={props.fundraising} lang="fi">
-        <i className="fas fa-heart" aria-hidden="true" /> Tutustu pienkeräykseen
+      {props.fundraising && <a className="fundraising-header-link" href={props.fundraising} lang={text.fundraisingLang ?? 'fi'}>
+        <i className="fas fa-heart" aria-hidden="true" /> {text.fundraising ?? 'Tutustu pienkeräykseen'}
       </a>}
       <LanguageSwitcher languages={props.languages} messages={text} />
       </div>

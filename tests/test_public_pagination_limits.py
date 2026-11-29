@@ -157,3 +157,19 @@ def test_old_oversized_cached_response_cannot_bypass_the_new_limit(client, db, s
     localized = client.get('/api/demonstrations', query_string=raw)
     assert localized.status_code == 200
     assert requested_keys[-1] != first_language_key
+
+
+def test_public_organization_search_treats_input_as_text(client, db):
+    db.organizations.insert_many([
+        {'_id': ObjectId(), 'name': 'Regex literal org (a+b)', 'verified': False},
+        {'_id': ObjectId(), 'name': 'Regex literal org aab', 'verified': False},
+    ])
+    literal = client.get('/api/v1/organizations', query_string={'search': 'org (a+b)'})
+    assert literal.status_code == 200
+    assert [org['name'] for org in literal.json['organizations']] == ['Regex literal org (a+b)']
+    # A pattern that is not a valid regular expression is just text that matches nothing.
+    broken = client.get('/api/v1/organizations', query_string={'search': 'Regex literal org ('})
+    assert broken.status_code == 200 and len(broken.json['organizations']) == 1
+    wildcard = client.get('/api/v1/organizations', query_string={'search': 'Regex literal .*aab'})
+    assert wildcard.status_code == 200 and wildcard.json['organizations'] == []
+    assert client.get('/api/v1/organizations', query_string={'search': 'a' * 101}).status_code == 400

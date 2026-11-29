@@ -16,6 +16,14 @@ import pymongo
 from config import Config
 from mielenosoitukset_fi.utils.logger import logger
 
+_PRIVATE_LINK = re.compile(r"(/vastaa[#/])[A-Za-z0-9_-]{20,128}")
+
+
+def scrub_private_links(text):
+    """Replace the token of a reporter's answer link (/vastaa) with a placeholder."""
+    return _PRIVATE_LINK.sub(r"\1[poistettu]", text)
+
+
 EMAIL_MAX_ATTEMPTS = 30
 EMAIL_RETRY_COOLDOWN_SECONDS = 60
 # Failed sends back off exponentially from the cooldown up to this cap, so a
@@ -175,9 +183,11 @@ class EmailSender:
                 job_doc.get("_id"),
             )
             try:
+                # A delivered job never needs its private links again: blank them out.
+                scrubbed = {key: scrub_private_links(job_doc[key]) for key in ("body", "html") if isinstance(job_doc.get(key), str)}
                 self._queue_collection.update_one(
                     {"_id": job_doc["_id"]},
-                    {"$set": {"status": "sent", "sent_at": datetime.now(timezone.utc)}},
+                    {"$set": {"status": "sent", "sent_at": datetime.now(timezone.utc), **scrubbed}},
                 )
             except Exception:
                 # The claim stays in_flight; the stale-claim sweep is the only

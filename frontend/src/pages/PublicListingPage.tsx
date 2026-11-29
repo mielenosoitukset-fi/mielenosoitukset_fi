@@ -234,7 +234,7 @@ export function PublicListingPage(props: PublicListingProps) {
     <ListingTools props={props} filters={<ReactSearchFilters props={props} values={values} change={setValues} submit={submit}
       removeCity={city => submit({ ...values, city: values.city.split(',').filter(value => value !== city).join(',') })} />} />
     {props.notice}
-    <section className="public-list-results" aria-label="Hakutulokset">
+    <section className="public-list-results" aria-label={text.results}>
       <button ref={previous} id="load-previous-btn" type="button" className="detail-button load-more"
         hidden={!first || first.page <= 1} disabled={loading}
         onClick={() => void load({ params, page: first.page - 1, append: true, previous: true, manual: true })}>{text.previous}</button>

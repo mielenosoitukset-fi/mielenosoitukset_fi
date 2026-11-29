@@ -1,3 +1,5 @@
+import type { AppLocale } from './config';
+import { copyFor, type Widen } from './locale';
 /**
  * Client for the opening interest list (docs/campaign-opening-interest.md). The Go API stores
  * the signup and consumes the one-time links; the answer is the same for a new, a pending and an
@@ -20,6 +22,16 @@ export const openingCopy = {
   failed: 'Ilmoittautuminen epäonnistui. Yritä uudelleen.',
 } as const;
 
+const openingCopyEn: Widen<typeof openingCopy> = {
+  invalidEmail: 'Check the email address. It must contain an @ sign and a domain name.',
+  consentRequired: 'Give your consent so that we can send the messages.',
+  notOpen: 'Signing up is not available yet. Your details have not been sent.',
+  rateLimited: 'Too many attempts. Wait a moment and try again.',
+  failed: 'Signing up failed. Try again.',
+};
+
+export const openingCopyFor = (locale: AppLocale) => copyFor(locale, openingCopy, openingCopyEn);
+
 export const emailLooksValid = (value: string) => value.trim().length <= 254 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value.trim());
 
 async function post(path: string, body: Record<string, unknown>): Promise<{ ok: boolean; status: number; message: string }> {
@@ -35,10 +47,11 @@ async function post(path: string, body: Record<string, unknown>): Promise<{ ok: 
   }
 }
 
-export async function submitOpeningInterest(interest: OpeningInterest): Promise<OpeningResult> {
+export async function submitOpeningInterest(interest: OpeningInterest, locale: AppLocale = 'fi'): Promise<OpeningResult> {
+  const openingCopy = openingCopyFor(locale);
   const result = await post(openingPath, {
     email: interest.email, city: interest.city, willing: interest.willingToPay, band: interest.priceBand,
-    consent: true, locale: 'fi', website: interest.website,
+    consent: true, locale, website: interest.website,
   });
   if (result.ok) return { ok: true };
   if (result.status === 404) return { ok: false, message: openingCopy.notOpen };
@@ -75,3 +88,22 @@ export const openingLinkCopy = {
   expired: 'Linkki on vanhentunut tai jo käytetty. Jos olet jo vahvistanut ilmoittautumisen, sinun ei tarvitse tehdä mitään. Muuten voit ilmoittautua uudelleen lomakkeella.',
   error: 'Toiminto ei onnistunut. Yritä uudelleen hetken kuluttua.',
 } as const;
+
+const openingLinkCopyEn: Widen<typeof openingLinkCopy> = {
+  confirmTitle: 'Confirm your sign-up',
+  confirmIntro: 'Confirm your sign-up for the campaign opening event by pressing the button. We will tell you the venue when it is confirmed.',
+  confirmButton: 'Confirm sign-up',
+  confirmed: 'Your sign-up is confirmed. Thank you. We will tell you the venue when it is confirmed. You can withdraw your sign-up at any time with the link in the message.',
+  removeTitle: 'Delete your data',
+  removeIntro: 'When you press the button, we delete your sign-up and all the data linked to it. You will no longer get messages about the opening event.',
+  removeButton: 'Delete my data',
+  removed: 'Your data has been deleted. You will no longer get messages about the opening event.',
+  badLink: 'The link is not valid. Open it again from the email message.',
+  removeExpired: 'The link has already been used or has expired. Your data has probably already been deleted.',
+  doneConfirmTitle: 'Sign-up confirmed',
+  doneRemoveTitle: 'Your data has been deleted',
+  expired: 'The link has expired or has already been used. If you have already confirmed your sign-up, you do not need to do anything. Otherwise you can sign up again with the form.',
+  error: 'The action failed. Try again in a moment.',
+};
+
+export const openingLinkCopyFor = (locale: AppLocale) => copyFor(locale, openingLinkCopy, openingLinkCopyEn);

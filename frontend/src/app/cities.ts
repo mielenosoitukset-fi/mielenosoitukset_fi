@@ -1,5 +1,6 @@
 import catalogJSON from '../../../go-api/city_catalog.json?raw';
 import { ttlCache } from './server-cache';
+import type { AppLocale } from './config';
 
 type CatalogCity = { key: string; name: string; phrase: string; default_enabled: boolean };
 export type CitySummary = { key: string; name: string; phrase: string; demo_count: number; today_count: number; upcoming_count: number };
@@ -11,7 +12,14 @@ export const cityKey = (value: string) => value.trim().normalize('NFKD').replace
   .toLocaleLowerCase('fi').replace(/_/g, '-').split(/\s+/).join('-');
 export const findCity = (value: string) => byKey.get(cityKey(value));
 export const helsinkiDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Helsinki' }).format(new Date());
-export const dayLabel = (day: string) => new Intl.DateTimeFormat('fi-FI', { dateStyle: 'long', timeZone: 'Europe/Helsinki' }).format(new Date(`${day}T12:00:00Z`));
+/** Intl tag for dates and month names; Swedish keeps the Finnish formatting until it has copy. */
+export const intlLocale = (locale: AppLocale | string = 'fi') => locale === 'en' ? 'en-GB' : 'fi-FI';
+export const dayLabel = (day: string, locale: AppLocale | string = 'fi') => new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: 'long', timeZone: 'Europe/Helsinki' }).format(new Date(`${day}T12:00:00Z`));
+export const monthLabel = ({ year, month }: { year: number; month: number }, locale: AppLocale | string = 'fi') =>
+  new Intl.DateTimeFormat(intlLocale(locale), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, 1)));
+/** "Helsingissä" / "in Helsinki": the Finnish locative comes from the catalog, English has no inflection. */
+export const placePhrase = (city: CatalogCity | undefined, fallback: string, locale: AppLocale | string = 'fi') =>
+  locale === 'en' ? `in ${city?.name ?? fallback}` : city?.phrase ?? fallback;
 
 export function groupCities(cities: CitySummary[]) {
   const groups = new Map<string, CitySummary[]>();

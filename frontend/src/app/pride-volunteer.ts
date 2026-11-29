@@ -1,3 +1,5 @@
+import { copyFor, type Widen } from './locale';
+import type { AppLocale } from './config';
 import data from '../../../mielenosoitukset_fi/utils/data/pride_banner.json';
 
 /** The call for banner carriers is shown only while this switch in pride_banner.json is on. */
@@ -46,6 +48,47 @@ export const prideVolunteerCopy = {
   donePromise: 'Ilmoittautuminen ei sido sinua mihinkään, ja voit perua sen milloin tahansa. Otamme yhteyttä myöhemmin ja sovimme yksityiskohdista kanssasi.',
 } as const;
 
+const prideVolunteerCopyEn: Widen<typeof prideVolunteerCopy> = {
+  navButton: 'Carry the banner',
+  title: 'We need banner carriers for every Pride',
+  intro: 'We want the Mielenosoitukset.fi banner at every Pride in Finland. That takes carriers.',
+  call: 'If you would like to carry the banner in your own city or elsewhere, leave your contact details.',
+  terms: [
+    { title: 'Signing up is not binding', text: 'By signing up you tell us you are interested. It does not commit you or us to anything, and you can withdraw at any time.' },
+    { title: 'We agree on the practical details together', text: 'We will contact you later and agree with you which event the banner goes to and how it gets there.' },
+  ],
+  formTitle: 'Sign up as a banner carrier',
+  legend: 'Banner carrier sign-up',
+  name: 'First name or nickname', namePlaceholder: 'For example Aino',
+  email: 'Email', emailPlaceholder: 'name@example.com',
+  emailHint: 'We will send a confirmation message to it. Your sign-up is valid only after you confirm it.',
+  city: 'City or area', cityPlaceholder: 'For example Oulu',
+  pride: 'Which Pride would you like to go to?', pridePlaceholder: 'Event or city',
+  prideHint: 'Write the name of the event or the city.', unsure: 'I do not know yet',
+  note: 'Tell us more if you like',
+  noteHint: 'For example when you are available or how you can get there. Do not write sensitive information here.',
+  optional: '(optional)',
+  consent: 'I consent to Mielenosoitukset.fi storing my name, email address and the information I provide so that it can contact me about carrying the banner. I can withdraw my consent at any time. The data is deleted after the Pride season unless I give new consent.',
+  privacyBefore: 'We use the information only for this. We do not ask for a phone number or a home address. Read more in the ',
+  privacyLink: 'privacy notice', privacyAfter: '.',
+  submit: 'Sign up', sending: 'Sending…',
+  errorTitle: (count: number) => count === 1 ? 'There is one thing to fix in the form' : `There are ${count} things to fix in the form`,
+  errorHelp: 'Fix the marked fields and send the form again.',
+  nameMissing: 'Enter a first name or nickname.',
+  emailInvalid: 'Check the email address. Write it in the form name@example.com.',
+  consentMissing: 'Give your consent to storing the information so that we can contact you.',
+  failed: 'Sending failed. Try again in a moment.',
+  rateLimited: 'Too many attempts. Wait a moment and try again.',
+  unavailable: 'Signing up is not available yet.',
+  doneTitle: 'Check your email',
+  doneSent: 'We sent a confirmation message to',
+  doneConfirm: 'Confirm your sign-up with the link in the message.',
+  doneWait: 'Your sign-up is valid only after you confirm it. If the message does not show up in a few minutes, check your spam folder too.',
+  donePromise: 'Signing up does not commit you to anything, and you can withdraw at any time. We will contact you later to agree on the details.',
+};
+
+export const prideVolunteerCopyFor = (locale: AppLocale) => copyFor(locale, prideVolunteerCopy, prideVolunteerCopyEn);
+
 export interface VolunteerInput { name: string; email: string; city: string; pride: string; unsure: boolean; note: string; consent: boolean; website: string }
 export type VolunteerField = 'name' | 'email' | 'consent';
 export type VolunteerResult = { ok: true } | { ok: false; message?: string };
@@ -53,8 +96,8 @@ export type VolunteerResult = { ok: true } | { ok: false; message?: string };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Required fields only; everything else is optional free text. */
-export function validateVolunteer(input: Pick<VolunteerInput, 'name' | 'email' | 'consent'>): Partial<Record<VolunteerField, string>> {
-  const c = prideVolunteerCopy;
+export function validateVolunteer(input: Pick<VolunteerInput, 'name' | 'email' | 'consent'>, locale: AppLocale = 'fi'): Partial<Record<VolunteerField, string>> {
+  const c = prideVolunteerCopyFor(locale);
   const errors: Partial<Record<VolunteerField, string>> = {};
   if (!input.name.trim()) errors.name = c.nameMissing;
   const email = input.email.trim();
@@ -83,11 +126,11 @@ async function post(path: string, body: Record<string, unknown>): Promise<{ ok: 
  * Posts the signup to the Go API (docs/pride-banner-volunteers.md). The answer is the same for a new,
  * a pending and an already registered address, so the page never says which one it was.
  */
-export async function signUpBannerCarrier(input: VolunteerInput): Promise<VolunteerResult> {
-  const c = prideVolunteerCopy;
+export async function signUpBannerCarrier(input: VolunteerInput, locale: AppLocale = 'fi'): Promise<VolunteerResult> {
+  const c = prideVolunteerCopyFor(locale);
   const result = await post(carrierPath, {
     name: input.name, email: input.email, city: input.city, pride: input.pride, unsure: input.unsure,
-    note: input.note, consent: true, locale: 'fi', website: input.website,
+    note: input.note, consent: true, locale, website: input.website,
   });
   if (result.ok) return { ok: true };
   if (result.status === 404) return { ok: false, message: c.unavailable };
@@ -121,3 +164,19 @@ export const carrierLinkCopy = {
   expired: 'Linkki on vanhentunut tai jo käytetty. Jos olet jo vahvistanut ilmoittautumisen, sinun ei tarvitse tehdä mitään. Muuten voit ilmoittautua uudelleen lomakkeella.',
   error: 'Toiminto ei onnistunut. Yritä uudelleen hetken kuluttua.',
 } as const;
+
+const carrierLinkCopyEn: Widen<typeof carrierLinkCopy> = {
+  confirmTitle: 'Confirm your sign-up',
+  confirmIntro: 'Confirm your sign-up as a banner carrier by pressing the button. We will contact you later to agree on the details.',
+  confirmButton: 'Confirm sign-up',
+  confirmed: 'Thank you, your sign-up is confirmed. We will contact you later. You can withdraw your sign-up at any time with the link in the message.',
+  removeTitle: 'Delete your data',
+  removeIntro: 'When you press the button, we delete your sign-up and all the information linked to it. You will no longer get messages about carrying the banner.',
+  removeButton: 'Delete my data',
+  removed: 'Your data has been deleted. You will no longer get messages about carrying the banner.',
+  badLink: 'The link is not valid. Open it again from the email message.',
+  expired: 'The link has expired or has already been used. If you have already confirmed your sign-up, you do not need to do anything. Otherwise you can sign up again with the form.',
+  error: 'The action failed. Try again in a moment.',
+};
+
+export const carrierLinkCopyFor = (locale: AppLocale) => copyFor(locale, carrierLinkCopy, carrierLinkCopyEn);

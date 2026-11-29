@@ -17,6 +17,7 @@ import { uploadedImage } from '../lib/event-image';
 /** Finnish msgids that the Flask shell uses when the event has no value. */
 const FALLBACK_TITLE = 'Mielenosoitus';
 const FALLBACK_DESCRIPTION = 'Mielenosoituksen tiedot.';
+const FALLBACK_COPY_EN = { title: 'Demonstration', description: 'Demonstration details.' };
 
 /** Same rule as the Flask shell: dates past the discovery horizon stay noindex. */
 const NOINDEX_HORIZON_DAYS = 365 * 2;
@@ -214,7 +215,10 @@ export async function loadDetail(
     if (!payload) return { status: 'not-found' };
 
     const canonical = `${config.origin}${detailPath(config, canonicalIdentifier(payload))}`;
-    const description = truncate(plainText(payload.description)) || FALLBACK_DESCRIPTION;
+    const english = config.locale === 'en';
+    const fallbackTitle = english ? FALLBACK_COPY_EN.title : FALLBACK_TITLE;
+    const fallbackDescription = english ? FALLBACK_COPY_EN.description : FALLBACK_DESCRIPTION;
+    const description = truncate(plainText(payload.description)) || fallbackDescription;
     const noindex = beyondHorizon(payload.date);
     return {
       status: 'ready',
@@ -222,14 +226,14 @@ export async function loadDetail(
       heading: payload.title,
       bootstrap: { id: payload.id, identifier, canonicalUrl: canonical },
       meta: {
-        title: `${payload.title || FALLBACK_TITLE} | Mielenosoitukset.fi`,
+        title: `${payload.title || fallbackTitle} | Mielenosoitukset.fi`,
         description,
         robots: noindex ? 'noindex, follow' : 'index, follow',
         canonical,
         // An organizer's own picture wins; then the generated preview; else the site default.
         image: absolute(config, payload.uploadedImage) ?? absolute(config, payload.previewImage) ?? null,
       },
-      jsonLd: jsonLd(config, payload, canonical, plainText(payload.description) || FALLBACK_DESCRIPTION),
+      jsonLd: jsonLd(config, payload, canonical, plainText(payload.description) || fallbackDescription),
       parent: payload.parent,
       slug: payload.slug,
       occurrence: {

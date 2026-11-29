@@ -2,9 +2,10 @@ import { useEffect } from 'react';
 import { PrideMap } from '../components/pride/PrideMap';
 import { PrideCarrierLink } from './PrideCarrierLink';
 import { PrideVolunteer } from './PrideVolunteer';
-import { prideVolunteerCopy, prideVolunteerEnabled } from './pride-volunteer';
+import { prideVolunteerCopyFor, prideVolunteerEnabled } from './pride-volunteer';
 import { PublicListingPage } from '../pages/PublicListingPage';
-import type { AppConfig } from './config';
+import type { AppConfig, AppLocale } from './config';
+import { copyFor } from './locale';
 import { listingProps } from './listing';
 import type { ListingBootstrap } from './listing';
 import type { SessionSummary } from './session';
@@ -16,6 +17,50 @@ export const prideCopy = {
   lead: 'Löydä tulevat Pride-aiheiset mielenosoitukset eri puolilta Suomea ja ilmoita myös oma tapahtumasi.',
   empty: 'Meille ei ole vielä ilmoitettu tulevia Pride-mielenosoituksia.',
 };
+
+const prideCopyEn: typeof prideCopy = {
+  title: 'Make Pride visible',
+  lead: 'Find upcoming Pride demonstrations across Finland and add your own event too.',
+  empty: 'No upcoming Pride demonstrations have been submitted to us yet.',
+};
+
+export const prideCopyFor = (locale: AppLocale) => copyFor(locale, prideCopy, prideCopyEn);
+
+const pageCopy = {
+  aboutTitle: 'Miksi Pride näkyväksi?',
+  about1: 'Pride näkyväksi kokoaa Pride-aiheiset mielenosoitukset yhteen paikkaan. Näkyvyys auttaa osallistujia löytämään tapahtumat ja tukee yhdenvertaisuutta.',
+  about2: 'Jokaisella on oikeus olla oma itsensä ja osallistua ilman syrjintää.',
+  guideTitle: 'Ilmoita Pride-mielenosoitus',
+  step1a: 'Avaa ilmoituslomake', step1b: '. Kerro tapahtuman nimi, ajankohta, paikka ja kuvaus.',
+  step2: 'Lisää tageihin pride, jotta tapahtuma löytyy tältä sivulta.',
+  step3: 'Tarkista tiedot ja lähetä ilmoitus. Ylläpito käy ilmoitukset läpi ennen julkaisua.',
+  rules: 'Ilmoitus ei saa sisältää syrjintää tai vihapuhetta. ', terms: 'Lue käyttöehdot',
+  watch: 'Katso mielenosoitukset', submit: 'Ilmoita mielenosoitus',
+  mapTitle: 'Pride-kartta',
+  mapLead: 'Kartalla näkyvät kaikki tulevat Pride-mielenosoitukset. Listan haku ei rajaa karttaa.',
+  listTitle: 'Pride-mielenosoitukset',
+  noscript: 'Sivu toimii parhaiten, kun JavaScript on käytössä. Ilman sitä näet kevyemmän version.',
+  all: 'Kaikki mielenosoitukset', cancelled: 'Peruttu',
+};
+
+const pageCopyEn: typeof pageCopy = {
+  aboutTitle: 'Why make Pride visible?',
+  about1: 'This page brings Pride demonstrations together in one place. Visibility helps participants find the events and supports equality.',
+  about2: 'Everyone has the right to be themselves and to take part without discrimination.',
+  guideTitle: 'Submit a Pride demonstration',
+  step1a: 'Open the submission form', step1b: '. Give the name, time, place and description of the event.',
+  step2: 'Add the tag “pride” so that the event shows up on this page.',
+  step3: 'Check the details and send the notice. The moderators review notices before they are published.',
+  rules: 'A notice must not contain discrimination or hate speech. ', terms: 'Read the terms of use',
+  watch: 'See the demonstrations', submit: 'Submit a demonstration',
+  mapTitle: 'Pride map',
+  mapLead: 'The map shows all upcoming Pride demonstrations. Searching the list does not limit the map.',
+  listTitle: 'Pride demonstrations',
+  noscript: 'This page works best with JavaScript enabled. Without it you see a lighter version.',
+  all: 'All demonstrations', cancelled: 'Cancelled',
+};
+
+export const pageCopyFor = (locale: AppLocale) => copyFor(locale, pageCopy, pageCopyEn);
 
 const mapMessages = {
   title: 'Pride-kartta',
@@ -31,23 +76,38 @@ const mapMessages = {
   mapLabel: 'Pride-mielenosoitukset kartalla',
 };
 
+const mapMessagesEn: typeof mapMessages = {
+  title: 'Pride map',
+  loading: 'Loading the Pride map…',
+  error: 'Loading the Pride map failed. Try again.',
+  retry: 'Try again',
+  empty: 'There are no upcoming Pride demonstrations on the map yet.',
+  noCoordinates: 'These events have no map location. You can find them in the demonstration list.',
+  tileError: 'Loading the map tiles failed. The events are also in the list.',
+  popupDetails: 'Open demonstration',
+  summary: 'Pride demonstrations: __EVENTS__. Cities: __CITIES__. On the map: __MAPPED__.',
+  zoomIn: 'Zoom in', zoomOut: 'Zoom out',
+  mapLabel: 'Pride demonstrations on the map',
+};
+
 /** Shared with the no-JavaScript document, so both keep the same background and instructions. */
-export function PrideDetails({ submitUrl }: { submitUrl: string }) {
+export function PrideDetails({ submitUrl, locale = 'fi' }: { submitUrl: string; locale?: AppLocale }) {
+  const t = pageCopyFor(locale);
   return <>
     <section className="pride-information" aria-labelledby="pride-about-title">
-      <h2 id="pride-about-title">Miksi Pride näkyväksi?</h2>
-      <p>Pride näkyväksi kokoaa Pride-aiheiset mielenosoitukset yhteen paikkaan. Näkyvyys auttaa osallistujia löytämään tapahtumat ja tukee yhdenvertaisuutta.</p>
-      <p>Jokaisella on oikeus olla oma itsensä ja osallistua ilman syrjintää.</p>
+      <h2 id="pride-about-title">{t.aboutTitle}</h2>
+      <p>{t.about1}</p>
+      <p>{t.about2}</p>
     </section>
 
     <section className="pride-guidelines" id="demo-guidelines" aria-labelledby="pride-guidelines-title">
-      <h2 id="pride-guidelines-title">Ilmoita Pride-mielenosoitus</h2>
+      <h2 id="pride-guidelines-title">{t.guideTitle}</h2>
       <ol>
-        <li><a href={submitUrl}>Avaa ilmoituslomake</a>. Kerro tapahtuman nimi, ajankohta, paikka ja kuvaus.</li>
-        <li>Lisää tageihin pride, jotta tapahtuma löytyy tältä sivulta.</li>
-        <li>Tarkista tiedot ja lähetä ilmoitus. Ylläpito käy ilmoitukset läpi ennen julkaisua.</li>
+        <li><a href={submitUrl}>{t.step1a}</a>{t.step1b}</li>
+        <li>{t.step2}</li>
+        <li>{t.step3}</li>
       </ol>
-      <p>Ilmoitus ei saa sisältää syrjintää tai vihapuhetta. <a href="/terms">Lue käyttöehdot</a>.</p>
+      <p>{t.rules}<a href="/terms">{t.terms}</a>.</p>
     </section>
   </>;
 }
@@ -78,14 +138,17 @@ export default function PrideScreen({ config, session, listing }: {
     return stop;
   }, []);
   const volunteers = prideVolunteerEnabled();
+  const prideCopy = prideCopyFor(config.locale);
+  const t = pageCopyFor(config.locale);
+  const volunteerCopy = prideVolunteerCopyFor(config.locale);
   return <div className="pride-page">
     <section className="pride-intro" aria-labelledby="pride-title">
       <h1 id="pride-title">{prideCopy.title}</h1>
       <p className="pride-intro__lead">{prideCopy.lead}</p>
       <div className="pride-actions">
-        <a className="button button-primary" href="#demos">Katso mielenosoitukset</a>
-        <a className="button button-secondary" href={config.urls.submit}>Ilmoita mielenosoitus</a>
-        {volunteers && <a className="button button-secondary" href="#banderolli">{prideVolunteerCopy.navButton}</a>}
+        <a className="button button-primary" href="#demos">{t.watch}</a>
+        <a className="button button-secondary" href={config.urls.submit}>{t.submit}</a>
+        {volunteers && <a className="button button-secondary" href="#banderolli">{volunteerCopy.navButton}</a>}
       </div>
     </section>
 
@@ -93,15 +156,15 @@ export default function PrideScreen({ config, session, listing }: {
 
     <section className="pride-map-section" id="pride-map-section" aria-labelledby="pride-map-title">
       <header className="pride-section-header">
-        <h2 id="pride-map-title">Pride-kartta</h2>
-        <p>Kartalla näkyvät kaikki tulevat Pride-mielenosoitukset. Listan haku ei rajaa karttaa.</p>
+        <h2 id="pride-map-title">{t.mapTitle}</h2>
+        <p>{t.mapLead}</p>
       </header>
       <PrideMap endpoint={props.endpoint} detailUrl={config.urls.detail} seriesUrl={config.urls.series}
-        locale={config.locale} tag="pride" messages={mapMessages} />
+        locale={config.locale} tag="pride" messages={config.locale === 'en' ? mapMessagesEn : mapMessages} />
     </section>
 
     <div id="demos">
-      <PublicListingPage {...props} title="Pride-mielenosoitukset" headingLevel={2}
+      <PublicListingPage {...props} title={t.listTitle} headingLevel={2}
         messages={{ ...props.messages, empty: prideCopy.empty }}
         initialData={listing?.page ?? undefined} initialSearch={listing?.query}
         onSearch={search => {
@@ -114,6 +177,6 @@ export default function PrideScreen({ config, session, listing }: {
 
     {volunteers && <PrideVolunteer privacyUrl={config.urls.privacy} />}
 
-    <PrideDetails submitUrl={config.urls.submit} />
+    <PrideDetails submitUrl={config.urls.submit} locale={config.locale} />
   </div>;
 }

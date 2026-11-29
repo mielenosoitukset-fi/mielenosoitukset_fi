@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/toolbox.css') }}" />
 <link rel="stylesheet" href="{{ url_for('static', filename='css/index.css') }}" />
 <link rel="stylesheet" href="{{ url_for('static', filename='css/buttons.css') }}" />
-<link rel="stylesheet" href="{{ url_for('static', filename='css/submit.css', v='20261129-submit-checkbox-1') }}" />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/submit.css', v='20261129-submit-required-1') }}" />
 {% endblock %}
 
 {% block content %}
@@ -37,7 +37,7 @@
   'importTitle': _('Tuo tiedot Facebookista'),
   'importDescription': _('Liitä linkki julkiseen Facebook-tapahtumaan, niin täytämme lomakkeen puolestasi.'),
   'manualTitle': _('Lisää tiedot itse'),
-  'manualDescription': _('Täytä lomake käsin alusta loppuun.'),
+  'manualDescription': _('Täytä lomake itse alusta loppuun. Se vie noin 5 minuuttia.'),
 
   'basicsTitle': _('Perustiedot'),
   'basicsLead': _('Kerro meille mielenosoituksesi tärkeimmät tiedot. Tämä auttaa ihmisiä löytämään tapahtumasi!'),
@@ -62,7 +62,7 @@
   'descriptionLabel': _('Kuvausteksti'),
   'descriptionHelper': _('Kuvaile mielenosoituksen tarkoitus ja tavoitteet'),
   'imageLabel': _('Kuva (valinnainen)'),
-  'imageHelper': _('Suositus: vaakakuva, vähintään 1200 × 675 px. Pieni kuva voi näyttää tapahtumasivulla pehmeältä.'),
+  'imageHelper': _('Vaakasuuntainen kuva näkyy parhaiten. Kuvan koko saa olla enintään 8 Mt.'),
   'removeImage': _('Poista kuva'),
 
   'timePlaceTitle': _('Aika ja paikka'),
@@ -137,7 +137,7 @@
   'conflictTitle': _('Löytyi mahdollinen päällekkäinen ilmoitus'),
   'conflictLead': _('Tarkista osumat alta. Jos tämä on eri tapahtuma, valitse Lähetä silti. Jos olet vahingossa tekemässä samaa ilmoitusta uudelleen, voit palata korjaamaan tietoja.'),
   'conflictMatches': _('Mahdolliset osumat'),
-  'conflictCancel': _('Peruuta'),
+  'conflictCancel': _('Peruuta lähetys'),
   'conflictConfirm': _('Lähetä silti'),
 
   'errorGeneric': _('Lähetyksessä tapahtui virhe. Yritä uudelleen.'),

@@ -4,7 +4,7 @@ import type { AppConfig } from './config';
 import type { SessionSummary } from './session';
 import { FlashNotices, useFlashNotices } from './flash-notices';
 import { generatePassword, passwordChecks } from './register-route';
-import { forcedPasswordCopy as copy, forcedPasswordPath } from './forced-route';
+import { forcedPasswordCopyFor, forcedPasswordPath } from './forced-route';
 import { ForcedLogoutCard } from './ForcedLogoutCard';
 import './information/information.css';
 import './auth-pages/auth-pages.css';
@@ -14,6 +14,7 @@ import './auth-pages/auth-pages.css';
  * without JavaScript; Flask checks the password again, logs the change and sends the visitor on.
  */
 export default function ForcedPasswordScreen({ config, session }: { config: AppConfig; session: SessionSummary }) {
+  const copy = forcedPasswordCopyFor(config.locale);
   const notices = useFlashNotices();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');

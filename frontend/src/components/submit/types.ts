@@ -100,12 +100,16 @@ export type SubmitMessages = {
   dateLabel: string;
   datePlaceholder: string;
   dateFormatHelper: string;
+  dateExample: string;
+  timeExample: string;
   startTimeLabel: string;
   endTimeLabel: string;
   endTimeHelper: string;
   endDateLabel: string;
   endDateHelper: string;
   endDateInvalid: string;
+  errorPastDate: string;
+  errorOrganizerEmail: string;
   typeLabel: string;
   typePlaceholder: string;
   typeOption: Record<string, string>;
@@ -171,11 +175,14 @@ export type SubmitMessages = {
   conflictLead: string;
   conflictMatches: string;
   conflictCancel: string;
+  requiredNote: string;
   conflictConfirm: string;
 
   errorGeneric: string;
   errorRateLimited: string;
   errorRequired: string;
+  /** One plain sentence per field, shown under the field after a refused step. */
+  fieldErrors: Record<'title' | 'tags' | 'date' | 'startTime' | 'eventType' | 'city' | 'address' | 'organizers' | 'submitterRole' | 'submitterName' | 'submitterEmail', string>;
   errorTerms: string;
   errorConflictCancelled: string;
   errorConflictForceFailed: string;
@@ -200,6 +207,8 @@ export type SubmitPageProps = {
   defaultLanguage: string;
   canEditDemo: boolean;
   messages: SubmitMessages;
+  /** UI locale; selects the calendar language. Defaults to Finnish. */
+  locale?: string;
 };
 
 /** A duplicate warning returned with HTTP 409. */
@@ -211,7 +220,7 @@ export type ConflictData = {
 };
 
 /** A validation failure the page can focus. */
-export type InvalidField = { name: keyof SubmitFields | 'organizers'; message: string };
+export type InvalidField = { name: keyof SubmitFields | 'organizers' | 'organizerEmail'; message: string; id?: string };
 
 /** Accessible names for the description editor toolbar buttons. */
 export type EditorToolbarLabels = {

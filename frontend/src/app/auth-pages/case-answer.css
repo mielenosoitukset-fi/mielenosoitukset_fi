@@ -17,3 +17,8 @@
 .auth-page .case-answer-notice { box-sizing: border-box; width: 100%; max-width: 100%; margin-left: 0; margin-right: 0; }
 .public-prose-card .case-answer-list { margin: 0; padding: 0; }
 .case-answer-form textarea[aria-invalid="true"] { border-color: var(--product-danger, #b91c1c); }
+
+/* Own answers keep a visible edge in dark mode, where the border token can vanish into the card. */
+.case-answer-message--in { border-left-color: color-mix(in srgb, currentColor 45%, transparent); }
+/* The error alert scrolls clear of the sticky header when focused. */
+.case-answer-notice, .auth-page [role="alert"] { scroll-margin-top: 6rem; }

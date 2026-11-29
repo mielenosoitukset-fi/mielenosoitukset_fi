@@ -1,0 +1,1 @@
+- Ilmoituslomake: kuvan ohjeteksti on nyt selkeä ("Vaakasuuntainen kuva näkyy parhaiten. Kuvan koko saa olla enintään 8 Mt.") eikä mainitse tiedostomuotoja tai megapikseleitä.

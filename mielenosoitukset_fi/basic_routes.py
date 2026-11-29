@@ -2077,14 +2077,19 @@ def init_routes(app):
         description, verified, logo } ... ], total_pages }
         """
         page, per_page = public_page_args(request.args)
+        max_search_length = 100
         search = (request.args.get("search") or "").strip()
+        if len(search) > max_search_length:
+            return jsonify({"error": _("Hakuteksti on liian pitkä.")}), 400
 
         query = {}
         if search:
+            # Treat visitor input as text, never as a caller-controlled regular expression.
+            pattern = re.escape(search)
             query = {
                 "$or": [
-                    {"name": {"$regex": search, "$options": "i"}},
-                    {"email": {"$regex": search, "$options": "i"}},
+                    {"name": {"$regex": pattern, "$options": "i"}},
+                    {"email": {"$regex": pattern, "$options": "i"}},
                 ]
             }
 
@@ -2648,7 +2653,32 @@ def init_routes(app):
             default_demo_language=app.config.get("BABEL_DEFAULT_LOCALE", "fi"),
         )
 
+    def _facebook_import_limit_reached(_request_limit):
+        """Answer a rate-limited import in the JSON shape the form expects."""
+        return make_response(
+            jsonify(
+                success=False,
+                error=_(
+                    "Liian monta Facebook-tuontipyyntöä. Odota hetki ja yritä uudelleen."
+                ),
+                code="rate_limited",
+            ),
+            429,
+        )
+
+    # Each import is a paid, slow call to an outside service that holds a worker
+    # while it runs, so it is bounded per visitor and for the site as a whole.
     @app.route("/submit/facebook_import", methods=["POST"])
+    @_optional_limit(
+        app.config.get("FACEBOOK_IMPORT_PER_IP_LIMIT", "5 per minute; 30 per hour"),
+        on_breach=_facebook_import_limit_reached,
+    )
+    @_optional_shared_limit(
+        app.config.get("FACEBOOK_IMPORT_GLOBAL_LIMIT", "60 per hour; 300 per day"),
+        scope="facebook-import",
+        key_func=lambda: "global",
+        on_breach=_facebook_import_limit_reached,
+    )
     def submit_facebook_import():
         """AJAX helper behind the "Hae tiedot Facebookista" button.
 
@@ -4630,7 +4660,11 @@ def init_routes(app):
         next_target = (request.args.get("next") or "").strip()
         if next_target:
             parsed = urlsplit(next_target)
-            if not parsed.scheme and not parsed.netloc and next_target.startswith("/"):
+            # Same rule as the post-login redirect: an origin-relative path only.
+            # Backslashes and control characters are read as a host by some browsers.
+            if (not parsed.scheme and not parsed.netloc and next_target.startswith("/")
+                    and not next_target.startswith("//") and "\\" not in next_target
+                    and not any(ord(c) < 32 or ord(c) == 127 for c in next_target)):
                 return redirect(next_target)
 
         referrer = request.referrer or ""

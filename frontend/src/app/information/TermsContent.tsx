@@ -1,5 +1,8 @@
+import { useLocale } from '../locale';
+import { TermsContentEn } from './en';
 /** Published Finnish terms. Preserve section IDs for existing links. */
 export function TermsContent() {
+  if (useLocale() === 'en') return <TermsContentEn />;
   return <>
     <section className="public-prose-card" aria-labelledby="terms-general">
       <h2 id="terms-general">Yleiset ehdot</h2>

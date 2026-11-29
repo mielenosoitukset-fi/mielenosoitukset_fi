@@ -3,6 +3,7 @@ import { appConfig } from './config';
 import { randomUUID } from 'node:crypto';
 import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 import { App } from './App';
+import type { AppLocale } from './config';
 import InformationScreen from './InformationScreen';
 import { SubmitFallback } from './SubmitFallback';
 import { MaintenancePage } from './MaintenancePage';
@@ -25,7 +26,7 @@ import { calendarPlace, dateForDay, loadCalendar, monthName, monthPath, selected
 import { CalendarFallback } from './CalendarFallback';
 import type { CalendarBootstrap } from './calendar';
 import type { HomeData } from '../pages/HomePage';
-import { PrideDetails, prideCopy, prideRoute } from './PrideScreen';
+import { PrideDetails, pageCopyFor as prideTextFor, prideCopyFor, prideRoute } from './PrideScreen';
 import ListingScreen from './ListingScreen';
 import CitiesPage from '../pages/CitiesPage';
 import CampaignScreen from './CampaignScreen';
@@ -61,7 +62,7 @@ import RegisterNextStepsScreen from './RegisterNextStepsScreen';
 import LogoutScreen from './LogoutScreen';
 import LoginScreen from './LoginScreen';
 import { loginLegacyLocation } from './login-route';
-import { accountCopy } from './account-settings-route';
+import { accountCopyFor } from './account-settings-route';
 import { notificationsCopy } from './notifications-route';
 import { loadProfile, profileTitle } from './profile-route';
 import type { ProfileInitial } from './profile-route';
@@ -69,7 +70,7 @@ import { volunteerConfirmCopy } from './volunteer-confirm';
 import { emailConfirmCopy } from './email-confirm';
 import { orgInviteCopy, orgInviteIdPattern } from './org-invite';
 import { orgRequestCopy } from './org-request-route';
-import { loadCancelLink, cancelLinkTitle, type CancelLinkState } from './cancel-link';
+import { loadCancelLink, cancelLinkText, type CancelLinkState } from './cancel-link';
 import { loadStatus, statusTitle, type ServiceStatus } from './status';
 import { loadSuggestion, suggestionTitle, suggestionLead, type SuggestionDemo } from './suggest-change';
 import { helsinkiToday, loadFundraisingData, fundraisingExtras, withoutAccount } from './fundraising';
@@ -240,7 +241,7 @@ ${options.canonical ? `<link rel="canonical" href="${escapeHtml(options.canonica
 <meta name="twitter:image" content="${escapeHtml(ogImage)}" />
 <meta name="twitter:site" content="@Mielenosoitukset" />
 <meta name="twitter:creator" content="@Mielenosoitukset" />
-<meta name="twitter:image:alt" content="Mielenosoituksen kuva" />
+<meta name="twitter:image:alt" content="${options.locale === 'en' ? 'Demonstration image' : 'Mielenosoituksen kuva'}" />
 ${options.jsonLd ? `<script type="application/ld+json">${serialize(options.jsonLd)}</script>` : ''}
 <link rel="preload" href="/static/css/style.css?v=20261015-heading-1" as="style" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="/static/css/style.css?v=20261015-heading-1"></noscript>
@@ -251,7 +252,7 @@ ${options.jsonLd ? `<script type="application/ld+json">${serialize(options.jsonL
 <link rel="stylesheet" href="/static/css/home.css?v=20261112-quick-picks">
 <link rel="stylesheet" href="/static/css/product-tokens.css?v=20261110-pride-contrast-1">
 <link rel="stylesheet" href="/static/css/user-workspace.css?v=20261129-user-workspace-13">
-<link rel="stylesheet" href="/static/css/public-header.css?v=20261129-header-150-1">
+<link rel="stylesheet" href="/static/css/public-header.css?v=20261129-header-large-2">
 <link rel="stylesheet" href="/static/css/flash.css?v=20261121-plain-info-1">
 <link rel="stylesheet" href="/static/css/public_hero.css?v=20261015-hero-width-1">
 ${options.extraHead ?? ''}
@@ -260,24 +261,25 @@ ${options.siteAnalyticsEnabled ? `<script src="https://cdn2.mielenosoitukset.fi/
 ${options.assets}`;
 }
 
-function notFoundDocument() {
-  return `<!DOCTYPE html><html lang="fi"><head>
+function notFoundDocument(locale: AppLocale = 'fi') {
+  return `<!DOCTYPE html><html lang="${locale === 'en' ? 'en' : 'fi'}"><head>
 <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="robots" content="noindex, follow" /><title>404 | Mielenosoitukset.fi</title>
 <link rel="stylesheet" href="/static/css/style.css"></head>
 <body><main id="main-content" class="container-main-content"><h1>404</h1>
-<p><a href="/">Mielenosoitukset.fi</a></p></main></body></html>`;
+${locale === 'en' ? '<p>The page you were looking for was not found.</p>' : ''}<p><a href="/">${locale === 'en' ? 'Back to the front page' : 'Mielenosoitukset.fi'}</a></p></main></body></html>`;
 }
 
-function unavailableDocument() {
-  return '<!DOCTYPE html><html lang="fi"><head><meta charset="UTF-8" />'
+function unavailableDocument(locale: AppLocale = 'fi') {
+  const en = locale === 'en';
+  return `<!DOCTYPE html><html lang="${en ? 'en' : 'fi'}">`+'<head><meta charset="UTF-8" />'
     + '<meta name="viewport" content="width=device-width, initial-scale=1" />'
     + '<meta name="robots" content="noindex, follow" />'
-    + '<title>Palvelu ei ole juuri nyt käytettävissä</title>'
+    + `<title>${en ? 'The service is not available right now' : 'Palvelu ei ole juuri nyt käytettävissä'}</title>`
     + '<style>body{margin:0;font:1rem/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f5f7fb;color:#1a2233}main{max-width:36rem;margin:12vh auto 0;padding:0 1.25rem}h1{font-size:1.6rem;line-height:1.25;margin:0 0 1rem}p{margin:0 0 1rem}a{color:#0a3a9f;font-weight:600}a:focus-visible{outline:3px solid #0a3a9f;outline-offset:3px}@media (prefers-color-scheme:dark){body{background:#12151c;color:#e8ecf4}a{color:#9db8ff}a:focus-visible{outline-color:#9db8ff}}</style></head>'
-    + '<body><main id="main-content"><h1>Palvelu ei ole juuri nyt käytettävissä</h1>'
-    + '<p>Yritä hetken kuluttua uudelleen.</p>'
-    + '<p><a href="/status">Katso palvelun tila</a></p></main></body></html>';
+    + `<body><main id="main-content"><h1>${en ? 'The service is not available right now' : 'Palvelu ei ole juuri nyt käytettävissä'}</h1>`
+    + `<p>${en ? 'Please try again in a moment.' : 'Yritä hetken kuluttua uudelleen.'}</p>`
+    + `<p><a href="/status">${en ? 'See the service status' : 'Katso palvelun tila'}</a></p></main></body></html>`;
 }
 
 export async function renderPage(input: RenderInput, assets: RenderAssets): Promise<RenderResult> {
@@ -363,8 +365,11 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
   let status = 200;
   let jsonLd: unknown;
   let extraHead = '';
-  let noscript = '<noscript><p class="container-main-content">Mielenosoitukset.fi käyttää JavaScriptiä. '
-    + '<a href="/demonstrations">Kaikki mielenosoitukset</a> · <a href="/calendar/">Kalenteri</a></p></noscript>';
+  let noscript = config.locale === 'en'
+    ? '<noscript><p class="container-main-content">Mielenosoitukset.fi uses JavaScript. '
+      + '<a href="/demonstrations">All demonstrations</a> · <a href="/calendar/">Calendar</a></p></noscript>'
+    : '<noscript><p class="container-main-content">Mielenosoitukset.fi käyttää JavaScriptiä. '
+      + '<a href="/demonstrations">Kaikki mielenosoitukset</a> · <a href="/calendar/">Kalenteri</a></p></noscript>';
   const headers: Record<string, string | string[]> = {};
   if (responseCookies.length) headers['Set-Cookie'] = responseCookies;
   let appMarkup = '';
@@ -375,7 +380,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     extraHead = '<link rel="stylesheet" href="/static/css/public-api-docs.css?v=20261120-plain-headers-1">';
     noscript = '';
     appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path}
-      serverPage={<div id="api-docs-page" dangerouslySetInnerHTML={{ __html: renderToStaticMarkup(<ApiDocsScreen {...apiDocs} />) }} />} />);
+      serverPage={<div id="api-docs-page" dangerouslySetInnerHTML={{ __html: renderToStaticMarkup(<ApiDocsScreen {...apiDocs} locale={config.locale} />) }} />} />);
   }
   if (route.name === 'information') {
     if (route.page === 'info') {
@@ -442,8 +447,10 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
         + '<link rel="stylesheet" href="/static/css/campaign.css?v=20261110-volunteer-message-1">'
         + '<link rel="stylesheet" href="/static/css/campaign-v2.css?v=20261129-campaign-v2-9">'
         + '<link rel="stylesheet" href="/static/css/campaign-opening.css?v=20261116-opening-1">';
-      noscript = '<noscript><p class="container-main-content">Sivu toimii parhaiten, kun JavaScript on käytössä. '
-        + 'Ilmoittautuminen tarvitsee sen.</p></noscript>';
+      noscript = config.locale === 'en'
+        ? '<noscript><p class="container-main-content">This page works best with JavaScript enabled. Signing up needs it.</p></noscript>'
+        : '<noscript><p class="container-main-content">Sivu toimii parhaiten, kun JavaScript on käytössä. '
+          + 'Ilmoittautuminen tarvitsee sen.</p></noscript>';
       appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path}
         serverPage={<CampaignScreen config={config} today={today} data={fundraisingData} />} />);
     }
@@ -467,12 +474,12 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     // The link is a bearer secret: never cached, never indexed, no referrer to other sites.
     const loaded = await loadCancelLink(readBase, route.token);
     if (loaded.state === 'unavailable') {
-      return { status: 503, html: unavailableDocument(), headers: { 'Cache-Control': 'no-store', 'Retry-After': '30', 'X-Robots-Tag': 'noindex' } };
+      return { status: 503, html: unavailableDocument(config.locale), headers: { 'Cache-Control': 'no-store', 'Retry-After': '30', 'X-Robots-Tag': 'noindex' } };
     }
     cancelLink = loaded;
     headers['X-Robots-Tag'] = 'noindex, nofollow';
     headers['Referrer-Policy'] = 'no-referrer';
-    meta = { title: `${cancelLinkTitle} | Mielenosoitukset.fi`, description: cancelLinkTitle,
+    meta = { title: `${cancelLinkText(config.locale).title} | Mielenosoitukset.fi`, description: cancelLinkText(config.locale).title,
       canonical: null, robots: 'noindex, nofollow' };
     extraHead = (assets.cancelLink ?? '') + `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
     noscript = '';
@@ -483,7 +490,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     const loaded = await loadSuggestion(readBase, route.id);
     if (loaded.status === 'not-found') return { status: 302, html: '', redirect: config.urls.home };
     if (loaded.status === 'unavailable') {
-      return { status: 503, html: unavailableDocument(), headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } };
+      return { status: 503, html: unavailableDocument(config.locale), headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } };
     }
     suggestionDemo = loaded.demo;
     meta = { title: `${suggestionTitle} | Mielenosoitukset.fi`, description: suggestionLead,
@@ -497,11 +504,14 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     const loaded = await organizationRead!;
     if (loaded.status === 'not-found') return { status: 302, html: '', redirect: config.urls.home };
     if (loaded.status === 'unavailable') {
-      return { status: 503, html: unavailableDocument(), headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } };
+      return { status: 503, html: unavailableDocument(config.locale), headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } };
     }
     organizationFill = loaded.profile;
-    meta = { title: `Täydennä järjestön tietoja - ${organizationFill.name} | Mielenosoitukset.fi`,
-      description: 'Auta täydentämään tämän organisaation profiilia.', canonical: null, robots: 'noindex, follow' };
+    meta = config.locale === 'en'
+      ? { title: `Complete the organization's details - ${organizationFill.name} | Mielenosoitukset.fi`,
+        description: "Help complete this organization's profile.", canonical: null, robots: 'noindex, follow' }
+      : { title: `Täydennä järjestön tietoja - ${organizationFill.name} | Mielenosoitukset.fi`,
+        description: 'Auta täydentämään tämän organisaation profiilia.', canonical: null, robots: 'noindex, follow' };
     // The form uses the shared .detail-button contract.
     extraHead = (assets.organizationFill ?? '') + `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
     // A plain form that posts to Flask; only adding social media rows needs JavaScript.
@@ -516,7 +526,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     // The page renders its own no-JavaScript fallback inside the form card.
     noscript = '';
     appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path}
-      serverPage={<CityAdminApplyScreen session={session} apiBase={config.apiBase} />} />);
+      serverPage={<CityAdminApplyScreen session={session} apiBase={config.apiBase} locale={config.locale} />} />);
   }
 
   if (route.name === 'org-request') {
@@ -580,7 +590,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     extraHead = (assets.emailConfirm ?? '') + `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
     noscript = `<noscript><p class="container-main-content">${emailConfirmCopy.noscript}</p></noscript>`;
     appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path}
-      serverPage={<EmailConfirmScreen token={route.token} loginUrl={config.urls.login} />} />);
+      serverPage={<EmailConfirmScreen token={route.token} loginUrl={config.urls.login} locale={config.locale} />} />);
   }
 
   let orgInvite: { organizationId: string | null } | undefined;
@@ -603,7 +613,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     headers['Cache-Control'] = 'private, no-store';
     headers['X-Robots-Tag'] = 'noindex, nofollow';
     extraHead = (assets.accountSettings ?? '') + `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
-    noscript = `<noscript><p class="container-main-content">${accountCopy.noscript}</p></noscript>`;
+    noscript = `<noscript><p class="container-main-content">${accountCopyFor(config.locale).noscript}</p></noscript>`;
     appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path}
       serverPage={<AccountSettingsScreen config={config} session={session} />} />);
   }
@@ -728,17 +738,17 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     // to learn whether this is the owner or another signed-in visitor.
     const loaded = await loadProfile(readBase, route.username);
     if (loaded.status === 'unavailable') {
-      return { status: 503, html: unavailableDocument(), headers: { 'Cache-Control': 'no-store', 'Retry-After': '30', 'X-Robots-Tag': 'noindex' } };
+      return { status: 503, html: unavailableDocument(config.locale), headers: { 'Cache-Control': 'no-store', 'Retry-After': '30', 'X-Robots-Tag': 'noindex' } };
     }
     profile = loaded;
     headers['X-Robots-Tag'] = 'noindex, follow';
     meta = loaded.status === 'ready'
-      ? { ...meta, title: `${profileTitle(loaded.profile.displayname)} | Mielenosoitukset.fi` }
-      : { ...meta, title: 'Käyttäjäprofiilia ei löytynyt | Mielenosoitukset.fi' };
+      ? { ...meta, title: `${profileTitle(loaded.profile.displayname, config.locale)} | Mielenosoitukset.fi` }
+      : { ...meta, title: `${config.locale === 'en' ? 'User profile not found' : 'Käyttäjäprofiilia ei löytynyt'} | Mielenosoitukset.fi` };
     if (loaded.status === 'not-found') status = 404;
     extraHead = (assets.profile ?? '') + `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
     // The page itself is server-rendered; this only covers a failed script load.
-    noscript = '<noscript><p class="container-main-content">Sivu toimii parhaiten, kun JavaScript on käytössä.</p></noscript>';
+    noscript = `<noscript><p class="container-main-content">${config.locale === 'en' ? 'This page works best with JavaScript enabled.' : 'Sivu toimii parhaiten, kun JavaScript on käytössä.'}</p></noscript>`;
     appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path}
       serverPage={<ProfileScreen config={config} session={session} username={route.username} initial={profile} />} />);
   }
@@ -760,15 +770,17 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     extraHead = (assets.follow ?? '') + `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
     noscript = `<noscript><p class="container-main-content">${followCopy.noscript}</p></noscript>`;
     appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path}
-      serverPage={<FollowScreen />} />);
+      serverPage={<FollowScreen locale={config.locale} />} />);
   }
 
   if (route.name === 'god-auth') {
-    meta = { title: 'Turvallinen kirjautuminen | Mielenosoitukset.fi', description: '', canonical: null, robots: 'noindex, nofollow' };
+    meta = { title: `${config.locale === 'en' ? 'Secure sign-in' : 'Turvallinen kirjautuminen'} | Mielenosoitukset.fi`, description: '', canonical: null, robots: 'noindex, nofollow' };
     headers['Cache-Control'] = 'no-store';
     headers['Referrer-Policy'] = 'no-referrer';
     extraHead = assets.godAuth ?? '';
-    noscript = '<noscript><p>God-tilin kirjautuminen vaatii JavaScriptin ja passkey-tuen.</p><a href="/users/auth/login">Tavallinen kirjautuminen</a></noscript>';
+    noscript = config.locale === 'en'
+      ? '<noscript><p>Signing in to the god account needs JavaScript and passkey support.</p><a href="/users/auth/login">Regular sign-in</a></noscript>'
+      : '<noscript><p>God-tilin kirjautuminen vaatii JavaScriptin ja passkey-tuen.</p><a href="/users/auth/login">Tavallinen kirjautuminen</a></noscript>';
   }
 
   if (route.name === 'submit') {
@@ -777,11 +789,13 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       defaultLanguage: settings?.defaultLanguage ?? 'fi', canEditDemo: settings?.canEditDemo ?? false,
       sent: new URLSearchParams(input.search ?? '').get('sent') === '1',
       conflict: new URLSearchParams(input.search ?? '').get('conflict') === '1' };
-    meta = { title: 'Ilmoita mielenosoituksesta | Mielenosoitukset.fi',
-      description: 'Ilmoita mielenosoituksesta ja auta muita löytämään tapahtuma. Tarkistamme ilmoituksen ennen julkaisua.',
+    meta = { title: `${config.locale === 'en' ? 'Submit a demonstration' : 'Ilmoita mielenosoituksesta'} | Mielenosoitukset.fi`,
+      description: config.locale === 'en'
+        ? 'Submit a demonstration and help others find the event. We review every notice before it is published.'
+        : 'Ilmoita mielenosoituksesta ja auta muita löytämään tapahtuma. Tarkistamme ilmoituksen ennen julkaisua.',
       canonical: `${config.origin}/submit`, robots: submission.sent || submission.conflict ? 'noindex, follow' : 'index, follow' };
     headers['Cache-Control'] = 'no-store';
-    extraHead = '<link rel="stylesheet" href="/static/css/submit.css?v=20261129-submit-checkbox-1">'
+    extraHead = '<link rel="stylesheet" href="/static/css/submit.css?v=20261129-submit-required-1">'
       + (assets.submit ?? '');
     const props = submitProps(config, submission);
     noscript = `<noscript>${submission.sent
@@ -793,7 +807,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     const loaded = await loadDetailHead(route.identifier, config, readBase);
     if (loaded.status === 'unavailable') {
       // Never answer a down backend with a page that looks fine to a crawler.
-      return { status: 503, html: unavailableDocument(), headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } };
+      return { status: 503, html: unavailableDocument(config.locale), headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } };
     }
     if (loaded.status === 'not-found') {
       // A signed-in visitor may still be able to preview a nonpublic event; the
@@ -802,7 +816,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       if (session.authenticated && !askedForPreview) {
         return { status: 302, html: '', redirect: `${input.path}?preview=1` };
       }
-      return { status: 404, html: notFoundDocument(), headers: { 'X-Robots-Tag': 'noindex, follow' } };
+      return { status: 404, html: notFoundDocument(config.locale), headers: { 'X-Robots-Tag': 'noindex, follow' } };
     }
     // An occurrence of a public series lives on the series page, exactly like the
     // Flask redirect. A nonpublic parent leaves the occurrence standing alone.
@@ -829,10 +843,10 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
   if (route.name === 'series') {
     const loaded = await loadSeries(route.parent, config, readBase);
     if (loaded.status === 'unavailable') {
-      return { status: 503, html: unavailableDocument(), headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } };
+      return { status: 503, html: unavailableDocument(config.locale), headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } };
     }
     if (loaded.status === 'not-found') {
-      return { status: 404, html: notFoundDocument(), headers: { 'X-Robots-Tag': 'noindex, follow' } };
+      return { status: 404, html: notFoundDocument(config.locale), headers: { 'X-Robots-Tag': 'noindex, follow' } };
     }
     const requested = new URLSearchParams(input.search ?? '').get('occurrence')?.trim() || null;
     let occurrences = loaded.occurrences;
@@ -843,7 +857,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       // The public event read must still prove membership in this exact series.
       const requestedEvent = await loadDetailHead(requested, config, readBase);
       if (requestedEvent.status === 'unavailable') {
-        return { status: 503, html: unavailableDocument(), headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } };
+        return { status: 503, html: unavailableDocument(config.locale), headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } };
       }
       if (requestedEvent.status === 'ready' && requestedEvent.parent === route.parent) {
         occurrences = [...occurrences, requestedEvent.occurrence];
@@ -853,14 +867,14 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     if (!selected) {
       // A series with no active occurrence has nothing to show, like the
       // chooser's empty state, and must stay out of the index.
-      return { status: 404, html: notFoundDocument(), headers: { 'X-Robots-Tag': 'noindex, follow' } };
+      return { status: 404, html: notFoundDocument(config.locale), headers: { 'X-Robots-Tag': 'noindex, follow' } };
     }
     const event = await loadDetailHead(selected.id, config, readBase);
     if (event.status === 'unavailable') {
-      return { status: 503, html: unavailableDocument(), headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } };
+      return { status: 503, html: unavailableDocument(config.locale), headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } };
     }
     if (event.status === 'not-found') {
-      return { status: 404, html: notFoundDocument(), headers: { 'X-Robots-Tag': 'noindex, follow' } };
+      return { status: 404, html: notFoundDocument(config.locale), headers: { 'X-Robots-Tag': 'noindex, follow' } };
     }
     const messages = detailMessages(config.locale);
     const canonical = `${config.origin}${seriesPath(config, route.parent)}`;
@@ -891,7 +905,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     const search = new URLSearchParams(input.search ?? '');
     const pageValue = search.get('page') ?? '1';
     if (!/^\d{1,4}$/.test(pageValue) || Number(pageValue) < 1 || Number(pageValue) > 5001) {
-      return { status: 404, html: notFoundDocument(), headers: { 'X-Robots-Tag': 'noindex, follow' } };
+      return { status: 404, html: notFoundDocument(config.locale), headers: { 'X-Robots-Tag': 'noindex, follow' } };
     }
     calendar = { year: route.year, month: route.month, ...(route.city ? { city:route.city } : {}), data: data ?? null,
       day: route.month ? selectedDay(route, data ?? null, input.search ?? '') : 1, page: Number(pageValue) };
@@ -906,10 +920,12 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       calendar.events = await loadListingPage(readBase, query.toString());
     }
     const label = route.month ? monthName(route) : String(route.year);
-    meta = { title: `${label}: Mielenosoituskalenteri${route.city ? `, ${findCity(route.city)!.name}` : ''} | Mielenosoitukset.fi`,
-      description: `Mielenosoitukset ${calendarPlace(route)}, ${label}. Valitse päivä ja katso tapahtumien ajat ja paikat.`,
+    meta = { title: `${label}: ${config.locale === 'en' ? 'Demonstration calendar' : 'Mielenosoituskalenteri'}${route.city ? `, ${findCity(route.city)!.name}` : ''} | Mielenosoitukset.fi`,
+      description: config.locale === 'en'
+        ? `Demonstrations ${calendarPlace(route)}, ${label}. Pick a day and see the times and places of the events.`
+        : `Mielenosoitukset ${calendarPlace(route)}, ${label}. Valitse päivä ja katso tapahtumien ajat ja paikat.`,
       canonical: `${config.origin}${monthPath(route)}`, robots: !data || search.size > 0 ? 'noindex, follow' : 'index, follow' };
-    const items = route.month ? (data?.days ?? []).map(row => ({ name: `${dayLabel(row.date)}: ${row.count} ${row.count === 1 ? 'mielenosoitus' : 'mielenosoitusta'}`,
+    const items = route.month ? (data?.days ?? []).map(row => ({ name: `${dayLabel(row.date, config.locale)}: ${row.count} ${config.locale === 'en' ? (row.count === 1 ? 'demonstration' : 'demonstrations') : row.count === 1 ? 'mielenosoitus' : 'mielenosoitusta'}`,
       url: `${config.origin}${monthPath(route)}?day=${Number(row.date.slice(8))}#calendar-agenda` }))
       : Array.from({length:12},(_,index)=>({ name:monthName({...route,month:index+1}), url:`${config.origin}${monthPath({...route,month:index+1})}` }));
     jsonLd = discoveryStructuredData(meta, items);
@@ -924,15 +940,16 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     const items = cityItems(config, cities);
     jsonLd = discoveryStructuredData(meta, items);
     extraHead = (assets.cities ?? '') + `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
-    noscript = `<noscript><article class="container-main-content"><p>Sivu toimii parhaiten, kun JavaScript on käytössä.</p><h1>Kaupungit</h1><p>${escapeHtml(meta.description)}</p>`
-      + '<a href="/mielenosoitukset-tanaan">Mielenosoitukset tänään</a>'
+    const en = config.locale === 'en';
+    noscript = `<noscript><article class="container-main-content"><p>${en ? 'This page works best with JavaScript enabled.' : 'Sivu toimii parhaiten, kun JavaScript on käytössä.'}</p><h1>${en ? 'Cities' : 'Kaupungit'}</h1><p>${escapeHtml(meta.description)}</p>`
+      + `<a href="/mielenosoitukset-tanaan">${en ? 'Demonstrations today' : 'Mielenosoitukset tänään'}</a>`
       + renderToStaticMarkup(<CityDirectory cities={cities?.cities ?? []} />)
-      + '<a href="/demonstrations">Kaikki mielenosoitukset</a></article></noscript>';
+      + `<a href="/demonstrations">${en ? 'All demonstrations' : 'Kaikki mielenosoitukset'}</a></article></noscript>`;
     if (!cities) { status = 503; headers['Retry-After'] = '30'; headers['X-Robots-Tag'] = 'noindex, follow'; }
     // Unfiltered directory only: filters live in the query string, which the server render does not read.
     if (cities && !input.search) {
       appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path}
-        serverPage={<CitiesPage initialData={cities} endpoint={`${config.apiBase}/cities`} />} />);
+        serverPage={<CitiesPage initialData={cities} endpoint={`${config.apiBase}/cities`} locale={config.locale} />} />);
     }
   }
   if (route.name === 'today') {
@@ -947,10 +964,10 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       + `<p>${escapeHtml(dayLabel(listing.page?.day ?? helsinkiDay()))}</p><p>${escapeHtml(meta.description)}</p><ul>`
       + items.map((item, index) => {
         const event = listing?.page?.results[index];
-        const details = [event?.cancelled ? 'Peruttu' : '', event?.start_time, event?.city, event?.address].filter(Boolean).join(' · ');
+        const details = [event?.cancelled ? (config.locale === 'en' ? 'Cancelled' : 'Peruttu') : '', event?.start_time, event?.city, event?.address].filter(Boolean).join(' · ');
         return `<li><a href="${escapeHtml(item.url)}">${escapeHtml(item.name)}</a> ${escapeHtml(details)}</li>`;
       }).join('')
-      + '</ul><a href="/demonstrations">Kaikki mielenosoitukset</a></article></noscript>';
+      + `</ul><a href="/demonstrations">${config.locale === 'en' ? 'All demonstrations' : 'Kaikki mielenosoitukset'}</a></article></noscript>`;
     if (!listing.page) { status = 503; meta.robots = 'noindex, follow'; headers['Retry-After'] = '30'; headers['X-Robots-Tag'] = 'noindex, follow'; }
   }
   if (route.name === 'listing') {
@@ -966,8 +983,8 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       canonical: `${config.origin}${input.path}`, robots: 'index, follow' };
     extraHead = '<link rel="stylesheet" href="/static/vendor/flatpickr/4.6.13/flatpickr.min.css">'
       + PAGE_TRANSITION_STYLESHEET + (assets.listing ?? '');
-    noscript = `<noscript><p class="container-main-content">Haku ja suodattimet toimivat JavaScriptillä. `
-      + `<a href="${escapeHtml(props.rssUrl!)}">RSS</a> · <a href="/calendar/">Kalenteri</a></p></noscript>`;    // Render the first page of results on the server so the document paints before the bundle runs.
+    noscript = `<noscript><p class="container-main-content">${config.locale === 'en' ? 'Search and filters need JavaScript.' : 'Haku ja suodattimet toimivat JavaScriptillä.'} `
+      + `<a href="${escapeHtml(props.rssUrl!)}">RSS</a> · <a href="/calendar/">${config.locale === 'en' ? 'Calendar' : 'Kalenteri'}</a></p></noscript>`;    // Render the first page of results on the server so the document paints before the bundle runs.
     // Card links resolve against the public origin; the render is synchronous, so setting it here cannot leak between requests.
     (globalThis as { __MOSO_ORIGIN__?: string }).__MOSO_ORIGIN__ = config.origin;
     appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path}
@@ -975,6 +992,8 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
   }
   if (route.name === 'pride') {
     const query = listingQuery(prideRoute, input.search ?? '', config.locale);
+    const prideCopy = prideCopyFor(config.locale);
+    const prideText = prideTextFor(config.locale);
     listing = { query: input.search ?? '', page: await loadListingPage(readBase, query) };
     meta = { title: `${prideCopy.title} | Mielenosoitukset.fi`, description: prideCopy.lead,
       canonical: `${config.origin}${config.urls.pride}`, robots: input.search ? 'noindex, follow' : 'index, follow' };
@@ -997,8 +1016,8 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       pridePage && pridePage.page < pridePage.total_pages ? `<a href="${escapeHtml(pageLink(pridePage.page + 1))}">${escapeHtml(prideProps.messages.loadMore)}</a>` : '',
     ].filter(Boolean).join(prideSeparator);
     noscript = `<noscript><article class="container-main-content pride-noscript"><h1>${escapeHtml(prideCopy.title)}</h1>`
-      + '<p>Sivu toimii parhaiten, kun JavaScript on käytössä. Ilman sitä näet kevyemmän version.</p>'
-      + `<p>${escapeHtml(prideCopy.lead)}</p><section id="demos"><h2>Pride-mielenosoitukset</h2>`
+      + `<p>${escapeHtml(prideText.noscript)}</p>`
+      + `<p>${escapeHtml(prideCopy.lead)}</p><section id="demos"><h2>${escapeHtml(prideText.listTitle)}</h2>`
       + (pridePage?.total
         ? `<p>${escapeHtml(prideProps.messages.summary.replace('__START__', String(pridePage.result_start))
           .replace('__END__', String(pridePage.result_end)).replace('__COUNT__', String(pridePage.total)))}</p>`
@@ -1008,12 +1027,12 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       + '<ul>'
       + todayItems(config, pridePage).map((item, index) => {
         const event = pridePage?.results[index];
-        const details = [event?.cancelled ? 'Peruttu' : '', event?.date_display ?? event?.date, event?.city].filter(Boolean).join(' · ');
+        const details = [event?.cancelled ? prideText.cancelled : '', event?.date_display ?? event?.date, event?.city].filter(Boolean).join(' · ');
         return `<li><a href="${escapeHtml(item.url)}">${escapeHtml(item.name)}</a> ${escapeHtml(details)}</li>`;
       }).join('')
       + `</ul>${pager ? `<p class="pride-noscript__links">${pager}</p>` : ''}`
-      + `<p class="pride-noscript__links"><a href="${escapeHtml(prideProps.rssUrl!)}">RSS</a>${prideSeparator}<a href="/demonstrations">Kaikki mielenosoitukset</a></p></section>`
-      + renderToStaticMarkup(<PrideDetails submitUrl={config.urls.submit} />)
+      + `<p class="pride-noscript__links"><a href="${escapeHtml(prideProps.rssUrl!)}">RSS</a>${prideSeparator}<a href="/demonstrations">${escapeHtml(prideText.all)}</a></p></section>`
+      + renderToStaticMarkup(<PrideDetails submitUrl={config.urls.submit} locale={config.locale} />)
       + '</article></noscript>';
   }
   if (route.name === 'organization') {
@@ -1022,13 +1041,13 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       return { status: 302, html: '', redirect: config.urls.home };
     }
     if (loaded.status === 'unavailable') {
-      return { status: 503, html: unavailableDocument(), headers: { 'Retry-After': '30' } };
+      return { status: 503, html: unavailableDocument(config.locale), headers: { 'Retry-After': '30' } };
     }
     const profile = loaded.profile;
     const query = listingQuery({ name: 'listing', scope: 'organization', value: route.id }, input.search ?? '', config.locale);
     organization = { profile, listing: { query: input.search ?? '', page: await loadListingPage(readBase, query) } };
-    meta = { title: `${profile.name} - Tiedot | Mielenosoitukset.fi`,
-      description: profile.description.slice(0, 200) || `${profile.name}: organisaation tiedot ja mielenosoitukset.`,
+    meta = { title: `${profile.name} - ${config.locale === 'en' ? 'Details' : 'Tiedot'} | Mielenosoitukset.fi`,
+      description: profile.description.slice(0, 200) || (config.locale === 'en' ? `${profile.name}: organization details and demonstrations.` : `${profile.name}: organisaation tiedot ja mielenosoitukset.`),
       canonical: `${config.origin}/organization/${profile._id}`, robots: 'index, follow',
       image: profile.logo ? new URL(profile.logo, config.origin).href : null };
     jsonLd = { '@context': 'https://schema.org', '@type': 'Organization', name: profile.name,
@@ -1039,9 +1058,9 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       + (assets.organization ?? '');
     noscript = `<noscript><article class="container-main-content"><h1>${escapeHtml(profile.name)}</h1>`
       + `<p>${escapeHtml(profile.description)}</p>`
-      + (profile.website ? `<p><a href="${escapeHtml(profile.website)}">Verkkosivut</a></p>` : '')
+      + (profile.website ? `<p><a href="${escapeHtml(profile.website)}">${config.locale === 'en' ? 'Website' : 'Verkkosivut'}</a></p>` : '')
       + (profile.email ? `<p><a href="mailto:${escapeHtml(profile.email)}">${escapeHtml(profile.email)}</a></p>` : '')
-      + `<a href="/demonstrations">Kaikki mielenosoitukset</a></article></noscript>`;
+      + `<a href="/demonstrations">${config.locale === 'en' ? 'All demonstrations' : 'Kaikki mielenosoitukset'}</a></article></noscript>`;
   }
   // The fundraising bar: its stylesheet, plus the pre-paint script that hides it for visitors who dismissed it.
   const barMilestoneNow = route.name === 'fundraising' ? null : barMilestone(session.fundraisingBar);

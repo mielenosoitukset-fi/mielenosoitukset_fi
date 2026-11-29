@@ -1,0 +1,1 @@
+- Ilmoituslomake: kun vaihe ei mene eteenpäin, jokaisen puuttuvan kentän alla on nyt yksi selkeä lause, esimerkiksi "Kirjoita alkamisaika, esimerkiksi 18:30." Lause on sidottu kenttään ruudunlukijaa varten ja katoaa, kun kenttää muutetaan.

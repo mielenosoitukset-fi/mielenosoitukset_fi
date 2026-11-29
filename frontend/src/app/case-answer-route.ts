@@ -1,9 +1,11 @@
-// Submitter's private answer page, GET /vastaa/<token> (issue #976). The page is only a shell:
+// Submitter's private answer page, GET /vastaa#<token> (issue #976; older mails use /vastaa/<token>). The page is only a shell:
 // the link check, the visible messages and the answer itself go through POST JSON calls to
 // Flask, so a GET by a link scanner or prefetcher never records or changes anything.
-export const caseAnswerPattern = /^\/vastaa\/([A-Za-z0-9_-]{20,128})$/;
+export const caseAnswerPattern = /^\/vastaa(?:\/([A-Za-z0-9_-]{20,128}))?$/;
+export const caseAnswerTokenPattern = /^[A-Za-z0-9_-]{20,128}$/;
 export const caseAnswerStatusApi = '/api/case-answer/status';
 export const caseAnswerReplyApi = '/api/case-answer/reply';
+export const caseAnswerNewLinkApi = '/api/case-answer/new-link';
 export const caseAnswerMaxLength = 2000;
 
 export const caseAnswerCopy = {
@@ -13,6 +15,13 @@ export const caseAnswerCopy = {
   checkFailed: 'Linkkiä ei voitu tarkistaa. Yritä hetken kuluttua uudelleen.',
   refusedLead: 'Tämä linkki ei toimi.',
   refusedHint: 'Pyydä uusi linkki ilmoituksesi käsittelijältä.',
+  replaced: 'Tämä linkki on korvattu uudemmalla. Käytä uusinta sähköpostia tai pyydä uusi linkki.',
+  closedLink: 'Ilmoituksen käsittely on päättynyt, eikä tähän linkkiin voi enää vastata.',
+  resendHint: 'Voit pyytää uuden linkin ilmoitukseen tallennettuun sähköpostiosoitteeseen.',
+  resend: 'Lähetä uusi linkki sähköpostiini',
+  resending: 'Lähetetään…',
+  resent: 'Uusi linkki on lähetetty sähköpostiisi. Tarkista myös roskaposti.',
+  resendFailed: 'Uutta linkkiä ei voitu lähettää. Yritä hetken kuluttua uudelleen.',
   statusPrefix: 'Tila:',
   invalid: 'Linkkiä ei tunnistettu.',
   revoked: 'Linkki on peruttu. Pyydä tarvittaessa uusi linkki ylläpidolta.',
@@ -54,11 +63,13 @@ export type CaseAnswerView = {
 export type CaseAnswerState =
   | { state: 'checking' }
   | { state: 'unavailable' }
-  | { state: 'refused'; reason: 'invalid' | 'revoked' | 'expired' }
+  | { state: 'refused'; reason: 'invalid' | 'revoked' | 'expired' | 'replaced' | 'closed' }
   | { state: 'ready'; view: CaseAnswerView };
 
+/** The token of an older /vastaa/<token> link, '' for /vastaa (the token is then in the URL fragment), null for other paths. */
 export function tokenFromPath(path: string): string | null {
-  return caseAnswerPattern.exec(path)?.[1] ?? null;
+  const match = caseAnswerPattern.exec(path);
+  return match ? match[1] ?? '' : null;
 }
 
 /** Reads the status answer. Anything unexpected is "unavailable", never a refused link. */
@@ -78,7 +89,7 @@ export function readCaseAnswer(status: number, body: unknown): CaseAnswerState {
     } };
   }
   const error = data?.error;
-  if ((status === 404 || status === 410) && (error === 'invalid' || error === 'revoked' || error === 'expired')) {
+  if ((status === 404 || status === 410) && (error === 'invalid' || error === 'revoked' || error === 'expired' || error === 'replaced' || error === 'closed')) {
     return { state: 'refused', reason: error };
   }
   return { state: 'unavailable' };

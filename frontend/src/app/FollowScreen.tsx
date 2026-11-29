@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { cityCatalog } from './cities';
 import {
-  confirmFollow, followCopy as c, readFollowLink, readFollowPrefill, removeFollow, signUpFollow, validateFollow,
+  confirmFollow, followCopyFor, readFollowLink, readFollowPrefill, removeFollow, signUpFollow, validateFollow,
 } from './follow';
-import type { FollowField, FollowInput, FollowMode, FollowResult } from './follow';
+import type { FollowCopy, FollowField, FollowInput, FollowMode, FollowResult } from './follow';
 import './information/information.css';
 import './contact/contact.css';
 import './follow/follow.css';
@@ -13,9 +13,10 @@ type Link = { mode: FollowMode; token: string };
 const cities = [...cityCatalog].sort((a, b) => a.name.localeCompare(b.name, 'fi'));
 
 /** Follow tags and cities by e-mail: the signup form, and the page behind the links in the mails. */
-export default function FollowScreen({ privacyUrl = '/privacy', submit = signUpFollow }: {
-  privacyUrl?: string; submit?: (input: FollowInput) => Promise<FollowResult>;
+export default function FollowScreen({ privacyUrl = '/privacy', submit = signUpFollow, locale = 'fi' }: {
+  privacyUrl?: string; submit?: (input: FollowInput) => Promise<FollowResult>; locale?: string;
 }) {
+  const c = followCopyFor(locale);
   const [link, setLink] = useState<Link | null>(null);
   const [prefill, setPrefill] = useState({ city: '', tag: '' });
   const [sent, setSent] = useState(false);
@@ -30,12 +31,12 @@ export default function FollowScreen({ privacyUrl = '/privacy', submit = signUpF
       {!link && !sent && <p className="public-page-header__description">{c.description}</p>}
     </div></header>
     <div className="public-content-stack">
-      {link ? <LinkPanel link={link} /> : <FollowForm privacyUrl={privacyUrl} submit={submit} prefill={prefill} onSent={() => setSent(true)} />}
+      {link ? <LinkPanel link={link} c={c} /> : <FollowForm c={c} privacyUrl={privacyUrl} submit={submit} prefill={prefill} onSent={() => setSent(true)} />}
     </div>
   </article>;
 }
 
-function LinkPanel({ link }: { link: Link }) {
+function LinkPanel({ link, c }: { link: Link; c: FollowCopy }) {
   const [state, setState] = useState<'idle' | 'working' | 'done'>('idle');
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
   const [dead, setDead] = useState(!link.token);
@@ -65,12 +66,12 @@ function LinkPanel({ link }: { link: Link }) {
     </>}
     {dead ? <div className="follow-alert" role="alert" ref={status as never} tabIndex={-1}>{message?.text ?? c.badLink}</div>
       : message && <p ref={status} tabIndex={-1} role="status" className={message.error ? 'follow-error' : undefined}>{message.text}</p>}
-    {(state === 'done' || dead) && <div className="detail-actions follow-actions"><a className="detail-button" href="/">Etusivulle</a></div>}
+    {(state === 'done' || dead) && <div className="detail-actions follow-actions"><a className="detail-button" href="/">{c.home}</a></div>}
   </section>;
 }
 
-function FollowForm({ privacyUrl, submit, prefill, onSent }: {
-  onSent: () => void; privacyUrl: string; submit: (input: FollowInput) => Promise<FollowResult>; prefill: { city: string; tag: string };
+function FollowForm({ c, privacyUrl, submit, prefill, onSent }: {
+  c: FollowCopy; onSent: () => void; privacyUrl: string; submit: (input: FollowInput) => Promise<FollowResult>; prefill: { city: string; tag: string };
 }) {
   const [errors, setErrors] = useState<Partial<Record<FollowField, string>>>({});
   const [failure, setFailure] = useState('');
@@ -90,7 +91,7 @@ function FollowForm({ privacyUrl, submit, prefill, onSent }: {
       frequency: text('frequency') === 'instant' ? 'instant' : 'weekly',
       consent: form.get('consent') === 'on', website: text('hp_trap'),
     };
-    const found = validateFollow(input);
+    const found = validateFollow(input, c);
     setErrors(found);
     setFailure('');
     const first = (['target', 'email', 'consent'] as const).find(field => found[field]);
@@ -126,7 +127,7 @@ function FollowForm({ privacyUrl, submit, prefill, onSent }: {
       </div>}
       <fieldset disabled={sending}>
         <div hidden aria-hidden="true">
-          <label htmlFor="follow-hp">Jätä tämä kenttä tyhjäksi</label>
+          <label htmlFor="follow-hp">{c.honeypot}</label>
           <input type="text" id="follow-hp" name="hp_trap" tabIndex={-1} autoComplete="off" />
         </div>
         <label htmlFor="follow-city">{c.city}</label>

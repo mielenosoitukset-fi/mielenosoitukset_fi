@@ -3,16 +3,16 @@ import type { Catalog } from './i18n';
 import type { ListingRoute } from './listing';
 import { currentMonth } from './calendar';
 import { findCity } from './cities';
-import { informationPageForPath, informationPages } from './information';
-import { contactCopy, contactPath } from './contact-route';
+import { informationPageForPath, informationPageText, informationPages } from './information';
+import { contactCopyFor, contactPath } from './contact-route';
 import { followCopy, followPagePath } from './follow';
-import { campaignCopy, campaignPath } from './campaign-route';
+import { campaignCopyFor, campaignPath } from './campaign-route';
 import { cityAdminCopy, cityAdminPath } from './city-admin-route';
-import { orgRecoveryCopy, orgRecoveryPath, orgRequestCopy, orgRequestPath, orgRequestStatusPath } from './org-request-route';
-import { developerCopy, developerPath } from './developer-route';
+import { orgRecoveryPath, orgRequestPath, orgRequestStatusPath, orgRequestText } from './org-request-route';
+import { developerCopyFor, developerPath } from './developer-route';
 import { volunteerConfirmCopy } from './volunteer-confirm';
 import { emailConfirmCopy } from './email-confirm';
-import { orgInviteCopy } from './org-invite';
+import { orgInviteCopyFor } from './org-invite';
 import { notificationsCopy, notificationsPath } from './notifications-route';
 import type { InformationPage } from './information';
 import { passwordResetRequestCopy, passwordResetRequestPath } from './password-reset-route';
@@ -156,7 +156,7 @@ export function routeForPath(path: string): AppRoute | null {
   if (path === nextStepsPath) return { name: 'register-next-steps' };
   if (path === logoutPath) return { name: 'logout' };
   const caseAnswerToken = caseAnswerTokenFromPath(path);
-  if (caseAnswerToken) return { name: 'case-answer', token: caseAnswerToken };
+  if (caseAnswerToken !== null) return { name: 'case-answer', token: caseAnswerToken };
   const resetToken = resetTokenFromPath(path);
   if (resetToken) return { name: 'password-reset', token: resetToken };
   const profile = PROFILE_PATH.exec(path);
@@ -197,9 +197,15 @@ export function routeForPath(path: string): AppRoute | null {
  * metadata from one projected API read.
  */
 export function routeMeta(route: AppRoute, config: AppConfig, text: Catalog): RouteMeta {
+  const en = config.locale === 'en';
+  const developerCopy = developerCopyFor(config.locale);
+  const orgInviteCopy = orgInviteCopyFor(config.locale);
+  const { copy: orgRequestCopy, recoveryCopy: orgRecoveryCopy } = orgRequestText(config.locale);
+  const contactCopy = contactCopyFor(config.locale);
+  const campaignCopy = campaignCopyFor(config.locale);
   if (route.name === 'api-docs') {
-    return { title: 'API-dokumentaatio | Mielenosoitukset.fi',
-      description: 'Mielenosoitukset.fi - Tietoa mielenosoituksista ja aktivismista Suomessa.',
+    return { title: `${en ? 'API documentation' : 'API-dokumentaatio'} | Mielenosoitukset.fi`,
+      description: text.meta.description,
       robots: 'index, follow', canonical: null };
   }
   if (route.name === 'developer') {
@@ -219,7 +225,7 @@ export function routeMeta(route: AppRoute, config: AppConfig, text: Catalog): Ro
       robots: 'noindex, nofollow', canonical: null };
   }
   if (route.name === 'account-settings') {
-    return { title: 'Asetukset | Mielenosoitukset.fi', description: 'Hallinnoi tilisi tietoja, turvallisuutta, profiilia ja API-avaimia yhdessä paikassa.',
+    return { title: `${en ? 'Settings' : 'Asetukset'} | Mielenosoitukset.fi`, description: en ? 'Manage your account details, security, profile and API keys in one place.' : 'Hallinnoi tilisi tietoja, turvallisuutta, profiilia ja API-avaimia yhdessä paikassa.',
       robots: 'noindex, nofollow', canonical: null };
   }
   if (route.name === 'notifications') {
@@ -245,7 +251,7 @@ export function routeMeta(route: AppRoute, config: AppConfig, text: Catalog): Ro
     return { title: `${nextStepsCopy.title} | Mielenosoitukset.fi`, description: nextStepsCopy.lead, robots: 'noindex, nofollow', canonical: null };
   }
   if (route.name === 'logout') {
-    return { title: `Kirjaudu ulos | Mielenosoitukset.fi`, description: logoutCopy.lead, robots: 'noindex, nofollow', canonical: null };
+    return { title: `${en ? 'Sign out' : 'Kirjaudu ulos'} | Mielenosoitukset.fi`, description: logoutCopy.lead, robots: 'noindex, nofollow', canonical: null };
   }
   if (route.name === 'register') {
     return { title: `${registerCopy.title} | Mielenosoitukset.fi`, description: registerCopy.lead, robots: 'noindex, nofollow', canonical: null };
@@ -256,7 +262,7 @@ export function routeMeta(route: AppRoute, config: AppConfig, text: Catalog): Ro
   }
   if (route.name === 'profile') {
     // The server replaces the title with the account's name once the profile is read.
-    return { title: 'Profiili | Mielenosoitukset.fi', description: 'Mielenosoitukset.fi-käyttäjän profiili.',
+    return { title: `${en ? 'Profile' : 'Profiili'} | Mielenosoitukset.fi`, description: en ? 'A Mielenosoitukset.fi user profile.' : 'Mielenosoitukset.fi-käyttäjän profiili.',
       robots: 'noindex, follow', canonical: null };
   }
   if (route.name === 'org-request') {
@@ -285,13 +291,14 @@ export function routeMeta(route: AppRoute, config: AppConfig, text: Catalog): Ro
       robots: 'index, follow', canonical: config.origin + contactPath };
   }
   if (route.name === 'information') {
-    const { path, title, description } = informationPages[route.page];
+    const { path } = informationPages[route.page];
+    const { title, description } = informationPageText(route.page, config.locale);
     return { title: `${title} | Mielenosoitukset.fi`, description,
       robots: 'index, follow', canonical: config.origin + path };
   }
   if (route.name === 'fundraising') {
-    return { title: 'Pienkeräys – Mielenosoitukset.fi',
-      description: 'Mielenosoitukset.fi:n pienkeräys: keräyksen tiedot, keräysaika ja tilanne.',
+    return { title: en ? 'Small-scale fundraiser – Mielenosoitukset.fi' : 'Pienkeräys – Mielenosoitukset.fi',
+      description: en ? 'The Mielenosoitukset.fi small-scale fundraiser: details, fundraising period and status.' : 'Mielenosoitukset.fi:n pienkeräys: keräyksen tiedot, keräysaika ja tilanne.',
       robots: 'index, follow', canonical: `${config.origin}/ker%C3%A4ys` };
   }
   if (route.name === 'campaign') {

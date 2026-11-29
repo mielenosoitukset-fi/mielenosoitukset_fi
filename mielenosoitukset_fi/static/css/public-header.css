@@ -507,14 +507,15 @@
     }
 
     /* The name is about 12.1 em wide (13.5 leaves slack). Shrink it only when the room beside the
-       menu button (which grows with the root font size) is too small. */
+       menu button (which grows with the root font size) is too small. The 0.9rem floor keeps it
+       from shrinking below default size at large text; it wraps instead (overflow-wrap on .logo). */
     .public-site-header .branding .logo {
-      font-size: min(1.35rem, calc((100vw - 5.25rem) / 13.5));
+      font-size: max(0.9rem, min(1.35rem, calc((100vw - 5.25rem) / 13.5)));
     }
 
     @media (max-width: 420px) {
       .public-site-header .branding .logo {
-        font-size: min(1.15rem, calc((100vw - 5.25rem) / 13.5));
+        font-size: max(0.9rem, min(1.15rem, calc((100vw - 5.25rem) / 13.5)));
       }
     }
 
@@ -594,9 +595,13 @@
 
     .public-main-nav .nav-link {
       width: 100%;
-      padding: 1rem 1.5rem;
+      padding: 1rem min(1.5rem, 7vw);
       font-size: 1.1rem;
       justify-content: flex-start;
+      /* A long word (Mielenosoitukset) wraps instead of running past the drawer edge at large text. */
+      min-width: 0;
+      overflow-wrap: anywhere;
+      hyphens: auto;
     }
 
     .public-main-nav .nav-link.active {

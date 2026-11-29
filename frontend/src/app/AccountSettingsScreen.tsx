@@ -4,7 +4,7 @@ import type { AppConfig } from './config';
 import type { SessionSummary } from './session';
 import { useSession } from './useSession';
 import {
-  accountBioMax, accountIdentityChangePath, isIdentityChangeRefusal, accountBioWarnAt, accountCopy as copy, accountDeveloperPath, accountGeneralWriteApi, accountProfileWriteApi, accountSettingsApi,
+  accountBioMax, accountIdentityChangePath, isIdentityChangeRefusal, accountBioWarnAt, accountCopyFor, accountTabLabel, accountDeveloperPath, accountGeneralWriteApi, accountProfileWriteApi, accountSettingsApi,
   accountSettingsPath, accountStanding, accountTabs, accountTranslationsUrl, classifyAccountResponse, filterCities,
   changedGeneralPayload, generalPayload, nextTabIndex, passwordFormError, passwordMinLength, passwordRequest, postBioToGo, postDeletionRequestToGo, postGeneralToGo, accountDeletionReasonMax, postFlaskJson, profilePayload,
   readAccountSettings, readPasswordResult, safePicture, tabFromHash,
@@ -12,6 +12,7 @@ import {
 import type { AccountSettingsRead, AccountTabId } from './account-settings-route';
 import { useStepUp } from './StepUpDialog';
 import { MfaCard } from './MfaCard';
+import { useLocale } from './locale';
 import { PasskeysCard } from './PasskeysCard';
 import { formatDeveloperDate } from './developer-route';
 import './information/information.css';
@@ -23,6 +24,8 @@ type Message = { kind: 'error' | 'info'; text: string } | null;
 
 /** The save result, shown under the save button; an expired session offers a reload. */
 function SaveMessage({ message }: { message: Message }) {
+  const locale = useLocale();
+  const copy = accountCopyFor(locale);
   return <div aria-live="polite">{message && notice(message.kind, <>
     {message.text}
     {message.text === copy.sessionExpired && <>{' '}<button type="button" className="detail-button" onClick={() => window.location.reload()}>{copy.reloadPage}</button></>}
@@ -36,6 +39,8 @@ const notice = (kind: 'error' | 'info', children: ReactNode) =>
 
 /** A searchable list of cities. The trigger opens a listbox; Escape closes it and returns focus to the trigger. */
 function CityPicker({ id, value, cities, onChange }: { id: string; value: string; cities: string[]; onChange: (city: string) => void }) {
+  const locale = useLocale();
+  const copy = accountCopyFor(locale);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const root = useRef<HTMLDivElement>(null);
@@ -80,6 +85,8 @@ function CityPicker({ id, value, cities, onChange }: { id: string; value: string
 }
 
 function GeneralPanel({ data, report, message }: { data: AccountSettingsRead; report: (message: Message) => void; message: Message }) {
+  const locale = useLocale();
+  const copy = accountCopyFor(locale);
   const [displayName, setDisplayName] = useState(data.general.displayName);
   const [city, setCity] = useState(data.general.city ?? '');
   const [darkMode, setDarkMode] = useState(data.general.darkMode === true);
@@ -93,7 +100,7 @@ function GeneralPanel({ data, report, message }: { data: AccountSettingsRead; re
     report(null); setBusy(true);
     const payload = generalPayload({ displayName, city, language: 'fi', darkMode });
     // With the Go write route on (token present) the settings go to Go, which also queues the change mail.
-    const result = data.csrf ? await postGeneralToGo(data.csrf, changedGeneralPayload(payload, saved.current), copy.saveFailed)
+    const result = data.csrf ? await postGeneralToGo(data.csrf, changedGeneralPayload(payload, saved.current), copy.saveFailed, undefined, locale)
       : await postFlaskJson(accountGeneralWriteApi, payload, copy.saveFailed);
     if (result.ok) saved.current = { displayName, city };
     setBusy(false);
@@ -135,6 +142,8 @@ function GeneralPanel({ data, report, message }: { data: AccountSettingsRead; re
 
 /** Password change. The write stays in Flask, which asks for step-up; the dialog handles that and the request is retried once. */
 function PasswordCard() {
+  const locale = useLocale();
+  const copy = accountCopyFor(locale);
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -145,7 +154,7 @@ function PasswordCard() {
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     const form = { current, next, confirm };
-    const problem = passwordFormError(form);
+    const problem = passwordFormError(form, locale);
     if (problem) { setMessage({ kind: 'error', text: problem }); return; }
     setMessage(null); setBusy(true);
     // The submit button is where focus goes back when the browser did not focus it on click (Safari).
@@ -191,6 +200,8 @@ function PasswordCard() {
 
 /** Self-service deletion request: Go opens an admin case; an admin deletes the account. */
 function DeleteAccountCard({ csrf }: { csrf?: string }) {
+  const locale = useLocale();
+  const copy = accountCopyFor(locale);
   const [reason, setReason] = useState('');
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -202,7 +213,7 @@ function DeleteAccountCard({ csrf }: { csrf?: string }) {
     if (!csrf || busy || done) return;
     if (!confirmed) { setMessage({ kind: 'error', text: copy.deleteNeedsConfirm }); return; }
     setMessage(null); setBusy(true);
-    const result = await postDeletionRequestToGo(csrf, reason);
+    const result = await postDeletionRequestToGo(csrf, reason, undefined, locale);
     setBusy(false);
     if (!result.ok) { setMessage({ kind: 'error', text: result.message }); return; }
     setDone(true);
@@ -235,14 +246,16 @@ function DeleteAccountCard({ csrf }: { csrf?: string }) {
 }
 
 function SecurityPanel({ data }: { data: AccountSettingsRead }) {
+  const locale = useLocale();
+  const copy = accountCopyFor(locale);
   return <div className="account-stack">
     <section className="public-prose-card account-card" aria-labelledby="account-security-title">
       <h2 id="account-security-title">{copy.securityTitle}</h2>
       <p className="account-muted">{copy.securityLead}</p>
     </section>
     <PasswordCard />
-    <MfaCard initial={data.mfa} />
-    <PasskeysCard initial={data.passkeys} />
+    <MfaCard initial={data.mfa} locale={locale} />
+    <PasskeysCard initial={data.passkeys} locale={locale} />
     <section className="public-prose-card account-card" aria-labelledby="account-history-title">
       <h2 id="account-history-title">{copy.historyTitle}</h2>
       <div className="account-table-wrap" tabIndex={0} role="region" aria-label={copy.historyTitle}>
@@ -250,7 +263,7 @@ function SecurityPanel({ data }: { data: AccountSettingsRead }) {
           <thead><tr><th scope="col">{copy.time}</th><th scope="col">{copy.ip}</th><th scope="col">{copy.browser}</th><th scope="col">{copy.result}</th></tr></thead>
           <tbody>
             {data.logins.length ? data.logins.map((login, index) => <tr key={`${login.time}-${index}`}>
-              <td>{formatDeveloperDate(login.time)}</td>
+              <td>{formatDeveloperDate(login.time, locale)}</td>
               <td>{login.ip}</td>
               <td className="account-table__browser" title={login.ua}>{login.ua.slice(0, 60)}</td>
               <td><span className={`account-badge account-badge--${login.ok ? 'ok' : 'fail'}`}>{login.ok ? copy.loginOk : copy.loginFailed}</span></td>
@@ -264,6 +277,8 @@ function SecurityPanel({ data }: { data: AccountSettingsRead }) {
 }
 
 function TokensPanel() {
+  const locale = useLocale();
+  const copy = accountCopyFor(locale);
   return <section className="public-prose-card account-card" aria-labelledby="account-tokens-title">
     <h2 id="account-tokens-title">{copy.tokensTitle}</h2>
     <p className="account-muted">{copy.tokensLead}</p>
@@ -272,6 +287,8 @@ function TokensPanel() {
 }
 
 function ProfilePanel({ data, report, message }: { data: AccountSettingsRead; report: (message: Message) => void; message: Message }) {
+  const locale = useLocale();
+  const copy = accountCopyFor(locale);
   const [bio, setBio] = useState(data.bio ?? '');
   const [picture, setPicture] = useState(data.picture);
   const [busy, setBusy] = useState(false);
@@ -287,7 +304,7 @@ function ProfilePanel({ data, report, message }: { data: AccountSettingsRead; re
     }
     // A bio alone goes to Go when it has the write route on; a picture needs S3, so that stays in Flask.
     const viaGo = Boolean(data.csrf) && image === null;
-    const result = viaGo ? await postBioToGo(data.csrf!, bio, copy.profileFailed)
+    const result = viaGo ? await postBioToGo(data.csrf!, bio, copy.profileFailed, undefined, locale)
       : await postFlaskJson(accountProfileWriteApi, profilePayload(bio, image), copy.profileFailed);
     setBusy(false);
     if (!result.ok) { report({ kind: 'error', text: result.message }); return; }
@@ -335,6 +352,8 @@ function toBase64(file: File): Promise<string> {
 }
 
 function Tabs({ data }: { data: AccountSettingsRead }) {
+  const locale = useLocale();
+  const copy = accountCopyFor(locale);
   const [active, setActive] = useState<AccountTabId>('general');
   const [message, setMessage] = useState<Message>(null);
   const tabRefs = useRef<(HTMLAnchorElement | null)[]>([]);
@@ -361,7 +380,7 @@ function Tabs({ data }: { data: AccountSettingsRead }) {
             if (target === null) return;
             event.preventDefault();
             select(accountTabs[target].id, true);
-          }}>{tab.label}</a>
+          }}>{accountTabLabel(tab.id, tab.label, locale)}</a>
       </li>)}
     </ul>
     {accountTabs.map(tab => <div key={tab.id} id={tab.panel} role="tabpanel" aria-labelledby={`settings-tab-${tab.id}`}
@@ -375,6 +394,8 @@ function Tabs({ data }: { data: AccountSettingsRead }) {
 }
 
 export default function AccountSettingsScreen({ config, session: initial }: { config: AppConfig; session: SessionSummary }) {
+  const locale = config.locale;
+  const copy = accountCopyFor(locale);
   const { session, status, refresh } = useSession(initial, { endpoint: config.urls.authMe });
   const [load, setLoad] = useState<Load>(initial.authenticated || initial.unverified ? { state: 'loading' } : { state: 'anonymous' });
   const [reloads, setReloads] = useState(0);

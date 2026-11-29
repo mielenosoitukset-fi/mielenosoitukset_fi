@@ -5,9 +5,9 @@ import type { SessionSummary } from './session';
 import { Icon } from '../components/header/NavigationLink';
 import { notificationIcons } from '../components/header/NotificationMenu';
 import {
-  classifyNoticesResponse, formatNoticeTime, noticeHref, notificationsCopy as copy, notificationsPageLimit, readNotices,
+  classifyNoticesResponse, formatNoticeTime, noticeHref, notificationsCopyFor, notificationsPageLimit, readNotices,
 } from './notifications-route';
-import type { Notice } from './notifications-route';
+import type { Notice, NotificationsCopy } from './notifications-route';
 import './information/information.css';
 import './notifications/notifications.css';
 
@@ -18,7 +18,7 @@ const notice = (kind: 'error' | 'info', children: ReactNode) =>
     <span className="flash-text">{children}</span>
   </div>;
 
-function NoticeRow({ item, locale }: { item: Notice; locale: string }) {
+function NoticeRow({ item, locale, copy }: { item: Notice; locale: string; copy: NotificationsCopy }) {
   const [href, setHref] = useState<string | null>(null);
   // The link is checked against the page's own origin, which exists only in the browser.
   useEffect(() => { setHref(noticeHref(item.link, window.location.origin)); }, [item.link]);
@@ -42,6 +42,7 @@ export default function NotificationsScreen({ config, session }: { config: AppCo
   const [reloads, setReloads] = useState(0);
   const [marking, setMarking] = useState(false);
   const [markError, setMarkError] = useState(false);
+  const copy = notificationsCopyFor(config.locale);
   const locale = config.locale === 'fi' ? 'fi-FI' : config.locale;
 
   useEffect(() => {
@@ -107,7 +108,7 @@ export default function NotificationsScreen({ config, session }: { config: AppCo
       </div>}
       <div aria-live="polite">{markError && notice('error', copy.markError)}</div>
       {load.notices.length
-        ? <ul className="notifications-list">{load.notices.map((item, index) => <NoticeRow key={item.id || index} item={item} locale={locale} />)}</ul>
+        ? <ul className="notifications-list">{load.notices.map((item, index) => <NoticeRow key={item.id || index} item={item} locale={locale} copy={copy} />)}</ul>
         : <p className="notifications-empty notifications-list" role="status">{copy.empty}</p>}
     </section>}
   </article>;

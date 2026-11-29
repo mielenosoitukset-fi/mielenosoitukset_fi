@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { AppConfig } from './config';
 import {
-  caseAnswerCopy as copy, caseAnswerMaxLength, caseAnswerReplyApi, caseAnswerStatusApi,
+  caseAnswerCopy as copy, caseAnswerMaxLength, caseAnswerNewLinkApi, caseAnswerReplyApi, caseAnswerStatusApi, caseAnswerTokenPattern,
   formatDate, formatTime, newRequestId, readCaseAnswer,
 } from './case-answer-route';
 import type { CaseAnswerState } from './case-answer-route';
@@ -18,12 +18,17 @@ async function post(url: string, payload: unknown, signal?: AbortSignal) {
 }
 
 /** The submitter's private page: handler questions, the submitter's answers and a plain status. */
-export default function CaseAnswerScreen({ token }: { config: AppConfig; token: string }) {
+export default function CaseAnswerScreen({ token: pathToken }: { config: AppConfig; token: string }) {
+  // New links keep the token in the URL fragment, which no server, log or referrer ever sees.
+  const [token, setToken] = useState(pathToken);
+  const [tokenRead, setTokenRead] = useState(pathToken !== '');
   const [link, setLink] = useState<CaseAnswerState>({ state: 'checking' });
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const requestId = useRef(newRequestId());
+  const [resend, setResend] = useState<'idle' | 'busy' | 'sent' | 'failed'>('idle');
+  const resentNote = useRef<HTMLParagraphElement>(null);
   const notice = useRef<HTMLParagraphElement>(null);
 
   function load(signal?: AbortSignal) {
@@ -33,10 +38,19 @@ export default function CaseAnswerScreen({ token }: { config: AppConfig; token: 
   }
 
   useEffect(() => {
+    if (pathToken) return;
+    const fromHash = window.location.hash.replace(/^#/, '');
+    if (caseAnswerTokenPattern.test(fromHash)) setToken(fromHash);
+    setTokenRead(true);
+  }, [pathToken]);
+  useEffect(() => {
+    if (!tokenRead) return;
+    if (!token) { setLink({ state: 'refused', reason: 'invalid' }); return; }
     const controller = new AbortController();
     void load(controller.signal);
     return () => controller.abort();
-  }, [token]);
+  }, [token, tokenRead]);
+  useEffect(() => { if (resend === 'sent') resentNote.current?.focus(); }, [resend]);
   useEffect(() => { if (message) notice.current?.focus(); }, [message]);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -63,6 +77,17 @@ export default function CaseAnswerScreen({ token }: { config: AppConfig; token: 
     }
   }
 
+  async function onResend() {
+    if (resend === 'busy') return;
+    setResend('busy');
+    try {
+      const result = await post(caseAnswerNewLinkApi, { token });
+      setResend(result.status === 200 && (result.body as { ok?: boolean } | null)?.ok ? 'sent' : 'failed');
+    } catch {
+      setResend('failed');
+    }
+  }
+
   const view = link.state === 'ready' ? link.view : null;
   return <article className="public-page-shell information-page auth-page" aria-labelledby="case-answer-title">
     <header className="public-page-header"><div className="public-page-header__content">
@@ -70,7 +95,15 @@ export default function CaseAnswerScreen({ token }: { config: AppConfig; token: 
       <p className="public-page-header__description">{link.state === 'refused' ? copy.refusedLead : copy.lead}</p>
     </div></header>
     <p className="auth-hint" role="status">{link.state === 'checking' ? copy.checking : link.state === 'unavailable' ? copy.checkFailed : ''}</p>
-    {link.state === 'refused' && <section className="public-prose-card auth-card" role="alert"><p>{copy[link.reason]}</p><p className="auth-hint">{copy.refusedHint}</p></section>}
+    {link.state === 'refused' && <section className="public-prose-card auth-card" role="alert"><p>{link.reason === 'closed' ? copy.closedLink : copy[link.reason]}</p>
+      {(link.reason === 'expired' || link.reason === 'replaced') ? <>
+        <p className="auth-hint">{copy.resendHint}</p>
+        {resend === 'sent' ? <p role="status" tabIndex={-1} ref={resentNote}>{copy.resent}</p> : <>
+          {resend === 'failed' && <p role="status" className="case-answer-resend-error">{copy.resendFailed}</p>}
+          <div className="detail-actions"><button type="button" className="detail-button detail-button--primary" aria-disabled={resend === 'busy'} aria-busy={resend === 'busy'} onClick={() => void onResend()}>{resend === 'busy' ? copy.resending : copy.resend}</button></div>
+        </>}
+      </> : link.reason === 'closed' ? null : <p className="auth-hint">{copy.refusedHint}</p>}
+    </section>}
     {view && <>
       <section className="public-prose-card auth-card" aria-labelledby="case-answer-status">
         <h2 id="case-answer-status">{copy.statusLabel}</h2>
