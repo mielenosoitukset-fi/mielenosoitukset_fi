@@ -109,3 +109,8 @@
   hyphens: auto;
   overflow-wrap: break-word;
 }
+
+/* At 320px with a 32px root font the last word of the lead paragraph clipped; let it break. */
+#follow-title + .public-page-header__description {
+  overflow-wrap: anywhere;
+}
