@@ -16,8 +16,8 @@ concurrency:
 
 jobs:
   python-tests-shard:
-    # An immutable allowlisted workflow can run on AX41 from a PR merge ref.
-    uses: mielenosoitukset-fi/mielenosoitukset_fi/.github/workflows/python-shards.yml@af0bf860cd0490dfa53d0653ec5e4ef8ea977438
+    # An immutable pinned workflow revision. If PRs move back to AX41, this revision must be on the moso-ax41 runner-group allowlist first.
+    uses: mielenosoitukset-fi/mielenosoitukset_fi/.github/workflows/python-shards.yml@9d42052c04ab26d65026844ce260ff7cdee282d8
     secrets:
       MOSO_CI_MONGO_URI: ${{ secrets.MOSO_CI_MONGO_URI }}
 
