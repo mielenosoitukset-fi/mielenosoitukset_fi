@@ -34,7 +34,7 @@ def test_reason_links_rule_version(db):
     meta, _schema = case_reasons.parse_reason(
         {"reason_key": "spam", "rule_slug": "spam-rule"}, case_reasons.CLOSE_KEYS, db)
     assert meta["rule"] == {"slug": "spam-rule", "title": "Roskaposti", "version": 1}
-        with pytest.raises(case_reasons.ReasonError):
+    with pytest.raises(case_reasons.ReasonError):
         case_reasons.parse_reason(
             {"reason_key": "spam", "rule_slug": "missing"}, case_reasons.CLOSE_KEYS, db)
 
