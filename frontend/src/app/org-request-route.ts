@@ -36,7 +36,7 @@ export const orgRequestStatusLabels: Record<string, string> = {
 /** What each state means for the applicant, shown on the status page. */
 export const orgRequestStatusHelp: Record<string, string> = {
   received: 'Hakemus on jonossa. Käsittelemme sen mahdollisimman pian.',
-  verifying: 'Varmistamme, että organisaatio on hakemuksen takana. Ota yhteys organisaation sähköpostista tai virallisesta somesta, tai vahvista viestimme, jonka lähetämme organisaatiolle.',
+  verifying: 'Varmistamme, että organisaatio on hakemuksen takana. Ota meihin yhteyttä organisaation sähköpostista tai virallisesta somesta tai vahvista viesti, jonka lähetämme organisaatiolle.',
   in_review: 'Ylläpito käsittelee hakemusta.',
   needs_info: 'Tarvitsemme lisätietoja. Saat meiltä viestin.',
   approved: 'Hakemus hyväksyttiin. Lähetämme kutsun tilin käyttöön ottamiseen.',

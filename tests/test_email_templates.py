@@ -1,5 +1,7 @@
 from jinja2 import Environment, FileSystemLoader
 
+from mielenosoitukset_fi.emailer.environment import make_email_environment
+
 
 def test_submission_confirmation_email_formats_event_date():
     env = Environment(loader=FileSystemLoader("mielenosoitukset_fi/templates/emails"))
@@ -79,7 +81,7 @@ def _city_assignment_context():
 
 
 def test_city_assignment_email_template_renders():
-    env = Environment(loader=FileSystemLoader("mielenosoitukset_fi/templates/emails"))
+    env = make_email_environment()
     template = env.get_template("admin_demo_city_assignment.html")
 
     rendered = template.render(_city_assignment_context())
@@ -93,7 +95,7 @@ def test_city_assignment_email_template_renders():
 
 
 def test_city_assignment_escalation_email_template_renders():
-    env = Environment(loader=FileSystemLoader("mielenosoitukset_fi/templates/emails"))
+    env = make_email_environment()
     template = env.get_template("admin_demo_city_escalation.html")
 
     rendered = template.render(_city_assignment_context())

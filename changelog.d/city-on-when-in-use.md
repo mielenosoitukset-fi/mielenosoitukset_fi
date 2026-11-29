@@ -1,0 +1,1 @@
+- Every city is now enabled and the city on/off switch is gone from city management; the page only shows admins, demonstrations and where admins are still needed. The sitemap still lists only default cities and cities with admins or approved demonstrations.

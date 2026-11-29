@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 
 from bson import ObjectId
 from pymongo import MongoClient, UpdateOne  # noqa: F401 (type hints)
+from pymongo.errors import BulkWriteError
 from mielenosoitukset_fi.utils.audit_trail import mongo_client
 from tqdm import tqdm
 import pytz  # <-- you need to install this: pip install pytz
@@ -101,6 +102,27 @@ def _ensure_meta_doc(meta) -> None:
     )
 
 
+def _epoch_match(epoch: int) -> dict:
+    """Meta filter matching only while the rebuild epoch still equals ``epoch``."""
+    return {"rebuild_epoch": epoch} if epoch else {"rebuild_epoch": {"$exists": False}}
+
+
+def _write_fence(epoch: int) -> dict:
+    """Per-document filter that rejects writes from a generation older than the data.
+
+    Rebuilds stamp every document they write with their epoch. A writer holding
+    an older epoch matches nothing, so its upsert collides on ``_id`` and fails
+    inside the database, atomically with the write itself.
+    """
+    return {"rebuild_epoch": {"$not": {"$gt": epoch}}}
+
+
+def _is_fence_rejection(exc: BulkWriteError) -> bool:
+    """True when every failed write was a duplicate-key rejection by the fence."""
+    errors = (exc.details or {}).get("writeErrors") or []
+    return bool(errors) and all(err.get("code") == 11000 for err in errors)
+
+
 def _claim_pass(meta, owner: str) -> bool:
     """Atomically claim the rollup pass for ``owner``.
 
@@ -111,9 +133,14 @@ def _claim_pass(meta, owner: str) -> bool:
     """
     now = datetime.now(timezone.utc)
     stale_before = now - timedelta(seconds=ROLLUP_PASS_STALE_S)
+    current = meta.find_one({"_id": META_ID}, {"rebuild_epoch": 1}) or {}
+    epoch = int(current.get("rebuild_epoch") or 0)
     claimed = meta.find_one_and_update(
         {"_id": META_ID,
          "paused": {"$ne": True},
+         # The write epoch must not have moved since it was read, so the epoch
+         # stored with the claim is the one this pass may write under.
+         **_epoch_match(epoch),
          "$or": [
              {"pass_in_progress": {"$ne": True}},
              # Comparison operators never match a missing field, so an absent
@@ -121,7 +148,8 @@ def _claim_pass(meta, owner: str) -> bool:
              {"pass_started_at": {"$exists": False}},
              {"pass_started_at": {"$lt": stale_before}},
          ]},
-        {"$set": {"pass_in_progress": True, "pass_owner": owner, "pass_started_at": now}},
+        {"$set": {"pass_in_progress": True, "pass_owner": owner,
+                  "pass_started_at": now, "pass_epoch": epoch}},
         upsert=False,
     )
     return claimed is not None
@@ -169,10 +197,23 @@ def _acquire_rebuild(meta, owner: str) -> bool:
              {"rebuild_started_at": {"$exists": False}},
              {"rebuild_started_at": {"$lt": stale_before}},
          ]},
-        {"$set": {"paused": True, "rebuild_owner": owner, "rebuild_started_at": now}},
+        {"$set": {"paused": True, "rebuild_owner": owner, "rebuild_started_at": now},
+         "$inc": {"rebuild_epoch": 1}},
         upsert=False,
     )
     return claimed is not None
+
+
+def _rebuild_epoch(meta, owner: str) -> int | None:
+    """Return the write epoch of ``owner``'s rebuild, or None if it no longer holds it."""
+    doc = meta.find_one({"_id": META_ID, "rebuild_owner": owner}, {"rebuild_epoch": 1})
+    return int(doc.get("rebuild_epoch") or 0) if doc else None
+
+
+def _pass_epoch(meta, owner: str) -> int | None:
+    """Return the write epoch ``owner``'s pass was claimed under, or None if lost."""
+    doc = meta.find_one({"_id": META_ID, "pass_owner": owner}, {"pass_epoch": 1})
+    return int(doc.get("pass_epoch") or 0) if doc else None
 
 
 def _release_rebuild(meta, owner: str) -> None:
@@ -322,7 +363,7 @@ def _rollup_pass(raw, aggr, meta, owner: str) -> dict:
         counters[demo_id][d][h].setdefault(m, 0)
         counters[demo_id][d][h][m] += 1
 
-    ops = []
+    counter_ops: dict = {}
     for demo_id, dates in counters.items():
         inc_dict = {}
         for d, hours in dates.items():
@@ -330,19 +371,34 @@ def _rollup_pass(raw, aggr, meta, owner: str) -> dict:
                 for m, count in minutes.items():
                     inc_dict[f"analytics.{d}.{h}.{m}"] = count
 
-        ops.append(UpdateOne(
-            {"_id": demo_id},
-            {"$inc": inc_dict, "$max": {"last_event_id": newest[demo_id]}},
-            upsert=True
-        ))
+        counter_ops[demo_id] = ({"$inc": inc_dict, "$max": {"last_event_id": newest[demo_id]}})
 
-    if ops:
+    if counter_ops:
         # Fence gate: only write the increments while still owning the lease,
         # refreshed atomically so a takeover makes this worker's write fail.
         if not _renew_pass_lease(meta, owner):
             LOGGER.warning("Rollup pass lease lost (%s); aborting without writing.", owner)
             return {"stale": True}
-        aggr.bulk_write(ops, ordered=False)
+        epoch = _pass_epoch(meta, owner)
+        if epoch is None:
+            return {"stale": True}
+        # Write fence: the epoch condition travels with each write, so a rebuild
+        # that stamped a document after this pass was claimed rejects the write
+        # inside the database. There is no gap between check and write.
+        ops = [
+            UpdateOne({"_id": demo_id, **_write_fence(epoch)}, update, upsert=True)
+            for demo_id, update in counter_ops.items()
+        ]
+        try:
+            aggr.bulk_write(ops, ordered=False)
+        except BulkWriteError as exc:
+            if _is_fence_rejection(exc):
+                # Rejected documents were recounted by the newer rebuild, which
+                # recorded their markers; the cursor stays put and a replay is
+                # idempotent.
+                LOGGER.warning("Rollup pass write fenced by a newer rebuild (%s).", owner)
+                return {"stale": True}
+            raise
     # The cursor only advances after the increments landed, and the per-demo
     # marker above keeps a replay of the same range idempotent.
     set_last_seen_id(new_events[-1]["_id"], meta)
@@ -481,11 +537,29 @@ def _rebuild_from_raw(raw, aggr, meta=None, owner: str | None = None) -> dict:
 
     When ``meta`` and ``owner`` are given, the rebuild lease is renewed before
     every batch write and every prune delete; a displaced rebuild raises
-    ``_RebuildLeaseLost`` before it writes or deletes anything more.
+    ``_RebuildLeaseLost`` before it writes or deletes anything more. Every
+    write and delete also carries the rebuild epoch as a database-side filter,
+    so a resumed stale rebuild is rejected even between lease renewal and write.
+
+    The recount covers raw events up to a snapshot id taken at the start.
+    Pruning only removes documents that hold nothing newer than that snapshot,
+    so an aggregate created for a demo that appeared during the rebuild survives.
     """
-    def _fence():
-        if meta is not None and not _renew_rebuild_lease(meta, owner):
+    fenced = meta is not None
+    epoch = 0
+    if fenced:
+        epoch = _rebuild_epoch(meta, owner)
+        if epoch is None:
             raise _RebuildLeaseLost()
+
+    def _fence():
+        if fenced and not _renew_rebuild_lease(meta, owner):
+            raise _RebuildLeaseLost()
+
+    newest = raw.find_one({}, {"_id": 1}, sort=[("_id", -1)])
+    snapshot = newest["_id"] if newest else None
+    pipeline = ([{"$match": {"_id": {"$lte": snapshot}}}] + REBUILD_PIPELINE
+                if snapshot is not None else REBUILD_PIPELINE)
 
     ops = []
     seen = set()
@@ -496,19 +570,26 @@ def _rebuild_from_raw(raw, aggr, meta=None, owner: str | None = None) -> dict:
         """Write pending rebuild operations and clear the batch after success."""
         if ops:
             _fence()
-            aggr.bulk_write(ops, ordered=False)
+            try:
+                aggr.bulk_write(ops, ordered=False)
+            except BulkWriteError as exc:
+                if fenced and _is_fence_rejection(exc):
+                    raise _RebuildLeaseLost() from exc
+                raise
             ops.clear()
 
-    for doc in raw.aggregate(REBUILD_PIPELINE, allowDiskUse=True):
+    for doc in raw.aggregate(pipeline, allowDiskUse=True):
         demo_id = doc["_id"]
         seen.add(demo_id)
         events += doc.get("events", 0)
+        set_fields = {"analytics": doc.get("analytics") or {}}
+        flt = {"_id": demo_id}
+        if fenced:
+            set_fields["rebuild_epoch"] = epoch
+            flt.update(_write_fence(epoch))
         ops.append(UpdateOne(
-            {"_id": demo_id},
-            {
-                "$set": {"analytics": doc.get("analytics") or {}},
-                "$max": {"last_event_id": doc.get("last_event_id")},
-            },
+            flt,
+            {"$set": set_fields, "$max": {"last_event_id": doc.get("last_event_id")}},
             upsert=True,
         ))
         replaced += 1
@@ -520,8 +601,26 @@ def _rebuild_from_raw(raw, aggr, meta=None, owner: str | None = None) -> dict:
     removed = 0
     for start in range(0, len(stale_ids), 1000):
         _fence()
-        result = aggr.delete_many({"_id": {"$in": stale_ids[start:start + 1000]}})
+        chunk = stale_ids[start:start + 1000]
+        flt = {"_id": {"$in": chunk}}
+        if snapshot is not None:
+            # Keep aggregates that already counted events newer than the recount.
+            flt["$or"] = [
+                {"last_event_id": {"$exists": False}},
+                {"last_event_id": {"$lte": snapshot}},
+            ]
+        if fenced:
+            flt.update(_write_fence(epoch))
+        deleted = [d["_id"] for d in aggr.find(flt, {"_id": 1})]
+        result = aggr.delete_many(flt)
         removed += result.deleted_count
+        if deleted and meta is not None:
+            # Drop on-demand markers of deleted aggregates so incremental
+            # rollup recounts those events instead of skipping them forever.
+            meta.update_one(
+                {"_id": META_ID},
+                {"$unset": {f"on_demand_max_ids.{str(i)}": "" for i in deleted}},
+            )
 
     return {"rebuilt": replaced, "events": events, "removed": removed}
 

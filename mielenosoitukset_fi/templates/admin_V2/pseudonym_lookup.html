@@ -1,0 +1,59 @@
+{% extends 'admin_base.html' %}
+{% from 'admin_V2/macros.html' import admin_page_hero %}
+
+{% block title %}{{ _('Pseudonyymihaku') }}{% endblock %}
+
+{% block main_content %}
+<div class="admin-page">
+  {% call admin_page_hero(
+    _('Pseudonyymihaku'),
+    _('Etsii yhden IP-osoitteen tai sähköpostiosoitteen vanhat tietoturvarivit, vaikka arvot on jo korvattu pseudonyymillä. Haku ei muuta mitään ja jää ylläpitolokiin.'),
+    _('Järjestelmä'),
+    [(_('Hallintapaneeli'), url_for('admin.admin_dashboard')), (_('Taustatyöt'), url_for('admin.background_jobs')), (_('Pseudonyymihaku'), none)],
+    back_url=url_for('admin.background_jobs')
+  ) %}{% endcall %}
+
+  {% if not key_ready %}
+  <div class="admin-panel-inset admin-jobs__notice" role="status">
+    <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+    <div>
+      <strong>{{ _('Pseudonymisointiavainta ei ole asetettu') }}</strong>
+      <p>{{ _('Vanhoja rivejä ei pseudonymisoida eikä niitä voi hakea, ennen kuin avain on asetettu palvelimelle.') }}</p>
+    </div>
+  </div>
+  {% endif %}
+
+  <section class="admin-section-card">
+    <form method="post" class="admin-form" autocomplete="off">
+      <input type="hidden" name="csrf_token" value="{{ governance_csrf_token }}">
+      <label for="pseudonym-value">{{ _('IP-osoite tai sähköpostiosoite') }}</label>
+      <input id="pseudonym-value" name="value" type="text" maxlength="254" required class="admin-input">
+      <button type="submit" class="btn btn-primary">{{ _('Hae') }}</button>
+    </form>
+    {% if error %}<p class="admin-form__error" role="alert">{{ error }}</p>{% endif %}
+  </section>
+
+  {% if result %}
+  <section class="admin-section-card" aria-label="{{ _('Hakutulos') }}">
+    <div class="admin-data-view__viewport" tabindex="0" role="region" aria-label="{{ _('Hakutulos') }}">
+      <table class="admin-data-view__table">
+        <thead><tr>
+          <th scope="col">{{ _('Kokoelma') }}</th>
+          <th scope="col">{{ _('Rivejä') }}</th>
+          <th scope="col">{{ _('Viimeisin') }}</th>
+        </tr></thead>
+        <tbody>
+          {% for row in result.rows %}
+          <tr>
+            <td><code>{{ row.collection }}</code></td>
+            <td><strong>{{ row.count }}</strong></td>
+            <td>{{ row.last.strftime('%d.%m.%Y %H:%M') if row.last else '–' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

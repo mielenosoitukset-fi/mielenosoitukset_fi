@@ -18,6 +18,7 @@ from flask import (
     redirect,
     render_template,
     request,
+    session,
     send_file,
     url_for,
     stream_template,
@@ -957,8 +958,15 @@ def _rollup_demo_analytics_on_demand(demo_id: ObjectId):
         # Recorded so the live rollup skips the range this rebuild already
         # counted instead of adding it a second time.
         doc["last_event_id"] = max_event_id
-    mongo["d_analytics"].replace_one({"_id": demo_id}, doc, upsert=True)
-    if max_event_id is not None:
+    # Insert only: a rollup or rebuild document is authoritative and must not be
+    # overwritten, and the write never races the pruning of a full rebuild
+    # because pruning keeps documents newer than its snapshot.
+    inserted = mongo["d_analytics"].update_one(
+        {"_id": demo_id}, {"$setOnInsert": {k: v for k, v in doc.items() if k != "_id"}}, upsert=True
+    ).upserted_id is not None
+    # The marker only goes with a document this call inserted, so it never hides
+    # events from a document another writer built.
+    if inserted and max_event_id is not None:
         mongo["_meta"].update_one(
             {"_id": "analytics_rollup"},
             {"$max": {f"on_demand_max_ids.{str(demo_id)}": max_event_id}},
@@ -1253,10 +1261,11 @@ def retention_preview():
     result = purge_personal_logs.purge(db, dry_run=True)
     rows = []
     for key, count in result["counts"].items():
-        collection, days = key.split(":")
+        collection, days, *action = key.split(":")
         rows.append({
             "collection": collection,
             "days": int(days),
+            "pseudonymise": bool(action),
             "count": count,
             "total": db[collection].estimated_document_count(),
         })
@@ -1271,6 +1280,60 @@ def retention_preview():
         enabled=purge_personal_logs.is_enabled(),
         inactive=inactive,
         inactive_enabled=inactive_accounts.is_enabled(),
+    )
+
+
+@admin_bp.route("/pseudonym-lookup", methods=["GET", "POST"])
+@login_required
+@admin_required
+@permission_required("VIEW_BACKGROUND_JOBS")
+def pseudonym_lookup():
+    """Find old security records of one IP address or email, even after pseudonymisation.
+
+    Global admins only. The value is sent by POST (never in the URL), turned into
+    the same keyed token the retention job writes, and matched against raw values
+    (recent rows) and tokens (old rows). Read-only; every search is audit-logged
+    with the token, never the raw value.
+    """
+    import hmac as _hmac
+    from mielenosoitukset_fi.admin.board_compliance import governance_csrf_token
+    from mielenosoitukset_fi.utils import pseudonym
+
+    if not getattr(current_user, "global_admin", False):
+        abort(403)
+    result = None
+    error = None
+    if request.method == "POST":
+        expected = session.get("governance_csrf_token", "")
+        if not expected or not _hmac.compare_digest(expected, request.form.get("csrf_token", "")):
+            abort(400)
+        raw = (request.form.get("value") or "").strip()[:254]
+        kind = "email" if "@" in raw else "ip"
+        canonical = pseudonym.normalise(kind, raw)
+        tok = pseudonym.token(kind, raw)
+        if not canonical:
+            error = _("Anna kelvollinen IP-osoite tai sähköpostiosoite.")
+        elif not tok:
+            error = _("Pseudonymisointiavainta ei ole asetettu, joten vanhoja rivejä ei voi hakea. Uudet rivit voi silti etsiä käsin.")
+        else:
+            db = DatabaseManager().get_instance().get_db()
+            fields = {"ip": (("login_logs", "ip", "timestamp"), ("malicious_reports", "ip", "reported_at"), ("reports", "ip", "date")),
+                      "email": (("malicious_reports", "user_email", "reported_at"), ("reports", "reporter_email", "date"))}[kind]
+            rows = []
+            for collection, field, date_field in fields:
+                query = {"$or": [{field: canonical}, {f"{field}_token": tok}]}
+                count = db[collection].count_documents(query)
+                latest = db[collection].find(query, {date_field: 1}).sort(date_field, -1).limit(1)
+                last = next(iter(latest), {}).get(date_field)
+                rows.append({"collection": collection, "count": count, "last": last})
+            result = {"kind": kind, "rows": rows}
+            _log_admin_event("pseudonym_lookup", kind=kind, token=tok, matches=sum(r["count"] for r in rows))
+    return render_template(
+        f"{_ADMIN_TEMPLATE_FOLDER}pseudonym_lookup.html",
+        result=result,
+        error=error,
+        key_ready=pseudonym.available(),
+        governance_csrf_token=governance_csrf_token(),
     )
 
 

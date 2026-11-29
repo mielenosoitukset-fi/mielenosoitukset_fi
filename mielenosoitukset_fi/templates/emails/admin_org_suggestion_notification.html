@@ -1,16 +1,16 @@
 {% extends "admin_email_base.html" %}
-{% set eyebrow = "Organisaatiotiedot" %}
-{% set heading = "Uusi muokkauspyyntö organisaatiolle" %}
+{% set eyebrow = _("Organisaatiotiedot") %}
+{% set heading = _("Uusi muokkauspyyntö organisaatiolle") %}
 
-{% block subject %}Uusi organisaatiotietojen muokkauspyyntö{% endblock %}
+{% block subject %}{{ _("Uusi organisaatiotietojen muokkauspyyntö") }}{% endblock %}
 
 {% block body %}
 <p>
-    Käyttäjä on lähettänyt ehdotuksen organisaatiolle <strong>{{ org_name }}</strong>.
-    Tarkista ehdotetut kentät ja hyväksy tai hylkää muutos ylläpitonäkymässä.
+    {% trans trimmed %}Käyttäjä on lähettänyt ehdotuksen organisaatiolle <strong>{{ org_name }}</strong>.{% endtrans %}
+    {% trans trimmed %}Tarkista ehdotetut kentät ja hyväksy tai hylkää muutos ylläpitonäkymässä.{% endtrans %}
 </p>
 
-<h2>Ehdotetut muutokset</h2>
+<h2>{{ _("Ehdotetut muutokset") }}</h2>
 <ul class="data-list">
     {% if fields %}
         {% for field, value in fields.items() %}
@@ -21,24 +21,24 @@
         {% endfor %}
     {% else %}
         <li>
-            <strong>Ei kenttämuutoksia</strong>
-            Käyttäjä jätti vain kommentin tai lisätiedon.
+            <strong>{{ _("Ei kenttämuutoksia") }}</strong>
+            {% trans trimmed %}Käyttäjä jätti vain kommentin tai lisätiedon.{% endtrans %}
         </li>
     {% endif %}
 </ul>
 
 <div class="btn-group">
-    <a href="{{ review_link }}" class="btn btn-primary">Avaa ehdotuksen tarkastelu</a>
+    <a href="{{ review_link }}" class="btn btn-primary">{{ _("Avaa ehdotuksen tarkastelu") }}</a>
 </div>
 
 {% if reporter_comment %}
-<h2>Kommentti</h2>
+<h2>{{ _("Kommentti") }}</h2>
 <p>{{ reporter_comment }}</p>
 {% endif %}
 
 <div class="meta">
-    <p><strong>Lähettäjän IP:</strong> {{ ip }}</p>
-    <p><strong>Selain:</strong> {{ user_agent }}</p>
-    <p><strong>Lähetetty:</strong> {{ submitted_at }}</p>
+    <p><strong>{{ _("Lähettäjän IP:") }}</strong> {{ ip }}</p>
+    <p><strong>{{ _("Selain:") }}</strong> {{ user_agent }}</p>
+    <p><strong>{{ _("Lähetetty:") }}</strong> {{ submitted_at }}</p>
 </div>
 {% endblock %}
