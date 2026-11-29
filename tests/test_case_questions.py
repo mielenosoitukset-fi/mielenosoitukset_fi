@@ -90,7 +90,7 @@ def test_new_question_rotates_the_link(db, case):
     case_questions.ask(db, case, AUTHOR, "Kaksi?", sender)
     with pytest.raises(case_questions.QuestionError) as error:
         case_questions.resolve(db, old)
-    assert error.value.code == "revoked"
+    assert error.value.code == "replaced"
     assert case_questions.resolve(db, _token(sender))[1]["_id"] == case["_id"]
 
 
@@ -184,7 +184,7 @@ def test_api_negatives(app, db, case, client):
 
 
 def test_api_is_off_without_the_flag(app, db, case, client, monkeypatch):
-    monkeypatch.delenv(case_questions.ENV_FLAG)
+    monkeypatch.setenv(case_questions.ENV_FLAG, "0")
     assert client.post("/api/case-answer/status", json={"token": "a" * 43}).status_code == 404
 
 
@@ -220,7 +220,7 @@ def test_asking_needs_rights_and_the_flag(app, db, case, user_client, admin_clie
     url = f"/admin/case/{case['_id']}/ask_submitter/"
     assert user_client.post(url, data={"question": "Hei"}).status_code in (302, 401, 403)
     assert db.case_questions.count_documents({}) == 0
-    monkeypatch.delenv(case_questions.ENV_FLAG)
+    monkeypatch.setenv(case_questions.ENV_FLAG, "0")
     assert admin_client.post(url, data={"question": "Hei"}).status_code == 404
 
 
@@ -288,3 +288,50 @@ def test_answer_mail_goes_out_once_per_interval(db, case):
     token = _token(sender)
     assert case_questions.answer(db, token, "Eka", None)["mail"] is True
     assert case_questions.answer(db, token, "Toka", None)["mail"] is False
+
+
+def test_flag_is_on_unless_switched_off(monkeypatch):
+    monkeypatch.delenv(case_questions.ENV_FLAG, raising=False)
+    assert case_questions.is_enabled()
+    for value in ("0", "false", "No", "OFF"):
+        monkeypatch.setenv(case_questions.ENV_FLAG, value)
+        assert not case_questions.is_enabled()
+
+
+def test_replaced_link_is_told_apart_and_can_be_renewed(db, case):
+    sender = Sender()
+    case_questions.ask(db, case, AUTHOR, "Yksi?", sender)
+    old = _token(sender)
+    case = db.cases.find_one({"_id": case["_id"]})
+    db.case_answer_links.update_many({}, {"$set": {"revoked_at": utcnow(), "revoked_reason": "rotated"}})
+    with pytest.raises(case_questions.QuestionError) as error:
+        case_questions.resolve(db, old)
+    assert error.value.code == "replaced"
+    mails = Sender()
+    assert case_questions.resend_link(db, old, mails)
+    assert len(mails.mails) == 1 and mails.mails[0]["recipients"] == ["sub@example.test"]
+    new = _token(mails)
+    assert new != old and case_questions.resolve(db, new)
+    with pytest.raises(case_questions.QuestionError) as error:
+        case_questions.resend_link(db, old, Sender())
+    assert error.value.code == "wait"
+
+
+def test_revoked_or_closed_links_are_not_renewed(db, case):
+    sender = Sender()
+    case_questions.ask(db, case, AUTHOR, "Yksi?", sender)
+    token = _token(sender)
+    db.cases.update_one({"_id": case["_id"]}, {"$set": {"meta.closed": True}})
+    with pytest.raises(case_questions.QuestionError) as error:
+        case_questions.resend_link(db, token, Sender())
+    assert error.value.code == "closed"
+    with pytest.raises(case_questions.QuestionError) as error:
+        case_questions.resolve(db, token)
+    assert error.value.code == "closed"
+    db.cases.update_one({"_id": case["_id"]}, {"$set": {"meta.closed": False}})
+    db.case_answer_links.update_many({}, {"$set": {"revoked_at": utcnow(), "revoked_reason": "revoked"}})
+    with pytest.raises(case_questions.QuestionError) as error:
+        case_questions.resend_link(db, token, Sender())
+    assert error.value.code == "revoked"
+    with pytest.raises(case_questions.QuestionError):
+        case_questions.resend_link(db, "x" * 43, Sender())

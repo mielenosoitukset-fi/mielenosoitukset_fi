@@ -20,6 +20,10 @@ ERRORS = {
     "empty": "Kirjoita vastaus ennen lähettämistä.",
     "too_long": "Vastaus on liian pitkä.",
     "closed": "Tähän ilmoitukseen ei voi enää vastata.",
+    "replaced": "Tämä linkki on korvattu uudemmalla. Käytä uusinta sähköpostia tai pyydä uusi linkki.",
+    "wait": "Uusi linkki on juuri lähetetty. Odota hetki ja tarkista sähköpostisi.",
+    "no_recipient": "Tapaukseen ei ole tallennettu sähköpostiosoitetta. Ota yhteyttä ylläpitoon.",
+    "queue_failed": "Sähköpostin lähetys epäonnistui. Yritä hetken päästä uudelleen.",
     "limit": "Vastausten enimmäismäärä on täynnä. Ota tarvittaessa yhteyttä ylläpitoon.",
 }
 
@@ -82,12 +86,25 @@ def reply():
     return _json({"ok": True, "stored": result["stored"]})
 
 
+@bp.route("/new-link", methods=["POST"])
+def new_link():
+    body = request.get_json(silent=True)
+    try:
+        sender = case_notifications._email_sender() if case_notifications.emails_enabled() else None
+        if sender is None:
+            raise case_questions.QuestionError("queue_failed", 503)
+        case_questions.resend_link(mongo, body.get("token"), sender)
+    except case_questions.QuestionError as error:
+        return _error(error.code, error.status)
+    return _json({"ok": True})
+
+
 def init_limits(app):
     """Apply the reply and status limits when Flask-Limiter is enabled for this app."""
     limiter = next(iter(app.extensions.get("limiter") or ()), None)
     if limiter is None:
         return
-    for endpoint, rate in (("case_answer.reply", "10 per minute;60 per hour"), ("case_answer.status", "30 per minute")):
+    for endpoint, rate in (("case_answer.reply", "10 per minute;60 per hour"), ("case_answer.status", "30 per minute"), ("case_answer.new_link", "5 per hour")):
         view = app.view_functions.get(endpoint)
         if view is not None:
             app.view_functions[endpoint] = limiter.limit(rate, override_defaults=False)(view)

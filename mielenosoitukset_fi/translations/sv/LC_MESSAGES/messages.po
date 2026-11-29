@@ -18,6 +18,38 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.16.0\n"
 
+#: mielenosoitukset_fi/templates/emails/customer_support/case_link.html
+#, python-format
+msgid "Uusi linkki ilmoituksesi viesteihin (#%(running_num)s)"
+msgstr "Ny länk till meddelandena i din anmälan (#%(running_num)s)"
+
+#: mielenosoitukset_fi/templates/emails/customer_support/case_link.html
+msgid "Uusi linkki ilmoituksesi viesteihin"
+msgstr "Ny länk till meddelandena i din anmälan"
+
+#: mielenosoitukset_fi/templates/emails/customer_support/case_link.html
+#, python-format
+msgid "Hei! Pyysit uuden linkin ilmoituksesi \"%(demo_title)s\" viesteihin."
+msgstr "Hej! Du bad om en ny länk till meddelandena i din anmälan \"%(demo_title)s\"."
+
+#: mielenosoitukset_fi/templates/emails/customer_support/case_link.html
+msgid "Hei! Pyysit uuden linkin ilmoituksesi viesteihin."
+msgstr "Hej! Du bad om en ny länk till meddelandena i din anmälan."
+
+#: mielenosoitukset_fi/templates/emails/customer_support/case_link.html
+msgid "Avaa viestit"
+msgstr "Öppna meddelandena"
+
+#: mielenosoitukset_fi/templates/emails/customer_support/case_link.html
+#, python-format
+msgid "Linkki on henkilökohtainen ja voimassa %(valid_days)s päivää. Älä jaa sitä muille: sillä näkee tämän ilmoituksen viestit ja vastaukset ja voi vastata niihin. Aiemmat linkit lakkasivat toimimasta."
+msgstr "Länken är personlig och gäller i %(valid_days)s dagar. Dela den inte: med den syns meddelandena och svaren i den här anmälan och man kan svara. Tidigare länkar slutar fungera."
+
+#: mielenosoitukset_fi/templates/emails/customer_support/case_link.html
+#, python-format
+msgid "Tämä viesti liittyy ilmoitukseesi (tapaus #%(running_num)s). Jos et pyytänyt uutta linkkiä, voit jättää viestin huomiotta."
+msgstr "Det här meddelandet gäller din anmälan (ärende #%(running_num)s). Om du inte bad om en ny länk kan du bortse från meddelandet."
+
 #: mielenosoitukset_fi/utils/case_questions.py
 #, python-format
 msgid "Viesti ilmoituksestasi (#%(running_num)s)"

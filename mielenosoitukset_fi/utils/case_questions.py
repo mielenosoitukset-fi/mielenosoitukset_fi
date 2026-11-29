@@ -21,8 +21,11 @@ Awaiting information is recorded in ``cases.meta.info_state`` (``awaiting`` afte
 question, ``answered`` after an answer). It changes nothing else: the city review
 deadline keeps running and is neither reset nor extended by a question.
 
-Off by default: ``CASE_QUESTIONS_ENABLED`` must be set to 1/true/yes/on in the Flask
-environment, because the question mail is a new kind of mail to real people.
+On by default (Olivia asked for this mail, 29 Nov): ``CASE_QUESTIONS_ENABLED`` switches it
+off when set to 0/false/no/off in the Flask environment.
+
+The link ends when the case is closed. A reporter who lost an expired or replaced link asks
+for a new one on the page; it goes to the address the case already holds.
 """
 import hashlib
 import os
@@ -38,7 +41,8 @@ from mielenosoitukset_fi.utils.logger import logger
 from mielenosoitukset_fi.utils.time_utils import utcnow
 
 ENV_FLAG = "CASE_QUESTIONS_ENABLED"
-ON_VALUES = {"1", "true", "yes", "on"}
+OFF_VALUES = {"0", "false", "no", "off"}
+RESEND_INTERVAL = timedelta(hours=1)
 # Every case type with someone to write to, except support tickets (they have their own mail reply).
 EXCLUDED_TYPES = frozenset({"support_ticket"})
 TYPE_LABELS = {
@@ -58,6 +62,7 @@ MAX_BODY = 2000
 SITE_URL = "https://mielenosoitukset.fi"
 PAGE_PATH = "/vastaa/"
 EMAIL_TEMPLATE = "customer_support/case_question.html"
+LINK_TEMPLATE = "customer_support/case_link.html"
 TOKEN_PATTERN = re.compile(r"^[A-Za-z0-9_-]{20,128}$")
 EMAIL_PATTERN = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$")
 # An identical message to the same case within this window is a retry, not a new message.
@@ -79,7 +84,7 @@ class QuestionError(Exception):
 
 def is_enabled(environ=None):
     environ = os.environ if environ is None else environ
-    return str(environ.get(ENV_FLAG, "")).strip().lower() in ON_VALUES
+    return str(environ.get(ENV_FLAG, "")).strip().lower() not in OFF_VALUES
 
 
 def hash_token(token):
@@ -248,6 +253,57 @@ def revoke(db, case, author, now=None):
     return count
 
 
+def resend_link(db, token, email_sender, now=None):
+    """Mail a fresh link to the address the case already holds, for a reporter who still has
+    an expired or replaced link. A link a handler revoked cannot be renewed this way, and a
+    closed case has no link at all. At most one new link an hour per case."""
+    now = now or utcnow()
+    if not isinstance(token, str) or not TOKEN_PATTERN.match(token):
+        raise QuestionError("invalid", 404)
+    link = db.case_answer_links.find_one({"token_hash": hash_token(token), "purpose": PURPOSE})
+    if not link:
+        raise QuestionError("invalid", 404)
+    if link.get("revoked_at") and link.get("revoked_reason") != "rotated":
+        raise QuestionError("revoked", 410)
+    case = db.cases.find_one({"_id": link["case_id"], "type": {"$in": sorted(set(TYPE_LABELS) - EXCLUDED_TYPES)}})
+    if not case:
+        raise QuestionError("invalid", 404)
+    if (case.get("meta") or {}).get("closed"):
+        raise QuestionError("closed", 410)
+    last = (case.get("meta") or {}).get("link_resent_at")
+    if last and last > now - RESEND_INTERVAL:
+        raise QuestionError("wait", 429)
+    recipient = submitter_email(db, case)
+    if not recipient:
+        raise QuestionError("no_recipient", 409)
+    new_token, link_id = issue_link(db, case, "recovery", now)
+    try:
+        queue_id = email_sender.queue_email(
+            template_name=LINK_TEMPLATE,
+            subject=email_subject("Uusi linkki ilmoituksesi viesteihin (#%(running_num)s)", running_num=case.get("running_num")),
+            recipients=[recipient],
+            context={"demo_title": _demo_title(db, case) or TYPE_LABELS.get(case.get("type"), ""), "page_url": f"{SITE_URL}{PAGE_PATH}{new_token}",
+                     "valid_days": LINK_DAYS, "running_num": case.get("running_num")},
+            require_acknowledged=True,
+        )
+        if queue_id is None:
+            raise RuntimeError("Email queue receipt is missing")
+    except Exception:
+        db.case_answer_links.update_one({"_id": link_id}, {"$set": {"revoked_at": now, "revoked_reason": "queue_failed"}})
+        logger.exception("Could not queue the new link for case %s", case.get("_id"))
+        raise QuestionError("queue_failed", 502)
+    db.case_answer_links.update_many({"case_id": case["_id"], "purpose": PURPOSE, "revoked_at": None, "_id": {"$ne": link_id}},
+                                     {"$set": {"revoked_at": now, "revoked_reason": "rotated"}})
+    db.cases.update_one({"_id": case["_id"]}, {
+        "$set": {"meta.link_resent_at": now, "updated_at": now},
+        "$push": {"case_history": {
+            "timestamp": now, "action": "Ilmoittaja pyysi uuden vastauslinkin; se lähetettiin tapaukseen tallennettuun osoitteeseen.",
+            "user": "Ilmoittaja", "mech_action": "resend_answer_link", "metadata": {"queue_id": str(queue_id)},
+        }},
+    })
+    return True
+
+
 # --- the submitter's side -------------------------------------------------------------
 
 
@@ -264,12 +320,15 @@ def resolve(db, token, now=None, touch=False):
     if not link:
         raise QuestionError("invalid", 404)
     if link.get("revoked_at"):
-        raise QuestionError("revoked", 410)
+        raise QuestionError("replaced" if link.get("revoked_reason") == "rotated" else "revoked", 410)
     if link["expires_at"] <= now:
         raise QuestionError("expired", 410)
     case = db.cases.find_one({"_id": link["case_id"], "type": {"$in": sorted(set(TYPE_LABELS) - EXCLUDED_TYPES)}})
     if not case:
         raise QuestionError("invalid", 404)
+    if (case.get("meta") or {}).get("closed"):
+        # The link ends with the case: nothing more to read or answer.
+        raise QuestionError("closed", 410)
     if touch:
         db.case_answer_links.update_one({"_id": link["_id"]}, {"$set": {"last_used_at": now}})
     return link, case
