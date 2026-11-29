@@ -1,0 +1,2 @@
+- Näytönlukijalla mielenosoituskortista kuuluu nyt otsikon lisäksi päivämäärä, paikka ja *Peruttu*-merkintä, ja kortti on yksi Tab-pysäkki kolmen sijaan.
+- Keräyssivun tilitiedot ovat kelvollinen määrittelylista, ja hakutulosten alue sekä Pride-sivun listaus on nimetty erikseen, jotta maamerkit eivät ole samannimisiä.

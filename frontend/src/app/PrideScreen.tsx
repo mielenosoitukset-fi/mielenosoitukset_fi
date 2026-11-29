@@ -100,7 +100,7 @@ export default function PrideScreen({ config, session, listing }: {
         locale={config.locale} tag="pride" messages={mapMessages} />
     </section>
 
-    <section id="demos" aria-labelledby="listing-title">
+    <div id="demos">
       <PublicListingPage {...props} title="Pride-mielenosoitukset" headingLevel={2}
         messages={{ ...props.messages, empty: prideCopy.empty }}
         initialData={listing?.page ?? undefined} initialSearch={listing?.query}
@@ -110,7 +110,7 @@ export default function PrideScreen({ config, session, listing }: {
             JSON.stringify({ event: 'demo_search', resource_id: search.slice(0, 120) }),
           ], { type: 'application/json' })); } catch { /* Optional analytics. */ }
         }} />
-    </section>
+    </div>
 
     {volunteers && <PrideVolunteer privacyUrl={config.urls.privacy} />}
 

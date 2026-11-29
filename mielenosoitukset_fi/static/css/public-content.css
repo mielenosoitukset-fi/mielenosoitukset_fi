@@ -166,11 +166,12 @@
 .fundraising-qr figcaption { margin-top: .3rem; font-size: .85rem; color: var(--product-text-muted); }
 @media (min-width: 900px) { .fundraising-qr { display: block; } }
 .fundraising-fields { margin: 0; }
-.fundraising-field { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .65rem 0; border-bottom: 1px solid var(--product-border); }
-.fundraising-field__text { min-width: 0; }
+.fundraising-field { padding: .65rem 0; border-bottom: 1px solid var(--product-border); }
 .fundraising-field dt { color: var(--product-text-muted); font-size: .85rem; font-weight: 600; }
-.fundraising-field dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.fundraising-field dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+.fundraising-field__value { min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
 .fundraising-field .fundraising-copy { margin: 0; flex: none; }
+.fundraising-field .fundraising-copy__status { flex-basis: 100%; margin-top: 0; }
 .fundraising-copy--ghost { background: transparent; color: var(--product-primary); border: 2px solid var(--product-primary); }
 .fundraising-copy--ghost:hover { background: var(--product-primary-soft); color: var(--product-primary-strong); }
 .fundraising-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; padding: 0; list-style: none; }

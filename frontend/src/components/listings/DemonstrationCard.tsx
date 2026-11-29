@@ -59,9 +59,10 @@ export function DemonstrationCard({ event, props, friends }: {
     : end ? `${text.endTime}: ${end}` : '';
   const today = new Date();
   const localDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-  return <div className={`grid-item demo-card${pride ? ' demo-card-pride' : ''}`}
-    data-demo-id={event._id} data-href={href} tabIndex={0} role="link" aria-label={event.title}
-    onKeyDown={event => { if (event.target === event.currentTarget && event.key === 'Enter') window.location.assign(href); }}
+  // The card is an article, not a link: its title link is the single keyboard stop, and the
+  // date, place and cancelled badge stay readable. The click handler only widens the mouse target.
+  return <article className={`grid-item demo-card${pride ? ' demo-card-pride' : ''}`}
+    data-demo-id={event._id} data-href={href}
     onClick={event => {
       if (!(event.target as Element).closest('a, button')) window.location.assign(href);
     }}>
@@ -92,7 +93,7 @@ export function DemonstrationCard({ event, props, friends }: {
           <span className="friends-text">{friends[0].name} {text.attendingSuffix}</span></div>
         : <a className="demo-card-no-friends" href={inviteHref(href)}><span className="plus-avatar">+</span><span className="invite-text">{text.invite}</span></a>}
     </div>}
-  </div>;
+  </article>;
 }
 
 /** One batch per mounted page. Eviction/unmount aborts only that page's request. */
