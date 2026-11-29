@@ -14430,8 +14430,12 @@ msgid "Käyttäjä jätti vain kommentin tai lisätiedon."
 msgstr "Användaren lämnade endast en kommentar eller tilläggsinformation."
 
 #: mielenosoitukset_fi/templates/emails
-msgid "Käyttäjä on lähettänyt ehdotuksen organisaatiolle <strong>%(org_name)s</strong>. Tarkista ehdotetut kentät ja hyväksy tai hylkää muutos ylläpitonäkymässä."
-msgstr "En användare har skickat ett förslag till organisationen <strong>%(org_name)s</strong>. Granska de föreslagna fälten och godkänn eller avslå ändringen i administrationsvyn."
+msgid "Käyttäjä on lähettänyt ehdotuksen organisaatiolle <strong>%(org_name)s</strong>."
+msgstr "En användare har skickat ett förslag för organisationen <strong>%(org_name)s</strong>."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tarkista ehdotetut kentät ja hyväksy tai hylkää muutos ylläpitonäkymässä."
+msgstr "Granska de föreslagna fälten och godkänn eller avvisa ändringen i adminvyn."
 
 #: mielenosoitukset_fi/templates/emails
 msgid "Lisäkommentti"
@@ -14578,5 +14582,9 @@ msgid "Ylläpitoon on avattu uusi tapaus, jonka voit käsitellä. Avaa tapaus yl
 msgstr "Ett nytt ärende som du kan hantera har öppnats i administrationen. Öppna ärendet i administrationen för att se dess uppgifter."
 
 #: mielenosoitukset_fi/templates/emails
-msgid "Ylläpitoon saapui ehdotus, joka koskee mielenosoitusta <strong>%(title)s</strong>. Tarkista alla olevat muutokset ja merkitse pyyntö käsitellyksi admin-paneelin ehdotusnäkymässä."
-msgstr "Administrationen har fått ett förslag som gäller demonstrationen <strong>%(title)s</strong>. Granska ändringarna nedan och markera begäran som hanterad i förslagsvyn i adminpanelen."
+msgid "Ylläpitoon saapui ehdotus, joka koskee mielenosoitusta <strong>%(title)s</strong>."
+msgstr "Ett förslag om demonstrationen <strong>%(title)s</strong> har kommit in till administratörerna."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tarkista alla olevat muutokset ja merkitse pyyntö käsitellyksi admin-paneelin ehdotusnäkymässä."
+msgstr "Granska ändringarna nedan och markera begäran som hanterad i adminpanelens förslagsvy."

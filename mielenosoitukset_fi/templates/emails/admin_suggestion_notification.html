@@ -7,7 +7,8 @@
 
 {% block body %}
 <p>
-    {% trans trimmed title=demo.title %}Ylläpitoon saapui ehdotus, joka koskee mielenosoitusta <strong>{{ title }}</strong>. Tarkista alla olevat muutokset ja merkitse pyyntö käsitellyksi admin-paneelin ehdotusnäkymässä.{% endtrans %}
+    {% trans trimmed title=demo.title %}Ylläpitoon saapui ehdotus, joka koskee mielenosoitusta <strong>{{ title }}</strong>.{% endtrans %}
+    {% trans trimmed %}Tarkista alla olevat muutokset ja merkitse pyyntö käsitellyksi admin-paneelin ehdotusnäkymässä.{% endtrans %}
 </p>
 
 <h2>{{ _("Mielenosoituksen tiedot") }}</h2>

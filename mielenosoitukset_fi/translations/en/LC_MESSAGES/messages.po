@@ -14242,8 +14242,12 @@ msgid "Käyttäjä jätti vain kommentin tai lisätiedon."
 msgstr "The user left only a comment or additional information."
 
 #: mielenosoitukset_fi/templates/emails
-msgid "Käyttäjä on lähettänyt ehdotuksen organisaatiolle <strong>%(org_name)s</strong>. Tarkista ehdotetut kentät ja hyväksy tai hylkää muutos ylläpitonäkymässä."
-msgstr "A user has sent a suggestion for the organization <strong>%(org_name)s</strong>. Review the suggested fields and approve or reject the change in the administration view."
+msgid "Käyttäjä on lähettänyt ehdotuksen organisaatiolle <strong>%(org_name)s</strong>."
+msgstr "A user has submitted a suggestion for the organization <strong>%(org_name)s</strong>."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tarkista ehdotetut kentät ja hyväksy tai hylkää muutos ylläpitonäkymässä."
+msgstr "Review the suggested fields and approve or reject the change in the admin view."
 
 #: mielenosoitukset_fi/templates/emails
 msgid "Lisäkommentti"
@@ -14390,5 +14394,9 @@ msgid "Ylläpitoon on avattu uusi tapaus, jonka voit käsitellä. Avaa tapaus yl
 msgstr "A new case that you can handle has been opened in the administration. Open the case in the administration to see its details."
 
 #: mielenosoitukset_fi/templates/emails
-msgid "Ylläpitoon saapui ehdotus, joka koskee mielenosoitusta <strong>%(title)s</strong>. Tarkista alla olevat muutokset ja merkitse pyyntö käsitellyksi admin-paneelin ehdotusnäkymässä."
-msgstr "A suggestion concerning the demonstration <strong>%(title)s</strong> has arrived in the administration. Review the changes below and mark the request as handled in the admin panel's suggestion view."
+msgid "Ylläpitoon saapui ehdotus, joka koskee mielenosoitusta <strong>%(title)s</strong>."
+msgstr "A suggestion about the demonstration <strong>%(title)s</strong> has arrived for the administrators."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tarkista alla olevat muutokset ja merkitse pyyntö käsitellyksi admin-paneelin ehdotusnäkymässä."
+msgstr "Review the changes below and mark the request as handled in the admin panel's suggestion view."
