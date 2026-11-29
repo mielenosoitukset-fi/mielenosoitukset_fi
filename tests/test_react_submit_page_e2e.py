@@ -503,3 +503,23 @@ def test_calendar_is_finnish_and_reachable_with_the_keyboard(app, live_server, b
     page.keyboard.press("Enter")
     assert page.evaluate("document.activeElement.id") == "date-display"
     assert page.evaluate("document.getElementById('date').value") != ""
+
+
+def test_city_list_does_not_hold_the_tab_key(app, live_server, browser_page):
+    """The chosen town is in the button name, and Tab leaves the open list instead of stepping through every town."""
+    enable_react(app)
+    page = browser_page
+    open_react_form(page, live_server)
+    fill_page_two(page)
+    page.locator("#city-trigger").focus()
+    page.keyboard.press("Enter")
+    assert page.evaluate("document.querySelectorAll('.submit-city__option:not([tabindex=\"-1\"])').length") == 0
+    page.keyboard.type("Hels")
+    page.keyboard.press("Enter")
+    assert page.evaluate("document.activeElement.id") == "city-trigger"
+    assert "Helsinki" in page.evaluate(
+        "document.getElementById('city-trigger').getAttribute('aria-labelledby').split(' ').map(i => document.getElementById(i).textContent).join(' ')"
+    )
+    page.keyboard.press("Enter")
+    page.keyboard.press("Tab")
+    assert page.locator(".submit-city__panel").count() == 0
