@@ -1,14 +1,15 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, MouseEvent } from 'react';
 import {
-  accountCopy as copy, accountSettingsApi, classifyAccountResponse, readAccountSettings,
+  accountCopy, accountSettingsApi, classifyAccountResponse, readAccountSettings,
 } from './account-settings-route';
 import type { AccountMfaDevice } from './account-settings-route';
 import {
-  cleanDeviceName, cleanMfaCode, mfaCopy as text, mfaDeviceNameMax, mfaRenameRequest, mfaRevokeRequest, mfaStartRequest, mfaVerifyRequest,
+  cleanDeviceName, cleanMfaCode, mfaAccountCopyEn, mfaCopyFor, mfaDeviceNameMax, mfaRenameRequest, mfaRevokeRequest, mfaStartRequest, mfaVerifyRequest,
   readMfaResult, readMfaStart,
 } from './account-mfa';
 import type { MfaStart } from './account-mfa';
+import type { AppLocale } from './config';
 import { useStepUp } from './StepUpDialog';
 import { formatDeveloperDate } from './developer-route';
 
@@ -30,7 +31,9 @@ const notice = (message: Message) => message && <div className={`flash-message f
  * remove ask for step-up, the shared dialog handles it). After a change the list is read again from
  * the Go settings read, so what is shown is what is stored.
  */
-export function MfaCard({ initial }: { initial: Mfa }) {
+export function MfaCard({ initial, locale = 'fi' }: { initial: Mfa; locale?: AppLocale }) {
+  const copy = locale === 'en' ? mfaAccountCopyEn : accountCopy;
+  const text = mfaCopyFor(locale);
   const [mfa, setMfa] = useState<Mfa>(initial);
   const [mode, setMode] = useState<Mode>({ kind: 'idle' });
   const [busy, setBusy] = useState(false);

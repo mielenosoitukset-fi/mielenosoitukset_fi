@@ -5,15 +5,11 @@ import type { SessionSummary } from './session';
 import { FlashNotices, useFlashNotices } from './flash-notices';
 import { normalizeUsername, readUsernameFree, usernameFreeApi, usernameShapeOk } from './register-route';
 import type { UsernameState } from './register-route';
-import { displaynameOk, forcedIdentityCopy as copy, forcedIdentityPath } from './forced-route';
+import { displaynameOk, forcedIdentityCopyFor, forcedIdentityPath } from './forced-route';
 import { ForcedLogoutCard } from './ForcedLogoutCard';
 import './information/information.css';
 import './auth-pages/auth-pages.css';
 
-const usernameText: Record<UsernameState, string> = {
-  idle: '', checking: copy.checking, available: copy.available, taken: copy.taken,
-  invalid: copy.invalidUsername, failed: copy.checkFailed,
-};
 
 /**
  * Required change of username and display name. A plain form posting to the unchanged Flask
@@ -21,6 +17,11 @@ const usernameText: Record<UsernameState, string> = {
  * names new) and mails the confirmation. The live checks only guide the visitor.
  */
 export default function ForcedIdentityScreen({ config, session }: { config: AppConfig; session: SessionSummary }) {
+  const copy = forcedIdentityCopyFor(config.locale);
+  const usernameText: Record<UsernameState, string> = {
+    idle: '', checking: copy.checking, available: copy.available, taken: copy.taken,
+    invalid: copy.invalidUsername, failed: copy.checkFailed,
+  };
   const notices = useFlashNotices();
   const [username, setUsername] = useState('');
   const [displayname, setDisplayname] = useState('');

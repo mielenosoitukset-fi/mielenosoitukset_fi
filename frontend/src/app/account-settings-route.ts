@@ -1,3 +1,5 @@
+import type { AppLocale } from './config';
+
 // Account settings page, GET /users/auth/settings. The data comes from the Go read route
 // behind the auth bridge (go-api/account_settings.go); the copy is the Flask template's
 // Finnish msgids. Saving the general settings and the profile keeps posting to the
@@ -20,6 +22,9 @@ export const accountTabs = [
   { id: 'tokens', panel: 'tab-tokens', label: 'API-avaimet' },
   { id: 'profile', panel: 'tab-profile', label: 'Profiili' },
 ] as const;
+
+const accountTabLabelsEn: Record<string, string> = { general: 'General', security: 'Security', tokens: 'API keys', profile: 'Profile' };
+export const accountTabLabel = (id: string, fallback: string, locale: AppLocale) => locale === 'en' ? accountTabLabelsEn[id] ?? fallback : fallback;
 export type AccountTabId = typeof accountTabs[number]['id'];
 
 /** The tab a `#tab-…` hash names; anything else is the first tab. */
@@ -130,6 +135,102 @@ export const accountCopy = {
   deleteFailed: 'Poistopyynnön lähettäminen epäonnistui.',
   deleteByEmail: 'Lähetä pyyntö sähköpostitse osoitteeseen',
 } as const;
+
+const accountCopyEn: Record<keyof typeof accountCopy, string> = {
+  title: "Settings",
+  lead: "Manage your account details, security, profile and API keys in one place.",
+  tabsLabel: "Settings sections",
+  loading: "Loading settings…",
+  loginLead: "Sign in to see your settings.",
+  login: "Sign in",
+  unavailable: "The settings could not be loaded. Try again in a moment.",
+  retry: "Try again",
+  noscript: "This page works best with JavaScript enabled.",
+  generalTitle: "General settings",
+  generalLead: "Choose the name shown on your profile, your home city and the interface settings.",
+  displayName: "Display name",
+  displayNamePlaceholder: "Enter the name you want shown on your profile",
+  displayNameHelp: "The display name is shown to other users on your profile and in comments. You can use your own name or a nickname.",
+  city: "City",
+  cityOpen: "Open the city menu",
+  cityChoose: "Choose a city",
+  citySearchLabel: "Search cities",
+  citySearch: "Search for a city…",
+  language: "Language",
+  finnish: "Finnish",
+  translationsTitle: "Translations are still in progress",
+  translationsBody: "The site is partly available in English and Swedish, and the translations are still being worked on.",
+  translationsFollow: "You can follow the progress and, if you like, join the translation work on this page:",
+  translationsLink: "See the translation project",
+  darkMode: "Dark mode",
+  save: "Save changes",
+  saving: "Saving…",
+  saveFailed: "Saving the settings failed.",
+  securityTitle: "Security settings",
+  securityLead: "Manage the security settings of your account, such as two-factor authentication (MFA).",
+  passwordTitle: "Change password",
+  passwordCurrent: "Current password",
+  passwordNew: "New password",
+  passwordConfirm: "Repeat the new password",
+  passwordHelp: "Use at least 12 characters and at least three of these: a lowercase letter, an uppercase letter, a number and a special character.",
+  passwordRequired: "All fields are required.",
+  passwordMismatch: "The passwords do not match.",
+  passwordWeak: "The password does not meet the requirements.",
+  passwordFailed: "Changing the password failed",
+  passwordChanging: "Changing…",
+  mfaTitle: "Two-factor authentication (MFA)",
+  mfaLead: "Manage two-factor authentication and MFA devices.",
+  mfaOn: "MFA is on",
+  mfaOff: "MFA is off",
+  mfaDevice: "MFA device",
+  passkeysTitle: "Passkeys",
+  passkeysLead: "Sign in without a password using your phone, computer or security key.",
+  noPasskeys: "No passkeys yet.",
+  passkeyDevice: "Authenticator",
+  lastUsed: "Last used",
+  historyTitle: "Sign-in history",
+  time: "Time",
+  ip: "IP address",
+  browser: "Browser",
+  loginOk: "Succeeded",
+  loginFailed: "Failed",
+  result: "Result",
+  noLogins: "No sign-ins",
+  tokensTitle: "API keys",
+  tokensLead: "Create and manage API keys for integrations. Keys are shown only once. Store them securely.",
+  tokensPanel: "Developer panel (applications)",
+  profileTitle: "Profile",
+  profileLead: "Update the introduction text and picture shown on your public profile.",
+  bio: "Introduction",
+  bioHelp: "Tell people briefly about yourself. The text is shown on your public profile page.",
+  picture: "Profile picture",
+  optional: "Optional",
+  pictureHelp: "Leave the field empty if you want to keep your current profile picture.",
+  preview: "Profile picture preview",
+  saveProfile: "Save profile",
+  profileSaved: "Profile updated.",
+  profileFailed: "Saving the profile failed",
+  imageFailed: "Reading the image failed",
+  rateLimited: "Too many requests. Try again in a moment.",
+  sessionExpired: "The session expired.",
+  reloadPage: "Reload the page",
+  charsLeft: "characters left",
+  deleteTitle: "Deleting your account",
+  deleteLead: "You can ask for your account to be deleted. The moderators handle the request and delete the account. Sign-in data and settings are deleted. Data needed to investigate abuse is kept in a form that cannot be directly linked to you.",
+  deletePrivacy: "Read more in the privacy notice",
+  deleteReason: "Reason",
+  deleteReasonHelp: "You can tell us why you want to delete the account. The moderators can see the text.",
+  deleteConfirm: "I understand that a deleted account cannot be restored.",
+  deleteSubmit: "Request account deletion",
+  deleteSending: "Sending…",
+  deleteNeedsConfirm: "First confirm that you understand the consequences of the deletion.",
+  deleteCreated: "The deletion request has been sent. The moderators will handle it.",
+  deletePending: "Your deletion request is already being handled.",
+  deleteFailed: "Sending the deletion request failed.",
+  deleteByEmail: "Send the request by email to",
+};
+
+export const accountCopyFor = (locale: AppLocale): Record<keyof typeof accountCopy, string> => locale === 'en' ? accountCopyEn : accountCopy;
 
 export type AccountGeneral = { displayName: string; city: string | null; language: string | null; darkMode: boolean | null };
 export type AccountMfaDevice = { id: string; name: string; createdAt: string };
@@ -281,7 +382,8 @@ export function changedGeneralPayload(payload: ReturnType<typeof generalPayload>
 }
 
 /** Finnish message for a failed Go write; Go's own text is shown only for 4xx input errors. */
-export function bioWriteFailure(status: number, body: unknown, fallback: string): string {
+export function bioWriteFailure(status: number, body: unknown, fallback: string, locale: AppLocale = 'fi'): string {
+  const accountCopy = accountCopyFor(locale);
   const raw = isObject(body) ? body : {};
   const serverText = typeof raw.error === 'string' ? raw.error.slice(0, 200) : '';
   if (status === 429) return accountCopy.rateLimited;
@@ -291,7 +393,7 @@ export function bioWriteFailure(status: number, body: unknown, fallback: string)
 }
 
 /** POST JSON to a Go account write: same-origin cookie, CSRF header, JSON body. */
-async function postToGo(url: string, csrf: string, payload: unknown, fallback: string, fetcher: typeof fetch): Promise<FlaskResult> {
+async function postToGo(url: string, csrf: string, payload: unknown, fallback: string, fetcher: typeof fetch, locale: AppLocale = 'fi'): Promise<FlaskResult> {
   try {
     const response = await fetcher(url, { method: 'POST', credentials: 'same-origin', cache: 'no-store',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrf }, body: JSON.stringify(payload) });
@@ -300,30 +402,30 @@ async function postToGo(url: string, csrf: string, payload: unknown, fallback: s
     if (response.ok && isObject(body) && body.status === 'success') {
       return { ok: true, message: typeof body.message === 'string' ? body.message.slice(0, 300) : '', body };
     }
-    return { ok: false, message: bioWriteFailure(response.status, body, fallback) };
+    return { ok: false, message: bioWriteFailure(response.status, body, fallback, locale) };
   } catch {
     return { ok: false, message: fallback };
   }
 }
 
 /** Save only the bio through Go. */
-export function postBioToGo(csrf: string, bio: string, fallback: string, fetcher: typeof fetch = fetch): Promise<FlaskResult> {
-  return postToGo(accountBioWriteApi, csrf, { bio }, fallback, fetcher);
+export function postBioToGo(csrf: string, bio: string, fallback: string, fetcher: typeof fetch = fetch, locale: AppLocale = 'fi'): Promise<FlaskResult> {
+  return postToGo(accountBioWriteApi, csrf, { bio }, fallback, fetcher, locale);
 }
 
 export const accountDeletionApi = '/api/account/deletion-request';
 export const accountDeletionReasonMax = 1000;
 
 /** Ask the admins to delete this account (Go opens one case; docs/account-erasure.md). */
-export async function postDeletionRequestToGo(csrf: string, reason: string, fetcher: typeof fetch = fetch): Promise<{ ok: true; pending: boolean } | { ok: false; message: string }> {
-  const result = await postToGo(accountDeletionApi, csrf, { confirm: true, reason: reason.trim() }, accountCopy.deleteFailed, fetcher);
+export async function postDeletionRequestToGo(csrf: string, reason: string, fetcher: typeof fetch = fetch, locale: AppLocale = 'fi'): Promise<{ ok: true; pending: boolean } | { ok: false; message: string }> {
+  const result = await postToGo(accountDeletionApi, csrf, { confirm: true, reason: reason.trim() }, accountCopyFor(locale).deleteFailed, fetcher, locale);
   if (!result.ok) return result;
   return { ok: true, pending: result.body.state === 'pending' };
 }
 
 /** Save the general settings through Go (docs/account-pages-react.md, step 3b). */
-export function postGeneralToGo(csrf: string, payload: ReturnType<typeof changedGeneralPayload>, fallback: string, fetcher: typeof fetch = fetch): Promise<FlaskResult> {
-  return postToGo(accountSettingsApi, csrf, payload, fallback, fetcher);
+export function postGeneralToGo(csrf: string, payload: ReturnType<typeof changedGeneralPayload>, fallback: string, fetcher: typeof fetch = fetch, locale: AppLocale = 'fi'): Promise<FlaskResult> {
+  return postToGo(accountSettingsApi, csrf, payload, fallback, fetcher, locale);
 }
 
 export const passwordChangeApi = '/users/auth/api/v2/change_password';
@@ -338,7 +440,8 @@ export const passwordPayload = (form: PasswordForm) => ({ current: form.current,
  * The checks the browser can make before posting; the server stays the authority. Returns a Finnish message,
  * the same text Flask would answer, or `null` when the form may be sent.
  */
-export function passwordFormError(form: PasswordForm): string | null {
+export function passwordFormError(form: PasswordForm, locale: AppLocale = 'fi'): string | null {
+  const accountCopy = accountCopyFor(locale);
   if (!form.current || !form.next || !form.confirm) return accountCopy.passwordRequired;
   if (form.next !== form.confirm) return accountCopy.passwordMismatch;
   if (Array.from(form.next).length < passwordMinLength) return accountCopy.passwordWeak;

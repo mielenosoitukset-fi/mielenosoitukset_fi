@@ -68,7 +68,7 @@ if (container) {
       // The server rendered the unfiltered directory; a filtered URL falls through to a client render.
       const cities = props.cities;
       void import('../pages/CitiesPage').then(({ default: CitiesPage }) => {
-        hydrateRoot(container, <Root {...props} serverPage={<CitiesPage initialData={cities} endpoint={`${props.config.apiBase}/cities`} />} />);
+        hydrateRoot(container, <Root {...props} serverPage={<CitiesPage initialData={cities} endpoint={`${props.config.apiBase}/cities`} locale={props.config.locale} />} />);
       }).catch(error => console.error('Could not start the cities page', error));
     } else if (route?.name === 'status') {
       void import('./StatusScreen').then(({ default: StatusScreen }) => {
@@ -97,7 +97,7 @@ if (container) {
     } else if (route?.name === 'email-confirm') {
       const token = route.token;
       void import('./EmailConfirmScreen').then(({ default: EmailConfirmScreen }) => {
-        hydrateRoot(container, <Root {...props} serverPage={<EmailConfirmScreen token={token} loginUrl={props.config.urls.login} />} />);
+        hydrateRoot(container, <Root {...props} serverPage={<EmailConfirmScreen token={token} loginUrl={props.config.urls.login} locale={props.config.locale} />} />);
       }).catch(error => console.error('Could not start the e-mail confirmation page', error));
     } else if (route?.name === 'org-invite') {
       const organizationId = props.orgInvite?.organizationId ?? null;
@@ -168,7 +168,7 @@ if (container) {
       }).catch(error => console.error('Could not start the organization fill-in form', error));
     } else if (route?.name === 'city-admin') {
       void import('./CityAdminApplyScreen').then(({ default: CityAdminApplyScreen }) => {
-        hydrateRoot(container, <Root {...props} serverPage={<CityAdminApplyScreen session={props.session} apiBase={props.config.apiBase} />} />);
+        hydrateRoot(container, <Root {...props} serverPage={<CityAdminApplyScreen session={props.session} apiBase={props.config.apiBase} locale={props.config.locale} />} />);
       }).catch(error => console.error('Could not start the city admin application page', error));
     } else if (route?.name === 'org-request') {
       void import('./OrgRequestScreen').then(({ default: OrgRequestScreen }) => {
@@ -188,7 +188,7 @@ if (container) {
       }).catch(error => console.error('Could not start the contact page', error));
     } else if (route?.name === 'follow') {
       void import('./FollowScreen').then(({ default: FollowScreen }) => {
-        hydrateRoot(container, <Root {...props} serverPage={<FollowScreen />} />);
+        hydrateRoot(container, <Root {...props} serverPage={<FollowScreen locale={props.config.locale} />} />);
       }).catch(error => console.error('Could not start the follow page', error));
     } else if (route?.name === 'fundraising') {
       void import('./FundraisingScreen').then(({ default: FundraisingScreen }) => {

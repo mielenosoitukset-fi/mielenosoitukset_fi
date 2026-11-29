@@ -11,7 +11,7 @@ export function DemonstrationListingPage(props: ListingProps) {
   return <section className="public-demonstration-list" ref={element}>
     {props.cover && <img className="public-list-cover" src={props.cover} alt={props.coverAlt} />}
     <ListingTools props={props} />
-    <section className="public-list-results" aria-label="Hakutulokset">
+    <section className="public-list-results" aria-label={text.results}>
       <button id="load-previous-btn" type="button" className="detail-button load-more" hidden>{text.previous}</button>
       <div id="demos-grid" className="demos-grid" />
       <p id="listing-result-summary" className="public-listing-summary" role="status" aria-live="polite" aria-atomic="true" hidden data-format={text.summary} />

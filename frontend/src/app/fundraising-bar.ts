@@ -20,6 +20,8 @@ export type FundraisingBarConfig = {
 };
 
 export type FundraisingBarText = {
+  /** Language of the copy, for the `lang` attribute and the short date format. */
+  lang?: string;
   label: string; opens: string; openUntil: string; openShort: string;
   readMore: string; donate: string; close: string;
 };
@@ -87,10 +89,12 @@ export function barMilestone(bar: FundraisingBarConfig, today: string = bar.toda
   return bar.end && today > addDays(bar.end, -LAST_DAYS) ? 'last' : 'open';
 }
 
-/** `2026-11-16` becomes `16.11.` (Finnish short date without leading zeros). */
-export function shortDate(day: string): string {
+const englishMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** `2026-11-16` becomes `16.11.` (Finnish short date without leading zeros), or `16 Nov` in English. */
+export function shortDate(day: string, lang = 'fi'): string {
   const [, m, d] = day.split('-').map(Number);
-  return `${d}.${m}.`;
+  return lang === 'en' ? `${d} ${englishMonths[m - 1]}` : `${d}.${m}.`;
 }
 
 export type StoredDismissal = { at: number; milestone: string };

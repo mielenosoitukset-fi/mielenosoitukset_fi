@@ -1,14 +1,18 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { prideVolunteerCopy as c, signUpBannerCarrier, validateVolunteer } from './pride-volunteer';
+import { prideVolunteerCopyFor, signUpBannerCarrier, validateVolunteer } from './pride-volunteer';
+import { useLocale } from './locale';
+import type { AppLocale } from './config';
 import type { VolunteerField, VolunteerInput, VolunteerResult } from './pride-volunteer';
 
 type Errors = Partial<Record<VolunteerField, string>>;
 
 /** Call for banner carriers. Shown only behind the pride_banner.json switch. */
 export function PrideVolunteer({ privacyUrl, submit = signUpBannerCarrier }: {
-  privacyUrl: string; submit?: (input: VolunteerInput) => Promise<VolunteerResult>;
+  privacyUrl: string; submit?: (input: VolunteerInput, locale?: AppLocale) => Promise<VolunteerResult>;
 }) {
+  const locale = useLocale();
+  const c = prideVolunteerCopyFor(locale);
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState('');
   const [sending, setSending] = useState(false);
@@ -25,7 +29,7 @@ export function PrideVolunteer({ privacyUrl, submit = signUpBannerCarrier }: {
       name: text('name'), email: text('email'), city: text('city'), pride: unsure ? '' : text('pride'),
       unsure, note: text('note'), consent: form.get('consent') === 'on', website: text('hp_trap'),
     };
-    const found = validateVolunteer(input);
+    const found = validateVolunteer(input, locale);
     setErrors(found);
     setFailure('');
     const first = (['name', 'email', 'consent'] as const).find(field => found[field]);
@@ -34,7 +38,7 @@ export function PrideVolunteer({ privacyUrl, submit = signUpBannerCarrier }: {
       return;
     }
     setSending(true);
-    const result = await submit(input);
+    const result = await submit(input, locale);
     setSending(false);
     if (result.ok) setSentTo(input.email);
     else setFailure(result.message || c.failed);
@@ -67,7 +71,7 @@ export function PrideVolunteer({ privacyUrl, submit = signUpBannerCarrier }: {
       <fieldset disabled={sending}>
         <legend className="visually-hidden">{c.legend}</legend>
         <div hidden aria-hidden="true">
-          <label htmlFor="pv-hp">Jätä tämä kenttä tyhjäksi</label>
+          <label htmlFor="pv-hp">{locale === 'en' ? 'Leave this field empty' : 'Jätä tämä kenttä tyhjäksi'}</label>
           <input type="text" id="pv-hp" name="hp_trap" tabIndex={-1} autoComplete="off" />
         </div>
         <div className={`pride-field${errors.name ? ' is-invalid' : ''}`}>

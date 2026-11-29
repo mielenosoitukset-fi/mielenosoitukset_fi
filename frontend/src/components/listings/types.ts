@@ -16,6 +16,7 @@ export type ListingMessages = {
   loadError: string; retry: string; emptyTitle: string; empty: string; filteredEmpty: string;
   filters: string; clearFilters: string; submitEvent: string; cancelled: string; today: string; startingFrom: string;
   loginPrompt: string; attendingSuffix: string; loadingFriends: string; invite: string; allEvents: string; endTime: string;
+  calendar: string; results: string;
 };
 export type ListingProps = {
   title: string; headingLevel?: 1 | 2; locale: string; fixed: Record<string, string>; cities: string[]; authenticated: boolean;

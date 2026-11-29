@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { useLocale } from '../app/locale';
 
 type FieldName = 'name' | 'email' | 'city' | 'area' | 'notes';
 
@@ -10,6 +11,26 @@ export const volunteerRoles = [
   { key: 'events', label: 'Tapahtumat ja markkinointiviikko' },
   { key: 'communications', label: 'Viestintä ja somejako' },
 ] as const;
+const volunteerRolesEn = [
+  { key: 'stickers', label: 'Handing out stickers' },
+  { key: 'pride_banner', label: 'Carrying a banner at Pride' },
+  { key: 'events', label: 'Events and the marketing week' },
+  { key: 'communications', label: 'Communications and social media sharing' },
+] as const;
+const copy = {
+  fi: {
+    legend: 'Ilmoittautumistiedot', name: 'Nimi', email: 'Sähköposti', city: 'Kaupunki', optional: '(valinnainen)',
+    rolesQ: 'Missä haluaisit auttaa? ', areaLabel: 'Alue, jossa jakaisit tarroja ', areaPh: 'Esimerkiksi Tampereen keskusta',
+    areaNote: 'Sovimme jakamisesta yhdessä ja otamme sinuun yhteyttä myöhemmin. Tämä ei ole lupaus tarrojen toimituksesta tai aikataulusta.',
+    more: 'Haluatko kertoa jotain lisää?', notes: 'Lisätiedot', submit: 'Lähetä ilmoittautuminen',
+  },
+  en: {
+    legend: 'Sign-up details', name: 'Name', email: 'Email', city: 'City', optional: '(optional)',
+    rolesQ: 'Where would you like to help? ', areaLabel: 'Area where you would hand out stickers ', areaPh: 'For example central Tampere',
+    areaNote: 'We will agree on the distribution together and contact you later. This is not a promise of a sticker delivery or a schedule.',
+    more: 'Would you like to tell us anything else?', notes: 'Additional information', submit: 'Send sign-up',
+  },
+};
 type Feedback = { kind: 'success' | 'error'; message: string };
 
 export interface VolunteerFormProps {
@@ -25,6 +46,8 @@ export interface VolunteerFormProps {
 }
 
 export function VolunteerForm({ endpoint, messages }: VolunteerFormProps) {
+  const en = useLocale() === 'en';
+  const t = copy[en ? 'en' : 'fi'];
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [invalid, setInvalid] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
@@ -119,25 +142,25 @@ export function VolunteerForm({ endpoint, messages }: VolunteerFormProps) {
         <span id="vol-msg-text">{feedback?.message}</span>
       </p>
       <fieldset id="vol-fields" disabled={pending}>
-        <legend className="visually-hidden">Ilmoittautumistiedot</legend>
+        <legend className="visually-hidden">{t.legend}</legend>
         <div className="form-row">
           <div className="form-group">
-            <label htmlFor="vol-name" className="form-label">Nimi <span className="kv-req">*</span></label>
+            <label htmlFor="vol-name" className="form-label">{t.name} <span className="kv-req">*</span></label>
             <input {...fieldProps('name')} autoComplete="name" required aria-required="true" />
           </div>
           <div className="form-group">
-            <label htmlFor="vol-email" className="form-label">Sähköposti <span className="kv-req">*</span></label>
+            <label htmlFor="vol-email" className="form-label">{t.email} <span className="kv-req">*</span></label>
             <input {...fieldProps('email')} type="email" autoComplete="email" required aria-required="true" />
           </div>
         </div>
         <div className="form-group">
-          <label htmlFor="vol-city" className="form-label">Kaupunki <span className="kv-opt">(valinnainen)</span></label>
+          <label htmlFor="vol-city" className="form-label">{t.city} <span className="kv-opt">{t.optional}</span></label>
           <input {...fieldProps('city')} autoComplete="address-level2" />
         </div>
         <div className="form-group">
-          <span className="form-label kv-block" id="vol-roles-label">Missä haluaisit auttaa? <span className="kv-opt">(valinnainen)</span></span>
+          <span className="form-label kv-block" id="vol-roles-label">{t.rolesQ}<span className="kv-opt">{t.optional}</span></span>
           <div className="kv-roles" role="group" aria-labelledby="vol-roles-label">
-            {volunteerRoles.map((role) => <label key={role.key} className="kv-chipcheck">
+            {(en ? volunteerRolesEn : volunteerRoles).map((role) => <label key={role.key} className="kv-chipcheck">
               <input type="checkbox" name="roles" value={role.key} checked={roles.includes(role.key)}
                 onChange={(event) => setRoles((previous) => event.target.checked ? [...previous, role.key] : previous.filter((key) => key !== role.key))} />
               <span>{role.label}</span>
@@ -145,16 +168,16 @@ export function VolunteerForm({ endpoint, messages }: VolunteerFormProps) {
           </div>
         </div>
         {roles.includes('stickers') && <div className="form-group">
-          <label htmlFor="vol-area" className="form-label">Alue, jossa jakaisit tarroja <span className="kv-opt">(valinnainen)</span></label>
-          <input {...fieldProps('area')} placeholder="Esimerkiksi Tampereen keskusta" />
-          <p className="kv-small kv-note">Sovimme jakamisesta yhdessä ja otamme sinuun yhteyttä myöhemmin. Tämä ei ole lupaus tarrojen toimituksesta tai aikataulusta.</p>
+          <label htmlFor="vol-area" className="form-label">{t.areaLabel}<span className="kv-opt">{t.optional}</span></label>
+          <input {...fieldProps('area')} placeholder={t.areaPh} />
+          <p className="kv-small kv-note">{t.areaNote}</p>
         </div>}
         <details className="kv-more">
-          <summary>Haluatko kertoa jotain lisää?</summary>
-          <div><textarea {...fieldProps('notes')} rows={3} aria-label="Lisätiedot" /></div>
+          <summary>{t.more}</summary>
+          <div><textarea {...fieldProps('notes')} rows={3} aria-label={t.notes} /></div>
         </details>
         <button className="btn btn-primary" id="vol-submit" type="submit" disabled={pending} aria-busy={pending || undefined}>
-          <span id="vol-submit-label">{pending ? messages.sending : 'Lähetä ilmoittautuminen'}</span>
+          <span id="vol-submit-label">{pending ? messages.sending : t.submit}</span>
         </button>
       </fieldset>
     </form>

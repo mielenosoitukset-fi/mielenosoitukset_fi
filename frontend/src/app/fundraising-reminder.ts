@@ -1,3 +1,6 @@
+import type { AppLocale } from './config';
+import { copyFor, type Widen } from './locale';
+
 /**
  * Fundraising opening reminder: copy and request helpers. The consent text
  * version must match `reminderConsentVersion` in go-api/fundraising_reminder.go;
@@ -49,3 +52,18 @@ async function post(path: string, body: Record<string, unknown>): Promise<Remind
 export const confirmReminder = (token: string) => post(`${reminderPath}/confirm`, { token });
 
 export const removeReminder = (token: string) => post(`${reminderPath}/unsubscribe`, { token });
+
+const reminderCopyEn: Widen<typeof reminderCopy> = {
+  error: 'The subscription could not be sent. Try again in a moment.',
+  confirmTitle: 'Confirm the reminder subscription',
+  confirmIntro: 'Confirm the subscription by pressing the button. After that you will get one message when the fundraiser starts.',
+  confirmButton: 'Confirm subscription',
+  confirmed: 'The subscription is confirmed. We will send you one message when the fundraiser starts.',
+  removeTitle: 'Delete your email address',
+  removeIntro: 'When you press the button, we delete your address and all the data linked to it. You will no longer get messages from this subscription.',
+  removeButton: 'Delete my address',
+  removed: 'Your address has been deleted. You will no longer get messages from this subscription.',
+  badLink: 'The link is not valid. Open it again from the email message.',
+};
+
+export const reminderCopyFor = (locale: AppLocale) => copyFor(locale, reminderCopy, reminderCopyEn);

@@ -38,3 +38,36 @@ export const guideVideoGroups: GuideVideoGroup[] = [
     ],
   },
 ];
+
+/** English titles and summaries. The videos and their captions are in Finnish. */
+export const guideVideoGroupsEn: GuideVideoGroup[] = [
+  {
+    key: 'account', title: 'Account and signing in', intro: 'Start here if you have not signed in to the service yet.',
+    videos: [
+      { id: 'a3-tilin-luominen', title: 'Create a user account', minutes: 3, summary: 'Registering and confirming your email.' },
+      { id: 'a4-salasanan-palautus', title: 'Reset your password', minutes: 3, summary: 'A new password when you have forgotten the old one.' },
+    ],
+  },
+  {
+    key: 'everyone', title: 'For everyone', intro: 'No account or special permissions needed.',
+    videos: [
+      { id: 'a1-ilmoita-mielenosoitus', title: 'Submit a demonstration', minutes: 4, summary: 'The submission form step by step. No account needed.' },
+      { id: 'a2-muokkaa-tai-peruuta', title: 'Edit or cancel a notice', minutes: 3, summary: 'The organizer link in the email: editing and cancelling.' },
+      { id: 'a5-ehdota-muutosta', title: 'Suggest a change to a demonstration', minutes: 3, summary: 'A correction to the details of a published demonstration.' },
+    ],
+  },
+  {
+    key: 'organizations', title: 'For organizations', intro: 'Applying for an organization account and accepting an invitation.',
+    videos: [
+      { id: 'd1-organisaatiotili', title: 'Apply for an organization account', minutes: 4, summary: 'Applying for an account for an organization.' },
+      { id: 'd3-ota-kutsu-vastaan', title: 'Accept an invitation', minutes: 3, summary: 'Accepting an invitation to an organization.' },
+      { id: 'd5-paasy-hukassa', title: 'Lost access to an organization account', minutes: 3, summary: 'Asking for a new manager when nobody can get into the account.' },
+    ],
+  },
+  {
+    key: 'city-admins', title: 'For city admins', intro: 'Applying to handle the notices of a city.',
+    videos: [
+      { id: 'c1-kaupunkiadmin-hakemus', title: 'Apply to become a city admin', minutes: 3, summary: 'Making an application and following it.' },
+    ],
+  },
+];

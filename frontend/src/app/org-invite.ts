@@ -2,6 +2,8 @@
 // reads the signed-in account's invitation from Go and joins only when the button is
 // pressed, so opening the link never joins anyone. The copy is Flask's flash messages
 // for this route.
+import type { AppLocale } from './config';
+
 export const orgInviteLoginPath = '/users/orgs/accept_invite';
 export const orgInviteIdPattern = /^[0-9a-f]{24}$/;
 
@@ -30,8 +32,35 @@ export const orgInviteCopy = {
   noscript: 'Kutsun hyväksyminen tarvitsee JavaScriptin. Ota JavaScript käyttöön tai kirjoita meille osoitteeseen tuki@mielenosoitukset.fi.',
 } as const;
 
-export const invitedIntro = (name: string) => `Sinut on kutsuttu organisaatioon ${name}. Liity painamalla painiketta.`;
-export const joinedText = (name: string) => `Liityit organisaatioon ${name}.`;
+const orgInviteCopyEn: Record<keyof typeof orgInviteCopy, string> = {
+  title: "Join an organization",
+  loading: "Loading the invitation…",
+  signedOut: "Sign in to join the organization.",
+  login: "Sign in",
+  missingId: "The organization ID is missing.",
+  noOrganization: "The organization was not found.",
+  notInvited: "The invitation was not found.",
+  wrongAccount: "You may be signed in with a different account from the one the invitation was sent to.",
+  logout: "Sign out",
+  retry: "Try again",
+  reload: "Reload the page",
+  protectedOrganization: "Membership of this organization is managed through administration approvals.",
+  button: "Join the organization",
+  working: "Joining…",
+  joinedTitle: "You are now a member",
+  openOrganization: "Open the organization",
+  home: "To the front page",
+  unavailable: "The invitation could not be loaded. Try again in a moment.",
+  error: "Joining failed. Try again in a moment.",
+  rateLimited: "Too many attempts. Wait a moment and try again.",
+  expiredSession: "The session has expired. Reload the page.",
+  noscript: "Accepting the invitation needs JavaScript. Enable JavaScript or write to us at tuki@mielenosoitukset.fi.",
+};
+
+export const orgInviteCopyFor = (locale: AppLocale): Record<keyof typeof orgInviteCopy, string> => locale === 'en' ? orgInviteCopyEn : orgInviteCopy;
+
+export const invitedIntro = (name: string, locale: AppLocale = 'fi') => locale === 'en' ? `You have been invited to the organization ${name}. Press the button to join.` : `Sinut on kutsuttu organisaatioon ${name}. Liity painamalla painiketta.`;
+export const joinedText = (name: string, locale: AppLocale = 'fi') => locale === 'en' ? `You joined the organization ${name}.` : `Liityit organisaatioon ${name}.`;
 
 export type InvitationState =
   | { kind: 'signed-out' }

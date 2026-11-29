@@ -1,3 +1,5 @@
+import type { AppLocale } from './config';
+
 // Developer panel, GET /developer and GET /developer/apps/<id>. The data comes
 // from the Go read routes behind the auth bridge (go-api/developer.go); the
 // copy is the Flask templates' Finnish msgids. The write controls (create app,
@@ -80,6 +82,72 @@ export const developerCopy = {
   privilegedElsewhere: 'Etuoikeutetut avaimet luodaan vanhalla kehittäjäsivulla.',
 } as const;
 
+const developerCopyEn: Record<keyof typeof developerCopy, string> = {
+  title: "Developer panel",
+  description: "Developer panel",
+  lead: "Manage applications and personal keys.",
+  appsHeading: "Applications",
+  noApps: "No applications yet.",
+  openApps: "Open the application view",
+  personalHeading: "Personal tokens",
+  noPersonal: "No personal tokens.",
+  validUntil: "Valid until:",
+  back: "Back to the panel",
+  tokensHeading: "Tokens",
+  tokenHistory: "Existing tokens",
+  noTokens: "No token history",
+  scopesHeading: "Current permissions",
+  loading: "Loading the developer panel…",
+  loginLead: "Sign in to see the developer panel.",
+  login: "Sign in",
+  unavailable: "The developer panel could not be loaded. Try again in a moment.",
+  notFound: "The application was not found.",
+  lockedTitle: "The developer panel is locked",
+  lockedLead: "Ask for access by explaining what you need API keys and the developer panel for.",
+  reason: "Reason",
+  reasonPlaceholder: "Describe the use case and explain why you need access.",
+  send: "Send request",
+  settings: "Back",
+  settingsUrl: "/users/auth/settings",
+  createApp: "Create an application",
+  appName: "Name",
+  appDescription: "Description",
+  create: "Create",
+  creating: "Creating…",
+  createPersonal: "Create a personal token",
+  createToken: "Create a token",
+  tokenType: "Type",
+  tokenShort: "Short (48 h)",
+  tokenLong: "Long (90 days)",
+  scopes: "Permissions",
+  revoke: "Revoke token",
+  revokeConfirm: "Confirm revocation",
+  cancel: "Cancel",
+  close: "Close",
+  copy: "Copy",
+  copied: "Copied",
+  reloadPage: "Reload the page",
+  retry: "Try again",
+  revoked: "Token revoked.",
+  rotate: "Rotate the secret",
+  rotateConfirm: "Confirm: the old secret stops working",
+  rotateNote: "The old client secret stops working immediately.",
+  secretOnce: "Save this now. It will not be shown again.",
+  tokenValue: "Token",
+  clientSecret: "Client secret",
+  requestScopes: "Request more permissions",
+  requestScopesLead: "An administrator handles the request.",
+  noScopesToRequest: "The application already has all permissions.",
+  pickScope: "Choose at least one permission.",
+  reasonRequired: "A reason is required.",
+  failed: "The action failed. Try again.",
+  rateLimited: "Too many requests. Try again in a moment.",
+  sessionExpired: "The session expired. Reload the page.",
+  privilegedElsewhere: "Privileged keys are created on the old developer page.",
+};
+
+export const developerCopyFor = (locale: AppLocale): Record<keyof typeof developerCopy, string> => locale === 'en' ? developerCopyEn : developerCopy;
+
 export type DeveloperApp = {
   id: string; name: string; description: string; clientId: string; allowedScopes: string[]; createdAt?: string;
 };
@@ -128,7 +196,8 @@ export function readDeveloper(body: unknown, appRequested: boolean): DeveloperRe
 export type WriteResult = { ok: true; body: Record<string, unknown> } | { ok: false; message: string };
 
 /** Map a failed write to a Finnish message; the server's own text is shown only for 4xx input errors. */
-export function writeFailure(status: number, body: unknown): string {
+export function writeFailure(status: number, body: unknown, locale: AppLocale = 'fi'): string {
+  const developerCopy = developerCopyFor(locale);
   const raw = body as Record<string, unknown> | null;
   const serverText = raw && typeof raw.error === 'string' ? raw.error.slice(0, 200) : '';
   if (status === 429) return developerCopy.rateLimited;
@@ -140,25 +209,25 @@ export function writeFailure(status: number, body: unknown): string {
 
 /** One JSON write to the Go routes: same-origin cookie, CSRF header, secrets only in the returned body. */
 export async function developerWrite(method: 'POST' | 'DELETE', url: string, csrf: string, payload?: unknown,
-  fetcher: typeof fetch = fetch): Promise<WriteResult> {
+  fetcher: typeof fetch = fetch, locale: AppLocale = 'fi'): Promise<WriteResult> {
   try {
     const response = await fetcher(url, { method, credentials: 'same-origin', cache: 'no-store',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
       body: method === 'POST' ? JSON.stringify(payload ?? {}) : undefined });
     let body: unknown = null;
     try { body = await response.json(); } catch { /* an empty or non-JSON body is a failure below */ }
-    if (!response.ok || !body || typeof body !== 'object') return { ok: false, message: writeFailure(response.status, body) };
+    if (!response.ok || !body || typeof body !== 'object') return { ok: false, message: writeFailure(response.status, body, locale) };
     return { ok: true, body: body as Record<string, unknown> };
   } catch {
-    return { ok: false, message: developerCopy.failed };
+    return { ok: false, message: developerCopyFor(locale).failed };
   }
 }
 
-export function formatDeveloperDate(iso?: string): string {
+export function formatDeveloperDate(iso?: string, locale: AppLocale = 'fi'): string {
   if (!iso) return '–';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '–';
-  return new Intl.DateTimeFormat('fi-FI', { timeZone: 'Europe/Helsinki', day: 'numeric', month: 'numeric', year: 'numeric',
+  return new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fi-FI', { timeZone: 'Europe/Helsinki', day: 'numeric', month: 'numeric', year: 'numeric',
     hour: '2-digit', minute: '2-digit' }).format(date);
 }
 

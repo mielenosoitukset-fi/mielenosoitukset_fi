@@ -3,11 +3,12 @@ import type { AppConfig } from './config';
 import type { SessionSummary } from './session';
 import { useSession } from './useSession';
 import {
-  developerAccessRequestPath, developerAppApi, developerAppsApi, developerCopy as copy, developerIssuableScopes,
+  developerAccessRequestPath, developerAppApi, developerAppsApi, developerCopyFor, developerIssuableScopes,
   classifyDeveloperResponse, developerOverviewApi, developerPath, developerStanding, developerRequestableScopes, developerScopeRequestPath, developerTokensApi,
   developerWrite, formatDeveloperDate, readDeveloper,
 } from './developer-route';
 import type { DeveloperRead, DeveloperToken } from './developer-route';
+import { useLocale } from './locale';
 import './information/information.css';
 import './suggest-change/suggest-change.css';
 import './developer/developer.css';
@@ -22,6 +23,8 @@ const notice = (kind: 'error' | 'info', children: React.ReactNode) =>
 
 /** An error; an expired session also offers the one thing that fixes it. */
 function ErrorNote({ message }: { message: string }) {
+  const locale = useLocale();
+  const copy = developerCopyFor(locale);
   return <>
     {notice('error', message)}
     {message === copy.sessionExpired && <div className="detail-actions">
@@ -34,12 +37,14 @@ function ErrorNote({ message }: { message: string }) {
 type Writes = { csrf: string; reload: () => void };
 
 function Tokens({ tokens, empty, writes }: { tokens: DeveloperToken[]; empty: string; writes?: Writes }) {
+  const locale = useLocale();
+  const copy = developerCopyFor(locale);
   const [message, setMessage] = useState<string>('');
   const [confirmId, setConfirmId] = useState('');
   if (!tokens.length) return <p className="developer-muted">{empty}</p>;
   const revoke = async (id: string) => {
     if (!writes) return;
-    const result = await developerWrite('DELETE', `${developerTokensApi}/${id}`, writes.csrf);
+    const result = await developerWrite('DELETE', `${developerTokensApi}/${id}`, writes.csrf, undefined, undefined, locale);
     setConfirmId('');
     if (result.ok) writes.reload(); else setMessage(result.message);
   };
@@ -48,7 +53,7 @@ function Tokens({ tokens, empty, writes }: { tokens: DeveloperToken[]; empty: st
     <ul className="developer-list">
       {tokens.map(token => <li key={token.id || `${token.type}-${token.expiresAt}`}>
         <strong>{token.type}</strong> — {token.scopes.join(', ') || 'read'}
-        <div className="developer-muted">{copy.validUntil} {formatDeveloperDate(token.expiresAt)}</div>
+        <div className="developer-muted">{copy.validUntil} {formatDeveloperDate(token.expiresAt, locale)}</div>
         {writes && token.id && <div className="detail-actions">
           {confirmId === token.id ? <>
             <button type="button" className="detail-button detail-button--danger" onClick={() => revoke(token.id)}>{copy.revokeConfirm}</button>
@@ -62,6 +67,8 @@ function Tokens({ tokens, empty, writes }: { tokens: DeveloperToken[]; empty: st
 
 /** A secret the server will not show again. It lives only in this component's state. */
 function SecretBox({ label, value, onClose }: { label: string; value: string; onClose: () => void }) {
+  const locale = useLocale();
+  const copy = developerCopyFor(locale);
   const box = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
   // Move focus here so keyboard and screen reader users land on the secret after the form closes.
@@ -83,6 +90,8 @@ function SecretBox({ label, value, onClose }: { label: string; value: string; on
 }
 
 function ScopeChecks({ options, picked, onChange, name }: { options: readonly string[]; picked: string[]; onChange: (next: string[]) => void; name: string }) {
+  const locale = useLocale();
+  const copy = developerCopyFor(locale);
   return <fieldset className="developer-scope-fieldset">
     <legend>{copy.scopes}</legend>
     {options.map(scope => <label className="developer-check" key={scope}>
@@ -96,6 +105,8 @@ function ScopeChecks({ options, picked, onChange, name }: { options: readonly st
 type Secret = { label: string; value: string } | null;
 
 function CreateAppForm({ writes }: { writes: Writes }) {
+  const locale = useLocale();
+  const copy = developerCopyFor(locale);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [busy, setBusy] = useState(false);
@@ -104,7 +115,7 @@ function CreateAppForm({ writes }: { writes: Writes }) {
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setBusy(true); setError('');
-    const result = await developerWrite('POST', developerAppsApi, writes.csrf, { name, description });
+    const result = await developerWrite('POST', developerAppsApi, writes.csrf, { name, description }, undefined, locale);
     setBusy(false);
     if (!result.ok) { setError(result.message); return; }
     const app = result.body.app as Record<string, unknown> | undefined;
@@ -132,6 +143,8 @@ function CreateAppForm({ writes }: { writes: Writes }) {
 
 /** Personal tokens (no app) and app tokens share one form; appId decides which route it calls. */
 function CreateTokenForm({ writes, appId, scopes }: { writes: Writes; appId?: string; scopes: readonly string[] }) {
+  const locale = useLocale();
+  const copy = developerCopyFor(locale);
   const [type, setType] = useState('short');
   const [picked, setPicked] = useState<string[]>(['read']);
   const [busy, setBusy] = useState(false);
@@ -143,7 +156,7 @@ function CreateTokenForm({ writes, appId, scopes }: { writes: Writes; appId?: st
     if (!picked.length) { setError(copy.pickScope); return; }
     setBusy(true); setError('');
     const url = appId ? `${developerAppsApi}/${appId}/token` : developerTokensApi;
-    const result = await developerWrite('POST', url, writes.csrf, { type, scopes: picked });
+    const result = await developerWrite('POST', url, writes.csrf, { type, scopes: picked }, undefined, locale);
     setBusy(false);
     if (!result.ok) { setError(result.message); return; }
     setSecret(typeof result.body.token === 'string' ? { label: copy.tokenValue, value: result.body.token } : null);
@@ -165,11 +178,13 @@ function CreateTokenForm({ writes, appId, scopes }: { writes: Writes; appId?: st
 }
 
 function RotateSecret({ writes, appId, onRotated }: { writes: Writes; appId: string; onRotated: (secret: Secret) => void }) {
+  const locale = useLocale();
+  const copy = developerCopyFor(locale);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState('');
   const rotate = async () => {
     setError('');
-    const result = await developerWrite('POST', `${developerAppsApi}/${appId}/rotate`, writes.csrf, {});
+    const result = await developerWrite('POST', `${developerAppsApi}/${appId}/rotate`, writes.csrf, {}, undefined, locale);
     setConfirming(false);
     if (!result.ok) { setError(result.message); return; }
     onRotated(typeof result.body.client_secret === 'string' ? { label: copy.clientSecret, value: result.body.client_secret } : null);
@@ -191,6 +206,8 @@ function RotateSecret({ writes, appId, onRotated }: { writes: Writes; appId: str
 
 /** Posts to the unchanged Flask endpoint, which stores the request and emails the admin. */
 function ScopeRequest({ appId, current }: { appId: string; current: string[] }) {
+  const locale = useLocale();
+  const copy = developerCopyFor(locale);
   const options = developerRequestableScopes.filter(scope => !current.includes(scope));
   const [picked, setPicked] = useState<string[]>([]);
   const [reason, setReason] = useState('');
@@ -222,6 +239,8 @@ function ScopeRequest({ appId, current }: { appId: string; current: string[] }) 
 }
 
 function Locked() {
+  const locale = useLocale();
+  const copy = developerCopyFor(locale);
   return <section className="public-prose-card developer-card">
     <h2>{copy.lockedTitle}</h2>
     <p>{copy.lockedLead}</p>
@@ -239,6 +258,8 @@ function Locked() {
 }
 
 function Overview({ data, writes }: { data: Extract<DeveloperRead, { status: 'overview' }>; writes?: Writes }) {
+  const locale = useLocale();
+  const copy = developerCopyFor(locale);
   return <div className="developer-grid">
     <section className="public-prose-card developer-card" aria-labelledby="developer-apps">
       <h2 id="developer-apps">{copy.appsHeading}</h2>
@@ -262,6 +283,8 @@ function Overview({ data, writes }: { data: Extract<DeveloperRead, { status: 'ov
 }
 
 function AppDetail({ data, writes }: { data: Extract<DeveloperRead, { status: 'app' }>; writes?: Writes }) {
+  const locale = useLocale();
+  const copy = developerCopyFor(locale);
   const { app } = data;
   const [rotated, setRotated] = useState<Secret>(null);
   const allowed = app.allowedScopes.length ? app.allowedScopes : ['read'];
@@ -296,6 +319,8 @@ function AppDetail({ data, writes }: { data: Extract<DeveloperRead, { status: 'a
 }
 
 export default function DeveloperScreen({ config, session: initial, appId }: { config: AppConfig; session: SessionSummary; appId?: string }) {
+  const locale = config.locale;
+  const copy = developerCopyFor(locale);
   const { session, status, refresh } = useSession(initial, { endpoint: config.urls.authMe });
   const [load, setLoad] = useState<Load>(initial.authenticated || initial.unverified ? { state: 'loading' } : { state: 'anonymous' });
   // Bumped after a write so the lists and the CSRF token are read again; the old data stays visible meanwhile.

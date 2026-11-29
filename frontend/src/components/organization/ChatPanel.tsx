@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { chatCopy } from './copy';
 
 type Friend = { _id: string; username: string; displayname: string; profile_picture?: string };
 type Message = { _id: string; sender_id: string; recipient_id: string; type: string; content?: string; read: boolean; extra?: { media_url?: string; demo_id?: string; demo_title?: string } };
@@ -29,7 +30,7 @@ function safeMedia(value?: string) {
   try { const url = new URL(value, window.location.origin); return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? url.href : undefined; } catch { return undefined; }
 }
 
-function Invitation({ message }: { message: Message }) {
+function Invitation({ message, copy }: { message: Message; copy: ReturnType<typeof chatCopy> }) {
   const [state, setState] = useState<'idle' | 'pending' | 'done' | 'error'>('idle');
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => { active.current?.abort(); active.current = null; }, []);
@@ -46,10 +47,11 @@ function Invitation({ message }: { message: Message }) {
     } catch { if (active.current === controller) setState('error'); }
     finally { clearTimeout(timer); if (active.current === controller) active.current = null; }
   };
-  return <div className="chat-invitation">kutsui sinut mielenosoitukseen ”{message.extra?.demo_title}”<br /><button type="button" disabled={!message.extra?.demo_id || state === 'pending' || state === 'done'} onClick={() => void accept()}>{state === 'done' ? 'Hyväksytty ✅' : state === 'pending' ? 'Hyväksytään…' : 'Hyväksy kutsu'}</button>{state === 'error' && <span role="alert">Kutsun hyväksyminen epäonnistui. Yritä uudelleen.</span>}</div>;
+  return <div className="chat-invitation">{copy.invitation} {copy.quoteOpen}{message.extra?.demo_title}{copy.quoteClose}<br /><button type="button" disabled={!message.extra?.demo_id || state === 'pending' || state === 'done'} onClick={() => void accept()}>{state === 'done' ? copy.accepted : state === 'pending' ? copy.accepting : copy.accept}</button>{state === 'error' && <span role="alert">{copy.acceptFailed}</span>}</div>;
 }
 
-export default function ChatPanel({ onClose }: { onClose: () => void }) {
+export default function ChatPanel({ onClose, locale = 'fi' }: { onClose: () => void; locale?: string }) {
+  const copy = chatCopy(locale);
   const [friends, setFriends] = useState<Friend[]>([]);
   const [selected, setSelected] = useState('');
   const [messages, setMessages] = useState<Record<string, Message[]>>({});
@@ -69,7 +71,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
   const requestHistory = (username: string) => {
     if (!socket.current || pending.current) return;
     pending.current = username; setStatus('loading');
-    timer.current = window.setTimeout(() => { socket.current?.disconnect(); setError('Viestien lataaminen epäonnistui. Yritä uudelleen.'); setStatus('error'); }, 10000);
+    timer.current = window.setTimeout(() => { socket.current?.disconnect(); setError(copy.loadFailedRetry); setStatus('error'); }, 10000);
     socket.current.emit('load_messages', { friend_username: username });
   };
   useEffect(() => {
@@ -81,7 +83,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     let stopped = false;
     setError(''); setStatus('connecting'); pending.current = ''; pendingSend.current = null;
-    const failure = () => { if (!stopped) { clearTimeout(timer.current); clearTimeout(sendTimer.current); setError('Viestiyhteys ei toimi. Yritä uudelleen.'); setStatus('error'); } };
+    const failure = () => { if (!stopped) { clearTimeout(timer.current); clearTimeout(sendTimer.current); setError(copy.connectionFailed); setStatus('error'); } };
     timer.current = window.setTimeout(failure, 12000);
     void loadClient().then(io => {
       if (stopped) return;
@@ -124,15 +126,15 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
     if (!draft.trim() || !selected || status !== 'ready') return;
     pendingSend.current = { recipient: selected, content: draft.trim() };
     setStatus('sending'); socket.current?.emit('send_message', pendingSend.current);
-    sendTimer.current = window.setTimeout(() => { setError('Viestin lähetys jäi vahvistamatta. Tarkista keskustelu ennen uutta lähetystä.'); setStatus('error'); }, 10000);
+    sendTimer.current = window.setTimeout(() => { setError(copy.sendUnconfirmed); setStatus('error'); }, 10000);
   };
   return <section id="chat-widget" role="dialog" aria-labelledby="organization-chat-title">
-    <header><span id="organization-chat-title">Viestit</span><button ref={close} id="chat-close" type="button" onClick={onClose} aria-label="Sulje viestit">✕</button></header>
-    {error && <div className="chat-error" role="alert">{error} <button type="button" onClick={() => setAttempt(value => value + 1)}>Yritä uudelleen</button></div>}
-    {status === 'connecting' && <p role="status">Yhdistetään…</p>}
-    <div className="chat-body"><nav id="friends-list" aria-label="Ystävät">{friends.map(friend => <button type="button" key={friend._id} aria-pressed={selected === friend.username} disabled={status === 'connecting' || status === 'error' || status === 'sending'} onClick={() => select(friend.username)}>{safeMedia(friend.profile_picture) && <img src={safeMedia(friend.profile_picture)} alt="" loading="lazy" referrerPolicy="no-referrer" />}{friend.displayname || friend.username}{messages[friend.username]?.filter(message => !message.read && message.sender_id === friend._id && selected !== friend.username).length ? ' ●' : ''}</button>)}{status === 'ready' && !friends.length && <p>Ei ystäviä.</p>}</nav>
-      <div className="chat-conversation"><div id="chat-messages" ref={history} role="log" aria-label="Keskustelu" aria-live="polite">{!selected && <p>Valitse ensin ystävä.</p>}{selected && status === 'loading' && <p role="status">Ladataan viestejä…</p>}{(messages[selected] || []).map(message => <div key={message._id} className="chat-message"><strong>{friends.find(friend => friend._id === message.sender_id)?.displayname || 'Minä'}: </strong>{message.type === 'invitation' ? <Invitation message={message} /> : message.type === 'media' ? safeMedia(message.extra?.media_url) ? <a href={safeMedia(message.extra?.media_url)} target="_blank" rel="noopener noreferrer"><img src={safeMedia(message.extra?.media_url)} alt="Liite" loading="lazy" referrerPolicy="no-referrer" /></a> : <span>Liite ei ole saatavilla.</span> : message.content}</div>)}</div>
-        <form onSubmit={event => { event.preventDefault(); send(); }}><label className="chat-input-label" htmlFor="chat-input">Viesti</label><textarea id="chat-input" rows={2} placeholder="Kirjoita viesti…" value={draft} disabled={!selected || status !== 'ready'} onChange={event => setDraft(event.target.value)} /><button id="chat-send" type="submit" disabled={!selected || !draft.trim() || status !== 'ready'}>{status === 'sending' ? 'Lähetetään…' : 'Lähetä'}</button></form>
+    <header><span id="organization-chat-title">{copy.title}</span><button ref={close} id="chat-close" type="button" onClick={onClose} aria-label={copy.close}>✕</button></header>
+    {error && <div className="chat-error" role="alert">{error} <button type="button" onClick={() => setAttempt(value => value + 1)}>{copy.retry}</button></div>}
+    {status === 'connecting' && <p role="status">{copy.connecting}</p>}
+    <div className="chat-body"><nav id="friends-list" aria-label={copy.friends}>{friends.map(friend => <button type="button" key={friend._id} aria-pressed={selected === friend.username} disabled={status === 'connecting' || status === 'error' || status === 'sending'} onClick={() => select(friend.username)}>{safeMedia(friend.profile_picture) && <img src={safeMedia(friend.profile_picture)} alt="" loading="lazy" referrerPolicy="no-referrer" />}{friend.displayname || friend.username}{messages[friend.username]?.filter(message => !message.read && message.sender_id === friend._id && selected !== friend.username).length ? ' ●' : ''}</button>)}{status === 'ready' && !friends.length && <p>{copy.noFriends}</p>}</nav>
+      <div className="chat-conversation"><div id="chat-messages" ref={history} role="log" aria-label={copy.conversation} aria-live="polite">{!selected && <p>{copy.chooseFriend}</p>}{selected && status === 'loading' && <p role="status">{copy.loadingMessages}</p>}{(messages[selected] || []).map(message => <div key={message._id} className="chat-message"><strong>{friends.find(friend => friend._id === message.sender_id)?.displayname || copy.me}: </strong>{message.type === 'invitation' ? <Invitation message={message} copy={copy} /> : message.type === 'media' ? safeMedia(message.extra?.media_url) ? <a href={safeMedia(message.extra?.media_url)} target="_blank" rel="noopener noreferrer"><img src={safeMedia(message.extra?.media_url)} alt={copy.attachment} loading="lazy" referrerPolicy="no-referrer" /></a> : <span>{copy.attachmentMissing}</span> : message.content}</div>)}</div>
+        <form onSubmit={event => { event.preventDefault(); send(); }}><label className="chat-input-label" htmlFor="chat-input">{copy.message}</label><textarea id="chat-input" rows={2} placeholder={copy.placeholder} value={draft} disabled={!selected || status !== 'ready'} onChange={event => setDraft(event.target.value)} /><button id="chat-send" type="submit" disabled={!selected || !draft.trim() || status !== 'ready'}>{status === 'sending' ? copy.sending : copy.send}</button></form>
       </div></div>
   </section>;
 }
