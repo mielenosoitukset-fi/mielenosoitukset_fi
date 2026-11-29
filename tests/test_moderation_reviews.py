@@ -26,9 +26,9 @@ def test_working_days_skip_the_weekend_in_helsinki():
 def test_a_rejection_waits_for_review_and_a_new_decision_ends_it(admin_client, db, seeded_data, monkeypatch):
     queued = _capture_decision_email(monkeypatch)
     demo_id = seeded_data["pending_demo_id"]
-    assert admin_client.post(f"/api/admin/demo/{demo_id}/deny").status_code == 200
+    assert admin_client.post(f"/api/admin/demo/{demo_id}/deny", json={"reason_key": "spam"}).status_code == 200
     # Repeating the same rejection does not open a second review.
-    admin_client.post(f"/api/admin/demo/{demo_id}/deny")
+    admin_client.post(f"/api/admin/demo/{demo_id}/deny", json={"reason_key": "spam"})
     reviews = list(db.moderation_reviews.find({"demo_id": demo_id}))
     assert len(reviews) == 1
     review = reviews[0]
@@ -159,7 +159,7 @@ def test_rejection_email_names_the_review_date_when_notices_are_on(admin_client,
     with admin_client.application.app_context():
         admin_client.application.config["MODERATION_REVIEW_NOTICES"] = True
         try:
-            assert admin_client.post(f"/api/admin/demo/{seeded_data['pending_demo_id']}/deny").status_code == 200
+            assert admin_client.post(f"/api/admin/demo/{seeded_data['pending_demo_id']}/deny", json={"reason_key": "spam"}).status_code == 200
         finally:
             admin_client.application.config.pop("MODERATION_REVIEW_NOTICES", None)
     assert queued[0]["context"]["review_by"]
