@@ -113,6 +113,8 @@ export function SubmitPage(props: SubmitPageProps) {
   }), [defaultLanguage]);
 
   const [fields, setFields] = useState<SubmitFields>(initialFields);
+  const fieldsRef = useRef(fields);
+  fieldsRef.current = fields;
   const [organizers, setOrganizers] = useState<Organizer[]>([]);
   const [step, setStep] = useState(1);
   const [invalid, setInvalid] = useState<Set<string>>(new Set());
@@ -143,6 +145,8 @@ export function SubmitPage(props: SubmitPageProps) {
 
   const set = useCallback(<K extends keyof SubmitFields>(key: K, value: SubmitFields[K]) => {
     setFields((current) => ({ ...current, [key]: value }));
+    // A picker that closes and re-commits the same value must not clear the error it just raised.
+    if (fieldsRef.current[key] === value) return;
     setInvalid((current) => {
       if (!current.has(key as string)) return current;
       const next = new Set(current);
@@ -312,7 +316,8 @@ export function SubmitPage(props: SubmitPageProps) {
     if (!feedback) return;
     const element = document.getElementById('submit-feedback');
     if (!element) return;
-    element.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    // Field errors already scrolled to their field; do not pull the view away from it.
+    if (feedback.category !== 'error' || invalid.size === 0) element.scrollIntoView({ block: 'center', behavior: 'smooth' });
     if (feedback.category === 'error' && invalid.size === 0) element.focus({ preventScroll: true });
   }, [feedback]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1024,7 +1029,19 @@ export function SubmitPage(props: SubmitPageProps) {
             </div>
             <OrganizerList
               organizers={organizers}
-              onChange={setOrganizers}
+              onChange={(next) => {
+                setOrganizers(next);
+                setInvalid((current) => {
+                  if (!current.has('organizers') && !current.has('organizerEmail')) return current;
+                  const rest = new Set(current);
+                  rest.delete('organizers');
+                  rest.delete('organizerEmail');
+                  return rest;
+                });
+              }}
+              invalidEmailIndex={invalid.has('organizerEmail')
+                ? organizers.findIndex((organizer) => organizer.email.trim() && !EMAIL_PATTERN.test(organizer.email.trim()))
+                : -1}
               orgSearchUrl={props.orgSearchUrl}
               messages={messages}
             />

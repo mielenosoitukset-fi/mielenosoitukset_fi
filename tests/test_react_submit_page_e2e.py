@@ -421,7 +421,7 @@ def test_tab_leaves_the_description_editor(app, live_server, browser_page):
     page = browser_page
     open_react_form(page, live_server)
     fill_page_two(page)
-    page.locator("#page-2").get_by_role("button", name=re.compile("Edellinen")).click()
+    page.locator("#page-3").get_by_role("button", name=re.compile("Edellinen")).click()
     expect(page.locator("#page-2")).to_be_visible()
     editor = page.locator("#page-2 .ql-editor")
     editor.click()
@@ -462,6 +462,7 @@ def test_past_date_and_bad_organizer_email_are_refused_on_their_own_step(app, li
     page.locator("#page-4").get_by_role("button", name=re.compile("Seuraava")).click()
     expect(page.locator("#page-4")).to_be_visible()
     expect(page.locator("#organizer_email_1")).to_be_focused()
+    expect(page.locator("#organizer_email_1")).to_have_attribute("aria-invalid", "true")
     expect(page.locator("#submit-feedback")).to_contain_text("sähköpostiosoite")
 
     # Enter inside a field acts on the current step only, never on the final check.
