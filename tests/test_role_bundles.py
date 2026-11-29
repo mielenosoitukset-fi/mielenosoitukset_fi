@@ -366,9 +366,8 @@ def test_admins_of_the_national_team_are_told_too(bundles):
 
 
 def test_email_template_renders():
-    from jinja2 import Environment, FileSystemLoader, select_autoescape
-    env = Environment(loader=FileSystemLoader("mielenosoitukset_fi/templates/emails"),
-                      autoescape=select_autoescape(["html"]))
+    from mielenosoitukset_fi.emailer.environment import make_email_environment
+    env = make_email_environment()
     for action in ("applied", "revoke", "freeze"):
         html = env.get_template("role_bundle_notification.html").render(
             action=action, bundle_label="Kääntäjä", account_name="Carol", decision_id="d",

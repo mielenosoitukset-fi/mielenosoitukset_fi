@@ -191,7 +191,7 @@ def signup_delete(source_key, row_id):
         abort(400)
     reason = registry.clean_reason(request.form.get("reason"))
     if not reason:
-        flash_message("Kirjoita poiston syy (vähintään %d merkkiä)." % registry.MIN_REASON, "error")
+        flash_message("Kirjoita poiston syy (vähintään %(count)d merkkiä).", "error", count=registry.MIN_REASON)
         return redirect(url_for("admin_kampanja.signup_delete_confirm", source_key=source.key, row_id=row_id), code=303)
     elif registry.delete_row(mongo, source, row_id, current_user.id, reason):
         flash_message("Ilmoittautuminen poistettiin. Syy on tallennettu.", "success")

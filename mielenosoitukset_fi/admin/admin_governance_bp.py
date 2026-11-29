@@ -1,8 +1,10 @@
 import hmac
 
 from bson import ObjectId
-from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
+
+from mielenosoitukset_fi.utils.flashing import flash_message
 
 from mielenosoitukset_fi.utils.wrappers import (
     admin_required, permission_required, global_permission_required,
@@ -50,7 +52,7 @@ def security():
                 if not lockdown and not target:
                     raise ValueError("Käyttäjää ei löytynyt.")
                 open_case(mongo, current_user, target["_id"] if target else None, request.form.get("reason"), lockdown=lockdown)
-            flash("Päätös tai osahyväksyntä kirjattu. Ilmoitukset lähetetään sähköpostityöntekijällä.", "success")
+            flash_message("Päätös tai osahyväksyntä kirjattu. Ilmoitukset lähetetään sähköpostityöntekijällä.", "success")
             return redirect(url_for("admin_governance.security"), code=303)
         except PermissionError as exc:
             error, status = str(exc), 403

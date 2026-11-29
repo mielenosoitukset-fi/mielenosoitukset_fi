@@ -18,8 +18,8 @@
     <div>
       <strong>{{ _('Työ „Henkilötietolokien säilytys“') }}</strong>
       <p>
-        {% if enabled %}{{ _('Työ on päällä (PERSONAL_LOG_RETENTION_ENABLED) ja poistaa nämä rivit päivittäin.') }}
-        {% else %}{{ _('Työ on pois päältä (PERSONAL_LOG_RETENTION_ENABLED puuttuu), eikä mitään poisteta.') }}{% endif %}
+        {% if enabled %}{{ _('Työ on päällä ja siivoaa nämä rivit päivittäin (pseudonymisointi vaatii avaimen).') }}
+        {% else %}{{ _('Työ on pois päältä (PERSONAL_LOG_RETENTION_ENABLED=0), eikä mitään poisteta.') }}{% endif %}
         {{ _('Käyttäjiä, joiden kirjautumislokit suojataan avoimen turvallisuustapauksen vuoksi:') }} <strong>{{ protected_users }}</strong>
       </p>
     </div>
@@ -40,7 +40,7 @@
           {% for row in rows %}
           <tr>
             <td><code>{{ row.collection }}</code></td>
-            <td>{{ _('Yli %(days)s päivää vanhat', days=row.days) }}</td>
+            <td>{{ _('Yli %(days)s päivää vanhat', days=row.days) }}{% if row.pseudonymise %} ({{ _('pseudonymisoidaan, rivit säilyvät') }}){% endif %}</td>
             <td><strong>{{ row.count }}</strong></td>
             <td>{{ row.total }}</td>
           </tr>
@@ -56,7 +56,7 @@
       <div>
         <strong>{{ _('Työ „Käyttämättömien tilien poisto“') }}</strong>
         <p>
-          {% if inactive_enabled %}{{ _('Työ on päällä (INACTIVE_ACCOUNT_DELETION_ENABLED) ja lähettää varoitukset ja poistaa tilit päivittäin.') }}
+          {% if inactive_enabled %}{{ _('Työ on päällä (INACTIVE_ACCOUNT_DELETION_ENABLED) ja lähettää varoitukset sekä poistaa tilit päivittäin.') }}
           {% else %}{{ _('Työ on pois päältä (INACTIVE_ACCOUNT_DELETION_ENABLED puuttuu), eikä varoituksia lähetetä eikä tilejä poisteta.') }}{% endif %}
           {{ _('Luvut näyttävät, mitä seuraava ajo tekisi nyt. Tämä sivu ei lähetä viestejä eikä muuta mitään.') }}
         </p>

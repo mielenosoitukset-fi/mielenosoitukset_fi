@@ -38,7 +38,7 @@ msgstr ""
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:79
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:619
 msgid "Mielenosoitusta ei löytynyt."
-msgstr ""
+msgstr "Demonstrationen hittades inte."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:84
 msgid "Mielenosoituksen päivämäärä puuttuu."
@@ -80,11 +80,11 @@ msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_org_bp.py:147
 msgid "Organisaatio päivitetty onnistuneesti."
-msgstr ""
+msgstr "Organisationen har uppdaterats."
 
 #: mielenosoitukset_fi/admin/admin_org_bp.py:430
 msgid "Organisaatio poistettu onnistuneesti."
-msgstr ""
+msgstr "Organisationen har tagits bort."
 
 #: mielenosoitukset_fi/templates/admin_base.html:80
 #: mielenosoitukset_fi/templates/toolbar.html:47
@@ -276,7 +276,7 @@ msgstr "Idag"
 #: mielenosoitukset_fi/templates/list.html:508
 #: mielenosoitukset_fi/templates/tag_list.html:543
 msgid "Päivämäärä"
-msgstr ""
+msgstr "Datum"
 
 #: mielenosoitukset_fi/templates/admin_V2/recu_demonstrations/dashboard.html:117
 #: mielenosoitukset_fi/templates/city.html:37
@@ -423,7 +423,7 @@ msgstr ""
 #: mielenosoitukset_fi/templates/list.html:441
 #: mielenosoitukset_fi/templates/tag_list.html:492
 msgid "Otsikko"
-msgstr ""
+msgstr "Rubrik"
 
 #: mielenosoitukset_fi/templates/city.html:750
 #: mielenosoitukset_fi/templates/list.html:444
@@ -1184,7 +1184,7 @@ msgstr ""
 #: mielenosoitukset_fi/templates/admin_V2/demonstrations/dashboard.html:326
 #: mielenosoitukset_fi/templates/submit.html:365
 msgid "Ilmoittajan tiedot"
-msgstr ""
+msgstr "Anmälarens uppgifter"
 
 #: mielenosoitukset_fi/templates/submit.html:367
 msgid "Roolisi (esim. mielenosoituksen järjestäjä, osallistuja, tms.)"
@@ -1448,7 +1448,7 @@ msgstr "Visningsnamn"
 #: mielenosoitukset_fi/templates/users/auth/register.html:39
 #: mielenosoitukset_fi/users/templates/register.html:17
 msgid "Sähköposti"
-msgstr ""
+msgstr "E-post"
 
 #: mielenosoitukset_fi/templates/admin_V2/_modals_users.html:195
 #: mielenosoitukset_fi/templates/admin_V2/_users_table.html:6
@@ -2160,7 +2160,7 @@ msgstr ""
 #: mielenosoitukset_fi/templates/admin_V2/recu_demonstrations/_form_v2.html:464
 #: mielenosoitukset_fi/templates/partials/toistuva_form_fields.html:67
 msgid "Osoite"
-msgstr ""
+msgstr "Adress"
 
 #: mielenosoitukset_fi/templates/admin_V2/demonstrations/form.html:384
 #: mielenosoitukset_fi/templates/admin_V2/recu_demonstrations/_form_v2.html:472
@@ -4121,7 +4121,7 @@ msgstr ""
 #: mielenosoitukset_fi/users/BPs/orgs.py:95
 #: mielenosoitukset_fi/users/BPs/orgs.py:146
 msgid "Organisaatiota ei löytynyt."
-msgstr ""
+msgstr "Organisationen hittades inte."
 
 #: mielenosoitukset_fi/basic_routes.py:3274
 msgid "Kiitos! Ehdotuksesi on tallennettu ja se tarkistetaan pian 💖"
@@ -4163,52 +4163,52 @@ msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_bp.py:562
 msgid "Valitse käyttöliittymätekstirivi listasta avataksesi editorin."
-msgstr ""
+msgstr "Välj en rad med gränssnittstext i listan för att öppna redigeraren."
 
 #: mielenosoitukset_fi/admin/admin_bp.py:569
 msgid "Tämän kielen käyttöliittymäkatalogia ei löytynyt."
-msgstr ""
+msgstr "Gränssnittskatalogen för det här språket hittades inte."
 
 #: mielenosoitukset_fi/admin/admin_bp.py:573
 msgid "Käyttöliittymäkäännösriviä ei voitu avata juuri nyt."
-msgstr ""
+msgstr "Raden för gränssnittsöversättning kunde inte öppnas just nu."
 
 #: mielenosoitukset_fi/admin/admin_bp.py:577
 msgid "Pyydettyä käyttöliittymäkäännösriviä ei löytynyt tästä kielikatalogista."
-msgstr ""
+msgstr "Den begärda raden för gränssnittsöversättning hittades inte i den här språkkatalogen."
 
 #: mielenosoitukset_fi/admin/admin_bp.py:617
 msgid "Syötä käännösehdotus ennen lähettämistä."
-msgstr ""
+msgstr "Ange ett översättningsförslag innan du skickar."
 
 #: mielenosoitukset_fi/admin/admin_bp.py:643
 msgid "Käyttöliittymäkäännösehdotus tallennettiin tarkistettavaksi."
-msgstr ""
+msgstr "Förslaget till gränssnittsöversättning sparades för granskning."
 
 #: mielenosoitukset_fi/admin/admin_bp.py:664
 #: mielenosoitukset_fi/admin/admin_bp.py:740
 msgid "Tälle käyttöliittymätekstille ei ole odottavaa käännösehdotusta."
-msgstr ""
+msgstr "Det finns inget väntande översättningsförslag för den här gränssnittstexten."
 
 #: mielenosoitukset_fi/admin/admin_bp.py:696
 msgid "Käyttöliittymäkäännös hyväksyttiin ja jonotettiin GitHub-synkkiä varten."
-msgstr ""
+msgstr "Gränssnittsöversättningen godkändes och köades för GitHub-synkronisering."
 
 #: mielenosoitukset_fi/admin/admin_bp.py:701
 msgid "Käyttöliittymäkäännös hyväksyttiin ja kirjoitettiin kielikatalogiin."
-msgstr ""
+msgstr "Gränssnittsöversättningen godkändes och skrevs till språkkatalogen."
 
 #: mielenosoitukset_fi/admin/admin_bp.py:717
 msgid "Hyväksytty käännös jonotettiin GitHub-synkkiä varten."
-msgstr ""
+msgstr "Den godkända översättningen köades för GitHub-synkronisering."
 
 #: mielenosoitukset_fi/admin/admin_bp.py:755
 msgid "Käyttöliittymäkäännösehdotus hylättiin."
-msgstr ""
+msgstr "Förslaget till gränssnittsöversättning avslogs."
 
 #: mielenosoitukset_fi/admin/admin_bp.py:775
 msgid "Tälle käyttöliittymätekstille ei ole hyväksyttyä käännöstä synkattavaksi."
-msgstr ""
+msgstr "Det finns ingen godkänd översättning att synkronisera för den här gränssnittstexten."
 
 #: mielenosoitukset_fi/admin/admin_bp.py:1012
 msgid "Hätätila otettiin käyttöön."
@@ -4220,39 +4220,39 @@ msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_bp.py:1055
 msgid "Välimuisti tyhjennettiin."
-msgstr ""
+msgstr "Cachen har rensats."
 
 #: mielenosoitukset_fi/admin/admin_bp.py:1059
 msgid "Välimuistin tyhjennys epäonnistui."
-msgstr ""
+msgstr "Det gick inte att rensa cachen."
 
 #: mielenosoitukset_fi/admin/admin_bp.py:1309
 msgid "Tätä taustatyötä ei voi suorittaa manuaalisesti."
-msgstr ""
+msgstr "Det här bakgrundsjobbet kan inte köras manuellt."
 
 #: mielenosoitukset_fi/admin/admin_bp.py:1326
 msgid "Taustatyö lisättiin suoritettavaksi jonoon."
-msgstr ""
+msgstr "Bakgrundsjobbet lades i kön för körning."
 
 #: mielenosoitukset_fi/admin/admin_bp.py:1341
 msgid "Taustatyö otettiin käyttöön."
-msgstr ""
+msgstr "Bakgrundsjobbet aktiverades."
 
 #: mielenosoitukset_fi/admin/admin_bp.py:1343
 msgid "Taustatyö poistettiin käytöstä."
-msgstr ""
+msgstr "Bakgrundsjobbet inaktiverades."
 
 #: mielenosoitukset_fi/admin/admin_bp.py:1366
 msgid "Taustatyön ajastus päivitettiin."
-msgstr ""
+msgstr "Bakgrundsjobbets schemaläggning uppdaterades."
 
 #: mielenosoitukset_fi/admin/admin_bp.py:1377
 msgid "Taustatyön ajastuksen päivitys epäonnistui: %(error)s"
-msgstr ""
+msgstr "Det gick inte att uppdatera bakgrundsjobbets schemaläggning: %(error)s"
 
 #: mielenosoitukset_fi/admin/admin_bp.py:1699
 msgid "Tilastojen lataaminen epäonnistui."
-msgstr ""
+msgstr "Det gick inte att ladda statistiken."
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:60
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:182
@@ -4386,11 +4386,11 @@ msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:334
 msgid "Esto on jo listalla."
-msgstr ""
+msgstr "Blockeringen finns redan i listan."
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:336
 msgid "Anna sähköpostiosoite tai verkkotunnus."
-msgstr ""
+msgstr "Ange en e-postadress eller en domän."
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:345
 #: mielenosoitukset_fi/templates/admin_V2/cases/all.html:19
@@ -4414,19 +4414,19 @@ msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:471
 msgid "Täytä kaikki kentät."
-msgstr ""
+msgstr "Fyll i alla fält."
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:488
 msgid "Merkintä lisätty!"
-msgstr ""
+msgstr "Anteckningen har lagts till!"
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:503
 msgid "Valitse tai kirjoita kelvollinen mielenosoituksen tunniste."
-msgstr ""
+msgstr "Välj eller skriv en giltig demonstrationsidentifierare."
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:508
 msgid "Mielenosoitusta ei löytynyt annetulla tunnisteella."
-msgstr ""
+msgstr "Ingen demonstration hittades med den angivna identifieraren."
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:521
 msgid "Liitetty mielenosoitukseen: %(title)s"
@@ -4434,7 +4434,7 @@ msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:524
 msgid "Mielenosoitus liitetty tukipyyntöön."
-msgstr ""
+msgstr "Demonstrationen har kopplats till supportbegäran."
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:546
 msgid "Poistettu mielenosoituslinkki."
@@ -4442,15 +4442,15 @@ msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:549
 msgid "Mielenosoituslinkki poistettu."
-msgstr ""
+msgstr "Demonstrationslänken har tagits bort."
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:563
 msgid "Valitse tai kirjoita kelvollinen organisaation tunniste."
-msgstr ""
+msgstr "Välj eller skriv en giltig organisationsidentifierare."
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:568
 msgid "Organisaatiota ei löytynyt annetulla tunnisteella."
-msgstr ""
+msgstr "Ingen organisation hittades med den angivna identifieraren."
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:581
 msgid "Liitetty organisaatioon: %(name)s"
@@ -4458,7 +4458,7 @@ msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:584
 msgid "Organisaatio liitetty tukipyyntöön."
-msgstr ""
+msgstr "Organisationen har kopplats till supportbegäran."
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:606
 msgid "Poistettu organisaatiolinkki."
@@ -4466,15 +4466,15 @@ msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:609
 msgid "Organisaatiolinkki poistettu."
-msgstr ""
+msgstr "Organisationslänken har tagits bort."
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:631
 msgid "Kirjoita vastaus ennen lähettämistä."
-msgstr ""
+msgstr "Skriv ett svar innan du skickar."
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:636
 msgid "Tukipyynnöllä ei ole lähettäjän sähköpostiosoitetta."
-msgstr ""
+msgstr "Supportbegäran har ingen avsändar-e-postadress."
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:675
 msgid "Lähetetty vastaus tukipyyntöön."
@@ -4490,35 +4490,35 @@ msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:731
 msgid "Tapaus suljettu."
-msgstr ""
+msgstr "Ärendet har stängts."
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:767
 msgid "Tapaus avattu uudelleen."
-msgstr ""
+msgstr "Ärendet har öppnats igen."
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:784
 msgid "Demoa ei löytynyt."
-msgstr ""
+msgstr "Demonstrationen hittades inte."
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:797
 msgid "Demo päivitetty!"
-msgstr ""
+msgstr "Demonstrationen har uppdaterats!"
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:812
 msgid "Täytä muutosluonnos."
-msgstr ""
+msgstr "Fyll i ändringsutkastet."
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:821
 msgid "Muutosluonnos päivitetty!"
-msgstr ""
+msgstr "Ändringsutkastet har uppdaterats!"
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:843
 msgid "Merkintä poistettu."
-msgstr ""
+msgstr "Anteckningen har tagits bort."
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:845
 msgid "Virheellinen indeksi."
-msgstr ""
+msgstr "Ogiltigt index."
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:899
 msgid "Mielenosoituksen tila paivitettiin."
@@ -4526,7 +4526,7 @@ msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:964
 msgid "Peruutus hyväksytty ja mielenosoitus merkitty perutuksi."
-msgstr ""
+msgstr "Avbokningen godkändes och demonstrationen markerades som inställd."
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py:1008
 msgid "Demo status reset – requires superior review."
@@ -4534,7 +4534,7 @@ msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_city_bp.py:80
 msgid "Kaupunkihallinta päivitetty."
-msgstr ""
+msgstr "Stadsadministrationen har uppdaterats."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:104
 #: mielenosoitukset_fi/templates/admin_V2/cases/case.html:172
@@ -4633,61 +4633,61 @@ msgstr ""
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:779
 #: mielenosoitukset_fi/admin/admin_org_bp.py:1014
 msgid "Ehdotusta ei löytynyt."
-msgstr ""
+msgstr "Förslaget hittades inte."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:803
 msgid "Valitse vähintään yksi kenttä päivitettäväksi."
-msgstr ""
+msgstr "Välj minst ett fält att uppdatera."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:822
 msgid "Ehdotuksen valitut kentät on päivitetty."
-msgstr ""
+msgstr "De valda fälten i förslaget har uppdaterats."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:825
 msgid "Päivitys epäonnistui."
-msgstr ""
+msgstr "Uppdateringen misslyckades."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:840
 msgid "Tuntematon tila."
-msgstr ""
+msgstr "Okänd status."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:852
 msgid "Ehdotuksen tila päivitetty."
-msgstr ""
+msgstr "Förslagets status har uppdaterats."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:855
 msgid "Tilapäivitys epäonnistui."
-msgstr ""
+msgstr "Statusuppdateringen misslyckades."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:992
 msgid "Rollback epäonnistui: historia ei sisällä tietoja."
-msgstr ""
+msgstr "Återställningen misslyckades: historiken innehåller inga uppgifter."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:1018
 msgid "Mielenosoitus palautettu valittuun versioon."
-msgstr ""
+msgstr "Demonstrationen har återställts till den valda versionen."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:1241
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:1281
 msgid "Linkki on vanhentunut."
-msgstr ""
+msgstr "Länken har gått ut."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:1244
 msgid "Linkki on virheellinen."
-msgstr ""
+msgstr "Länken är ogiltig."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:1264
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:1269
 msgid "Linkkiä ei tunnistettu."
-msgstr ""
+msgstr "Länken kändes inte igen."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:1275
 msgid "Linkki on mitätöity."
-msgstr ""
+msgstr "Länken har ogiltigförklarats."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:1322
 msgid "Tämä linkki on lukittu toiseen IP-osoitteeseen."
-msgstr ""
+msgstr "Den här länken är låst till en annan IP-adress."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:1333
 msgid "Kertakäyttölinkki käytettiin ensimmäisen kerran"
@@ -4715,7 +4715,7 @@ msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:1753
 msgid "Vuosisuodatin jätettiin huomiotta, koska sen pitää olla muodossa VVVV."
-msgstr ""
+msgstr "Årsfiltret ignorerades eftersom det måste ha formatet ÅÅÅÅ."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:1846
 #: mielenosoitukset_fi/templates/admin_V2/demonstrations/dashboard.html:192
@@ -4822,11 +4822,11 @@ msgstr ""
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:2062
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:2169
 msgid "Valittu kieli ei ole sallittu käännöskieli."
-msgstr ""
+msgstr "Det valda språket är inte ett tillåtet översättningsspråk."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:2066
 msgid "Syötä ainakin otsikko, kuvaus tai tunnisteet käännösehdotukseen."
-msgstr ""
+msgstr "Ange minst rubrik, beskrivning eller taggar i översättningsförslaget."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:2092
 msgid "%(actor)s lähetti käännösehdotuksen kielelle %(language)s."
@@ -4834,20 +4834,20 @@ msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:2098
 msgid "Käännösehdotus tallennettiin ja lähetettiin tarkistettavaksi."
-msgstr ""
+msgstr "Översättningsförslaget sparades och skickades för granskning."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:2186
 msgid "Valmis DeepL-ehdotus löytyi välimuistista."
-msgstr ""
+msgstr "Ett färdigt DeepL-förslag hittades i cachen."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:2188
 msgid "DeepL-ehdotus luotiin lähdesisällöstä."
-msgstr ""
+msgstr "DeepL-förslaget skapades från källinnehållet."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:2213
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:2262
 msgid "Tälle kielelle ei ole odottavaa käännösehdotusta."
-msgstr ""
+msgstr "Det finns inget väntande översättningsförslag för det här språket."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:2239
 msgid "%(actor)s hyväksyi käännösehdotuksen kielelle %(language)s."
@@ -4855,7 +4855,7 @@ msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:2245
 msgid "Käännösehdotus hyväksyttiin."
-msgstr ""
+msgstr "Översättningsförslaget godkändes."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:2282
 msgid "%(actor)s hylkäsi käännösehdotuksen kielelle %(language)s."
@@ -4863,7 +4863,7 @@ msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:2288
 msgid "Käännösehdotus hylättiin."
-msgstr ""
+msgstr "Översättningsförslaget avslogs."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:2334
 msgid "%(user)s kopioi mielenosoituksen"
@@ -4871,27 +4871,27 @@ msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:2347
 msgid "Vain pääylläpitäjät voivat yhdistää mielenosoituksia."
-msgstr ""
+msgstr "Endast huvudadministratörer kan slå ihop demonstrationer."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:2353
 msgid "Valitse vähintään kaksi mielenosoitusta yhdistämistä varten."
-msgstr ""
+msgstr "Välj minst två demonstrationer att slå ihop."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:2357
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:2504
 #: mielenosoitukset_fi/templates/admin_V2/demonstrations/dashboard.html:903
 msgid "Voit yhdistää kerrallaan enintään %(count)s mielenosoitusta."
-msgstr ""
+msgstr "Du kan slå ihop högst %(count)s demonstrationer åt gången."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:2364
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:2511
 msgid "Tuntematon mielenosoituksen tunniste: %(id)s"
-msgstr ""
+msgstr "Okänd demonstrationsidentifierare: %(id)s"
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:2371
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:2517
 msgid "Kaikkia valittuja mielenosoituksia ei löytynyt."
-msgstr ""
+msgstr "Alla valda demonstrationer hittades inte."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:2466
 msgid "Tuntematon ilmoittaja"
@@ -4899,15 +4899,15 @@ msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:2500
 msgid "Valitse vähintään kaksi mielenosoitusta."
-msgstr ""
+msgstr "Välj minst två demonstrationer."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:2522
 msgid "Valitse päivitettävä päätapahtuma."
-msgstr ""
+msgstr "Välj den huvudhändelse som ska uppdateras."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:2527
 msgid "Valitse ainakin yksi yhdistettävä mielenosoitus."
-msgstr ""
+msgstr "Välj minst en demonstration att slå ihop."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:2591
 msgid "%(user)s yhdisti mielenosoituksia"
@@ -4915,7 +4915,7 @@ msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:2595
 msgid "Mielenosoitukset yhdistettiin onnistuneesti."
-msgstr ""
+msgstr "Demonstrationerna slogs ihop."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:3251
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:3315
@@ -4938,7 +4938,7 @@ msgstr ""
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:3370
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:3373
 msgid "Muokkauslinkki mitätöitiin."
-msgstr ""
+msgstr "Redigeringslänken ogiltigförklarades."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:3411
 msgid "Demon aktiivinen muokkauslinkki mitätöitiin."
@@ -4950,16 +4950,16 @@ msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:3523
 msgid "Sinun käyttöoikeutesi eivät riitä tämän mielenosoituksen käsittelyyn."
-msgstr ""
+msgstr "Dina behörigheter räcker inte för att hantera den här demonstrationen."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:3611
 #: mielenosoitukset_fi/admin/admin_recu_demo_bp.py:684
 msgid "Lyhytlinkki '%(slug)s' on jo käytössä. Valitse toinen lyhytlinkki."
-msgstr ""
+msgstr "Kortlänken '%(slug)s' är redan upptagen. Välj en annan kortlänk."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:3649
 msgid "Sinulla ei ole oikeutta siirtää mielenosoitusta valittuun paikkakuntaan."
-msgstr ""
+msgstr "Du har inte behörighet att flytta demonstrationen till den valda orten."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:3665
 msgid "%(user)s muokkasi mielenosoitusta"
@@ -4967,11 +4967,11 @@ msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:3691
 msgid "Mielenosoitus päivitetty onnistuneesti."
-msgstr ""
+msgstr "Demonstrationen har uppdaterats."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:3694
 msgid "Sinulla ei ole oikeutta luoda mielenosoitusta valittuun paikkakuntaan."
-msgstr ""
+msgstr "Du har inte behörighet att skapa en demonstration på den valda orten."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:3707
 msgid "%(user)s loi mielenosoituksen"
@@ -4979,39 +4979,39 @@ msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:3710
 msgid "Mielenosoitus luotu onnistuneesti."
-msgstr ""
+msgstr "Demonstrationen har skapats."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:3716
 #: mielenosoitukset_fi/admin/admin_recu_demo_bp.py:847
 msgid "Virhe: %(error)s"
-msgstr ""
+msgstr "Fel: %(error)s"
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:3849
 msgid "Syötä käyttäjänimi tai sähköpostiosoite."
-msgstr ""
+msgstr "Ange användarnamn eller e-postadress."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:3865
 #: mielenosoitukset_fi/admin/admin_user_bp.py:329
 #: mielenosoitukset_fi/users/BPs/auth.py:546
 #: mielenosoitukset_fi/users/BPs/auth.py:1507
 msgid "Käyttäjää ei löytynyt."
-msgstr ""
+msgstr "Användaren hittades inte."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:3884
 msgid "Käyttäjä lisätty muokkaajaksi."
-msgstr ""
+msgstr "Användaren har lagts till som redigerare."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:3886
 msgid "Käyttäjä on jo listalla."
-msgstr ""
+msgstr "Användaren finns redan i listan."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:3902
 msgid "Sinulla ei ole oikeutta poistaa muokkaajia."
-msgstr ""
+msgstr "Du har inte behörighet att ta bort redigerare."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:3907
 msgid "Käyttäjän tunniste puuttuu."
-msgstr ""
+msgstr "Användarens identifierare saknas."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:3918
 msgid "%(actor)s poisti muokkaajan %(target)s oikeudet."
@@ -5019,20 +5019,20 @@ msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:3924
 msgid "Muokkaaja poistettu."
-msgstr ""
+msgstr "Redigeraren har tagits bort."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:3926
 msgid "Käyttäjä ei ole muokkaajalistalla."
-msgstr ""
+msgstr "Användaren finns inte i redigerarlistan."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:4064
 #: mielenosoitukset_fi/admin/admin_recu_demo_bp.py:775
 msgid "Virheellinen leveysaste. Asetetaan leveysasteeksi: None."
-msgstr ""
+msgstr "Ogiltig breddgrad. Breddgraden sätts till: None."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:4067
 msgid "Virheellinen pituusaste.  Asetetaan pituusasteeksi: None."
-msgstr ""
+msgstr "Ogiltig längdgrad.  Längdgraden sätts till: None."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:4327
 msgid "%(user)s poisti mielenosoituksen"
@@ -5048,7 +5048,7 @@ msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:4509
 msgid "Linkki mitätöitiin."
-msgstr ""
+msgstr "Länken ogiltigförklarades."
 
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:4514
 msgid "%(user)s mitätöi yksittäisen linkin"
@@ -5089,19 +5089,19 @@ msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_org_bp.py:410
 msgid "Kutsu on jo lähetetty tälle sähköpostiosoitteelle."
-msgstr ""
+msgstr "Inbjudan har redan skickats till den här e-postadressen."
 
 #: mielenosoitukset_fi/admin/admin_org_bp.py:414
 msgid "Käyttäjä on jo jäsen organisaatiossa."
-msgstr ""
+msgstr "Användaren är redan medlem i organisationen."
 
 #: mielenosoitukset_fi/admin/admin_org_bp.py:439
 msgid "Kutsu lähetetty onnistuneesti."
-msgstr ""
+msgstr "Inbjudan skickades."
 
 #: mielenosoitukset_fi/admin/admin_org_bp.py:448
 msgid "Kutsun lähettäminen epäonnistui: %(error)s"
-msgstr ""
+msgstr "Det gick inte att skicka inbjudan: %(error)s"
 
 #: mielenosoitukset_fi/admin/admin_org_bp.py:532
 msgid "Nimi ja sähköpostiosoite ovat pakollisia."
@@ -5110,20 +5110,20 @@ msgstr "Namn och e-postadress krävs."
 #: mielenosoitukset_fi/admin/admin_org_bp.py:536
 #: mielenosoitukset_fi/users/BPs/auth.py:293
 msgid "Virheellinen sähköpostiosoite."
-msgstr ""
+msgstr "Ogiltig e-postadress."
 
 #: mielenosoitukset_fi/admin/admin_org_bp.py:564
 msgid "Logon lähetys epäonnistui, S3-asetukset puuttuvat."
-msgstr ""
+msgstr "Det gick inte att ladda upp logotypen, S3-inställningar saknas."
 
 #: mielenosoitukset_fi/admin/admin_org_bp.py:572
 #: mielenosoitukset_fi/admin/admin_org_bp.py:575
 msgid "Logon lähetys epäonnistui."
-msgstr ""
+msgstr "Det gick inte att ladda upp logotypen."
 
 #: mielenosoitukset_fi/admin/admin_org_bp.py:624
 msgid "Organisaatio luotu onnistuneesti."
-msgstr ""
+msgstr "Organisationen har skapats."
 
 #: mielenosoitukset_fi/admin/admin_org_bp.py:733
 msgid "Organisatiota ei löytynyt."
@@ -5131,95 +5131,95 @@ msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_org_bp.py:742
 msgid "Organisaation poistoa ei vahvistettu."
-msgstr ""
+msgstr "Borttagningen av organisationen bekräftades inte."
 
 #: mielenosoitukset_fi/admin/admin_org_bp.py:944
 msgid "Ehdotusta tai organisaatiota ei löytynyt."
-msgstr ""
+msgstr "Förslaget eller organisationen hittades inte."
 
 #: mielenosoitukset_fi/admin/admin_org_bp.py:1035
 msgid "Et valinnut yhtään kenttää päivitettäväksi."
-msgstr ""
+msgstr "Du valde inget fält att uppdatera."
 
 #: mielenosoitukset_fi/admin/admin_org_bp.py:1055
 msgid "Organisaation tiedot päivitettiin valittujen kenttien osalta 💖"
-msgstr ""
+msgstr "Organisationens uppgifter uppdaterades för de valda fälten 💖"
 
 #: mielenosoitukset_fi/admin/admin_org_bp.py:1063
 msgid "Ei mitään päivitettävää."
-msgstr ""
+msgstr "Inget att uppdatera."
 
 #: mielenosoitukset_fi/admin/admin_org_bp.py:1602
 msgid "Organisaatiota ei löydy."
-msgstr ""
+msgstr "Organisationen finns inte."
 
 #: mielenosoitukset_fi/admin/admin_org_bp.py:1640
 msgid "Ei käyttäjää."
-msgstr ""
+msgstr "Ingen användare."
 
 #: mielenosoitukset_fi/admin/admin_recu_demo_bp.py:604
 #: mielenosoitukset_fi/admin/admin_recu_demo_bp.py:916
 #: mielenosoitukset_fi/admin/admin_recu_demo_bp.py:1004
 #: mielenosoitukset_fi/admin/admin_recu_demo_bp.py:1135
 msgid "Toistuvaa mielenosoitusta ei löytynyt."
-msgstr ""
+msgstr "Den återkommande demonstrationen hittades inte."
 
 #: mielenosoitukset_fi/admin/admin_recu_demo_bp.py:778
 msgid "Virheellinen pituusaste. Asetetaan pituusasteeksi: None."
-msgstr ""
+msgstr "Ogiltig längdgrad. Längdgraden sätts till: None."
 
 #: mielenosoitukset_fi/admin/admin_recu_demo_bp.py:838
 msgid "Toistuva mielenosoitus päivitettiin onnistuneesti."
-msgstr ""
+msgstr "Den återkommande demonstrationen har uppdaterats."
 
 #: mielenosoitukset_fi/admin/admin_recu_demo_bp.py:841
 msgid "Toistuva mielenosoitus luotu onnistuneesti."
-msgstr ""
+msgstr "Den återkommande demonstrationen har skapats."
 
 #: mielenosoitukset_fi/admin/admin_recu_demo_bp.py:911
 #: mielenosoitukset_fi/admin/admin_recu_demo_bp.py:999
 msgid "Virheellinen toistuvan mielenosoituksen tunniste."
-msgstr ""
+msgstr "Ogiltig identifierare för återkommande demonstration."
 
 #: mielenosoitukset_fi/admin/admin_recu_demo_bp.py:925
 msgid "Valitse vähintään yksi päivitettävä kenttä ja lapsimielenosoitus."
-msgstr ""
+msgstr "Välj minst ett fält att uppdatera och en underdemonstration."
 
 #: mielenosoitukset_fi/admin/admin_recu_demo_bp.py:982
 msgid "Päivitettiin %(count)s lapsimielenosoitusta."
-msgstr ""
+msgstr "%(count)s underdemonstrationer uppdaterades."
 
 #: mielenosoitukset_fi/admin/admin_recu_demo_bp.py:1010
 msgid "Valitse vähintään yksi peruttava lapsimielenosoitus."
-msgstr ""
+msgstr "Välj minst en underdemonstration att ställa in."
 
 #: mielenosoitukset_fi/admin/admin_recu_demo_bp.py:1037
 msgid "Valittuja lapsimielenosoituksia ei löytynyt."
-msgstr ""
+msgstr "De valda underdemonstrationerna hittades inte."
 
 #: mielenosoitukset_fi/admin/admin_recu_demo_bp.py:1039
 msgid "Valitut lapsimielenosoitukset olivat jo peruttuja."
-msgstr ""
+msgstr "De valda underdemonstrationerna var redan inställda."
 
 #: mielenosoitukset_fi/admin/admin_recu_demo_bp.py:1042
 msgid "Peruttiin %(count)s lapsimielenosoitusta."
-msgstr ""
+msgstr "%(count)s underdemonstrationer ställdes in."
 
 #: mielenosoitukset_fi/admin/admin_user_bp.py:316
 msgid "Liian monta uudelleenohjausta, palaa käyttäjälistaukseen."
-msgstr ""
+msgstr "För många omdirigeringar, gå tillbaka till användarlistan."
 
 #: mielenosoitukset_fi/admin/admin_user_bp.py:368
 #: mielenosoitukset_fi/admin/admin_user_bp.py:558
 msgid "Käyttäjänimi ja sähköposti ovat pakollisia."
-msgstr ""
+msgstr "Användarnamn och e-post är obligatoriska."
 
 #: mielenosoitukset_fi/admin/admin_user_bp.py:376
 #: mielenosoitukset_fi/admin/admin_user_bp.py:580
 #: mielenosoitukset_fi/admin/admin_user_bp.py:817
 #: mielenosoitukset_fi/users/BPs/auth.py:871
 msgid "Admin-nimitys on varattu palvelun sisäiseen käyttöön."
-msgstr ""
+msgstr "Beteckningen admin är reserverad för tjänstens interna bruk."
 
 #: mielenosoitukset_fi/admin/admin_user_bp.py:385
 #: mielenosoitukset_fi/admin/admin_user_bp.py:589
@@ -5227,60 +5227,60 @@ msgstr ""
 #: mielenosoitukset_fi/users/BPs/auth.py:297
 #: mielenosoitukset_fi/users/BPs/auth.py:880
 msgid "Käyttäjänimi on jo käytössä."
-msgstr ""
+msgstr "Användarnamnet är redan upptaget."
 
 #: mielenosoitukset_fi/admin/admin_user_bp.py:389
 #: mielenosoitukset_fi/admin/admin_user_bp.py:562
 #: mielenosoitukset_fi/admin/admin_user_bp.py:804
 msgid "Virheellinen sähköpostimuoto."
-msgstr ""
+msgstr "Ogiltigt e-postformat."
 
 #: mielenosoitukset_fi/admin/admin_user_bp.py:398
 #: mielenosoitukset_fi/admin/admin_user_bp.py:572
 msgid "Sähköpostiosoite on jo käytössä."
-msgstr ""
+msgstr "E-postadressen är redan upptagen."
 
 #: mielenosoitukset_fi/admin/admin_user_bp.py:407
 #: mielenosoitukset_fi/admin/admin_user_bp.py:598
 msgid "Superkäyttäjäroolia ei voi myöntää ilman hallituksen hyväksyntää."
-msgstr ""
+msgstr "Rollen som superanvändare kan inte beviljas utan styrelsens godkännande."
 
 #: mielenosoitukset_fi/admin/admin_user_bp.py:414
 #: mielenosoitukset_fi/admin/admin_user_bp.py:544
 msgid "Et voi muuttaa omaa rooliasi."
-msgstr ""
+msgstr "Du kan inte ändra din egen roll."
 
 #: mielenosoitukset_fi/admin/admin_user_bp.py:425
 msgid "Superkäyttäjät eivät voi alentaa itseään."
-msgstr ""
+msgstr "Superanvändare kan inte sänka sin egen roll."
 
 #: mielenosoitukset_fi/admin/admin_user_bp.py:440
 #: mielenosoitukset_fi/admin/admin_user_bp.py:620
 #: mielenosoitukset_fi/admin/admin_user_bp.py:882
 #: mielenosoitukset_fi/users/BPs/auth.py:312
 msgid "Käyttäjänimi tai sähköpostiosoite on jo käytössä."
-msgstr ""
+msgstr "Användarnamnet eller e-postadressen är redan upptaget."
 
 #: mielenosoitukset_fi/admin/admin_user_bp.py:442
 #: mielenosoitukset_fi/admin/admin_user_bp.py:670
 msgid "Käyttäjä päivitetty onnistuneesti."
-msgstr ""
+msgstr "Användaren har uppdaterats."
 
 #: mielenosoitukset_fi/admin/admin_user_bp.py:444
 msgid "Mitään ei muutettu."
-msgstr ""
+msgstr "Inget ändrades."
 
 #: mielenosoitukset_fi/admin/admin_user_bp.py:528
 msgid "Käyttäjää ei löydy."
-msgstr ""
+msgstr "Användaren finns inte."
 
 #: mielenosoitukset_fi/admin/admin_user_bp.py:553
 msgid "Et voi alentaa omaa rooliasi globaalina ylläpitäjänä."
-msgstr ""
+msgstr "Du kan inte sänka din egen roll som global administratör."
 
 #: mielenosoitukset_fi/admin/admin_user_bp.py:801
 msgid "Sähköposti on pakollinen."
-msgstr ""
+msgstr "E-post är obligatoriskt."
 
 #: mielenosoitukset_fi/admin/admin_user_bp.py:822
 msgid "Rooli ei ole kelvollinen."
@@ -5296,15 +5296,15 @@ msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_user_bp.py:849
 msgid "Käyttäjä tällä sähköpostilla on jo olemassa."
-msgstr ""
+msgstr "En användare med den här e-postadressen finns redan."
 
 #: mielenosoitukset_fi/admin/admin_user_bp.py:885
 msgid "Käyttäjän luominen epäonnistui."
-msgstr ""
+msgstr "Det gick inte att skapa användaren."
 
 #: mielenosoitukset_fi/admin/admin_user_bp.py:915
 msgid "Käyttäjä %(displayname)s luotiin ja salasanan asetuslinkki lähetettiin sähköpostiin."
-msgstr ""
+msgstr "Användaren %(displayname)s skapades och en länk för att ange lösenord skickades med e-post."
 
 #: mielenosoitukset_fi/templates/admin_V2/dashboard.html:10
 #: mielenosoitukset_fi/templates/admin_V2/governance/dashboard.html:12
@@ -5449,7 +5449,7 @@ msgstr ""
 #: mielenosoitukset_fi/templates/admin_V2/demonstrations/command_center.html:99
 #: mielenosoitukset_fi/templates/admin_base.html:384
 msgid "Tapaukset"
-msgstr ""
+msgstr "Ärenden"
 
 #: mielenosoitukset_fi/templates/admin_V2/cities/index.html:12
 #: mielenosoitukset_fi/templates/admin_V2/cities/index.html:15
@@ -6919,7 +6919,7 @@ msgstr "IP-adress"
 #: mielenosoitukset_fi/templates/admin/suggestion_view.html:426
 #: mielenosoitukset_fi/templates/admin_V2/cases/case.html:278
 msgid "Ehdotetut muutokset"
-msgstr ""
+msgstr "Föreslagna ändringar"
 
 #: mielenosoitukset_fi/templates/admin/suggestion_view.html:427
 msgid "Valitut muutokset päivitetään mielenosoitukseen yhdellä kertaa."
@@ -6932,12 +6932,12 @@ msgstr ""
 #: mielenosoitukset_fi/templates/admin/suggestion_view.html:444
 #: mielenosoitukset_fi/templates/admin_V2/organizations/review_suggestion.html:23
 msgid "Nykyinen arvo"
-msgstr ""
+msgstr "Nuvarande värde"
 
 #: mielenosoitukset_fi/templates/admin/suggestion_view.html:448
 #: mielenosoitukset_fi/templates/admin_V2/organizations/review_suggestion.html:23
 msgid "Ehdotettu arvo"
-msgstr ""
+msgstr "Föreslaget värde"
 
 #: mielenosoitukset_fi/templates/admin/suggestion_view.html:458
 #: mielenosoitukset_fi/templates/admin_V2/organizations/review_suggestion.html:62
@@ -8385,7 +8385,7 @@ msgstr ""
 
 #: mielenosoitukset_fi/templates/admin_V2/cases/all.html:68
 msgid "Eskalointi"
-msgstr ""
+msgstr "Eskalering"
 
 #: mielenosoitukset_fi/templates/admin_V2/cases/all.html:88
 msgid "Ei tapauksia tällä hetkellä."
@@ -8420,7 +8420,7 @@ msgstr ""
 #: mielenosoitukset_fi/templates/admin_V2/cases/case.html:20
 #: mielenosoitukset_fi/templates/admin_V2/demonstrations/command_center.html:462
 msgid "Tapaus"
-msgstr ""
+msgstr "Ärende"
 
 #: mielenosoitukset_fi/templates/admin_V2/cases/case.html:24
 msgid "Tapauksen tila"
@@ -8766,7 +8766,7 @@ msgstr ""
 
 #: mielenosoitukset_fi/templates/admin_V2/cases/case.html:421
 msgid "Syy"
-msgstr ""
+msgstr "Orsak"
 
 #: mielenosoitukset_fi/templates/admin_V2/cases/case.html:422
 msgid "Kirjoita lyhyt perustelu..."
@@ -9381,7 +9381,7 @@ msgstr ""
 
 #: mielenosoitukset_fi/templates/admin_V2/demonstrations/command_center.html:383
 msgid "Avaa tapaus"
-msgstr ""
+msgstr "Öppna ärendet"
 
 #: mielenosoitukset_fi/templates/admin_V2/demonstrations/command_center.html:389
 msgid "Ei tapauksia tälle mielenosoitukselle."
@@ -12716,12 +12716,12 @@ msgid "Käyttäjäprofiilia ei löytynyt."
 msgstr ""
 
 #: mielenosoitukset_fi/users/BPs/profile.py:672
-msgid "This route is deprecated. Please use the new API: `/api/follow/`."
-msgstr ""
+msgid "Tämä reitti on poistumassa käytöstä. Käytä uutta rajapintaa: `/api/follow/`."
+msgstr "Den här vägen avvecklas. Använd det nya API:t: `/api/follow/`."
 
 #: mielenosoitukset_fi/users/BPs/profile.py:704
-msgid "This route is deprecated. Please use the new API: `/api/unfollow/`."
-msgstr ""
+msgid "Tämä reitti on poistumassa käytöstä. Käytä uutta rajapintaa: `/api/unfollow/`."
+msgstr "Den här vägen avvecklas. Använd det nya API:t: `/api/unfollow/`."
 
 #: mielenosoitukset_fi/utils/notifications.py:67
 msgid "Kutsu organisaatioon: "
@@ -12753,8 +12753,8 @@ msgid "Sinun käyttöoikeutesi eivät riitä tämän toiminnon suorittamiseen."
 msgstr ""
 
 #: mielenosoitukset_fi/utils/wrappers.py:550
-msgid "This endpoint is deprecated and no longer available."
-msgstr ""
+msgid "Tämä päätepiste on poistettu käytöstä."
+msgstr "Den här slutpunkten har avvecklats och är inte längre tillgänglig."
 
 #: mielenosoitukset_fi/templates/admin_V2/site_analytics.html:179
 msgid "Käyttäjien toimet: haut, ilmoitukset, seurannat ja kartan käyttö."
@@ -14145,3 +14145,446 @@ msgstr "Åtgärden misslyckades. Försök igen."
 #: mielenosoitukset_fi/utils/react_detail.py
 msgid "Täytä ilmoituksen tiedot."
 msgstr "Fyll i uppgifterna för anmälan."
+
+#: mielenosoitukset_fi/admin
+msgid "Vuoro varattu."
+msgstr "Passet är bokat."
+
+#: mielenosoitukset_fi/admin
+msgid "Vuoro peruttu. Oikeudet päättyivät heti."
+msgstr "Passet är avbokat. Behörigheterna upphörde genast."
+
+#: mielenosoitukset_fi/admin
+msgid "Muutosta ei voitu tehdä."
+msgstr "Ändringen kunde inte göras."
+
+#: mielenosoitukset_fi/admin
+msgid "Tarkista vuoron alku ja loppu: lopun pitää olla alun jälkeen ja tulevaisuudessa."
+msgstr "Kontrollera passets start och slut: slutet måste vara efter starten och i framtiden."
+
+#: mielenosoitukset_fi/admin
+msgid "Vuoro ei mahdu nimityksen voimassaoloon."
+msgstr "Passet ryms inte inom utnämningens giltighetstid."
+
+#: mielenosoitukset_fi/admin
+msgid "Nimitys on jäädytetty, vuoroja ei voi varata eikä hyväksyä."
+msgstr "Utnämningen är fryst; pass kan varken bokas eller godkännas."
+
+#: mielenosoitukset_fi/admin
+msgid "Nimitystä ei löytynyt tai se on peruttu."
+msgstr "Utnämningen hittades inte eller har återkallats."
+
+#: mielenosoitukset_fi/admin
+msgid "Vuoroa ei löytynyt."
+msgstr "Passet hittades inte."
+
+#: mielenosoitukset_fi/admin
+msgid "Sinulla ei ole oikeutta tähän vuoroon."
+msgstr "Du har inte behörighet till det här passet."
+
+#: mielenosoitukset_fi/admin
+msgid "Omaa vuoroa ei voi hyväksyä."
+msgstr "Du kan inte godkänna ditt eget pass."
+
+#: mielenosoitukset_fi/admin
+msgid "Kirjoita perustelu."
+msgstr "Skriv en motivering."
+
+#: mielenosoitukset_fi/admin
+msgid "Tarkista vuoron alku."
+msgstr "Kontrollera passets start."
+
+#: mielenosoitukset_fi/admin
+msgid "Tarkista vuoron loppu."
+msgstr "Kontrollera passets slut."
+
+#: mielenosoitukset_fi/admin
+msgid "Vuoro on aina kaksi tuntia ja alkaa parillisena kellonaikana."
+msgstr "Ett pass är alltid två timmar och börjar på en jämn timme."
+
+#: mielenosoitukset_fi/admin
+msgid "Tämä vuoro on jo varattu tälle moderaattorille."
+msgstr "Det här passet är redan bokat för den här moderatorn."
+
+#: mielenosoitukset_fi/admin
+msgid "Enintään 4 vuoroa (8 tuntia) voi varata peräkkäin."
+msgstr "Högst 4 pass (8 timmar) kan bokas i följd."
+
+#: mielenosoitukset_fi/admin
+msgid "Päätös tai osahyväksyntä kirjattu. Ilmoitukset lähetetään sähköpostityöntekijällä."
+msgstr "Beslutet eller delgodkännandet har registrerats. Aviseringarna skickas av e-postarbetaren."
+
+#: mielenosoitukset_fi/admin
+msgid "Käyttäjää ei löytynyt tai hänellä ei ole roolia, johon ohjeet kuuluvat."
+msgstr "Användaren hittades inte eller har ingen roll som anvisningarna gäller."
+
+#: mielenosoitukset_fi/admin
+msgid "Linkki lähetettiin juuri. Odota hetki ennen kuin lähetät uuden."
+msgstr "En länk skickades nyss. Vänta en stund innan du skickar en ny."
+
+#: mielenosoitukset_fi/admin
+msgid "Linkki lähetettiin sähköpostiin."
+msgstr "Länken skickades med e-post."
+
+#: mielenosoitukset_fi/admin
+msgid "Tilillä ei ole sähköpostiosoitetta."
+msgstr "Kontot har ingen e-postadress."
+
+#: mielenosoitukset_fi/admin
+msgid "Kirjoita poiston syy (vähintään %(count)d merkkiä)."
+msgstr "Skriv orsaken till raderingen (minst %(count)d tecken)."
+
+#: mielenosoitukset_fi/admin
+msgid "Automaattisia käännösehdotuksia ei luoda menneille mielenosoituksille oletuksena."
+msgstr "Automatiska översättningsförslag skapas som standard inte för tidigare demonstrationer."
+
+#: mielenosoitukset_fi/admin
+msgid "Ehdotus hylätty. Organisaation tiedot eivät muuttuneet."
+msgstr "Förslaget avslogs. Organisationens uppgifter ändrades inte."
+
+#: mielenosoitukset_fi/admin
+msgid "Ehdotus kuuluu toiselle organisaatiolle. Uudelleenohjataan oikeaan paikkaan."
+msgstr "Förslaget tillhör en annan organisation. Omdirigerar till rätt ställe."
+
+#: mielenosoitukset_fi/admin
+msgid "Ehdotus on jo käsitelty."
+msgstr "Förslaget har redan hanterats."
+
+#: mielenosoitukset_fi/admin
+msgid "Et voi korottaa omaa tai toisen käyttäjän roolia korkeammalle kuin oma roolisi."
+msgstr "Du kan inte höja din egen eller en annan användares roll högre än din egen roll."
+
+#: mielenosoitukset_fi/admin
+msgid "GitHub-synkin uudelleenjonotus tehdään lomakkeen kautta, ei suoralla linkillä."
+msgstr "GitHub-synkroniseringen köas om via formuläret, inte via en direktlänk."
+
+#: mielenosoitukset_fi/admin
+msgid "GitHub-synkki jonotettiin uudelleen hyväksytylle käyttöliittymäkäännökselle."
+msgstr "GitHub-synkroniseringen köades om för den godkända gränssnittsöversättningen."
+
+#: mielenosoitukset_fi/admin
+msgid "Hakemuksen tila päivitetty."
+msgstr "Ansökans status har uppdaterats."
+
+#: mielenosoitukset_fi/admin
+msgid "Hakemusta ei löytynyt tai se on peruttu."
+msgstr "Ansökan hittades inte eller har återkallats."
+
+#: mielenosoitukset_fi/admin
+msgid "Hyväksyttiin %(count)s lapsimielenosoitusta."
+msgstr "%(count)s underdemonstrationer godkändes."
+
+#: mielenosoitukset_fi/admin
+msgid "Ilmoittautuminen poistettiin. Syy on tallennettu."
+msgstr "Anmälan togs bort. Orsaken har sparats."
+
+#: mielenosoitukset_fi/admin
+msgid "Ilmoittautumista ei löytynyt."
+msgstr "Anmälan hittades inte."
+
+#: mielenosoitukset_fi/admin
+msgid "Kirjoita syy, miksi peruutuspyyntö hylätään."
+msgstr "Skriv orsaken till att avbokningsbegäran avslås."
+
+#: mielenosoitukset_fi/admin
+msgid "Käyttöliittymäkäännöksen hylkäys tehdään lomakkeen kautta, ei suoralla linkillä."
+msgstr "Gränssnittsöversättningar avslås via formuläret, inte via en direktlänk."
+
+#: mielenosoitukset_fi/admin
+msgid "Käyttöliittymäkäännöksen hyväksyntä tehdään lomakkeen kautta, ei suoralla linkillä."
+msgstr "Gränssnittsöversättningar godkänns via formuläret, inte via en direktlänk."
+
+#: mielenosoitukset_fi/admin
+msgid "Käyttöoikeutesi eivät riitä hyväksymään %(count)s lapsimielenosoitusta."
+msgstr "Dina behörigheter räcker inte för att godkänna %(count)s underdemonstrationer."
+
+#: mielenosoitukset_fi/admin
+msgid "Mielenosoituksen tila päivitettiin."
+msgstr "Demonstrationens status har uppdaterats."
+
+#: mielenosoitukset_fi/admin
+msgid "Mielenosoitukset yhdistettiin, mutta hyväksyntä epäonnistui. Hyväksy mielenosoitus tapauksessa."
+msgstr "Demonstrationerna slogs ihop, men godkännandet misslyckades. Godkänn demonstrationen i ärendet."
+
+#: mielenosoitukset_fi/admin
+msgid "Peruutuspyyntö hylätty. Mielenosoitus pysyy julkaistuna."
+msgstr "Avbokningsbegäran avslogs. Demonstrationen förblir publicerad."
+
+#: mielenosoitukset_fi/admin
+msgid "Sarjaa ei ole hyväksytty, joten lapsimielenosoituksia ei hyväksytty."
+msgstr "Serien har inte godkänts, så inga underdemonstrationer godkändes."
+
+#: mielenosoitukset_fi/admin
+msgid "Säilytetty mielenosoitus on hylätty, joten se ei näy sivustolla, vaikka yhdistetty kopio oli hyväksytty."
+msgstr "Den bevarade demonstrationen har avslagits och visas därför inte på webbplatsen, trots att den sammanslagna kopian var godkänd."
+
+#: mielenosoitukset_fi/admin
+msgid "Tallennusta ei voitu varmistaa. Tarkista sivujen näkyvyys ja yritä tarvittaessa uudelleen."
+msgstr "Det gick inte att bekräfta att ändringen sparades. Kontrollera sidornas synlighet och försök igen vid behov."
+
+#: mielenosoitukset_fi/admin
+msgid "Tapaus on jo suljettu."
+msgstr "Ärendet är redan stängt."
+
+#: mielenosoitukset_fi/admin
+msgid "Tapaus siirretty eteenpäin: %(name)s."
+msgstr "Ärendet har skickats vidare: %(name)s."
+
+#: mielenosoitukset_fi/admin
+msgid "Toistuva mielenosoitus päivitettiin. Peruttiin %(count)s taukopäivälle osuvaa lapsimielenosoitusta."
+msgstr "Den återkommande demonstrationen uppdaterades. %(count)s underdemonstrationer som föll på uppehållsdagar ställdes in."
+
+#: mielenosoitukset_fi/admin
+msgid "Valitse vähintään yksi käyttöliittymäkäännössynkki uudelleenjonotettavaksi."
+msgstr "Välj minst en gränssnittsöversättningssynkronisering att köa om."
+
+#: mielenosoitukset_fi/admin
+msgid "Valituista riveistä yksikään ei ollut uudelleenjonotettavassa GitHub-synkin tilassa."
+msgstr "Ingen av de valda raderna hade en GitHub-synkroniseringsstatus som kan köas om."
+
+#: mielenosoitukset_fi/admin
+msgid "Valitut käyttöliittymäkäännössynkit jonotettiin uudelleen GitHub-synkkiä varten."
+msgstr "De valda gränssnittsöversättningssynkroniseringarna köades om för GitHub-synkronisering."
+
+#: mielenosoitukset_fi/admin
+msgid "Vastauksen jonotusta tai kirjausta ei voitu vahvistaa. Älä lähetä vastausta uudelleen ennen kuin jonon ja tukipyynnön tila on tarkistettu."
+msgstr "Det gick inte att bekräfta att svaret köades eller loggades. Skicka inte svaret igen innan köns och supportbegärans status har kontrollerats."
+
+#: mielenosoitukset_fi/admin
+msgid "Vastaus lisätty lähetysjonoon. Toimitusta ei ole vielä vahvistettu."
+msgstr "Svaret har lagts i sändningskön. Leveransen har ännu inte bekräftats."
+
+#: mielenosoitukset_fi/admin
+msgid "Yhdistetty kopio oli hyväksytty, mutta käyttöoikeutesi eivät riitä hyväksymään säilytettyä mielenosoitusta. Se odottaa käsittelyä tapauksessa."
+msgstr "Den sammanslagna kopian var godkänd, men dina behörigheter räcker inte för att godkänna den bevarade demonstrationen. Den väntar på hantering i ärendet."
+
+#: mielenosoitukset_fi/admin
+msgid "Ylläpito-oikeudet myönnetään Hallinnossa. Luo tili tavallisena käyttäjänä."
+msgstr "Administratörsbehörigheter beviljas i Hallinto. Skapa kontot som en vanlig användare."
+#: mielenosoitukset_fi/templates/emails
+msgid "%(from_user)s pyysi sinua käsittelemään tapauksen, koska sitä ei voitu päättää aiemmalla tasolla. Mielenosoitus odottaa päätöstä."
+msgstr "%(from_user)s bad dig hantera ärendet eftersom det inte kunde avgöras på en tidigare nivå. Demonstrationen väntar på beslut."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Avaa ehdotuksen tarkastelu"
+msgstr "Öppna granskningen av förslaget"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ei kenttämuutoksia"
+msgstr "Inga fältändringar"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Esikatsele ilmoitusta"
+msgstr "Förhandsgranska anmälan"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Esikatsele mielenosoitusta"
+msgstr "Förhandsgranska demonstrationen"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Esikatselulinkki on voimassa 24 tuntia. Hyväksyntä ja hylkäys tehdään tapauksessa, jossa näet esikatselun ja päätöksen seuraukset."
+msgstr "Förhandsgranskningslänken är giltig i 24 timmar. Godkännande och avslag görs i ärendet, där du ser förhandsgranskningen och beslutets konsekvenser."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Eskaloitu: %(title)s odottaa edelleen hyväksyntää (%(city)s)"
+msgstr "Eskalerat: %(title)s väntar fortfarande på godkännande (%(city)s)"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Huomio:"
+msgstr "Observera:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "IP-osoite:"
+msgstr "IP-adress:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ilmoittajan sähköposti:"
+msgstr "Anmälarens e-postadress:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Kaupunkisi alueelle on ilmoitettu uusi mielenosoitus, joka odottaa hyväksyntääsi."
+msgstr "En ny demonstration har anmälts inom din stads område och väntar på ditt godkännande."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Kommentti"
+msgstr "Kommentar"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Kun olet tarkistanut ilmoituksen ja kaikki näyttää olevan kunnossa, voit hyväksyä sen. Mikäli ilmoituksessa on hyväksymisen estävä ongelma, voit hylätä sen. Hyväksyntä ja hylkäys tehdään ylläpidossa: Avaa tapaus -linkki vaatii kirjautumisen."
+msgstr "När du har granskat anmälan och allt verkar vara i ordning kan du godkänna den. Om anmälan har ett problem som hindrar godkännande kan du avslå den. Godkännande och avslag görs i administrationen: länken Öppna ärendet kräver inloggning."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Käsittelyn määräaika oli %(deadline)s."
+msgstr "Handläggningens tidsfrist var %(deadline)s."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Käsittelyn määräaika: %(deadline)s."
+msgstr "Handläggningens tidsfrist: %(deadline)s."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Käyttäjä ei ehdottanut yksittäisiä kenttämuutoksia, mutta jätti kommentin tarkistettavaksi."
+msgstr "Användaren föreslog inga enskilda fältändringar men lämnade en kommentar att granska."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Käyttäjä jätti vain kommentin tai lisätiedon."
+msgstr "Användaren lämnade endast en kommentar eller tilläggsinformation."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Käyttäjä on lähettänyt ehdotuksen organisaatiolle <strong>%(org_name)s</strong>."
+msgstr "En användare har skickat ett förslag för organisationen <strong>%(org_name)s</strong>."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tarkista ehdotetut kentät ja hyväksy tai hylkää muutos ylläpitonäkymässä."
+msgstr "Granska de föreslagna fälten och godkänn eller avvisa ändringen i adminvyn."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Lisäkommentti"
+msgstr "Tilläggskommentar"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Lähetetty:"
+msgstr "Skickat:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Lähettäjän IP:"
+msgstr "Avsändarens IP:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Mielenosoituksen päivitys"
+msgstr "Uppdatering av demonstration"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Mielenosoituksen tiedot"
+msgstr "Demonstrationens uppgifter"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Mielenosoitukset.fi - Ilmoitus ylläpidolle"
+msgstr "Mielenosoitukset.fi - Meddelande till administrationen"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Mielenosoitukset.fi ylläpito"
+msgstr "Mielenosoitukset.fi administration"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Mielenosoitus nousi kansalliselle tasolle"
+msgstr "Demonstrationen har nått nationell nivå"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Moderointipyyntö"
+msgstr "Moderationsbegäran"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Organisaatiotiedot"
+msgstr "Organisationsuppgifter"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Päätöksen jälkeen ylläpidon yleiset ilmoitukset jatkuvat normaalisti."
+msgstr "Efter beslutet fortsätter administrationens allmänna meddelanden som vanligt."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Saat tämän viestin, koska sinulla on oikeus nähdä tapaus. Sama ilmoitus näkyy myös sivuston ilmoituksissa."
+msgstr "Du får det här meddelandet eftersom du har rätt att se ärendet. Samma meddelande visas även bland webbplatsens aviseringar."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Saat tämän viestin, koska tapaus on nyt tasolla, jota sinä käsittelet. Sama ilmoitus näkyy myös sivuston ilmoituksissa."
+msgstr "Du får det här meddelandet eftersom ärendet nu ligger på en nivå som du hanterar. Samma meddelande visas även bland webbplatsens aviseringar."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Selain:"
+msgstr "Webbläsare:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tapaus #%(running_num)s eskaloitu sinulle (taso %(level)s)"
+msgstr "Ärende #%(running_num)s har eskalerats till dig (nivå %(level)s)"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tapaus eskaloitu sinulle"
+msgstr "Ärende eskalerat till dig"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tarkista ilmoitus aina esikatselusta ennen hyväksymistä. Mielenosoitusta ei käsitellä kansallisessa tiimissä automaattisesti. Mikäli moderointipäätöstä ei ole tehty %(escalate_after_hours)s tunnin kuluessa, ilmoitus siirtyy kansallisen tiimin käsiteltäväksi."
+msgstr "Granska alltid anmälan i förhandsvisningen innan du godkänner den. Demonstrationen hanteras inte automatiskt i det nationella teamet. Om inget moderationsbeslut har fattats inom %(escalate_after_hours)s timmar flyttas anmälan till det nationella teamet för handläggning."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tarkista ilmoitus ensin esikatselun kautta."
+msgstr "Granska först anmälan via förhandsvisningen."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Taso"
+msgstr "Nivå"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tälle mielenosoitukselle ei tehty päätöstä %(escalate_after_hours)s tunnin kuluessa, joten se on siirtynyt kaupungin ylläpidosta kansallisen tiimin käsiteltäväksi. Tarkista tiedot ja tee päätös tapauksessa. Avaa tapaus -linkki vaatii kirjautumisen ylläpitoon."
+msgstr "Inget beslut fattades för den här demonstrationen inom %(escalate_after_hours)s timmar, så den har flyttats från stadens administration till det nationella teamet för handläggning. Granska uppgifterna och fatta ett beslut i ärendet. Länken Öppna ärendet kräver inloggning i administrationen."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tärkeä ilmoitus ylläpidolle"
+msgstr "Viktigt meddelande till administrationen"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "User-Agent:"
+msgstr "User-Agent:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Uusi ehdotus mielenosoituksen päivittämiseksi"
+msgstr "Nytt förslag om att uppdatera en demonstration"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Uusi ehdotus: %(title)s"
+msgstr "Nytt förslag: %(title)s"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Uusi ilmoitus on jonossa julkaistavaksi. Tarkista tiedot ja tee päätös tapauksessa. Avaa tapaus -linkki vaatii kirjautumisen ylläpitoon."
+msgstr "En ny anmälan står i kö för publicering. Granska uppgifterna och fatta ett beslut i ärendet. Länken Öppna ärendet kräver inloggning i administrationen."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Uusi mielenosoitus odottaa hyväksyntää"
+msgstr "Ny demonstration väntar på godkännande"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Uusi mielenosoitus odottaa käsittelyä"
+msgstr "Ny demonstration väntar på handläggning"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Uusi mielenosoitus odottaa käsittelyä: %(city)s"
+msgstr "Ny demonstration väntar på handläggning: %(city)s"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Uusi muokkauspyyntö organisaatiolle"
+msgstr "Ny begäran om ändring för organisation"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Uusi organisaatiotietojen muokkauspyyntö"
+msgstr "Ny begäran om ändring av organisationsuppgifter"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Uusi tapaus #%(running_num)s: %(type_label)s"
+msgstr "Nytt ärende #%(running_num)s: %(type_label)s"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Uusi tapaus odottaa käsittelyä"
+msgstr "Nytt ärende väntar på handläggning"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Varmista, että kaikki ilmoituksen tiedot ovat kunnossa ja näyttävät oikein. Tarkista erityisesti tapahtuman perustiedot, ajankohta ja sijainti sekä ilmoittajan, järjestäjän ja mahdollisten organisaatioiden tiedot. Varmista myös, ettei ilmoituksessa ole selvästi virheellisiä, puutteellisia tai epäasiallisia tietoja."
+msgstr "Verifiera att alla uppgifter i anmälan stämmer och ser korrekta ut. Kontrollera särskilt evenemangets grunduppgifter, tidpunkt och plats samt uppgifterna om anmälaren, arrangören och eventuella organisationer. Se också till att anmälan inte innehåller uppenbart felaktiga, bristfälliga eller olämpliga uppgifter."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Vastaanotettu:"
+msgstr "Mottaget:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ylläpitoilmoitus"
+msgstr "Administrationsmeddelande"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ylläpitoon on avattu uusi tapaus, jonka voit käsitellä. Avaa tapaus ylläpidossa nähdäksesi sen tiedot."
+msgstr "Ett nytt ärende som du kan hantera har öppnats i administrationen. Öppna ärendet i administrationen för att se dess uppgifter."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ylläpitoon saapui ehdotus, joka koskee mielenosoitusta <strong>%(title)s</strong>."
+msgstr "Ett förslag om demonstrationen <strong>%(title)s</strong> har kommit in till administratörerna."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tarkista alla olevat muutokset ja merkitse pyyntö käsitellyksi admin-paneelin ehdotusnäkymässä."
+msgstr "Granska ändringarna nedan och markera begäran som hanterad i adminpanelens förslagsvy."

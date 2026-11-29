@@ -1,0 +1,1 @@
+- Mielenosoituslistat, kaupunkisivut ja tunnistesivut eivät enää hypi latauksen aikana: mobiilin suodatinosio on alusta asti kiinni ja alatunniste pysyy ensimmäisen näytön alapuolella, kunnes sisältö on ladattu. Mitattu paikallisesti: layout shift (CLS) 0,64 → 0 mobiilinäkymässä.
