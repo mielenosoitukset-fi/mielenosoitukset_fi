@@ -13655,7 +13655,6 @@ msgstr "Queued at"
 msgid "Ei vielä vastauksia."
 msgstr "No replies yet."
 
-
 #: templates/_layouts/demonstration-list.html
 msgid "Lista avautuu JavaScriptillä. Jos se ei lataudu, päivitä sivu."
 msgstr "The list requires JavaScript. If it does not load, refresh the page."
@@ -13764,7 +13763,6 @@ msgstr "A submission must not contain discrimination or hate speech."
 #: mielenosoitukset_fi/templates/pride-nakyvaksi/index.html
 msgid "Lue käyttöehdot"
 msgstr "Read the terms of use"
-
 
 #: mielenosoitukset_fi/templates/admin_V2/site_analytics.html
 msgid "Avainsana"
@@ -14482,6 +14480,7 @@ msgid "Vastaa tähän viestiin liittyvän hakemuksen tilasivun kautta tai lähet
 msgstr "Reply through the status page of the application linked to this message, or submit a new application."
 
 #: mielenosoitukset_fi/templates/emails
+#: email subject
 msgid "Käyttäjänimi ja näyttönimi on vaihdettava"
 msgstr "Your username and display name must be changed"
 
@@ -14502,6 +14501,7 @@ msgid "Jos et halua kutsuja: <a href=\"%(optout_url)s\">lopeta kutsut</a>."
 msgstr "If you do not want invitations: <a href=\"%(optout_url)s\">stop invitations</a>."
 
 #: mielenosoitukset_fi/templates/emails
+#: email subject
 msgid "Käyttäjäasetusten muutokset"
 msgstr "Changes to user settings"
 
@@ -14666,6 +14666,7 @@ msgid "Hyväksymisoikeus jäädytetty"
 msgstr "Approval right frozen"
 
 #: mielenosoitukset_fi/templates/emails
+#: email subject
 msgid "Henkilökohtainen linkkisi ohjevideoihin"
 msgstr "Your personal link to the guide videos"
 
@@ -14946,6 +14947,7 @@ msgid "%(date)s asti (UTC)"
 msgstr "until %(date)s (UTC)"
 
 #: mielenosoitukset_fi/templates/emails
+#: email subject
 msgid "Vahvista rekisteröitymisesi"
 msgstr "Confirm your registration"
 
@@ -15090,6 +15092,7 @@ msgid "Aika:"
 msgstr "Time:"
 
 #: mielenosoitukset_fi/templates/emails
+#: email subject
 msgid "Salasanan palautuspyyntö"
 msgstr "Password reset request"
 
@@ -15414,6 +15417,7 @@ msgid "Salasanasi on vaihdettu onnistuneesti. Jos et tehnyt tätä muutosta, ota
 msgstr "Your password has been changed successfully. If you did not make this change, please contact our support immediately."
 
 #: mielenosoitukset_fi/templates/emails
+#: email subject
 msgid "Kiitos mielenosoituksen ilmoittamisesta"
 msgstr "Thank you for submitting your demonstration"
 
@@ -15458,16 +15462,8 @@ msgid "Lähetämme tämän viestin vain kerran tästä ehdotuksesta."
 msgstr "We send this message only once about this proposal."
 
 #: email subject
-msgid "Henkilökohtainen linkkisi ohjevideoihin"
-msgstr "Your personal link to the guide videos"
-
-#: email subject
 msgid "Kiitos ilmoittautumisesta! Vahvista sähköpostisi"
 msgstr "Thank you for signing up! Confirm your email"
-
-#: email subject
-msgid "Kiitos mielenosoituksen ilmoittamisesta"
-msgstr "Thank you for submitting your demonstration"
 
 #: email subject
 msgid "Kutsu käyttämään Mielenosoitukset.fi-palvelua"
@@ -15480,14 +15476,6 @@ msgstr "Invitation to join the organization %(name)s"
 #: email subject
 msgid "Kutsu liittyä organisaatioon %(organization_name)s"
 msgstr "Invitation to join the organization %(organization_name)s"
-
-#: email subject
-msgid "Käyttäjäasetusten muutokset"
-msgstr "Changes to your user settings"
-
-#: email subject
-msgid "Käyttäjänimi ja näyttönimi on vaihdettava"
-msgstr "Your username and display name must be changed"
 
 #: email subject
 msgid "Käyttäjätilisi tunnistetiedot on päivitetty"
@@ -15512,10 +15500,6 @@ msgstr "Edit link for the demonstration: %(title)s"
 #: email subject
 msgid "Organisaatiollesi on luotu tili mielenosoitukset.fi-palveluun"
 msgstr "An account has been created for your organization on mielenosoitukset.fi"
-
-#: email subject
-msgid "Salasanan palautuspyyntö"
-msgstr "Password reset request"
 
 #: email subject
 msgid "Salasanan vaihto"
@@ -15574,9 +15558,29 @@ msgid "Vahvista muistutuksen tilaus: Mielenosoitukset.fi:n pienkeräys"
 msgstr "Confirm your reminder subscription: the Mielenosoitukset.fi small-scale fundraiser"
 
 #: email subject
-msgid "Vahvista rekisteröitymisesi"
-msgstr "Confirm your registration"
-
-#: email subject
 msgid "Vahvistus tukipyynnöstä %(ticket_label)s"
 msgstr "Confirmation of your support request %(ticket_label)s"
+
+msgid "Tuntematon päätös."
+msgstr "Unknown decision."
+
+msgid "Hylkäämiseen tarvitaan perustelu."
+msgstr "A reason is required to reject."
+
+msgid "Pyyntö on jo käsitelty."
+msgstr "The request has already been handled."
+
+msgid "Pyyntöä ei löytynyt."
+msgstr "Request not found."
+
+msgid "Päätöstä ei voitu tallentaa."
+msgstr "The decision could not be saved."
+
+msgid "Päätös tallennettu."
+msgstr "Decision saved."
+
+msgid "Avaa tapaus uudelleen tehdäksesi päätöksen."
+msgstr "Reopen the case to make a decision."
+
+msgid "Kehittäjäpyynnön päätös"
+msgstr "Developer request decision"

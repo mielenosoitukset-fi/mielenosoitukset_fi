@@ -812,6 +812,13 @@ def request_api_token_access():
             "status": "pending",
             "reason": reason,
         })
+        try:
+            from mielenosoitukset_fi.utils import developer_requests
+            created = token_access_requests.find_one({"user_id": current_user._id, "status": "pending"}, sort=[("_id", -1)])
+            if created:
+                developer_requests.ensure_case(mongo, "access", created)
+        except Exception:
+            current_app.logger.exception("Failed to open case for API token request")
         _notify_admin(
             "API token -käyttöoikeuspyyntö",
             f"Käyttäjä {current_user.username} pyytää API-avainten käyttöönottoa.\nAika: {timestamp}\nPerustelu: {reason}",
