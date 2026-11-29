@@ -1,0 +1,1 @@
+- Ilmoituslomakkeen kuvauskentästä pääsee nyt pois näppäimistöllä: Tab siirtää seuraavaan kenttään ja Shift+Tab edelliseen, eikä enää lisää sarkainta tekstiin.

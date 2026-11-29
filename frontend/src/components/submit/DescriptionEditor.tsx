@@ -50,6 +50,22 @@ function toolbarKey(button: HTMLButtonElement): string {
   return button.value ? `${format}:${button.value}` : format;
 }
 
+/**
+ * Quill captures Tab and Shift+Tab to insert tabs and indent lists, which traps
+ * a keyboard user inside the field (WCAG 2.1.2). Switching those bindings off
+ * lets Tab move on to the next control; the toolbar still offers the lists.
+ */
+const KEYBOARD = {
+  bindings: {
+    tab: false,
+    'remove tab': false,
+    indent: false,
+    outdent: false,
+    'indent code-block': false,
+    'outdent code-block': false,
+  },
+};
+
 export const DescriptionEditor = forwardRef<DescriptionEditorHandle, DescriptionEditorProps>(
   function DescriptionEditor({ initialHtml, initialDelta, onChange, ariaLabel, describedBy }, ref) {
     const quillRef = useRef<ReactQuill>(null);
@@ -114,7 +130,7 @@ export const DescriptionEditor = forwardRef<DescriptionEditorHandle, Description
         <ReactQuill
           ref={quillRef}
           theme="snow"
-          modules={{ toolbar: TOOLBAR }}
+          modules={{ toolbar: TOOLBAR, keyboard: KEYBOARD }}
           defaultValue=""
           aria-label={ariaLabel}
           aria-describedby={describedBy}

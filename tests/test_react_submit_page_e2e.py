@@ -413,3 +413,22 @@ def test_typed_date_and_time_are_sent_after_tapping_away(app, live_server, brows
     type_then_tap_away("date", "31.02.2099")
     assert hidden("date") == ""
     assert page.locator("#date-display").input_value() in ("", "31.02.2099")
+
+
+def test_tab_leaves_the_description_editor(app, live_server, browser_page):
+    """Regression: Quill swallowed Tab and Shift+Tab, trapping keyboard users (WCAG 2.1.2)."""
+    enable_react(app)
+    page = browser_page
+    open_react_form(page, live_server)
+    fill_page_two(page)
+    page.locator("#page-2").get_by_role("button", name=re.compile("Edellinen")).click()
+    expect(page.locator("#page-2")).to_be_visible()
+    editor = page.locator("#page-2 .ql-editor")
+    editor.click()
+    page.keyboard.type("abc")
+    page.keyboard.press("Tab")
+    assert page.evaluate("!!document.activeElement.closest('.ql-editor')") is False
+    editor.click()
+    page.keyboard.press("Shift+Tab")
+    assert page.evaluate("!!document.activeElement.closest('.ql-editor')") is False
+    assert page.evaluate("document.querySelector('#page-2 .ql-editor').innerText.includes('\\t')") is False
