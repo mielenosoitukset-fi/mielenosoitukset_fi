@@ -281,8 +281,17 @@ def _queue_submitter_notification(
     }
     if decision == "approved":
         context["url"] = public_url
-    if decision in ("taken_down", "rejected"):
+    if decision == "taken_down":
         context["reason"] = decision_meta.get("reason") or ""
+    if decision == "rejected":
+        # The submitter is told the fixed reason. The moderator's note stays
+        # internal, except for "other" where it is the reason the moderator
+        # was asked to write for them.
+        key = decision_meta.get("reason_key")
+        context["reason"] = (
+            decision_meta.get("reason") or "" if key in (None, "other")
+            else decision_meta.get("reason_label") or decision_meta.get("reason") or ""
+        )
     from mielenosoitukset_fi.utils.moderation_reviews import notices_enabled
 
     if decision in ("rejected", "taken_down") and notices_enabled():

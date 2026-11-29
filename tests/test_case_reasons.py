@@ -115,20 +115,21 @@ def test_reject_api_needs_a_reason_on_every_path(app, db, seeded_data):
     assert not db.demonstrations.find_one({"_id": seeded_data["pending_demo_id"]}).get("rejected")
 
 
-def test_reject_reason_is_kept_and_sent_to_the_submitter(app, db, seeded_data, monkeypatch):
-    queued = []
-    from mielenosoitukset_fi.demonstrations import decisions
+@pytest.mark.parametrize("payload, shown", [
+    ({"reason_key": "not_enough_info", "note": "Sisäinen huomio"}, "Puutteelliset tiedot"),
+    ({"reason_key": "other", "note": "Tapahtuma on jo ohi"}, "Muu syy – Tapahtuma on jo ohi"),
+])
+def test_reject_reason_is_kept_and_the_submitter_sees_only_what_was_meant(app, db, seeded_data, monkeypatch, payload, shown):
+    from tests.test_demo_decision_service import _capture_decision_email
 
-    monkeypatch.setattr(decisions, "_queue_submitter_notification", lambda db_, demo, decision, meta, *a, **k: queued.append((decision, dict(meta))) or True)
+    queued = _capture_decision_email(monkeypatch)
     client = _admin(app, seeded_data)
-    response = client.post(
-        f"/api/admin/demo/{seeded_data['pending_demo_id']}/deny",
-        json={"reason_key": "not_enough_info", "note": "Osoite puuttuu"},
-    )
+    response = client.post(f"/api/admin/demo/{seeded_data['pending_demo_id']}/deny", json=payload)
     assert response.status_code == 200, response.get_json()
     meta = db.demonstrations.find_one({"_id": seeded_data["pending_demo_id"]})["moderation_decision"]
-    assert meta["reason"] == "Puutteelliset tiedot – Osoite puuttuu"
-    assert meta["reason_key"] == "not_enough_info" and meta["note"] == "Osoite puuttuu"
+    assert meta["reason_key"] == payload["reason_key"] and meta["note"] == payload["note"]
+    # The note is kept internally; the submitter gets it only for "other".
+    assert [mail["context"]["reason"] for mail in queued] == [shown]
 
 
 def test_suggestion_rejection_needs_a_fixed_reason(app, db, seeded_data):
