@@ -1,0 +1,1 @@
+- All remaining emails except one unused template (account, password, MFA, demonstration submitter and review, organisation, support, volunteer and newsletter mail) can now be translated into English and Swedish, with English and Swedish texts added. Recipients still get Finnish text, unchanged, until a language is published.
