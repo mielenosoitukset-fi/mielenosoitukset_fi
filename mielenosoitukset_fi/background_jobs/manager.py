@@ -6,6 +6,7 @@ import socket
 import threading
 import traceback
 import uuid
+import zlib
 from mielenosoitukset_fi.utils.time_utils import utcnow
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
@@ -21,6 +22,38 @@ from mielenosoitukset_fi.utils.logger import logger
 from .definitions import JOB_DEFINITION_MAP, JOB_DEFINITIONS, JobDefinition
 from .audit import job_audit_context
 from mielenosoitukset_fi.utils.audit_trail import audit_scope
+
+
+# A crashed run frees its lock after this long.
+JOB_RUN_LOCK_SECONDS = 3600
+
+
+def resume_next_run(doc, trigger, trigger_args, now=None, grace_seconds=120):
+    """Next run for an interval job after a restart, or None to keep APScheduler's default.
+
+    APScheduler starts an interval job "one interval from now" every time the process
+    starts, so a daily job never runs on a day with a deploy (the app reloads, the
+    clock restarts). With a stored ``last_run_started_at`` the job resumes on its
+    original rhythm: last start + interval, or shortly after startup when that is
+    already past. A job that never ran keeps the default.
+    """
+    if trigger != "interval":
+        return None
+    args = trigger_args or {}
+    interval = timedelta(
+        days=args.get("days") or 0,
+        hours=args.get("hours") or 0,
+        minutes=args.get("minutes") or 0,
+        seconds=args.get("seconds") or 0,
+        weeks=args.get("weeks") or 0,
+    )
+    last = (doc or {}).get("last_run_started_at")
+    if not isinstance(last, datetime) or interval <= timedelta(0):
+        return None
+    if last.tzinfo is None:
+        last = last.replace(tzinfo=timezone.utc)
+    now = now or datetime.now(timezone.utc)
+    return max(last + interval, now + timedelta(seconds=grace_seconds))
 
 
 class BackgroundJobLeadership:
@@ -170,6 +203,11 @@ class BackgroundJobManager:
         extra = {}
         if job_def.first_run_delay_seconds and trigger == "interval":
             extra["next_run_time"] = datetime.now(timezone.utc) + timedelta(seconds=job_def.first_run_delay_seconds)
+        else:
+            # Overdue jobs start a few minutes after boot, spread out by key so they do not all fire at once.
+            resumed = resume_next_run(doc, trigger, trigger_args, grace_seconds=120 + zlib.crc32(job_key.encode()) % 900)
+            if resumed:
+                extra["next_run_time"] = resumed
         scheduler_job = self.scheduler.add_job(
             func=lambda jk=job_key: self._execute_job(jk),
             trigger=trigger,
@@ -332,6 +370,16 @@ class BackgroundJobManager:
     def _execute_job(self, job_key: str, triggered_by: str = "scheduler", metadata: Optional[Dict[str, Any]] = None):
         job_def = self._require_job(job_key)
         now = utcnow()
+        # One run of a job at a time across all workers and restarts. A deploy can
+        # start a new leader while the old process still runs the job; the stored
+        # last start (written below at once, not only at the end) plus this lock
+        # keep the resumed schedule from running it twice.
+        if not self._claim_job_lock(job_key, now):
+            logger.warning("Background job %s is already running; skipping %s run.", job_key, triggered_by)
+            return
+        self._db.background_jobs.update_one(
+            {"_id": job_key}, {"$set": {"last_run_started_at": now}}
+        )
         run_doc = {
             "job_key": job_key,
             "job_name": job_def.name,
@@ -387,9 +435,38 @@ class BackgroundJobManager:
                 },
             )
 
+            self._release_job_lock(job_key)
+
             scheduler_job = self.scheduler.get_job(job_key)
             if scheduler_job:
                 self._update_next_run(job_key, self._get_next_run_time(scheduler_job))
+
+    def _claim_job_lock(self, job_key: str, now) -> bool:
+        """Atomically mark the job as running; False if a live run holds it."""
+        try:
+            claimed = self._db.background_jobs.find_one_and_update(
+                {
+                    "_id": job_key,
+                    "$or": [
+                        {"run_lock_until": {"$exists": False}},
+                        {"run_lock_until": None},
+                        {"run_lock_until": {"$lte": now}},
+                    ],
+                },
+                {"$set": {"run_lock_until": now + timedelta(seconds=JOB_RUN_LOCK_SECONDS)}},
+            )
+        except Exception:
+            logger.exception("Could not claim run lock for job %s; running without it.", job_key)
+            return True
+        return claimed is not None
+
+    def _release_job_lock(self, job_key: str):
+        try:
+            self._db.background_jobs.update_one(
+                {"_id": job_key}, {"$unset": {"run_lock_until": ""}}
+            )
+        except Exception:
+            logger.exception("Could not release run lock for job %s.", job_key)
 
     def _update_next_run(self, job_key: str, next_run_time):
         if not next_run_time:

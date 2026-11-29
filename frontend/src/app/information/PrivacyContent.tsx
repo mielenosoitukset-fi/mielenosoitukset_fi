@@ -45,6 +45,14 @@ export function PrivacyContent() {
           Peruste: suostumuksesi (a alakohta). Käytämme tietoja vain siihen yhteydenpitoon, johon ilmoittauduit. Voit perua ilmoittautumisen milloin tahansa viestin linkistä, jolloin tiedot poistetaan heti. IP-osoitetta ei tallenneta ilmoittautumisen yhteyteen. Väärinkäytösten estämiseksi ilmoittautumisyritysten määrää rajoitetaan tiivistetyllä tunnisteella, josta ei voi päätellä IP-osoitetta.
         </li>
         <li>
+          <strong>Mielenosoitusten seuranta sähköpostilla (kaupungit ja aihetunnisteet):</strong> sähköpostiosoite,
+          seurattavat kaupungit ja aihetunnisteet, viestien tiheys (viikoittain tai heti), suostumuksen ajankohta ja
+          tekstin versio, vahvistuksen ajankohta sekä lista jo lähetetyistä mielenosoituksista, jotta samaa ei
+          lähetetä kahdesti. Lisäksi tallennamme tilauksen tapahtumat (tilaus, vahvistus, lähetetty yhteenveto)
+          aikaleimoineen ilman henkilötietoja. IP-osoitetta ja User-Agent-tietoa ei tallenneta. Peruste: suostumuksesi
+          (a alakohta). Voit lopettaa tilauksen milloin tahansa viestin linkistä, jolloin tiedot poistetaan heti.
+        </li>
+        <li>
           <strong>Tietoturva ja lokit:</strong> IP-osoite, User-Agent-tieto, aikaleima, pyydetty osoite, kirjautumisen tai toiminnon onnistuminen sekä virheen tai väärinkäytön syy. Ylläpitäjien toimista ja tietokantamuutoksista tallennetaan muutoshistoria.
           Peruste: oikeutettu etu suojata palvelua, käyttäjiä ja tietoja sekä selvittää häiriöitä ja väärinkäytöksiä (f alakohta).
         </li>
@@ -93,9 +101,9 @@ export function PrivacyContent() {
       <ul>
         <li><strong>Käyttäjätili ja palvelupyynnöt:</strong> niin kauan kuin tili tai pyyntö on voimassa. Avoimen tapauksen tiedot säilytetään, kunnes tapaus on suljettu. Mielenosoitusten julkaisu- ja muutoshistoria voidaan säilyttää tapahtuman jälkeenkin palvelun historian, moderoinnin ja oikeusvaateiden vuoksi.</li>
         <li><strong>Kirjautumislokit, väärinkäytösilmoitukset ja virheilmoitukset (tietoturvalokit):</strong> säilytetään toistaiseksi tietoturvan ja väärinkäytön selvittämiseksi. 12 kuukauden jälkeen IP-osoite typistetään verkon tasolle ja korvataan pseudonyymillä (avaimellinen tiiviste), ja sähköpostiosoite korvataan samoin. Samasta IP-osoitteesta tai sähköpostista tehdyt rivit voidaan siten yhdistää esimerkiksi toistuvan häirinnän selvittämiseksi, mutta alkuperäistä arvoa ei voi lukea ilman erillistä avainta, jota ei säilytetä tietokannassa. User-Agent poistetaan. Jos käyttäjää koskee avoin turvallisuustapaus, tietoja ei pseudonymisoida ennen tapauksen päättymistä.</li>
-        <li><strong>Lomakkeen lähetysvirheet:</strong> lomaketiedot 30 päivää, koko virhetieto 90 päivää.</li>
-        <li><strong>Mielenosoituksen muistutuksen IP-osoite ja User-Agent:</strong> 90 päivää. Sähköpostiosoite säilyy, kunnes perut muistutuksen, enintään 24 kuukautta.</li>
-        <li><strong>Salasanan palautuslinkin käyntitiedot (IP-osoite ja User-Agent):</strong> 30 päivää.</li>
+        <li><strong>Lomakkeen lähetysvirheet:</strong> lomaketiedot 30 päivää. 90 päivän jälkeen IP-osoite typistetään ja pseudonymisoidaan ja User-Agent poistetaan.</li>
+        <li><strong>Mielenosoituksen muistutuksen IP-osoite ja User-Agent:</strong> 90 päivän jälkeen IP-osoite typistetään ja pseudonymisoidaan ja User-Agent poistetaan. Sähköpostiosoite säilyy, kunnes perut muistutuksen.</li>
+        <li><strong>Salasanan palautuslinkin käyntitiedot:</strong> 30 päivän jälkeen IP-osoite ja sähköpostiosoite pseudonymisoidaan, User-Agent ja linkin tiiviste poistetaan.</li>
         <li><strong>Ylläpidon sähköpostien avaustieto:</strong> 90 päivää.</li>
         <li><strong>Ylläpidon toimien ja tietokantamuutosten historia:</strong> 2 vuotta.</li>
         <li><strong>Kaupunkiadmin-hakemus:</strong> kunnes se on käsitelty. Hylätyn tai perutun hakemuksen tekstit poistetaan 90 päivän ja hyväksytyn 365 päivän kuluttua päätöksestä. Paikkakunnat, tila ja päivämäärät jäävät.</li>
@@ -105,6 +113,7 @@ export function PrivacyContent() {
         <li><strong>Kampanjan avajaiset:</strong> 13.3.2027.</li>
         <li><strong>Kampanjan vapaaehtoiset:</strong> 31.5.2027 jälkeen.</li>
         <li><strong>Pride-banderollin kantajat:</strong> 31.10.2027 mennessä.</li>
+        <li><strong>Mielenosoitusten seuranta:</strong> kunnes lopetat tilauksen, mutta enintään 24 kuukautta viimeisestä vahvistuksesta. Vahvistamaton tilaus poistetaan kahden viikon kuluttua.</li>
         <li><strong>Vahvistamattomat ilmoittautumiset:</strong> vapaaehtoiset ja Pride-banderollin kantajat poistetaan viikon, muistutus ja avajaiset kahden viikon kuluttua.</li>
         <li><strong>Varmuuskopiot:</strong> poistetut tiedot häviävät varmuuskopioista kierron mukana, viimeistään 90 päivässä.</li>
       </ul>

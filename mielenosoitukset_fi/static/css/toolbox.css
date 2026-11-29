@@ -302,9 +302,9 @@
     .public-toolbox {
         top: auto;
         right: 0.75rem;
-        bottom: calc(4.75rem + env(safe-area-inset-bottom));
+        bottom: calc(4.75rem + env(safe-area-inset-bottom) + var(--moso-consent-h, 0px));
         left: 0.75rem;
-        max-height: min(70dvh, 32rem);
+        max-height: min(70dvh, 32rem, calc(100dvh - 6rem - var(--moso-consent-h, 0px)));
         width: auto;
         transform: none;
     }
@@ -320,4 +320,9 @@
         scroll-behavior: auto !important;
         transition-duration: 0.01ms !important;
     }
+}
+
+.org-follow-login a {
+    color: var(--product-primary);
+    text-decoration: underline;
 }

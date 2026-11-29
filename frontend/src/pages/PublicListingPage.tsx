@@ -43,7 +43,7 @@ type LoadOptions = { params: ListParams; page: number; append?: boolean; previou
 
 /** React owns filters, URL history, bounded page batches and every card. */
 export function PublicListingPage(props: PublicListingProps) {
-  const initial = useRef(listingQuery(props.initialSearch ?? window.location.search, props.fixed)).current;
+  const initial = useRef(listingQuery(props.initialSearch ?? (typeof window === 'undefined' ? '' : window.location.search), props.fixed)).current;
   const [values, setValues] = useState(() => formValues(initial.params));
   const [params, setParams] = useState(initial.params);
   const [pages, setPages] = useState<Page[]>(() => props.initialData ? [props.initialData] : []);
@@ -59,7 +59,8 @@ export function PublicListingPage(props: PublicListingProps) {
   const pagesRef = useRef(pages);
   const paramsRef = useRef(params);
   const failureRef = useRef(failure);
-  const scrollHost = useRef<HTMLElement | Window>(window);
+  // Only effects read this, and effects never run during server rendering.
+  const scrollHost = useRef<HTMLElement | Window>((typeof window === 'undefined' ? undefined : window) as Window);
   const anchor = useRef<{ node: Element; top: number } | null>(null);
   const latestSearch = useRef(props.onSearch);
   latestSearch.current = props.onSearch;

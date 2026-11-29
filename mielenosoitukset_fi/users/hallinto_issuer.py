@@ -22,13 +22,14 @@ from authlib.oauth2.rfc7636 import CodeChallenge
 from authlib.oidc.core import UserInfo
 from authlib.oidc.core.grants import OpenIDCode
 from bson import ObjectId
-from flask import Blueprint, jsonify, make_response, redirect, request, session, url_for
+from flask import Blueprint, current_app, jsonify, make_response, redirect, request, session, url_for
 from flask_login import current_user, user_logged_in
 from joserfc.jwk import RSAKey
 from pymongo.errors import DuplicateKeyError, PyMongoError
 
 from mielenosoitukset_fi.users.hallinto_sessions import AccountVersion, issue_marker, revoke_marker
 from mielenosoitukset_fi.users.models import User
+from mielenosoitukset_fi.utils import org_notice
 from mielenosoitukset_fi.utils.auth import generate_reset_token
 from mielenosoitukset_fi.utils.validators import (
     is_reserved_identity_name,
@@ -39,6 +40,7 @@ from mielenosoitukset_fi.utils.validators import (
 )
 from mielenosoitukset_fi.utils.time_utils import utcnow
 from mielenosoitukset_fi.utils.webauthn_utils import PASSKEY_COLLECTION
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 ISSUER_PATH = "/hallinto-oidc"
 SESSION_MARKER = "hallinto_owner_login"
@@ -719,7 +721,7 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
         try:
             invite_sender().queue_email(
                 template_name="hallinto_account_invite.html",
-                subject="Sinulle on luotu tili mielenosoitukset.fi-palveluun",
+                subject=email_subject("Sinulle on luotu tili mielenosoitukset.fi-palveluun"),
                 recipients=[email],
                 context={"user_name": name, "username": username, "reset_url": reset_url,
                          "reset_request_url": f"{origin.scheme}://{origin.netloc}"
@@ -740,7 +742,12 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
         payload, error = admin_payload()
         if error:
             return error
-        return jsonify(items=case_escalation.hallinto_list(db, f"{origin.scheme}://{origin.netloc}"))
+        from mielenosoitukset_fi.utils import case_reasons
+
+        return jsonify(
+            items=case_escalation.hallinto_list(db, f"{origin.scheme}://{origin.netloc}"),
+            reject_reasons=case_reasons.hallinto_reject_choices(),
+        )
 
     @bp.post("/escalated-cases/update")
     def escalated_cases_update():
@@ -754,7 +761,9 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
             return error
         case_id, action = payload.get("id"), payload.get("action")
         reason, message = payload.get("reason") or "", payload.get("message") or ""
-        if (not isinstance(case_id, str) or not _ACCOUNT_ID.fullmatch(case_id)
+        reason_key, duplicate_of = payload.get("reason_key") or "", payload.get("duplicate_of") or ""
+        if (not isinstance(reason_key, str) or not isinstance(duplicate_of, str)
+                or not isinstance(case_id, str) or not _ACCOUNT_ID.fullmatch(case_id)
                 or action not in case_escalation.HALLINTO_ACTIONS
                 or not isinstance(reason, str) or not isinstance(message, str)):
             return jsonify(error="invalid_request"), 400
@@ -763,6 +772,7 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
         try:
             item = case_escalation.hallinto_update(
                 db, case_id, action, reason=reason, message=message, actor=actor,
+                reason_key=reason_key, duplicate_of=duplicate_of,
                 base_url=f"{origin.scheme}://{origin.netloc}", email_sender=invite_sender())
         except case_escalation.HallintoCaseError as exc:
             return jsonify(error=exc.code), exc.status
@@ -860,6 +870,8 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
             "organization_id": str(row["organization_id"]) if row.get("organization_id") else None,
             "owner_state": row.get("owner_state"), "logo_state": row.get("logo_state"),
             "created_at": stamp(row.get("created_at")), "updated_at": stamp(row.get("updated_at")),
+            # The 7-day objection notice (O3): needed only for a suggestion, and only once sending is on.
+            "notice": org_notice.view(row, current_app.config.get("ORG_NOTICE_ENABLED") is True),
         }
 
     @bp.post("/organization-requests/list")
@@ -1022,6 +1034,44 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
             _mail_org_request_status(db, row, status)
         return jsonify(item=_org_request_view(row))
 
+    def _notice_target(payload):
+        request_id = payload.get("id")
+        if not isinstance(request_id, str) or not _ACCOUNT_ID.fullmatch(request_id):
+            return None
+        return ObjectId(request_id)
+
+    @bp.post("/organization-requests/notice")
+    def organization_requests_notice():
+        """Send the 7-day objection notice of a suggested organization, once. Off
+        (404) until ORG_NOTICE_ENABLED; a repeat sends nothing."""
+        payload, error = admin_payload()
+        if error:
+            return error
+        if current_app.config.get("ORG_NOTICE_ENABLED") is not True:
+            return jsonify(error="notice_off"), 404
+        target = _notice_target(payload)
+        if target is None:
+            return jsonify(error="invalid_request"), 400
+        row, failure = org_notice.send(db, target, payload["sub"], invite_sender())
+        if failure:
+            return jsonify(error=failure[0]), failure[1]
+        return jsonify(item=_org_request_view(row))
+
+    @bp.post("/organization-requests/objection")
+    def organization_requests_objection():
+        """A handler records that the organization answered with an objection (or
+        takes it back). Hallinto stops the approval while one is recorded."""
+        payload, error = admin_payload()
+        if error:
+            return error
+        target = _notice_target(payload)
+        if target is None or not isinstance(payload.get("received"), bool):
+            return jsonify(error="invalid_request"), 400
+        row, failure = org_notice.record_objection(db, target, payload["sub"], payload["received"])
+        if failure:
+            return jsonify(error=failure[0]), failure[1]
+        return jsonify(item=_org_request_view(row))
+
     @bp.post("/appeals/list")
     def appeals_list():
         """Valitukset, newest first. The complainant's name and address stay here:
@@ -1095,7 +1145,7 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
         def send_invite(email, context):
             invite_sender().queue_email(
                 template_name="invite_to_organization.html",
-                subject=f"Kutsu liittyä organisaatioon {context['organization_name']}",
+                subject=email_subject("Kutsu liittyä organisaatioon %(organization_name)s", organization_name=context['organization_name']),
                 recipients=[email],
                 context={"invite_url": base + url_for("users.user_orgs.accept_invite",
                                                       organization_id=context["organization_id"]),
@@ -1105,7 +1155,7 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
         def send_account_invite(user_doc, email):
             invite_sender().queue_email(
                 template_name="hallinto_account_invite.html",
-                subject="Organisaatiollesi on luotu tili mielenosoitukset.fi-palveluun",
+                subject=email_subject("Organisaatiollesi on luotu tili mielenosoitukset.fi-palveluun"),
                 recipients=[email],
                 context={"user_name": user_doc.get("displayname") or user_doc["username"],
                          "username": user_doc["username"],

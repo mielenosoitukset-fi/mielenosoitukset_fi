@@ -2,7 +2,7 @@
 <html lang="fi">
 <head>
     <meta charset="UTF-8">
-    <title>Tarvitsemme lisätietoja</title>
+    <title>{% trans trimmed %}Tarvitsemme lisätietoja{% endtrans %}</title>
     <style>
         body { font-family: Arial, sans-serif; line-height: 1.6; background-color: #f8f8f8; color: #333; padding: 20px; }
         .container { max-width: 700px; margin: 0 auto; background-color: #fff; border-radius: 8px; padding: 30px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
@@ -12,17 +12,17 @@
 </head>
 <body>
     <div class="container">
-        <h2>Tarvitsemme lisätietoja</h2>
-        <p>Tarkistamme ilmoituksesi hylkäystä ja tarvitsemme sinulta lisätietoja:</p>
+        <h2>{% trans trimmed %}Tarvitsemme lisätietoja{% endtrans %}</h2>
+        <p>{% trans trimmed %}Tarkistamme ilmoituksesi hylkäystä ja tarvitsemme sinulta lisätietoja:{% endtrans %}</p>
         <div class="message">{{ message }}</div>
-        <p>Vastaa osoitteeseen <a href="mailto:hallinto@mielenosoitukset.fi">hallinto@mielenosoitukset.fi</a>. Hylkäys on väliaikainen siihen asti, kun tarkistus on valmis.</p>
+        <p>{% trans trimmed %}Vastaa osoitteeseen <a href="mailto:hallinto@mielenosoitukset.fi">hallinto@mielenosoitukset.fi</a>. Hylkäys on väliaikainen siihen asti, kun tarkistus on valmis.{% endtrans %}</p>
 
         <div class="details">
-            <p><strong>Otsikko:</strong> {{ title }}</p>
-            <p><strong>Päivämäärä:</strong> {{ date }}</p>
-            <p><strong>Kaupunki:</strong> {{ city }}</p>
+            <p><strong>{{ _("Otsikko:") }}</strong> {{ title }}</p>
+            <p><strong>{{ _("Päivämäärä:") }}</strong> {{ date }}</p>
+            <p><strong>{{ _("Kaupunki:") }}</strong> {{ city }}</p>
         </div>
-        <p>Ystävällisin terveisin<br>Mielenosoitukset.fi-tiimi</p>
+        <p>{% trans trimmed %}Ystävällisin terveisin<br>Mielenosoitukset.fi-tiimi{% endtrans %}</p>
     </div>
 </body>
 </html>

@@ -3,27 +3,38 @@
 Usage: python3 scripts/ci_test_shard.py SHARD SHARDS (SHARD counts from 1).
 Every file lands in exactly one shard, and the split is stable for a given tree.
 
-``scripts/ci_test_durations.json`` maps test files to seconds from a recent CI
-run (see ``scripts/ci_junit_durations.py``). Files it lacks are estimated from
-their size at the recorded seconds per byte. Without the file the split falls
-back to file size alone. Shard 1 also builds the frontend, so it starts with a
-head start in seconds that lowers the share of tests it receives.
+``scripts/ci_test_durations.json`` maps test files to seconds from recent runs
+of the required check (see ``scripts/ci_junit_durations.py``). Files it lacks
+are estimated from their size at the recorded seconds per byte. Without the file
+the split falls back to file size alone. Shard 1 also builds the frontend and
+the Go API, so it starts with a head start that lowers its share of tests.
+
+The browser run (``MOSO_BROWSER_TESTS=only``) runs a different set of tests, so
+it reads ``scripts/ci_browser_test_durations.json``. A file missing there has no
+recorded browser test and counts as zero.
 """
 import json
+import os
 import sys
 from pathlib import Path
 
-SHARD_ONE_SETUP_SECONDS = 35.0
+# In recorded test seconds, which are summed over a shard's two xdist workers:
+# about 115 s of extra wall-clock setup on shard 1, measured 2026-11-29.
+SHARD_ONE_SETUP_SECONDS = 230.0
 
 
 def _weights(root, files):
+    browser = os.environ.get("MOSO_BROWSER_TESTS") == "only"
+    name = "ci_browser_test_durations.json" if browser else "ci_test_durations.json"
     sizes = {p: p.stat().st_size for p in files}
     try:
-        recorded = json.loads((root / "scripts" / "ci_test_durations.json").read_text())
+        recorded = json.loads((root / "scripts" / name).read_text())
     except (OSError, ValueError):
         return {p: float(size) for p, size in sizes.items()}, 0.0
+    if browser:
+        return {p: float(recorded.get(p.relative_to(root).as_posix(), 0.0)) for p in files}, 0.0
     known = [(recorded[rel], size) for p, size in sizes.items()
-             if (rel := p.relative_to(root).as_posix()) in recorded]
+             if recorded.get(rel := p.relative_to(root).as_posix())]
     total_size = sum(size for _, size in known) or 1
     per_byte = sum(sec for sec, _ in known) / total_size
     return {

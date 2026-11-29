@@ -136,6 +136,7 @@ def log_request_info():
 
 
 from mielenosoitukset_fi.emailer.EmailSender import EmailSender
+from mielenosoitukset_fi.utils import invite_tokens
 from mielenosoitukset_fi.utils.flashing import flash_message
 from mielenosoitukset_fi.utils.logger import logger
 
@@ -502,7 +503,13 @@ def invite_to_organization(invitee_email, organization_id):
         organization = mongo.organizations.find_one({"_id": ObjectId(organization_id)})
         org = Organization.from_dict(organization)
 
-        if invitee_email in org.invitations:
+        existing = next(
+            (i for i in (organization.get("invitations") or []) if _invite_matches_email(i, invitee_email)),
+            None,
+        )
+        # A pending account-creation invitation can be sent again with a fresh link.
+        resend = isinstance(existing, dict) and existing.get("token_hash") and not existing.get("recovery_request_id")
+        if existing and not resend:
             flash_message("Kutsu on jo lähetetty tälle sähköpostiosoitteelle.", "error")
             return
 
@@ -510,27 +517,57 @@ def invite_to_organization(invitee_email, organization_id):
             flash_message("Käyttäjä on jo jäsen organisaatiossa.", "error")
             return
 
-        invite_url = url_for(
-            "users.user_orgs.accept_invite",
-            organization_id=organization_id,
-            _external=True,
-        )
+        new_invitation = None
+        token = None
+        if invite_tokens.enabled() and not invite_tokens.account_exists(mongo, invitee_email):
+            new_invitation, token = invite_tokens.new_invitation(invitee_email, current_user._id)
+            if resend:
+                # Keep a role that was set behind the role check; only the link changes.
+                for key in ("role", "role_granted_by"):
+                    if existing.get(key):
+                        new_invitation[key] = existing[key]
+
+        if token:
+            invite_url = url_for(
+                "users.user_orgs.join_invite",
+                organization_id=organization_id,
+                token=token,
+                _external=True,
+            )
+        else:
+            invite_url = url_for(
+                "users.user_orgs.accept_invite",
+                organization_id=organization_id,
+                _external=True,
+            )
         email_sender.queue_email(
             template_name="invite_to_organization.html",
-            subject=f"Kutsu liittyä organisaatioon {get_organization_name(organization_id)}",
+            subject=email_subject("Kutsu liittyä organisaatioon %(organization_name)s", organization_name=get_organization_name(organization_id)),
             recipients=[invitee_email],
             context={
                 "invite_url": invite_url,
                 "inviter_name": current_user.displayname or current_user.username,
                 "organization_name": get_organization_name(organization_id),
+                "new_account": bool(token),
             },
         )
 
         # Add invitation into db
-        mongo.organizations.update_one(
-            {"_id": ObjectId(organization_id)},
-            {"$addToSet": {"invitations": invitee_email}},
-        )  # Add the email to the invitations list in the organization document.
+        if new_invitation:
+            if resend:
+                mongo.organizations.update_one(
+                    {"_id": ObjectId(organization_id)},
+                    {"$pull": {"invitations": {"email": existing["email"], "token_hash": existing["token_hash"]}}},
+                )
+            mongo.organizations.update_one(
+                {"_id": ObjectId(organization_id)},
+                {"$push": {"invitations": new_invitation}},
+            )
+        else:
+            mongo.organizations.update_one(
+                {"_id": ObjectId(organization_id)},
+                {"$addToSet": {"invitations": invitee_email}},
+            )  # Add the email to the invitations list in the organization document.
 
         flash_message("Kutsu lähetetty onnistuneesti.", "success")
         _log_org_event(
@@ -1174,10 +1211,17 @@ def review_suggestion(org_id, suggestion_id):
         org_id=org_id,
         suggestion_id=suggestion_id,
     )
+    from mielenosoitukset_fi.utils import case_reasons
+
     return render_template(
         f"{_ADMIN_TEMPLATE_FOLDER}organizations/review_suggestion.html",
         org=org,
         suggestion=suggestion,
+        reject_reasons=case_reasons.choices(case_reasons.SUGGESTION_KEYS),
+        suggestion_case=mongo.cases.find_one(
+            {"type": "organization_edit_suggestion", "meta.suggestion_id": str(suggestion_id)},
+            {"running_num": 1},
+        ),
     )
 
 from datetime import datetime
@@ -1331,13 +1375,23 @@ def reject_suggestion(org_id, suggestion_id):
         abort(404)
     if not _can_edit_organization(current_user, org_doc):
         abort(403)
-    note = (request.form.get("note") or "").strip()[:500]
+    from mielenosoitukset_fi.utils import case_reasons
+
+    try:
+        details, _schema = case_reasons.parse_reason(
+            {"reason_key": request.form.get("reason_key"), "note": request.form.get("note")},
+            case_reasons.SUGGESTION_KEYS, mongo,
+        )
+    except case_reasons.ReasonError as error:
+        flash_message(str(error), "error")
+        return redirect(url_for("admin_org.review_suggestion", org_id=org_id, suggestion_id=suggestion_id))
+    note = details["reason"]
     now = utcnow()
     mongo.org_edit_suggestions.update_one(
         {"_id": sid},
         {
-            "$set": {"status.state": "rejected", "status.updated_at": now, "status.updated_by": current_user.username, "status.notes": note or None},
-            "$push": {"audit_log": {"action": "rejected", "timestamp": now, "user": current_user.username, "note": note}},
+            "$set": {"status.state": "rejected", "status.updated_at": now, "status.updated_by": current_user.username, "status.notes": note or None, "status.reason_key": details["reason_key"]},
+            "$push": {"audit_log": {"action": "rejected", "timestamp": now, "user": current_user.username, "note": note, "reason_key": details["reason_key"]}},
         },
     )
     org_suggestion_cases.close_suggestion_cases(
@@ -1350,6 +1404,7 @@ def reject_suggestion(org_id, suggestion_id):
 
 
 from datetime import datetime, timedelta
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 def get_suggestion_with_expiry_check(suggestion_id):
     suggestion = mongo.org_edit_suggestions.find_one({"_id": ObjectId(suggestion_id)})

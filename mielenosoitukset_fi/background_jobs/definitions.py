@@ -30,6 +30,7 @@ from mielenosoitukset_fi.scripts.notify_overdue_moderation_reviews import main a
 from mielenosoitukset_fi.scripts.purge_city_admin_applications import main as purge_city_admin_applications
 from mielenosoitukset_fi.scripts.deliver_case_notices import main as deliver_case_notices
 from mielenosoitukset_fi.scripts.sync_org_admins import main as sync_org_admins
+from mielenosoitukset_fi.scripts.deliver_sms import main as deliver_sms
 from mielenosoitukset_fi.scripts.deliver_fundraising_reminder_confirmations import main as deliver_fundraising_reminder_confirmations
 from mielenosoitukset_fi.scripts.send_fundraising_reminders import main as send_fundraising_reminders
 from mielenosoitukset_fi.scripts.purge_fundraising_reminders import main as purge_fundraising_reminders
@@ -45,6 +46,9 @@ from mielenosoitukset_fi.scripts.deliver_pride_banner_confirmations import main 
 from mielenosoitukset_fi.scripts.purge_pride_banner_volunteers import main as purge_pride_banner_volunteers
 from mielenosoitukset_fi.scripts.deliver_opening_interest_confirmations import main as deliver_opening_interest_confirmations
 from mielenosoitukset_fi.scripts.purge_opening_interest import main as purge_opening_interest
+from mielenosoitukset_fi.scripts.deliver_follow_confirmations import main as deliver_follow_confirmations
+from mielenosoitukset_fi.scripts.send_follow_digests import main as send_follow_digests
+from mielenosoitukset_fi.scripts.purge_follow_subscriptions import main as purge_follow_subscriptions
 from mielenosoitukset_fi.scripts.process_urgent_review_alerts import run as process_urgent_review_alerts
 
 
@@ -222,6 +226,13 @@ JOB_DEFINITIONS: List[JobDefinition] = [
         default_trigger=_interval(minutes=2),
     ),
     JobDefinition(
+        key="deliver_sms",
+        name="Send queued SMS",
+        description="Sends queued text messages through the Android phones of our own SMS gateway, with failover between phones. Does nothing unless SMS_GATEWAY_ENABLED is set.",
+        func=deliver_sms,
+        default_trigger=_interval(minutes=1),
+    ),
+    JobDefinition(
         key="purge_city_admin_applications",
         name="City admin application retention",
         description="Erases the text of decided city admin applications after their retention period. Does nothing unless CITY_ADMIN_APPLICATION_RETENTION_ENABLED is set.",
@@ -266,7 +277,7 @@ JOB_DEFINITIONS: List[JobDefinition] = [
     JobDefinition(
         key="purge_personal_logs",
         name="Personal log retention",
-        description="Keeps login logs and malicious reports but, after 12 months, cuts the IP to its network and removes User-Agent and reporter email (not for users with an open security case); deletes error reports after 12 months, removes form snapshots from submission errors after 30 days and deletes them after 90, and removes IP and User-Agent from reminder subscriptions after 90 days. Does nothing unless PERSONAL_LOG_RETENTION_ENABLED is set.",
+        description="Keeps login logs and malicious reports but, after 12 months, cuts the IP to its network and removes User-Agent and reporter email (not for users with an open security case); does the same for error reports, removes form snapshots from submission errors after 30 days, and after 90 days (reminders, submission errors) or 30 days (reset-link visits) pseudonymises their IP the same way. Never deletes rows. On by default; PERSONAL_LOG_RETENTION_ENABLED=0 switches it off. The pseudonymising needs the key in /etc/mielenosoitukset/pseudonym-pepper (or PSEUDONYM_PEPPER) and does nothing without it.",
         func=purge_personal_logs,
         default_trigger=_interval(days=1),
     ),
@@ -332,6 +343,27 @@ JOB_DEFINITIONS: List[JobDefinition] = [
         name="Campaign opening interest retention",
         description="Deletes unconfirmed signups after two weeks and all opening interest data from 13.3.2027 unless a later retention date is set.",
         func=purge_opening_interest,
+        default_trigger=_interval(days=1),
+    ),
+    JobDefinition(
+        key="deliver_follow_confirmations",
+        name="Follow subscription confirmations",
+        description="Queues the confirmation mail for each tag or city follow signup. Does nothing unless FOLLOW_MAILS_ENABLED is set.",
+        func=deliver_follow_confirmations,
+        default_trigger=_interval(minutes=2),
+    ),
+    JobDefinition(
+        key="send_follow_digests",
+        name="Follow subscription digests",
+        description="Queues weekly (Monday 09:00 Helsinki) and instant digests of new demonstrations for confirmed follows. Does nothing unless FOLLOW_DIGEST_ENABLED is set.",
+        func=send_follow_digests,
+        default_trigger=_interval(minutes=30),
+    ),
+    JobDefinition(
+        key="purge_follow_subscriptions",
+        name="Follow subscription retention",
+        description="Deletes unconfirmed follow signups after two weeks, expired waiting follows and subscriptions 24 months after their last confirmation.",
+        func=purge_follow_subscriptions,
         default_trigger=_interval(days=1),
     ),
 ]

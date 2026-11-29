@@ -1,0 +1,1 @@
+- Ylläpidon taustatyöt- ja käyttöliittymäkäännökset-sivut eivät enää vierity sivusuunnassa puhelimella: pitkät kuvaukset ja tiedostopolut rivittyvät. Sähköpostilinkit-sivun hakukentän saavutettavuustekstit käyttävät uutta nimeä.

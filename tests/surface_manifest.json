@@ -118,7 +118,7 @@
     ]
   },
   "background_jobs": {
-    "count": 35,
+    "count": 39,
     "coverage": [
       "jobs",
       "tests/test_urgent_review_delivery.py",
@@ -134,9 +134,11 @@
       "tests/test_org_admin_role.py",
       "tests/test_expire_undecided_demos.py",
       "tests/test_appeals.py",
-      "tests/test_inactive_accounts.py"
+      "tests/test_inactive_accounts.py",
+      "tests/test_sms_gateway.py",
+      "tests/test_follow_subscriptions.py"
     ],
-    "sha256": "451893d63127edb9191c40b4c1c5de3f33815a3ee72e6008c764f857b1125cda"
+    "sha256": "e964c865a7866d4591d77b66166022c7ad1a65c34e66573e43fda40e29b07f2a"
   },
   "routes": {
     "mielenosoitukset_fi/access_review_reply_bp.py": {
@@ -158,14 +160,14 @@
       "sha256": "4b9b63aebe9398b4d25adc65b515633a3b70e43beb6445d59c408333fff517d8"
     },
     "mielenosoitukset_fi/admin/admin_case_bp.py": {
-      "count": 24,
+      "count": 25,
       "coverage": [
         "integration",
         "e2e-admin",
         "tests/test_demo_suggestion_cases.py",
         "tests/test_case_resolving_actions.py"
       ],
-      "sha256": "8f4101cdde6694b8833f6bed7a76ddd75c5002a1afe4bc6c9396086c512e68bb"
+      "sha256": "c7d38f6653ee6865e666497c12e5e2ceefe0b4a49ace8ad18972ec22fdb31763"
     },
     "mielenosoitukset_fi/admin/admin_city_bp.py": {
       "count": 1,
@@ -191,12 +193,12 @@
       "sha256": "d7a7026bf958109f2f4c6c9c2d59964fbb99eaf3ff3049574b22b010fb986073"
     },
     "mielenosoitukset_fi/admin/admin_dev_bp.py": {
-      "count": 6,
+      "count": 2,
       "coverage": [
         "integration",
         "e2e-admin"
       ],
-      "sha256": "719cc75a2c4725c6558926b8767ba0369ae6bd1658d0644309b90378b13a00ba"
+      "sha256": "a48faf9daa9c02dc8ca37ea45d152f6c182963f04b2c990eff4b7900eff58418"
     },
     "mielenosoitukset_fi/admin/admin_governance_bp.py": {
       "count": 3,
@@ -366,20 +368,20 @@
       "sha256": "5d848cdfb95e77ff83cb7831e7b8f7b256e5103ebb0c5f42c82294a660448739"
     },
     "mielenosoitukset_fi/users/BPs/auth.py": {
-      "count": 33,
+      "count": 34,
       "coverage": [
         "integration",
         "e2e-auth"
       ],
-      "sha256": "67ea25bc7a33114a335b028a4849e743eeed860cca6ebf0684a1a2723e82c7d5"
+      "sha256": "ef283cb4a8e626884e57cc3a233cf2fbf28d92b5e2e1d6b4a0d9f7f014576761"
     },
     "mielenosoitukset_fi/users/BPs/orgs.py": {
-      "count": 3,
+      "count": 4,
       "coverage": [
         "integration",
         "e2e-user"
       ],
-      "sha256": "dcdc8ff71d1edc45a3bbeef08de9d79d991dcfdd624df91e3b72becc4ce940fe"
+      "sha256": "e348e009f952b43d1f492816dae9be8974f39f9958b0de5681632f81a22adffa"
     },
     "mielenosoitukset_fi/users/BPs/passkeys.py": {
       "count": 15,
@@ -395,6 +397,13 @@
         "e2e-user"
       ],
       "sha256": "b37c2cb18bafe4543983980a245b92d19c33181847f234469a10e63f4013d874"
+    },
+    "mielenosoitukset_fi/admin/admin_moderation_rules_bp.py": {
+      "count": 6,
+      "coverage": [
+        "integration"
+      ],
+      "sha256": "e9b1c85d66da11504cd975fb0f7307f6f933bfff44d7df4599c0f5e463afbe7d"
     }
   },
   "socketio": {

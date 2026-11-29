@@ -26,6 +26,7 @@ from bson import ObjectId
 
 from mielenosoitukset_fi.utils.logger import logger
 from mielenosoitukset_fi.utils.time_utils import utcnow
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 MAX_LEVEL = 4
 OT_LEVEL = 3
@@ -211,7 +212,7 @@ def notify_level(db, case_doc, level, users, *, reason="", from_user=""):
             try:
                 _email_sender().queue_email(
                     template_name="admin_case_escalated.html",
-                    subject=f"Tapaus #{payload.get('running_num') or ''} eskaloitu sinulle (taso {level})",
+                    subject=email_subject("Tapaus #%(running_num)s eskaloitu sinulle (taso %(level)s)", running_num=payload.get('running_num') or '', level=level),
                     recipients=[email],
                     context={
                         "running_num": payload.get("running_num") or "", "level": level,
@@ -282,7 +283,8 @@ def hallinto_list(db, base_url, limit=100):
     return items
 
 
-def hallinto_update(db, case_id, action, *, reason, message, actor, base_url, email_sender):
+def hallinto_update(db, case_id, action, *, reason, message, actor, base_url, email_sender,
+                    reason_key="", duplicate_of=""):
     """Decide an escalated case as a person who holds the power in Hallinto.
 
     ``actor`` is ``{"id", "name"}`` of the signed-in account. Approve and
@@ -321,9 +323,10 @@ def hallinto_update(db, case_id, action, *, reason, message, actor, base_url, em
         history = {}
         if decision == "rejected":
             try:
+                # Hallinto sends a key from the fixed list; older callers send only text.
                 history, schema = case_reasons.parse_reason(
-                    {"reason_key": "other", "note": reason or ""}, case_reasons.REJECT_KEYS, db,
-                    demo_id=str(demo["_id"]))
+                    {"reason_key": reason_key or "other", "note": reason or "", "duplicate_of": duplicate_of},
+                    case_reasons.REJECT_KEYS, db, demo_id=str(demo["_id"]))
             except case_reasons.ReasonError as exc:
                 raise HallintoCaseError("invalid_request", 400) from exc
         apply_demo_decision(
@@ -331,6 +334,7 @@ def hallinto_update(db, case_id, action, *, reason, message, actor, base_url, em
             actor={"user_id": actor["id"], "username": actor["name"], "via": "hallinto_escalation"},
             source="hallinto_escalation", email_sender=email_sender,
             public_url=url_for("demonstration_detail", demo_id=str(demo["_id"]), _external=True),
+            **({"reason": history["reason"], "reason_details": history} if history else {}),
         )
         now = utcnow()
         entry = {"timestamp": now,

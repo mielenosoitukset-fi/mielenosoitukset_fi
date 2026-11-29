@@ -91,8 +91,10 @@ def test_shared_ci_mongo_database_names_match_runner_grants(monkeypatch):
             assert conftest._test_db_name() == f"mielenosoitukset_test_{slot}_{worker or 'controller'}"
 
 
-def test_shards_follow_recorded_durations_and_cover_every_file(tmp_path):
+def test_shards_follow_recorded_durations_and_cover_every_file(tmp_path, monkeypatch):
     import importlib.util
+
+    monkeypatch.delenv("MOSO_BROWSER_TESTS", raising=False)
 
     # Load by path: another test may already have cached a different top-level
     # ``scripts`` package (mielenosoitukset_fi/scripts) in this worker.
@@ -113,6 +115,15 @@ def test_shards_follow_recorded_durations_and_cover_every_file(tmp_path):
     assert sorted(shards[0] + shards[1]) == [f"tests/test_{n}.py" for n in "abcd"]
     assert "tests/test_a.py" in shards[1]  # shard 1 also builds the frontend
 
+    # The browser run balances by its own timings and has no shard 1 head start.
+    monkeypatch.setenv("MOSO_BROWSER_TESTS", "only")
+    (tmp_path / "scripts" / "ci_browser_test_durations.json").write_text(
+        '{"tests/test_c.py": 90, "tests/test_d.py": 80}'
+    )
+    browser = [shard_files(tmp_path, n, 2) for n in (1, 2)]
+    assert sorted(browser[0] + browser[1]) == [f"tests/test_{n}.py" for n in "abcd"]
+    assert "tests/test_c.py" in browser[0] and "tests/test_d.py" in browser[1]
+
 
 def test_browser_tests_are_outside_the_required_check_but_run_on_main_and_nightly():
     root = Path(__file__).resolve().parents[1]
@@ -120,6 +131,7 @@ def test_browser_tests_are_outside_the_required_check_but_run_on_main_and_nightl
     triggers = workflow.get("on") or workflow[True]
     assert "pull_request" not in triggers and "merge_group" not in triggers
     assert triggers["push"]["branches"] == ["main"] and triggers["schedule"]
+    assert workflow["concurrency"]["cancel-in-progress"] is False
     assert workflow["jobs"]["browser"]["with"]["browser"] is True
     reusable = yaml.safe_load((root / ".github/workflows/python-shards.yml").read_text())
     assert reusable["jobs"]["shard"]["env"]["MOSO_BROWSER_TESTS"]

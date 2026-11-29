@@ -308,12 +308,12 @@
             {% if demo.taken_down %}
             {% if can_take_down and take_down_review and not take_down_review.own %}
             <button class="btn btn-danger" type="button" onclick="confirmTakeDown()">
-              <i class="fa-solid fa-check-double me-1"></i>{{ _('Vahvista poisto') }}
+              <i class="fa-solid fa-trash me-1"></i>{{ _('Vahvista poisto') }}
             </button>
             {% endif %}
             {% if can_take_down %}
             <button class="btn btn-success" type="button" onclick="approveDemo()">
-              <i class="fa-solid fa-rotate-left me-1"></i>{{ _('Julkaise uudelleen') }}
+              <i class="fa-solid fa-arrow-up-from-bracket me-1"></i>{{ _('Julkaise uudelleen') }}
             </button>
             {% endif %}
             {% elif demo.approved %}
@@ -326,7 +326,7 @@
             {% if can_take_down and take_down_review %}
             {% if not take_down_review.own %}
             <button class="btn btn-danger" type="button" onclick="confirmTakeDown()">
-              <i class="fa-solid fa-check-double me-1"></i>{{ _('Vahvista poisto') }}
+              <i class="fa-solid fa-trash me-1"></i>{{ _('Vahvista poisto') }}
             </button>
             {% endif %}
             <button class="btn btn-outline-secondary" type="button" onclick="cancelTakeDown()">
@@ -487,7 +487,7 @@
           <div class="detail-item"><strong>{{ _('Suosittelijat') }}</strong><div class="note-box">{{ application.references or _('Ei suosittelijoita') }}</div></div>
           {% if global_case_controls and application.status not in ['approved', 'declined', 'withdrawn'] %}
           <form method="POST" action="{{ url_for('admin_case.set_application_status', case_id=case._id) }}" class="admin-stack">
-            <p class="muted">{{ _('Hyväksyminen ei anna oikeuksia. Myönnä kaupunkiadminin rooli käyttäjän tilin kautta.') }}</p>
+            <p class="muted">{{ _('Hyväksyminen ei anna oikeuksia. Kaupunkiadmin-oikeus myönnetään erikseen Hallinnossa.') }}</p>
             <div class="d-flex gap-2 flex-wrap">
               {% for key, label in application.decision_statuses %}
               {% if key != application.status %}
@@ -499,6 +499,38 @@
           {% endif %}
           {% else %}
           <div class="empty-state">{{ _('Hakemusta ei löytynyt.') }}</div>
+          {% endif %}
+          {% elif case.case_type == "developer_access_request" %}
+          {% set dev = case_data.developer_request if case_data.developer_request is defined else none %}
+          {% if dev %}
+          <div class="detail-grid">
+            <div class="detail-item"><strong>{{ _('Pyytäjä') }}</strong><span>{% if dev.user_id %}<a href="{{ url_for('admin_user.edit_user', user_id=dev.user_id) }}">{{ dev.username or _('Tuntematon') }}</a>{% else %}-{% endif %}</span></div>
+            <div class="detail-item"><strong>{{ _('Pyyntö') }}</strong><span>{% if dev.kind == 'access' %}{{ _('API-avainten käyttöoikeus tilille') }}{% else %}{{ _('Lisää scopeja sovellukselle') }} {{ dev.app_name }}{% endif %}</span></div>
+            {% if dev.kind == 'scope' %}
+            <div class="detail-item"><strong>{{ _('Pyydetyt scopet') }}</strong><span>{{ dev.scopes|join(', ') or '-' }}</span></div>
+            <div class="detail-item"><strong>{{ _('Nykyiset scopet') }}</strong><span>{{ dev.current_scopes|join(', ') or '-' }}</span></div>
+            {% endif %}
+            <div class="detail-item"><strong>{{ _('Tila') }}</strong><span>{{ _('Hyväksytty') if dev.status == 'approved' else (_('Hylätty') if dev.status == 'denied' else _('Odottaa päätöstä')) }}</span></div>
+          </div>
+          <div class="detail-item"><strong>{{ _('Pyytäjän perustelu') }}</strong><div class="note-box">{{ dev.reason or _('Perustelua ei annettu.') }}</div></div>
+          {% if dev.decision_reason %}<div class="detail-item"><strong>{{ _('Päätöksen perustelu') }}</strong><div class="note-box">{{ dev.decision_reason }}</div></div>{% endif %}
+          {% if global_case_controls and dev.status == 'pending' and case.meta and case.meta.closed %}
+          <p class="text-muted mb-0">{{ _('Avaa tapaus uudelleen tehdäksesi päätöksen.') }}</p>
+          {% elif global_case_controls and dev.status == 'pending' %}
+          <form method="POST" action="{{ url_for('admin_case.developer_decision', case_id=case._id) }}" class="admin-stack">
+            <div class="admin-field">
+              <label for="developer-decision-reason">{{ _('Perustelu (pakollinen hylättäessä)') }}</label>
+              <textarea id="developer-decision-reason" class="form-control" name="reason" rows="3" maxlength="1000"></textarea>
+              <small class="admin-field__help">{% if dev.kind == 'access' %}{{ _('Hyväksyminen ottaa API-avainten käytön käyttöön tilillä ja lähettää käyttäjälle sähköpostin. Hylkääminen pitää sen pois käytöstä.') }}{% else %}{{ _('Hyväksyminen lisää pyydetyt scopet sovellukselle heti. Hylkääminen ei muuta sovellusta.') }}{% endif %}</small>
+            </div>
+            <div class="d-flex gap-2 flex-wrap">
+              <button class="btn btn-success" type="submit" name="decision" value="approve">{{ _('Hyväksy pyyntö') }}</button>
+              <button class="btn btn-outline-danger" type="submit" name="decision" value="deny">{{ _('Hylkää pyyntö') }}</button>
+            </div>
+          </form>
+          {% endif %}
+          {% else %}
+          <div class="empty-state">{{ _('Pyyntöä ei löytynyt.') }}</div>
           {% endif %}
           {% elif case.case_type == "account_deletion_request" %}
           <div class="detail-grid">
@@ -565,6 +597,15 @@
                 <option value="contacted">{{ _('Oltu yhteydessä') }}</option>
               </select>
             </label>
+            {% if rule_choices %}
+            <label>
+              {{ _('Liitä sääntöön (valinnainen)') }}
+              <select name="rule_slug">
+                <option value="">{{ _('Ei sääntöä') }}</option>
+                {% for slug, title in rule_choices %}<option value="{{ slug }}">{{ title }}</option>{% endfor %}
+              </select>
+            </label>
+            {% endif %}
             <label>
               {{ _('Sisältö') }}
               <textarea name="reason" placeholder="{{ _('Kirjoita, mitä tehtiin tai mitä seuraavaksi tarvitaan...') }}"></textarea>
@@ -659,6 +700,7 @@
               </div>
               {% if log.action_type %}<div class="muted">{{ log.action_type|case_action_label }}</div>{% endif %}
               <div>{{ log.reason or log.note or _('Ei lisätietoja') }}</div>
+              {% if log.rule and can_read_rules %}<div class="muted">{{ _('Sääntö:') }} <a href="{{ url_for('admin_moderation_rules.view_version', slug=log.rule.slug, number=log.rule.version) }}">{{ log.rule.title }} (v{{ log.rule.version }})</a></div>{% endif %}
             </div>
             {% endfor %}
           </div>
@@ -685,6 +727,7 @@
               {% if event.metadata and event.metadata.reason %}
               <div>{{ event.metadata.reason }}</div>
               {% endif %}
+              {% if event.metadata and event.metadata.rule and can_read_rules %}<div><a href="{{ url_for('admin_moderation_rules.view_version', slug=event.metadata.rule.slug, number=event.metadata.rule.version) }}">{{ _('Sääntö:') }} {{ event.metadata.rule.title }} (v{{ event.metadata.rule.version }})</a></div>{% endif %}
               {% if event.metadata and event.metadata.duplicate_of_case_id %}
               <div><a href="{{ url_for('admin_case.single_case', case_id=event.metadata.duplicate_of_case_id) }}">{{ _('Avaa alkuperäinen tapaus') }}{% if event.metadata.duplicate_of_case_num %} #{{ event.metadata.duplicate_of_case_num }}{% endif %}</a></div>
               {% elif event.metadata and event.metadata.duplicate_of_demo_id %}
@@ -713,6 +756,7 @@
 
   const rejectReasons = {{ reject_reasons|tojson }};
   const closeReasons = {{ close_reasons|tojson }};
+  const ruleChoices = {{ rule_choices|tojson }};
 
   // One dialog for rejecting a demonstration and closing a case: a fixed reason,
   // the original for a duplicate, and a note (required for "Muu syy").
@@ -735,6 +779,8 @@
           <div><label class="form-label" for="reason-key">{{ _('Syy') }}</label>
           <select id="reason-key" class="form-select">${options}</select></div>
           <div id="reason-dup-wrap" hidden>${duplicateField}</div>
+          ${ruleChoices.length ? `<div><label class="form-label" for="reason-rule">{{ _('Liitä sääntöön (valinnainen)') }}</label>
+          <select id="reason-rule" class="form-select"><option value="">{{ _('Ei sääntöä') }}</option>${ruleChoices.map(([slug, title]) => { const o = document.createElement("option"); o.value = slug; o.textContent = title; return o.outerHTML; }).join("")}</select></div>` : ""}
           <div><label class="form-label" for="reason-note" id="reason-note-label">{{ _('Lisätieto (valinnainen)') }}</label>
           <textarea id="reason-note" class="form-control" rows="3" maxlength="1000" placeholder="{{ _('Kirjoita lyhyt perustelu...') }}"></textarea></div>
         </div>`,
@@ -791,7 +837,8 @@
             : "{{ _('Anna alkuperäisen tapauksen numero.') }}");
           return false;
         }
-        return { reason_key: reasonKey, note, duplicate_of: reasonKey === "duplicate" ? duplicateValue : "" };
+        const ruleField = document.getElementById("reason-rule");
+        return { reason_key: reasonKey, note, duplicate_of: reasonKey === "duplicate" ? duplicateValue : "", rule_slug: ruleField ? ruleField.value : "" };
       },
     });
   }
@@ -1011,11 +1058,12 @@
   function approveCancellation() {
     Swal.fire({
       title: "{{ _('Hyväksy peruutus') }}",
+      text: "{{ _('Mielenosoitus merkitään perutuksi, kiinnostuneille ilmoitetaan ja tapaus suljetaan.') }}",
       input: "textarea",
       inputLabel: "{{ _('Sisäinen perustelu') }}",
       inputPlaceholder: "{{ _('Valinnainen lisätieto...') }}",
       showCancelButton: true,
-      confirmButtonText: "{{ _('Hyväksy') }}",
+      confirmButtonText: "{{ _('Hyväksy peruutus ja ilmoita') }}",
       cancelButtonText: "{{ _('Peruuta') }}",
     }).then((result) => {
       if (!result.isConfirmed) return;

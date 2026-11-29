@@ -30,21 +30,25 @@ type DescriptionEditorProps = {
   describedBy?: string;
 };
 
-/** Quill names its toolbar buttons in English; screen readers read these instead. */
-const TOOLBAR_LABELS: Record<string, string> = {
-  '.ql-bold': 'Lihavointi',
-  '.ql-italic': 'Kursivointi',
-  '.ql-link': 'Lisää linkki',
-  '.ql-blockquote': 'Lainaus',
-  '.ql-list[value="ordered"]': 'Numeroitu luettelo',
-  '.ql-list[value="bullet"]': 'Luettelo',
-};
-
 const TOOLBAR = [
   ['bold', 'italic'],
   ['link', 'blockquote'],
   [{ list: 'ordered' }, { list: 'bullet' }],
 ];
+
+const TOOLBAR_LABELS: Record<string, string> = {
+  bold: 'Lihavointi',
+  italic: 'Kursivointi',
+  link: 'Lisää linkki',
+  blockquote: 'Lainaus',
+  'list:ordered': 'Numeroitu lista',
+  'list:bullet': 'Luettelomerkitty lista',
+};
+
+function toolbarKey(button: HTMLButtonElement): string {
+  const format = Array.from(button.classList).find((name) => name.startsWith('ql-'))?.slice(3) ?? '';
+  return button.value ? `${format}:${button.value}` : format;
+}
 
 export const DescriptionEditor = forwardRef<DescriptionEditorHandle, DescriptionEditorProps>(
   function DescriptionEditor({ initialHtml, initialDelta, onChange, ariaLabel, describedBy }, ref) {
@@ -79,6 +83,18 @@ export const DescriptionEditor = forwardRef<DescriptionEditorHandle, Description
       },
     }));
 
+    // Quill names its toolbar buttons in English ("bold", "list: ordered"); a Finnish
+    // screen reader should hear Finnish names.
+    useEffect(() => {
+      const toolbar = getEditor()?.getModule('toolbar') as { container?: HTMLElement } | undefined;
+      toolbar?.container?.querySelectorAll<HTMLButtonElement>('button').forEach((button) => {
+        const name = TOOLBAR_LABELS[toolbarKey(button)];
+        if (!name) return;
+        button.setAttribute('aria-label', name);
+        button.setAttribute('title', name);
+      });
+    }, []);
+
     // Restore a stored draft once, after Quill has mounted.
     useEffect(() => {
       if (restoredRef.current) return;
@@ -102,10 +118,6 @@ export const DescriptionEditor = forwardRef<DescriptionEditorHandle, Description
       root.setAttribute('aria-multiline', 'true');
       root.setAttribute('aria-label', ariaLabel);
       if (describedBy) root.setAttribute('aria-describedby', describedBy);
-      const toolbar = root.closest('.quill')?.querySelector('.ql-toolbar');
-      for (const [selector, label] of Object.entries(TOOLBAR_LABELS)) {
-        toolbar?.querySelector(selector)?.setAttribute('aria-label', label);
-      }
     }, [ariaLabel, describedBy]);
 
     return (

@@ -305,6 +305,8 @@ def create_app(config_overrides=None) -> Flask:
     app.register_blueprint(admin_dev_bp)
     app.register_blueprint(admin_city_bp)
     app.register_blueprint(admin_governance_bp)
+    from mielenosoitukset_fi.admin.admin_moderation_rules_bp import admin_moderation_rules_bp
+    app.register_blueprint(admin_moderation_rules_bp)
     from mielenosoitukset_fi.admin.admin_shifts_bp import admin_shifts_bp
     app.register_blueprint(admin_shifts_bp)
     from mielenosoitukset_fi.admin.guide_links_bp import guide_links_bp
@@ -584,6 +586,14 @@ def create_app(config_overrides=None) -> Flask:
         "status.state": {"$nin": ["partially_applied", "applied", "rejected", "cancelled"]}
         }).sort("created_at", -1)
         )
+        suggestion_cases = {
+            (c.get("meta") or {}).get("suggestion_id"): c["_id"]
+            for c in mongo.cases.find(
+                {"type": "organization_edit_suggestion",
+                 "meta.suggestion_id": {"$in": [str(s["_id"]) for s in org_suggestions]}},
+                {"meta.suggestion_id": 1},
+            )
+        }
         for s in org_suggestions:
             if not getattr(current_user, "global_admin", False) and not current_user.has_permission(
                 "EDIT_ORGANIZATION",
@@ -598,7 +608,11 @@ def create_app(config_overrides=None) -> Flask:
                 "title": f"Organisaation päivitysehdotus: {org_name}",
                 "created_at": s.get("created_at", datetime.now()),
                 "status": (s.get("status") or {}).get("state"),
-                "link": url_for("admin_org.review_suggestion", org_id=s["organization_id"], suggestion_id=s["_id"]),
+                "link": (
+                    url_for("admin_case.single_case", case_id=str(suggestion_cases[str(s["_id"])]))
+                    if str(s["_id"]) in suggestion_cases
+                    else url_for("admin_org.review_suggestion", org_id=s["organization_id"], suggestion_id=s["_id"])
+                ),
             })
 
         # sort by creation time descending
