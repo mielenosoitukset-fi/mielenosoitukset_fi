@@ -22,7 +22,7 @@ CITY-02 outbox alerts.
 
 ## Bark
 
-- Switch: `BARK_CASE_ALERTS_ENABLED` (off by default; production switch-on is a deploy decision). Server: `BARK_URL`/`BARK_API_BASE`, https only, default `https://api.day.app`.
+- Switch: `BARK_CASE_ALERTS_ENABLED` (on by default since 29 Nov 2026; set it to `0`/`false`/`no`/`off` to switch the channel off; it only acts for admins who saved a key). Server: `BARK_URL`/`BARK_API_BASE`, https only, default `https://api.day.app`.
 - Urgency: `demo_cancellation_request` and `demo_error_report` send `timeSensitive`; the rest `active`.
 - Privacy: push carries case number, type label and case link only. The device key is a credential: stored on the admin's own account, never shown again, never logged.
 - Delivery: one attempt when the inbox notice is first created, capped at 20 pushes per admin per hour. Failure is logged by exception type and shown as `bark: false` in the case's `notified_users`. Inbox and e-mail remain the reliable record.

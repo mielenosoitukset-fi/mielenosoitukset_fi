@@ -31,7 +31,7 @@ ENV_FLAG = "BARK_CASE_ALERTS_ENABLED"
 DEFAULT_URL = "https://api.day.app"
 SITE_URL = "https://mielenosoitukset.fi"
 SCHEMES = ("https",)  # tests widen this for a local fake server
-TRUE_VALUES = {"1", "true", "yes", "on"}
+OFF_VALUES = {"0", "false", "no", "off"}
 KEY_PATTERN = re.compile(r"[A-Za-z0-9]{10,64}")
 URGENT_TYPES = frozenset({"demo_cancellation_request", "demo_error_report"})
 HOURLY_CAP = 20
@@ -40,7 +40,7 @@ TIMEOUT = 8
 
 def is_enabled(environ=None):
     environ = os.environ if environ is None else environ
-    return str(environ.get(ENV_FLAG, "")).strip().lower() in TRUE_VALUES
+    return str(environ.get(ENV_FLAG, "")).strip().lower() not in OFF_VALUES
 
 
 def valid_key(value):

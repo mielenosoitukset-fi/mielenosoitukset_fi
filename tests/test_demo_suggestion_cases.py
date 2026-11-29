@@ -301,7 +301,7 @@ def test_bark_push_is_opt_in_private_and_capped(app, db, seeded_data, monkeypatc
     admin_id = seeded_data["admin_id"]
     key = "AbCdEfGhIjKlMn"
 
-    # Not opted in: no push.
+    # Not opted in: no push, even with the switch on.
     _run(db)
     assert pushes == []
 
@@ -323,7 +323,9 @@ def test_bark_push_is_opt_in_private_and_capped(app, db, seeded_data, monkeypatc
 
     # Switch off, bad key, urgency levels.
     monkeypatch.delenv("BARK_CASE_ALERTS_ENABLED")
-    assert admin_alerts.is_enabled() is False
+    assert admin_alerts.is_enabled() is True  # on by default
+    for value in ("0", "false", "No", " off "):
+        assert admin_alerts.is_enabled({"BARK_CASE_ALERTS_ENABLED": value}) is False
     assert admin_alerts.valid_key(key) and not admin_alerts.valid_key("short") and not admin_alerts.valid_key("a/b" * 5)
     assert admin_alerts.level_for("demo_error_report") == "timeSensitive"
     assert admin_alerts.level_for("new_demo") == "active"
@@ -333,7 +335,7 @@ def test_admin_saves_and_removes_bark_key(app, db, seeded_data, monkeypatch):
     city = _create_scoped_admin(db, ["helsinki"], ["LIST_CASES", "VIEW_CASE"])
     client = _client_for_user(app, city)
     # Switch off: route and form are hidden.
-    monkeypatch.delenv("BARK_CASE_ALERTS_ENABLED", raising=False)
+    monkeypatch.setenv("BARK_CASE_ALERTS_ENABLED", "0")
     assert client.post("/admin/case/bark_alerts/", data={"bark_key": "AbCdEfGhIjKlMn"}).status_code == 404
     monkeypatch.setenv("BARK_CASE_ALERTS_ENABLED", "1")
     assert "Bark-ilmoitukset puhelimeen" in client.get("/admin/case/").get_data(as_text=True)
