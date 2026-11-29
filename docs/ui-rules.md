@@ -187,6 +187,8 @@ third of the problems. The rest needs a keyboard and a screen reader
   loading, error and empty states.
 - **A29. Tag links read cleanly.** The `#` is decoration (`aria-hidden`), so a screen
   reader says *ilmasto*, not *hash ilmasto*. Tag groups have a label.
+- **A30. Every state the app can render has `main`, a heading and a next step,**
+  including the API-down page and 404 (L8). No page without landmarks.
 - **A3. Headings.** One `h1`, no skipped levels, never chosen for size. A heading is
   never empty. Cards in a list use a heading or a list item with a link, not both
   duplicated.
@@ -215,6 +217,8 @@ third of the problems. The rest needs a keyboard and a screen reader
 
 ### Names and state
 
+- **A31. Rich-text editors expose role and name** (`role="textbox"`, `aria-multiline`,
+  Finnish label), and their toolbar buttons have Finnish names.
 - **A12. Every control has an accessible name** that contains its visible label text
   (WCAG 2.5.3). Icon-only buttons have `aria-label` in Finnish.
 - **A13. State is exposed.** `aria-expanded`, `aria-pressed` on filter chips,
@@ -252,9 +256,13 @@ third of the problems. The rest needs a keyboard and a screen reader
   guilt text, no hidden opt-outs, no countdown pressure.
 - **T3. Emails and codes.** Tell the user which address a code went to, how long it
   works, where to look (*Katso myös roskaposti*) and how to resend it.
-- **T5. No personal contact data without consent.** Organiser email or phone is
-  published only if the organiser chose that, labelled *Ota yhteyttä*. Prefer the
-  contact form or an alias.
+- **T5. Organiser contact is visible on purpose, not scrapeable.** Organisers publish
+  their contact deliberately, so keep it visible as a clear *Lähetä sähköpostia* link
+  or button with the address shown. Do not put the raw address in server-rendered
+  HTML: assemble it in the browser (or fetch it from a small endpoint) and give
+  no-JS users a fallback text that points to the contact form. The accessible name says
+  who it writes to (*Lähetä sähköpostia: <järjestäjä>*). Personal data of anyone who
+  did not publish it themselves is never shown.
 - **T4. Reporting.** Every demonstration page has an easy, visible *Ilmoita
   virheestä* path.
 
