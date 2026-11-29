@@ -646,3 +646,35 @@ def test_one_time_job_runs_soon_after_start_not_one_interval_later(app):
     assert when is not None
     assert when - datetime.now(timezone.utc) < timedelta(minutes=5)
     job_manager.reload_job("prep")
+
+
+@pytest.mark.integration
+@pytest.mark.jobs
+def test_job_does_not_run_twice_at_once_and_records_start_immediately(app, db, monkeypatch):
+    from mielenosoitukset_fi.background_jobs import manager as manager_module
+
+    job_manager = app.extensions["job_manager"]
+    job_manager._ensure_job_documents()
+    calls = []
+    seen = {}
+
+    def inner_attempt():
+        # A second worker/leader tries the same job while this run is in progress.
+        seen["start_written"] = db.background_jobs.find_one({"_id": "prep"}).get("last_run_started_at")
+        job_manager._execute_job("prep", triggered_by="second-leader")
+        calls.append("ran")
+
+    definition = manager_module.JOB_DEFINITION_MAP["prep"]
+    monkeypatch.setitem(
+        manager_module.JOB_DEFINITION_MAP,
+        "prep",
+        type(definition)(**{**definition.__dict__, "func": inner_attempt}),
+    )
+    job_manager._execute_job("prep", triggered_by="first")
+    assert calls == ["ran"]
+    assert seen["start_written"] is not None
+    assert db.background_job_runs.count_documents({"job_key": "prep", "triggered_by": "second-leader"}) == 0
+    assert "run_lock_until" not in db.background_jobs.find_one({"_id": "prep"})
+    # Lock released: the next run goes through.
+    job_manager._execute_job("prep", triggered_by="third")
+    assert db.background_job_runs.count_documents({"job_key": "prep", "triggered_by": "third"}) == 1
