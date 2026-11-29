@@ -7038,7 +7038,7 @@ msgstr ""
 
 #: mielenosoitukset_fi/templates/admin_V2/background_jobs.html:129
 msgid "Poista käytöstä"
-msgstr ""
+msgstr "Switch off"
 
 #: mielenosoitukset_fi/templates/admin_V2/background_jobs.html:129
 msgid "Ota käyttöön"
@@ -14176,3 +14176,35 @@ msgstr "The merged copy was approved, but you do not have sufficient permissions
 #: mielenosoitukset_fi/admin
 msgid "Ylläpito-oikeudet myönnetään Hallinnossa. Luo tili tavallisena käyttäjänä."
 msgstr "Administrator permissions are granted in Hallinto. Create the account as a regular user."
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Bark-ilmoitukset poistettu käytöstä."
+msgstr "Bark notifications switched off."
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Bark-avain ei kelpaa. Kopioi se Bark-sovelluksesta sellaisenaan."
+msgstr "The Bark key is not valid. Copy it from the Bark app as it is."
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Saat jatkossa Bark-ilmoituksen uusista tapauksista."
+msgstr "You will now get a Bark notification about new cases."
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Bark-ilmoitukset puhelimeen"
+msgstr "Bark notifications to your phone"
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "päällä"
+msgstr "on"
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Bark-laiteavain"
+msgstr "Bark device key"
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Liitä avain Bark-sovelluksesta"
+msgstr "Paste the key from the Bark app"
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Ilmoitus kertoo vain tapauksen numeron ja tyypin. Avainta ei näytetä uudelleen."
+msgstr "The notification shows only the case number and type. The key is not shown again."

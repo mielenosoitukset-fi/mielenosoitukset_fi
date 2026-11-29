@@ -77,10 +77,11 @@ def wants_bark(doc):
     return doc.get("bark_case_alerts") is True and valid_key(doc.get("bark_key"))
 
 
-def push_case(db, doc, case, payload, type_label, environ=None, sender=send_bark):
+def push_case(db, doc, case, payload, type_label, environ=None, sender=None):
     """Push one new-case alert to an opted-in admin. Returns True when sent."""
     if not wants_bark(doc):
         return False
+    sender = sender or send_bark
     since = utcnow() - timedelta(hours=1)
     recent = db.notifications.count_documents({"user_id": doc["_id"], "barked_at": {"$gte": since}})
     if recent >= HOURLY_CAP:
