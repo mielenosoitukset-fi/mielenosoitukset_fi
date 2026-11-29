@@ -25,7 +25,7 @@ def _optin(db, user_id):
 
 
 def _review(db, now, **extra):
-    row = {"_id": ObjectId(), "demo_id": ObjectId(), "status": "open", "stage": "review",
+    row = {"_id": ObjectId(), "demo_id": ObjectId(), "decision_id": ObjectId(), "status": "open", "stage": "review",
            "due_target": now - timedelta(hours=1), "due_max": now + timedelta(days=3)}
     row.update(extra)
     db.moderation_reviews.insert_one(row)
