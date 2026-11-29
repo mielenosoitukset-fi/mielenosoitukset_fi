@@ -72,7 +72,7 @@ def test_preview_matches_what_the_decision_then_does(
         f"/api/admin/demo/{demo_id}/decision_preview?decision=rejected"
     ).get_json()
 
-    admin_client.post(f"/api/admin/demo/{demo_id}/deny")
+    admin_client.post(f"/api/admin/demo/{demo_id}/deny", json={"reason_key": "spam"})
 
     assert len(queued) == int(preview["emails_submitter"])
     assert db.cases.count_documents(
