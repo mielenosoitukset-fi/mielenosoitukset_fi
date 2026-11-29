@@ -203,9 +203,10 @@ def test_reply_notifies_current_handlers_only(app, db, case, client, seeded_data
 
 def test_admin_asks_and_page_shows_history(app, db, case, admin_client, monkeypatch):
     sender = Sender()
-    import importlib
-    bp = importlib.import_module("mielenosoitukset_fi.admin.admin_case_bp")
-    monkeypatch.setattr(bp, "email_sender", sender)
+    from mielenosoitukset_fi.emailer.EmailSender import EmailSender
+
+    # Patch the class: the route's module-level sender is an EmailSender instance.
+    monkeypatch.setattr(EmailSender, "queue_email", lambda self, **kwargs: sender.queue_email(**kwargs))
     url = f"/admin/case/{case['_id']}/"
     response = admin_client.post(url + "ask_submitter/", data={"question": "Minne kokoonnutaan?"})
     assert response.status_code == 302 and len(sender.mails) == 1
