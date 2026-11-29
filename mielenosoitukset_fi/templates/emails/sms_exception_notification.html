@@ -1,0 +1,44 @@
+{% extends "admin_email_base.html" %}
+{% set eyebrow = "Kirjautuminen" %}
+{% set heading = {"granted": "Tekstiviestikirjautumisen poikkeus myönnetty", "revoked": "Tekstiviestikirjautumisen poikkeus peruttu", "frozen": "Tekstiviestikirjautumisen poikkeus jäädytetty"}[event] %}
+
+{% block subject %}{{ heading }}{% endblock %}
+
+{% block body %}
+{% if event == "granted" %}
+<p>
+    Hallinto on myöntänyt sinulle poikkeuksen: voit pyytää kirjautumiskoodin tekstiviestillä, jos et voi käyttää tunnistautumissovellusta. Tekstiviestit maksavat, joten poikkeus on voimassa vain rajatun ajan.
+</p>
+{% elif event == "revoked" %}
+<p>
+    Hallinnon päätöksellä tekstiviestikirjautumisen poikkeuksesi on peruttu. Voit kirjautua jatkossa tunnistautumissovelluksella tai muulla käyttöönotetulla tavalla.
+</p>
+{% else %}
+<p>
+    Hallinnon päätöksellä tekstiviestikirjautumisen poikkeuksesi on jäädytetty. Voit kirjautua jatkossa tunnistautumissovelluksella tai muulla käyttöönotetulla tavalla.
+</p>
+{% endif %}
+
+<ul class="data-list">
+    <li>
+        <strong>Päätös</strong>
+        {{ decision_id }}
+    </li>
+    {% if event == "granted" and valid_until %}
+    <li>
+        <strong>Voimassa</strong>
+        {{ valid_until[:10] }} asti (UTC)
+    </li>
+    {% endif %}
+    {% if event == "granted" and reason %}
+    <li>
+        <strong>Syy</strong>
+        {{ reason }}
+    </li>
+    {% endif %}
+</ul>
+
+<div class="meta">
+    <p>Saat tämän viestin, koska poikkeus koskee tiliäsi.</p>
+</div>
+{% endblock %}

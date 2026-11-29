@@ -337,6 +337,8 @@ class Config:
         cls.ORG_ADMIN_HALLINTO_ENABLED = config.get("ORG_ADMIN_HALLINTO_ENABLED", False)
         # Organisation right to approve its own demos (Hallinto grants it). Off until all Flask parts are live.
         cls.ORG_APPROVAL_RIGHT_ENABLED = config.get("ORG_APPROVAL_RIGHT_ENABLED", False)
+        # SMS login code exceptions granted from Hallinto decisions (Olivia, 29 Nov 2026). Off: routes answer 404.
+        cls.SMS_LOGIN_EXCEPTION_HALLINTO_ENABLED = config.get("SMS_LOGIN_EXCEPTION_HALLINTO_ENABLED", False)
         # Hätäsulku ordered from Hallinto (decision recorded there). Off: the order route answers 404. The Flask page always works.
         cls.HALLINTO_LOCKDOWN_ORDERS_ENABLED = config.get("HALLINTO_LOCKDOWN_ORDERS_ENABLED", False)
         # Hallinto server egress IPs: their /hallinto-oidc/ backchannel calls skip the per-IP rate limit.

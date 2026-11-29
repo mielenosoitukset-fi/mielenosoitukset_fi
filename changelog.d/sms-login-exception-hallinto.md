@@ -1,0 +1,1 @@
+- Hallinto can now grant, revoke or freeze an account's right to receive login codes by SMS (special reasons only, at most 90 days, decided by OT). The routes stay off until the switch is flipped by a deploy.
