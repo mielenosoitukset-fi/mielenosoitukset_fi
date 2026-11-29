@@ -23,7 +23,9 @@ Maintainer decision (24.11.2026), see issue #596:
 
 Audit logs and kept records of deleted accounts follow their own retention
 (``AUDIT_RETENTION_DAYS``, ``ERASURE_RETENTION_DAYS``). Does nothing unless
-``PERSONAL_LOG_RETENTION_ENABLED`` is set; ``--dry-run`` only counts.
+``PERSONAL_LOG_RETENTION_ENABLED`` is set to 0/false/no/off (it is on by default);
+``--dry-run`` only counts. The pseudonymise rules also need the key described in
+``utils/pseudonym.py`` and do nothing without it.
 """
 import argparse
 import ipaddress
@@ -140,7 +142,8 @@ def purge(db, now=None, dry_run=False):
 
 
 def is_enabled():
-    return os.environ.get("PERSONAL_LOG_RETENTION_ENABLED", "").strip().lower() in {"1", "true", "yes"}
+    """On by default (Olivia, 29.11.2026); ``PERSONAL_LOG_RETENTION_ENABLED=0`` switches it off."""
+    return os.environ.get("PERSONAL_LOG_RETENTION_ENABLED", "").strip().lower() not in {"0", "false", "no", "off"}
 
 
 def main(db=None, dry_run=False):

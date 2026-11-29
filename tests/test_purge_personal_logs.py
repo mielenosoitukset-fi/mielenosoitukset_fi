@@ -105,12 +105,13 @@ def test_closed_security_case_does_not_protect_login_rows(db):
         _cleanup(db)
 
 
-def test_scheduled_run_does_nothing_without_the_flag(db, monkeypatch):
+def test_scheduled_run_is_on_by_default_and_off_when_disabled(db, monkeypatch):
     from mielenosoitukset_fi.scripts import purge_personal_logs as purge
 
-    monkeypatch.delenv("PERSONAL_LOG_RETENTION_ENABLED", raising=False)
+    monkeypatch.setenv("PERSONAL_LOG_RETENTION_ENABLED", "0")
     assert purge.main(db=db) == {"enabled": False, "changed": 0}
-    monkeypatch.setenv("PERSONAL_LOG_RETENTION_ENABLED", "1")
+    monkeypatch.delenv("PERSONAL_LOG_RETENTION_ENABLED", raising=False)
+    assert purge.is_enabled() is True
     assert purge.main(db=db, dry_run=True)["dry_run"] is True
 
 
