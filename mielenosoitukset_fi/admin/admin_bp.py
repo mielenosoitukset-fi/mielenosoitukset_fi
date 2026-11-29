@@ -18,6 +18,7 @@ from flask import (
     redirect,
     render_template,
     request,
+    session,
     send_file,
     url_for,
     stream_template,
@@ -1272,6 +1273,60 @@ def retention_preview():
         enabled=purge_personal_logs.is_enabled(),
         inactive=inactive,
         inactive_enabled=inactive_accounts.is_enabled(),
+    )
+
+
+@admin_bp.route("/pseudonym-lookup", methods=["GET", "POST"])
+@login_required
+@admin_required
+@permission_required("VIEW_BACKGROUND_JOBS")
+def pseudonym_lookup():
+    """Find old security records of one IP address or email, even after pseudonymisation.
+
+    Global admins only. The value is sent by POST (never in the URL), turned into
+    the same keyed token the retention job writes, and matched against raw values
+    (recent rows) and tokens (old rows). Read-only; every search is audit-logged
+    with the token, never the raw value.
+    """
+    import hmac as _hmac
+    from mielenosoitukset_fi.admin.board_compliance import governance_csrf_token
+    from mielenosoitukset_fi.utils import pseudonym
+
+    if not getattr(current_user, "global_admin", False):
+        abort(403)
+    result = None
+    error = None
+    if request.method == "POST":
+        expected = session.get("governance_csrf_token", "")
+        if not expected or not _hmac.compare_digest(expected, request.form.get("csrf_token", "")):
+            abort(400)
+        raw = (request.form.get("value") or "").strip()[:254]
+        kind = "email" if "@" in raw else "ip"
+        canonical = pseudonym.normalise(kind, raw)
+        tok = pseudonym.token(kind, raw)
+        if not canonical:
+            error = _("Anna kelvollinen IP-osoite tai sähköpostiosoite.")
+        elif not tok:
+            error = _("Pseudonymisointiavainta ei ole asetettu, joten vanhoja rivejä ei voi hakea. Uudet rivit voi silti etsiä käsin.")
+        else:
+            db = DatabaseManager().get_instance().get_db()
+            fields = {"ip": (("login_logs", "ip", "timestamp"), ("malicious_reports", "ip", "reported_at"), ("reports", "ip", "date")),
+                      "email": (("malicious_reports", "user_email", "reported_at"), ("reports", "reporter_email", "date"))}[kind]
+            rows = []
+            for collection, field, date_field in fields:
+                query = {"$or": [{field: canonical}, {f"{field}_token": tok}]}
+                count = db[collection].count_documents(query)
+                latest = db[collection].find(query, {date_field: 1}).sort(date_field, -1).limit(1)
+                last = next(iter(latest), {}).get(date_field)
+                rows.append({"collection": collection, "count": count, "last": last})
+            result = {"kind": kind, "rows": rows}
+            _log_admin_event("pseudonym_lookup", kind=kind, token=tok, matches=sum(r["count"] for r in rows))
+    return render_template(
+        f"{_ADMIN_TEMPLATE_FOLDER}pseudonym_lookup.html",
+        result=result,
+        error=error,
+        key_ready=pseudonym.available(),
+        governance_csrf_token=governance_csrf_token(),
     )
 
 
