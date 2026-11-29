@@ -15661,10 +15661,6 @@ msgid "Lopeta sähköpostit uusista tapauksista"
 msgstr "Stop emails about new cases"
 
 #: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
-msgid "Tilaa sähköpostit uusista tapauksista"
-msgstr "Subscribe to emails about new cases"
-
-#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
 msgid "Bark-ilmoitukset eivät ole käytössä."
 msgstr "Bark notifications are not in use."
 
@@ -16448,7 +16444,7 @@ msgstr "Published upcoming"
 msgid "Hätäsulku"
 msgstr "Emergency stop"
 
-#: mielenosoitukset_fi/templates/admin_V2/cases/all.html mielenosoitukset_fi/templates/manuals/cases.html
+#: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html mielenosoitukset_fi/templates/manuals/cases.html
 msgid "Tilaa sähköpostit uusista tapauksista"
 msgstr "Subscribe to emails about new cases"
 
