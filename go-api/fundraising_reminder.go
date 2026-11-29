@@ -199,6 +199,9 @@ type reminderList struct {
 	collection, rateScope                    string
 	unavailable                              string
 	signup                                   func(ctx context.Context, w http.ResponseWriter, r *http.Request, db *mongo.Database, config submissionConfig)
+	// confirm replaces the shared confirmation step for a list whose rows are
+	// confirmed more than once (follow subscriptions). Nil uses serveListConfirm.
+	confirm func(ctx context.Context, w http.ResponseWriter, r *http.Request, db *mongo.Database, collection string)
 }
 
 func fundraisingReminderHandler(next http.Handler, db *mongo.Database, config submissionConfig, state *reminderState) http.Handler {
@@ -275,7 +278,11 @@ func reminderListHandler(next http.Handler, db *mongo.Database, config submissio
 		case list.signupPath:
 			list.signup(ctx, w, r, db, config)
 		case list.confirmPath:
-			serveListConfirm(ctx, w, r, db, list.collection)
+			if list.confirm != nil {
+				list.confirm(ctx, w, r, db, list.collection)
+			} else {
+				serveListConfirm(ctx, w, r, db, list.collection)
+			}
 		default:
 			serveListUnsubscribe(ctx, w, r, db, list.collection)
 		}
