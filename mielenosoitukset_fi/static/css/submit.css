@@ -55,6 +55,7 @@
 .submit-page .form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
 .submit-page label { display: block; margin-bottom: .5rem; font-size: 1rem; font-weight: 500; color: var(--product-text); }
 .submit-page .required-asterisk { color: var(--product-accent-strong); margin-inline-start: .2em; }
+.submit-page .required-note { margin: .25rem 0 0; color: var(--product-text-muted); font-size: 1rem; }
 .submit-page .helper-text, .submit-page .privacy-hint { display: block; margin-top: .5rem; color: var(--product-text-muted); font-size: .875rem; overflow-wrap: anywhere; }
 .submit-page .helper-text > i { display: none; }
 .submit-page input:not([type="checkbox"]):not([type="hidden"]), .submit-page select, .submit-page textarea {

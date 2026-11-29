@@ -175,6 +175,7 @@ export type SubmitMessages = {
   conflictLead: string;
   conflictMatches: string;
   conflictCancel: string;
+  requiredNote: string;
   conflictConfirm: string;
 
   errorGeneric: string;
