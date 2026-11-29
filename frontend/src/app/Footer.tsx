@@ -20,6 +20,7 @@ export function SiteFooter({ config, session, text, hideLogout = false }: {
     { href: config.urls.info, label: text.footer.info },
     { href: config.urls.privacy, label: text.footer.privacy },
     { href: config.urls.contact, label: text.footer.contact },
+    { href: config.urls.follow, label: text.footer.follow },
     { href: config.urls.guides, label: text.footer.guides },
     { href: config.urls.developer, label: text.footer.developer },
   ];
