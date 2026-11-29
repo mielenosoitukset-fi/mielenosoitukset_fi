@@ -52,6 +52,12 @@
         <h2>Valitettavasti mielenosoituksesi on hylätty</h2>
         <p>Ilmoittamasi mielenosoitus ei täyttänyt hyväksymiskriteereitämme tai ylläpito on hylännyt sen.</p>
 
+        {% if reason %}
+        <div class="details">
+            <p><strong>Syy:</strong> {{ reason }}</p>
+        </div>
+        {% endif %}
+
         <div class="details">
             <p><strong>Otsikko:</strong> {{ title }}</p>
             <p><strong>Päivämäärä:</strong> {{ date }}</p>

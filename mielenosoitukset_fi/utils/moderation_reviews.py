@@ -164,13 +164,15 @@ def _reason(db, row, demo) -> str | None:
                 latest is None or (entry.get("timestamp") or datetime.min) >= (latest.get("timestamp") or datetime.min)
             ):
                 latest = entry
-    return ((latest or {}).get("metadata") or {}).get("reason")
+    reason = ((latest or {}).get("metadata") or {}).get("reason")
+    # A rejection made outside a case keeps its reason on the decision itself.
+    return reason or ((demo or {}).get("moderation_decision") or {}).get("reason")
 
 
 def view(db, row: dict) -> dict:
     demo = db.demonstrations.find_one(
         {"_id": row["demo_id"]},
-        {"title": 1, "date": 1, "city": 1, "taken_down_reason": 1, "moderation_decision.id": 1},
+        {"title": 1, "date": 1, "city": 1, "taken_down_reason": 1, "moderation_decision.id": 1, "moderation_decision.reason": 1},
     ) or {}
     reconsideration = row.get("reconsideration") or {}
     return {

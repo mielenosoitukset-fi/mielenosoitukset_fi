@@ -1,0 +1,12 @@
+{# Fixed rejection reasons for a suggested change; shared by the demonstration and organisation pages. #}
+<div class="mb-3">
+  <label class="form-label" for="reject-reason-key">{{ _('Syy') }}</label>
+  <select class="form-select" id="reject-reason-key" name="reason_key" required>
+    <option value="">{{ _('Valitse syy') }}</option>
+    {% for key, label in reject_reasons %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+  </select>
+</div>
+<div class="mb-0">
+  <label class="form-label" for="reject-note">{{ _('Lisätieto (valinnaisesti, pakollinen kun syy on "Muu syy")') }}</label>
+  <textarea class="form-control" id="reject-note" name="note" rows="3" maxlength="1000"></textarea>
+</div>

@@ -754,7 +754,9 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
             return error
         case_id, action = payload.get("id"), payload.get("action")
         reason, message = payload.get("reason") or "", payload.get("message") or ""
-        if (not isinstance(case_id, str) or not _ACCOUNT_ID.fullmatch(case_id)
+        reason_key, duplicate_of = payload.get("reason_key") or "", payload.get("duplicate_of") or ""
+        if (not isinstance(reason_key, str) or not isinstance(duplicate_of, str)
+                or not isinstance(case_id, str) or not _ACCOUNT_ID.fullmatch(case_id)
                 or action not in case_escalation.HALLINTO_ACTIONS
                 or not isinstance(reason, str) or not isinstance(message, str)):
             return jsonify(error="invalid_request"), 400
@@ -763,6 +765,7 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
         try:
             item = case_escalation.hallinto_update(
                 db, case_id, action, reason=reason, message=message, actor=actor,
+                reason_key=reason_key, duplicate_of=duplicate_of,
                 base_url=f"{origin.scheme}://{origin.netloc}", email_sender=invite_sender())
         except case_escalation.HallintoCaseError as exc:
             return jsonify(error=exc.code), exc.status

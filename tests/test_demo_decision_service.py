@@ -152,7 +152,7 @@ def test_rejection_revokes_every_open_link(
 ):
     queued = _capture_decision_email(monkeypatch)
     demo_id = seeded_data["pending_demo_id"]
-    response = admin_client.post(f"/api/admin/demo/{demo_id}/deny")
+    response = admin_client.post(f"/api/admin/demo/{demo_id}/deny", json={"reason_key": "spam"})
 
     assert response.status_code == 200
     demo = db.demonstrations.find_one({"_id": demo_id})
@@ -195,11 +195,11 @@ def test_admin_api_rejection_is_idempotent(admin_client, db, seeded_data, monkey
     queued = _capture_decision_email(monkeypatch)
     path = f"/api/admin/demo/{seeded_data['pending_demo_id']}/deny"
 
-    first = admin_client.post(path)
+    first = admin_client.post(path, json={"reason_key": "spam"})
     original_decision = db.demonstrations.find_one(
         {"_id": seeded_data["pending_demo_id"]}
     )["moderation_decision"]
-    second = admin_client.post(path)
+    second = admin_client.post(path, json={"reason_key": "spam"})
 
     assert first.status_code == 200
     assert second.status_code == 200

@@ -23,6 +23,7 @@ LABELS = {
     "out_of_scope": "Ei kuulu palveluun",
     "not_enough_info": "Puutteelliset tiedot",
     "other": "Muu syy",
+    "already_done": "Muutos on jo tehty",
     # Not a fixed choice: offered first when Johtoryhmä has already decided
     # against this demonstration (see ``reject_choices``).
     "jory_decision": "Johtoryhmän päätös",
@@ -31,6 +32,8 @@ LABELS = {
 # Rejecting a demonstration and closing a case share most reasons; only a case
 # can be closed as handled.
 REJECT_KEYS = ("jory_decision", "duplicate", "spam", "out_of_scope", "not_enough_info", "other")
+# Rejecting a suggested change to a demonstration or organisation.
+SUGGESTION_KEYS = ("already_done", "not_enough_info", "spam", "out_of_scope", "other")
 CLOSE_KEYS = ("handled", "duplicate", "spam", "out_of_scope", "not_enough_info", "other")
 
 

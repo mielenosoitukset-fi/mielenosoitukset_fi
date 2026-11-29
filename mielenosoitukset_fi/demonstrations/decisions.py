@@ -281,7 +281,7 @@ def _queue_submitter_notification(
     }
     if decision == "approved":
         context["url"] = public_url
-    if decision == "taken_down":
+    if decision in ("taken_down", "rejected"):
         context["reason"] = decision_meta.get("reason") or ""
     from mielenosoitukset_fi.utils.moderation_reviews import notices_enabled
 
@@ -328,6 +328,7 @@ def apply_demo_decision(
     public_url: str | None = None,
     used_token_id=None,
     reason: str | None = None,
+    reason_details: dict | None = None,
     notify_submitter: bool = True,
 ) -> DemoDecisionResult:
     """Apply one terminal moderation decision and reconcile its side effects.
@@ -373,6 +374,13 @@ def apply_demo_decision(
         transition_filter["approved"] = {"$ne": True}
         transition_filter["rejected"] = {"$ne": True}
         extra_fields = {"expired_at": now}
+    if decision == "rejected" and (reason or "").strip():
+        # A structured rejection reason (see utils.case_reasons) stays with the
+        # decision and goes to the submitter. A later decision replaces it.
+        decision_meta["reason"] = reason.strip()[:TAKE_DOWN_REASON_MAX]
+        for key in ("reason_key", "reason_label", "note", "duplicate_of_demo_id"):
+            if (reason_details or {}).get(key):
+                decision_meta[key] = reason_details[key]
     if decision == "taken_down":
         reason = (reason or "").strip()
         if not reason:

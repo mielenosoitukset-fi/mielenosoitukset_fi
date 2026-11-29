@@ -105,3 +105,35 @@ def test_reject_needs_a_reason(app, db, seeded_data):
     response = client.post(f"/admin/case/{seeded_data['case_id']}/demo_action", json={"action": "reject"})
     assert response.status_code == 400
     assert not db.demonstrations.find_one({"_id": seeded_data["pending_demo_id"]}).get("rejected")
+
+
+def test_reject_api_needs_a_reason_on_every_path(app, db, seeded_data):
+    client = _admin(app, seeded_data)
+    path = f"/api/admin/demo/{seeded_data['pending_demo_id']}/deny"
+    assert client.post(path).status_code == 400
+    assert client.post(path, json={"reason_key": "other"}).status_code == 400
+    assert not db.demonstrations.find_one({"_id": seeded_data["pending_demo_id"]}).get("rejected")
+
+
+def test_reject_reason_is_kept_and_sent_to_the_submitter(app, db, seeded_data, monkeypatch):
+    queued = []
+    from mielenosoitukset_fi.demonstrations import decisions
+
+    monkeypatch.setattr(decisions, "_queue_submitter_notification", lambda db_, demo, decision, meta, *a, **k: queued.append((decision, dict(meta))) or True)
+    client = _admin(app, seeded_data)
+    response = client.post(
+        f"/api/admin/demo/{seeded_data['pending_demo_id']}/deny",
+        json={"reason_key": "not_enough_info", "note": "Osoite puuttuu"},
+    )
+    assert response.status_code == 200, response.get_json()
+    meta = db.demonstrations.find_one({"_id": seeded_data["pending_demo_id"]})["moderation_decision"]
+    assert meta["reason"] == "Puutteelliset tiedot – Osoite puuttuu"
+    assert meta["reason_key"] == "not_enough_info" and meta["note"] == "Osoite puuttuu"
+
+
+def test_suggestion_rejection_needs_a_fixed_reason(app, db, seeded_data):
+    assert case_reasons.SUGGESTION_KEYS and "handled" not in case_reasons.SUGGESTION_KEYS
+    meta, _schema = case_reasons.parse_reason({"reason_key": "already_done"}, case_reasons.SUGGESTION_KEYS, db)
+    assert meta["reason"] == "Muutos on jo tehty"
+    with pytest.raises(case_reasons.ReasonError):
+        case_reasons.parse_reason({"reason_key": "duplicate"}, case_reasons.SUGGESTION_KEYS, db)
