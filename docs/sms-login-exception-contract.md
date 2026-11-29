@@ -25,4 +25,4 @@ Hallinto side: a form (asia) "SMS-kirjautumiskoodin poikkeus" with the account, 
 
 ## Login button
 
-The React login screen shows "Lähetä koodi tekstiviestillä" only when the account has a live exception. `POST /users/auth/sms_code` already answers the same `{"sent": false}` for everyone else, so the button needs a way to know: add `sms_available` to the `/users/auth/2fa_check` answer (only after the password check passed).
+The React login screen shows "Lähetä koodi tekstiviestillä" only when the account has a live exception. `POST /users/auth/sms_code` already answers the same `{"sent": false}` for everyone else, so the button needs a way to know: `/users/auth/2fa_check` answers `sms_available` (only after the password check passed, only for MFA accounts).
