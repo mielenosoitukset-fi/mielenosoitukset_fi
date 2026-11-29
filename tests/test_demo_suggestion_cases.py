@@ -254,14 +254,14 @@ def test_city_admin_toggles_case_emails(app, db, seeded_data, monkeypatch):
     monkeypatch.setenv("CASE_NOTIFICATION_EMAILS_ENABLED", "1")
     city = _create_scoped_admin(db, ["helsinki"], ["LIST_CASES", "VIEW_CASE"])
     client = _client_for_user(app, city)
-    assert "Tilaa sähköpostit uusista tapauksista" in client.get("/admin/case/").get_data(as_text=True)
+    assert "Tilaa sähköpostit uusista tapauksista" in client.get("/admin/case/notifications/").get_data(as_text=True)
     assert client.post("/admin/case/email_notices/", data={"enabled": "1"}).status_code == 302
     assert db.users.find_one({"_id": city})["case_notice_emails"] is True
-    assert "Lopeta sähköpostit uusista tapauksista" in client.get("/admin/case/").get_data(as_text=True)
+    assert "Lopeta sähköpostit uusista tapauksista" in client.get("/admin/case/notifications/").get_data(as_text=True)
     client.post("/admin/case/email_notices/", data={"enabled": "0"})
     assert db.users.find_one({"_id": city})["case_notice_emails"] is False
     # Global admins are always mailed and get no toggle.
-    admin_page = _client_for_user(app, seeded_data["admin_id"]).get("/admin/case/").get_data(as_text=True)
+    admin_page = _client_for_user(app, seeded_data["admin_id"]).get("/admin/case/notifications/").get_data(as_text=True)
     assert "sähköpostit uusista tapauksista" not in admin_page
 
 
