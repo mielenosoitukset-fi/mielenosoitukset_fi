@@ -140,6 +140,12 @@ restore_local_changes() {
 }
 trap restore_local_changes EXIT
 
+# Compiled translation catalogs (.mo) are build output now. Before they were
+# untracked, a UI translation approval could modify them on this host; drop such
+# edits so the stash cannot conflict with their removal. The .po files hold the
+# real content and the .mo files are rebuilt from them below.
+git ls-files -m -- 'mielenosoitukset_fi/translations/*/LC_MESSAGES/messages.mo' | xargs -r git checkout --
+
 if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
   git stash push -m "automatic production deploy before ${expected_sha}"
   stash_ref="stash@{0}"
@@ -156,6 +162,10 @@ if ! restore_local_changes; then
   exit 1
 fi
 trap - EXIT
+
+# The .mo catalogs are not in git. Build them from the merged .po files before
+# the reload; a catalog that does not compile aborts the release.
+"$production_python" "$repo_dir/scripts/compile_translations.py"
 
 chown -R www-data:www-data "$repo_dir"
 

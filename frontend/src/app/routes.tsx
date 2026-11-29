@@ -292,7 +292,7 @@ export function routeMeta(route: AppRoute, config: AppConfig, text: Catalog): Ro
       robots: 'index, follow', canonical: config.origin + campaignPath, image: config.origin + campaignCopy.image };
   }
   return {
-    title: text.meta.title,
+    title: route.name === 'home' ? text.meta.homeTitle : text.meta.title,
     description: text.meta.description,
     robots: 'index, follow',
     canonical: route.name === 'home' ? `${config.origin}/` : null,

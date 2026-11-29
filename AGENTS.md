@@ -137,7 +137,7 @@ in the pull request. It is advisory, not a merge gate.
 - Maintainer instruction (1 November 2026): no new Flask surface for public UI. New behaviour goes into the Go API plus React; reusing an existing Flask page or endpoint is fine, adding a route, view or template is not.
 - The target is a standalone React app that does not need Flask at runtime, not Flask-hosted islands. Treat island props (`react_detail.py` and similar) as a bridge to keep correct, not as the contract to extend; new copy and URLs belong in the TypeScript catalog/config the host will use.
 - The public site is Finnish-only today. Keep the localization plumbing, prefer existing msgids, and when a new string is required leave `en`/`sv` copy to human translators rather than machine-guessing it.
-- The catalogs already fail `msgfmt` on duplicate msgids and the compiled `.mo` files are committed, so a new msgid stays untranslated until a human edits and recompiles. `msgid "Takaisin"` currently maps to `"Starts at "` in `en`.
+- The catalogs already fail `msgfmt` on duplicate msgids and the compiled `.mo` files are not tracked (`scripts/compile_translations.py` builds them in CI, the deploy and the Docker image), so a new msgid stays untranslated until a human edits the `.po` file. `msgid "Takaisin"` currently maps to `"Starts at "` in `en`.
 
 ## Production host
 

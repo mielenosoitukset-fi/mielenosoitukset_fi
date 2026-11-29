@@ -37,6 +37,9 @@ RUN bash deploy/bootstrap_python_trust.sh python \
 # Copy application code
 COPY . .
 
+# The compiled .mo catalogs are not tracked in git; build them from the .po files.
+RUN python scripts/compile_translations.py
+
 # Create non-root user and set ownership
 RUN useradd --create-home --shell /bin/bash appuser \
     && chown -R appuser:appuser /app

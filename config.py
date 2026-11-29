@@ -339,6 +339,8 @@ class Config:
         cls.ORG_ADMIN_HALLINTO_ENABLED = config.get("ORG_ADMIN_HALLINTO_ENABLED", False)
         # Organisation right to approve its own demos (Hallinto grants it). Off until all Flask parts are live.
         cls.ORG_APPROVAL_RIGHT_ENABLED = config.get("ORG_APPROVAL_RIGHT_ENABLED", False)
+        # SMS login code exceptions granted from Hallinto decisions (Olivia, 29 Nov 2026). Off: routes answer 404.
+        cls.SMS_LOGIN_EXCEPTION_HALLINTO_ENABLED = config.get("SMS_LOGIN_EXCEPTION_HALLINTO_ENABLED", False)
         # Org invitations to an address without an account carry a single-use link that creates the account (#387). On since Olivia approved the new mail (29 Nov 2026); config.yaml can still switch it off.
         cls.ORG_INVITE_ACCOUNT_CREATION_ENABLED = config.get("ORG_INVITE_ACCOUNT_CREATION_ENABLED", True)
         # Hätäsulku ordered from Hallinto (decision recorded there). Off: the order route answers 404. The Flask page always works.

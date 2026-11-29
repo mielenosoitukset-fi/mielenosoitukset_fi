@@ -1,0 +1,3 @@
+- Kaupunkiadminhakemuksen paikkakuntakentän virhe on nyt kytketty kenttään (`aria-invalid` ja `aria-describedby`), joten näytönlukija kertoo virheen kentän kohdalla.
+- Kirjautumissivun "Muista minut" ja Pride-sivun valintaruudut ovat 24 pikselin kokoisia.
+- Virhesivu, jota näytetään kun palvelu ei vastaa, on nyt luettava ja tukee tummaa teemaa.

@@ -115,3 +115,30 @@ def test_recurring_siblings_does_not_dump_pathological_series(client, db):
 
     assert "Pitkä sarja – hyökkääjä" in body
     assert chooser.find('.//a[@href="/demonstrations"]') is not None
+
+
+def test_recurring_demo_loads_with_translation_proposals_and_keeps_them():
+    """repeat_main skipped parents whose document had translation_proposals (TypeError)."""
+    proposals = {"en": {"title": "Parent in English", "status": "pending"}}
+    doc = {
+        "_id": ObjectId(),
+        "title": "Parent",
+        "date": date.today().isoformat(),
+        "start_time": "08:30",
+        "end_time": "09:00",
+        "city": "Helsinki",
+        "address": "Testikatu 1, Helsinki",
+        "recurs": True,
+        "translation_proposals": proposals,
+        "repeat_schedule": {"frequency": "weekly", "interval": 1},
+    }
+
+    recurring = RecurringDemonstration.from_dict(doc)
+    assert recurring.to_dict()["translation_proposals"] == proposals
+
+    plain = Demonstration.from_dict({**doc, "recurs": False, "repeat_schedule": None})
+    assert plain.to_dict()["translation_proposals"] == proposals
+
+    # Without proposals the field is not added to saved documents.
+    bare = Demonstration.from_dict({k: v for k, v in doc.items() if k != "translation_proposals"})
+    assert "translation_proposals" not in bare.to_dict()

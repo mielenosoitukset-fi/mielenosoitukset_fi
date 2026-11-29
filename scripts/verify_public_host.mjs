@@ -605,6 +605,8 @@ try {
   // The home batch is read once by the server and inlined for the browser.
   const homeFirst = await detailPage({ path: '/' });
   assert.equal(homeFirst.status, 200);
+  assert(homeFirst.html.includes('<title>Tulevat mielenosoitukset Suomessa | Mielenosoitukset.fi</title>'), 'Home title says what the site is');
+  assert(homeFirst.html.includes('<meta property="og:title" content="Tulevat mielenosoitukset Suomessa | Mielenosoitukset.fi" />'));
   assert.equal(bootstrap(homeFirst.html).home.events.length, 1);
   assert.equal(bootstrap(homeFirst.html).config.apiBase, apiBase, 'The browser keeps the public API base');
   const homeReads = localReads.filter(read => read.includes('/home')).length;

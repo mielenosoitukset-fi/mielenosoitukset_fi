@@ -73,6 +73,9 @@ jobs:
           bash deploy/bootstrap_python_trust.sh python
           python -m pip install -r requirements-dev.txt
 
+      - name: Compile translation catalogs
+        run: python scripts/compile_translations.py
+
       - name: Cache Playwright browsers
         if: inputs.browser
         id: playwright-cache

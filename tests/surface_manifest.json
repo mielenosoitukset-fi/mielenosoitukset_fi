@@ -160,14 +160,14 @@
       "sha256": "4b9b63aebe9398b4d25adc65b515633a3b70e43beb6445d59c408333fff517d8"
     },
     "mielenosoitukset_fi/admin/admin_case_bp.py": {
-      "count": 25,
+      "count": 26,
       "coverage": [
         "integration",
         "e2e-admin",
         "tests/test_demo_suggestion_cases.py",
         "tests/test_case_resolving_actions.py"
       ],
-      "sha256": "c7d38f6653ee6865e666497c12e5e2ceefe0b4a49ace8ad18972ec22fdb31763"
+      "sha256": "4e4550bc9d1fdbfb8daa571ed54b82a35d960bb0e75657e1270e8e6302cda878"
     },
     "mielenosoitukset_fi/admin/admin_city_bp.py": {
       "count": 1,

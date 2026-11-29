@@ -13737,3 +13737,7 @@ msgstr "Ei vielä vastauksia."
 #: templates/_layouts/demonstration-list.html
 msgid "Lista avautuu JavaScriptillä. Jos se ei lataudu, päivitä sivu."
 msgstr "Lista avautuu JavaScriptillä. Jos se ei lataudu, päivitä sivu."
+
+#: mielenosoitukset_fi/templates/index.html:2
+msgid "Tulevat mielenosoitukset Suomessa | Mielenosoitukset.fi"
+msgstr ""

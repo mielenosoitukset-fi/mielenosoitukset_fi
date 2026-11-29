@@ -1,0 +1,1 @@
+- When a demonstration is rejected as a duplicate, the original can now be named by the address of its public page, its Lyhytlinkki, its number or its id; an admin address still works. Hallinto uses the same lookup before it records the decision, so a public link is enough and no admin access is needed.

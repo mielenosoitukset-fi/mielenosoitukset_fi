@@ -53,6 +53,11 @@ def deployment(tmp_path):
     python_stub("run_migrations.py", "if os.getenv('FAIL_MIGRATION') == '1': sys.exit(1)")
     python_stub("verify_health_sha.py", "")
     python_stub("check_service_config_files.py", "if os.getenv('FAIL_CONFIG_CHECK') == '1': sys.exit(1)")
+    (seed / "scripts").mkdir()
+    (seed / "scripts" / "compile_translations.py").write_text(
+        "import os\nfrom pathlib import Path\n"
+        "with Path(os.environ['EVENTS']).open('a') as event: event.write('compile_translations\\n')\n"
+    )
     package = seed / "mielenosoitukset_fi" / "scripts"
     package.mkdir(parents=True)
     (package.parent / "__init__.py").write_text("")
@@ -149,6 +154,8 @@ def test_one_routing_transaction_orders_public_and_records_receipt(deployment, r
     assert result.returncode == 0, result.stderr
     events = deployment.read_events()
     assert events.count("systemctl reload") == 1
+    assert events.index("install_dependencies.py") < events.index("compile_translations")
+    assert events.index("compile_translations") < events.index("systemctl reload")
     assert events.index("provision") < events.index("backup-units")
     assert events.index("backup-units") < events.index("check_service_config_files.py")
     assert events.index("check_service_config_files.py") < events.index("systemctl reload")

@@ -27,6 +27,13 @@ if str(ROOT) not in sys.path:
 # otherwise win over the namespace package for ``import scripts.x``.
 import scripts  # noqa: E402,F401
 
+# The compiled .mo catalogs are not tracked in git. CI compiles them in its own
+# step; this keeps a plain local ``pytest`` working and is a no-op when the
+# files are already current.
+from scripts.compile_translations import compile_all  # noqa: E402
+
+compile_all()
+
 
 # pytest-xdist worker ("gw0", "gw1", ...) or None in a plain run.
 XDIST_WORKER = os.environ.get("PYTEST_XDIST_WORKER")

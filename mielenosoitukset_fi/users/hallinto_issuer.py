@@ -778,6 +778,31 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
             return jsonify(error=exc.code), exc.status
         return jsonify(item=item)
 
+    @bp.post("/escalated-cases/resolve-demo")
+    def escalated_cases_resolve_demo():
+        """Find the original of a duplicate from a pasted link, Lyhytlinkki,
+        number or id, before the decision is recorded in Hallinto."""
+        from mielenosoitukset_fi.utils import case_reasons
+
+        payload, error = admin_payload()
+        if error:
+            return error
+        case_id, reference = payload.get("id"), payload.get("reference")
+        if (not isinstance(case_id, str) or not _ACCOUNT_ID.fullmatch(case_id)
+                or not isinstance(reference, str)):
+            return jsonify(error="invalid_request"), 400
+        if not reference.strip():
+            return jsonify(error="original_missing"), 400
+        original = case_reasons.demo_by_reference(db, reference)
+        if not original:
+            return jsonify(error="original_not_found"), 400
+        case = db.cases.find_one({"_id": ObjectId(case_id), "type": "new_demo"}, {"meta": 1, "demo_id": 1})
+        if not case:
+            return jsonify(error="not_found"), 404
+        if str(case.get("demo_id") or "") == str(original["_id"]):
+            return jsonify(error="original_is_case"), 400
+        return jsonify(demo={"id": str(original["_id"]), "title": original.get("title") or ""})
+
     @bp.post("/moderation-reviews/list")
     def moderation_reviews_list():
         """Rejections and take-downs waiting for OT review, then recent closed
