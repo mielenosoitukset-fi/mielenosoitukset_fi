@@ -1,0 +1,1 @@
+- Ilmoituslomake: kuvauskentän työkalupainikkeet, kalenterin päivät ja nuolet sekä päällekkäisyysikkunan sulkemispainike ovat nyt vähintään 44 pikseliä suuria, jotta ne osuvat helpommin sormella.
