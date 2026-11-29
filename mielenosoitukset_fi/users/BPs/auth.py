@@ -19,6 +19,7 @@ from flask_babel import gettext as _
 
 from config import Config
 from mielenosoitukset_fi.users.models import MFAToken, PendingMFA, User, UserMFA
+from mielenosoitukset_fi.utils import sms_gateway
 from mielenosoitukset_fi.utils.auth import (
     reset_invalidation_enabled,
     token_issued_before,
@@ -28,6 +29,7 @@ from mielenosoitukset_fi.utils.auth import (
     verify_reset_token,
 )
 from mielenosoitukset_fi.utils.flashing import flash_message
+from mielenosoitukset_fi.utils import invite_tokens
 from mielenosoitukset_fi.utils.helpers import is_strong_password
 from mielenosoitukset_fi.utils.validators import (
     is_reserved_identity_name,
@@ -527,11 +529,53 @@ def register():
             return redirect(url_for("users.auth.login"))
 
         user_data = User.create_user(username, password, email)
+
+        claim = session.get("org_invite_claim")
+        invited_org = invitation = None
+        if claim and invite_tokens.enabled():
+            invited_org, invitation = invite_tokens.find_invitation(
+                mongo, claim.get("organization_id"), claim.get("token")
+            )
+            if not invitation:
+                session.pop("org_invite_claim", None)
+                flash_message("Kutsu on vanhentunut tai se on jo käytetty.", "error")
+                return redirect(url_for("users.auth.register"))
+            if normalize_email(invitation["email"]) != email:
+                # The link belongs to one address; no account or membership is made for another.
+                flash_message("Kutsu on lähetetty toiselle sähköpostiosoitteelle. Käytä osoitetta %(email)s.", "error", email=normalize_email(invitation["email"]))
+                return redirect(url_for("users.auth.register"))
+            if not invite_tokens.spend_invitation(mongo, invited_org["_id"], invitation):
+                session.pop("org_invite_claim", None)
+                flash_message("Kutsu on vanhentunut tai se on jo käytetty.", "error")
+                return redirect(url_for("users.auth.register"))
+            # The link reached this address, so it is confirmed.
+            user_data["confirmed"] = True
+
         try:
-            mongo.users.insert_one(user_data)
+            inserted = mongo.users.insert_one(user_data)
         except DuplicateKeyError:
+            if invitation:
+                invite_tokens.restore_invitation(mongo, invited_org["_id"], invitation)
             flash_message("Käyttäjänimi tai sähköpostiosoite on jo käytössä.", "warning")
             return redirect(url_for("users.auth.register"))
+
+        if invitation:
+            session.pop("org_invite_claim", None)
+            from mielenosoitukset_fi.utils.classes import Organization
+            from mielenosoitukset_fi.utils.invitations import invited_role
+
+            try:
+                # The membership role comes from the invitation; org_admin follows from it, never from the invite itself.
+                Organization.from_dict(invited_org).add_member(
+                    inserted.inserted_id, role=invited_role(invitation), permissions=[]
+                )
+            except Exception:
+                current_app.logger.exception("Kutsun jäsenyyden luonti epäonnistui")
+                invite_tokens.restore_invitation(mongo, invited_org["_id"], invitation)
+                flash_message("Tili luotiin, mutta organisaatioon liittyminen ei onnistunut. Kutsu on yhä voimassa: kirjaudu sisään ja avaa kutsu uudelleen.", "error")
+                return redirect(url_for("users.auth.login"))
+            flash_message("Tili luotu ja liityit organisaatioon %(organization)s. Kirjaudu sisään.", "success", organization=invited_org.get("name", ""))
+            return redirect(url_for("users.auth.login"))
 
         try:
             verify_emailer(email, username)
@@ -968,7 +1012,13 @@ def mfa_check():
         else:
             _clear_pending_mfa_login()
 
-        return jsonify({"enabled": user.mfa_enabled, "valid": True})
+        answer = {"enabled": user.mfa_enabled, "valid": True}
+        if user.mfa_enabled:
+            # Only after the password check: whether this account may ask for an SMS code.
+            # Present only when true, so the answer keeps its old shape for everyone else.
+            if sms_gateway.login_codes_enabled() and sms_gateway.code_login_allowed(user_doc):
+                answer["sms_available"] = True
+        return jsonify(answer)
 
     except Exception as e:
         return jsonify({"enabled": False, "valid": False})
@@ -1069,7 +1119,8 @@ def login():
                 return redirect(url_for("users.auth.login", next=safe_next_page))
 
             username = user.username
-            if not UserMFA(user._id).verify_token(mfa_code):
+            if not (UserMFA(user._id).verify_token(mfa_code)
+                    or sms_gateway.verify_login_code(_get_mongo(), _get_mongo().users.find_one({"_id": user._id}), mfa_code)):
                 log_login_attempt(
                     username,
                     success=False,
@@ -1374,6 +1425,24 @@ def meow(user):
         return False
 
     return True
+
+
+@auth_bp.route("/sms_code", methods=["POST"])
+def sms_login_code():
+    """Text a one-time code for the pending MFA login (fallback for ordinary accounts).
+
+    Needs the live password-verified proof from /2fa_check. Each call spends one of
+    the proof's bounded attempts, so one login can request only a few texts. The
+    answer never says why nothing was sent.
+    """
+    if not sms_gateway.login_codes_enabled():
+        return jsonify({"sent": False}), 404
+    user = _get_pending_mfa_user()
+    if not user:
+        return jsonify({"sent": False}), 400
+    db = _get_mongo()
+    sent = sms_gateway.send_login_code(db, db.users.find_one({"_id": user._id}))
+    return jsonify({"sent": bool(sent)})
 
 
 @auth_bp.route("/verify_mfa", methods=["GET", "POST"])

@@ -431,7 +431,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     {
       extraHead = (assets.campaign ?? '')
         + '<link rel="stylesheet" href="/static/css/campaign.css?v=20261110-volunteer-message-1">'
-        + '<link rel="stylesheet" href="/static/css/campaign-v2.css?v=20261120-campaign-v2-8">'
+        + '<link rel="stylesheet" href="/static/css/campaign-v2.css?v=20261129-campaign-v2-9">'
         + '<link rel="stylesheet" href="/static/css/campaign-opening.css?v=20261116-opening-1">';
       noscript = '<noscript><p class="container-main-content">Sivu toimii parhaiten, kun JavaScript on käytössä. '
         + 'Ilmoittautuminen tarvitsee sen.</p></noscript>';
@@ -894,7 +894,6 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     jsonLd = discoveryStructuredData(meta, items);
     extraHead = (assets.cities ?? '') + `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
     noscript = `<noscript><article class="container-main-content"><p>Sivu toimii parhaiten, kun JavaScript on käytössä.</p><h1>Kaupungit</h1><p>${escapeHtml(meta.description)}</p>`
-      + `<p>Lista ei kata kaikkia Suomen kuntia. Siinä näkyvät paikkakunnat, joilla on ollut tai on tulossa mielenosoituksia, sekä paikkakunnat, joilla palvelu on otettu käyttöön, esimerkiksi kun paikkakunnalle on nimetty kaupunkiadmin.</p>`
       + '<a href="/mielenosoitukset-tanaan">Mielenosoitukset tänään</a>'
       + renderToStaticMarkup(<CityDirectory cities={cities?.cities ?? []} />)
       + '<a href="/demonstrations">Kaikki mielenosoitukset</a></article></noscript>';
