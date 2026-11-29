@@ -276,7 +276,7 @@ msgstr "Idag"
 #: mielenosoitukset_fi/templates/list.html:508
 #: mielenosoitukset_fi/templates/tag_list.html:543
 msgid "Päivämäärä"
-msgstr ""
+msgstr "Datum"
 
 #: mielenosoitukset_fi/templates/admin_V2/recu_demonstrations/dashboard.html:117
 #: mielenosoitukset_fi/templates/city.html:37
@@ -423,7 +423,7 @@ msgstr ""
 #: mielenosoitukset_fi/templates/list.html:441
 #: mielenosoitukset_fi/templates/tag_list.html:492
 msgid "Otsikko"
-msgstr ""
+msgstr "Rubrik"
 
 #: mielenosoitukset_fi/templates/city.html:750
 #: mielenosoitukset_fi/templates/list.html:444
@@ -1184,7 +1184,7 @@ msgstr ""
 #: mielenosoitukset_fi/templates/admin_V2/demonstrations/dashboard.html:326
 #: mielenosoitukset_fi/templates/submit.html:365
 msgid "Ilmoittajan tiedot"
-msgstr ""
+msgstr "Anmälarens uppgifter"
 
 #: mielenosoitukset_fi/templates/submit.html:367
 msgid "Roolisi (esim. mielenosoituksen järjestäjä, osallistuja, tms.)"
@@ -1448,7 +1448,7 @@ msgstr "Visningsnamn"
 #: mielenosoitukset_fi/templates/users/auth/register.html:39
 #: mielenosoitukset_fi/users/templates/register.html:17
 msgid "Sähköposti"
-msgstr ""
+msgstr "E-post"
 
 #: mielenosoitukset_fi/templates/admin_V2/_modals_users.html:195
 #: mielenosoitukset_fi/templates/admin_V2/_users_table.html:6
@@ -2160,7 +2160,7 @@ msgstr ""
 #: mielenosoitukset_fi/templates/admin_V2/recu_demonstrations/_form_v2.html:464
 #: mielenosoitukset_fi/templates/partials/toistuva_form_fields.html:67
 msgid "Osoite"
-msgstr ""
+msgstr "Adress"
 
 #: mielenosoitukset_fi/templates/admin_V2/demonstrations/form.html:384
 #: mielenosoitukset_fi/templates/admin_V2/recu_demonstrations/_form_v2.html:472
@@ -5449,7 +5449,7 @@ msgstr ""
 #: mielenosoitukset_fi/templates/admin_V2/demonstrations/command_center.html:99
 #: mielenosoitukset_fi/templates/admin_base.html:384
 msgid "Tapaukset"
-msgstr ""
+msgstr "Ärenden"
 
 #: mielenosoitukset_fi/templates/admin_V2/cities/index.html:12
 #: mielenosoitukset_fi/templates/admin_V2/cities/index.html:15
@@ -6919,7 +6919,7 @@ msgstr "IP-adress"
 #: mielenosoitukset_fi/templates/admin/suggestion_view.html:426
 #: mielenosoitukset_fi/templates/admin_V2/cases/case.html:278
 msgid "Ehdotetut muutokset"
-msgstr ""
+msgstr "Föreslagna ändringar"
 
 #: mielenosoitukset_fi/templates/admin/suggestion_view.html:427
 msgid "Valitut muutokset päivitetään mielenosoitukseen yhdellä kertaa."
@@ -6932,12 +6932,12 @@ msgstr ""
 #: mielenosoitukset_fi/templates/admin/suggestion_view.html:444
 #: mielenosoitukset_fi/templates/admin_V2/organizations/review_suggestion.html:23
 msgid "Nykyinen arvo"
-msgstr ""
+msgstr "Nuvarande värde"
 
 #: mielenosoitukset_fi/templates/admin/suggestion_view.html:448
 #: mielenosoitukset_fi/templates/admin_V2/organizations/review_suggestion.html:23
 msgid "Ehdotettu arvo"
-msgstr ""
+msgstr "Föreslaget värde"
 
 #: mielenosoitukset_fi/templates/admin/suggestion_view.html:458
 #: mielenosoitukset_fi/templates/admin_V2/organizations/review_suggestion.html:62
@@ -8385,7 +8385,7 @@ msgstr ""
 
 #: mielenosoitukset_fi/templates/admin_V2/cases/all.html:68
 msgid "Eskalointi"
-msgstr ""
+msgstr "Eskalering"
 
 #: mielenosoitukset_fi/templates/admin_V2/cases/all.html:88
 msgid "Ei tapauksia tällä hetkellä."
@@ -8420,7 +8420,7 @@ msgstr ""
 #: mielenosoitukset_fi/templates/admin_V2/cases/case.html:20
 #: mielenosoitukset_fi/templates/admin_V2/demonstrations/command_center.html:462
 msgid "Tapaus"
-msgstr ""
+msgstr "Ärende"
 
 #: mielenosoitukset_fi/templates/admin_V2/cases/case.html:24
 msgid "Tapauksen tila"
@@ -8766,7 +8766,7 @@ msgstr ""
 
 #: mielenosoitukset_fi/templates/admin_V2/cases/case.html:421
 msgid "Syy"
-msgstr ""
+msgstr "Orsak"
 
 #: mielenosoitukset_fi/templates/admin_V2/cases/case.html:422
 msgid "Kirjoita lyhyt perustelu..."
@@ -9381,7 +9381,7 @@ msgstr ""
 
 #: mielenosoitukset_fi/templates/admin_V2/demonstrations/command_center.html:383
 msgid "Avaa tapaus"
-msgstr ""
+msgstr "Öppna ärendet"
 
 #: mielenosoitukset_fi/templates/admin_V2/demonstrations/command_center.html:389
 msgid "Ei tapauksia tälle mielenosoitukselle."
@@ -14361,3 +14361,230 @@ msgstr "Den sammanslagna kopian var godkänd, men dina behörigheter räcker int
 #: mielenosoitukset_fi/admin
 msgid "Ylläpito-oikeudet myönnetään Hallinnossa. Luo tili tavallisena käyttäjänä."
 msgstr "Administratörsbehörigheter beviljas i Hallinto. Skapa kontot som en vanlig användare."
+#: mielenosoitukset_fi/templates/emails
+msgid "%(from_user)s pyysi sinua käsittelemään tapauksen, koska sitä ei voitu päättää aiemmalla tasolla. Mielenosoitus odottaa päätöstä."
+msgstr "%(from_user)s bad dig hantera ärendet eftersom det inte kunde avgöras på en tidigare nivå. Demonstrationen väntar på beslut."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Avaa ehdotuksen tarkastelu"
+msgstr "Öppna granskningen av förslaget"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ei kenttämuutoksia"
+msgstr "Inga fältändringar"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Esikatsele ilmoitusta"
+msgstr "Förhandsgranska anmälan"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Esikatsele mielenosoitusta"
+msgstr "Förhandsgranska demonstrationen"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Esikatselulinkki on voimassa 24 tuntia. Hyväksyntä ja hylkäys tehdään tapauksessa, jossa näet esikatselun ja päätöksen seuraukset."
+msgstr "Förhandsgranskningslänken är giltig i 24 timmar. Godkännande och avslag görs i ärendet, där du ser förhandsgranskningen och beslutets konsekvenser."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Eskaloitu: %(title)s odottaa edelleen hyväksyntää (%(city)s)"
+msgstr "Eskalerat: %(title)s väntar fortfarande på godkännande (%(city)s)"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Huomio:"
+msgstr "Observera:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "IP-osoite:"
+msgstr "IP-adress:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ilmoittajan sähköposti:"
+msgstr "Anmälarens e-postadress:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Kaupunkisi alueelle on ilmoitettu uusi mielenosoitus, joka odottaa hyväksyntääsi."
+msgstr "En ny demonstration har anmälts inom din stads område och väntar på ditt godkännande."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Kommentti"
+msgstr "Kommentar"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Kun olet tarkistanut ilmoituksen ja kaikki näyttää olevan kunnossa, voit hyväksyä sen. Mikäli ilmoituksessa on hyväksymisen estävä ongelma, voit hylätä sen. Hyväksyntä ja hylkäys tehdään ylläpidossa: Avaa tapaus -linkki vaatii kirjautumisen."
+msgstr "När du har granskat anmälan och allt verkar vara i ordning kan du godkänna den. Om anmälan har ett problem som hindrar godkännande kan du avslå den. Godkännande och avslag görs i administrationen: länken Öppna ärendet kräver inloggning."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Käsittelyn määräaika oli %(deadline)s."
+msgstr "Handläggningens tidsfrist var %(deadline)s."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Käsittelyn määräaika: %(deadline)s."
+msgstr "Handläggningens tidsfrist: %(deadline)s."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Käyttäjä ei ehdottanut yksittäisiä kenttämuutoksia, mutta jätti kommentin tarkistettavaksi."
+msgstr "Användaren föreslog inga enskilda fältändringar men lämnade en kommentar att granska."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Käyttäjä jätti vain kommentin tai lisätiedon."
+msgstr "Användaren lämnade endast en kommentar eller tilläggsinformation."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Käyttäjä on lähettänyt ehdotuksen organisaatiolle <strong>%(org_name)s</strong>."
+msgstr "En användare har skickat ett förslag för organisationen <strong>%(org_name)s</strong>."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tarkista ehdotetut kentät ja hyväksy tai hylkää muutos ylläpitonäkymässä."
+msgstr "Granska de föreslagna fälten och godkänn eller avvisa ändringen i adminvyn."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Lisäkommentti"
+msgstr "Tilläggskommentar"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Lähetetty:"
+msgstr "Skickat:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Lähettäjän IP:"
+msgstr "Avsändarens IP:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Mielenosoituksen päivitys"
+msgstr "Uppdatering av demonstration"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Mielenosoituksen tiedot"
+msgstr "Demonstrationens uppgifter"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Mielenosoitukset.fi - Ilmoitus ylläpidolle"
+msgstr "Mielenosoitukset.fi - Meddelande till administrationen"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Mielenosoitukset.fi ylläpito"
+msgstr "Mielenosoitukset.fi administration"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Mielenosoitus nousi kansalliselle tasolle"
+msgstr "Demonstrationen har nått nationell nivå"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Moderointipyyntö"
+msgstr "Moderationsbegäran"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Organisaatiotiedot"
+msgstr "Organisationsuppgifter"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Päätöksen jälkeen ylläpidon yleiset ilmoitukset jatkuvat normaalisti."
+msgstr "Efter beslutet fortsätter administrationens allmänna meddelanden som vanligt."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Saat tämän viestin, koska sinulla on oikeus nähdä tapaus. Sama ilmoitus näkyy myös sivuston ilmoituksissa."
+msgstr "Du får det här meddelandet eftersom du har rätt att se ärendet. Samma meddelande visas även bland webbplatsens aviseringar."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Saat tämän viestin, koska tapaus on nyt tasolla, jota sinä käsittelet. Sama ilmoitus näkyy myös sivuston ilmoituksissa."
+msgstr "Du får det här meddelandet eftersom ärendet nu ligger på en nivå som du hanterar. Samma meddelande visas även bland webbplatsens aviseringar."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Selain:"
+msgstr "Webbläsare:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tapaus #%(running_num)s eskaloitu sinulle (taso %(level)s)"
+msgstr "Ärende #%(running_num)s har eskalerats till dig (nivå %(level)s)"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tapaus eskaloitu sinulle"
+msgstr "Ärende eskalerat till dig"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tarkista ilmoitus aina esikatselusta ennen hyväksymistä. Mielenosoitusta ei käsitellä kansallisessa tiimissä automaattisesti. Mikäli moderointipäätöstä ei ole tehty %(escalate_after_hours)s tunnin kuluessa, ilmoitus siirtyy kansallisen tiimin käsiteltäväksi."
+msgstr "Granska alltid anmälan i förhandsvisningen innan du godkänner den. Demonstrationen hanteras inte automatiskt i det nationella teamet. Om inget moderationsbeslut har fattats inom %(escalate_after_hours)s timmar flyttas anmälan till det nationella teamet för handläggning."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tarkista ilmoitus ensin esikatselun kautta."
+msgstr "Granska först anmälan via förhandsvisningen."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Taso"
+msgstr "Nivå"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tälle mielenosoitukselle ei tehty päätöstä %(escalate_after_hours)s tunnin kuluessa, joten se on siirtynyt kaupungin ylläpidosta kansallisen tiimin käsiteltäväksi. Tarkista tiedot ja tee päätös tapauksessa. Avaa tapaus -linkki vaatii kirjautumisen ylläpitoon."
+msgstr "Inget beslut fattades för den här demonstrationen inom %(escalate_after_hours)s timmar, så den har flyttats från stadens administration till det nationella teamet för handläggning. Granska uppgifterna och fatta ett beslut i ärendet. Länken Öppna ärendet kräver inloggning i administrationen."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tärkeä ilmoitus ylläpidolle"
+msgstr "Viktigt meddelande till administrationen"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "User-Agent:"
+msgstr "User-Agent:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Uusi ehdotus mielenosoituksen päivittämiseksi"
+msgstr "Nytt förslag om att uppdatera en demonstration"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Uusi ehdotus: %(title)s"
+msgstr "Nytt förslag: %(title)s"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Uusi ilmoitus on jonossa julkaistavaksi. Tarkista tiedot ja tee päätös tapauksessa. Avaa tapaus -linkki vaatii kirjautumisen ylläpitoon."
+msgstr "En ny anmälan står i kö för publicering. Granska uppgifterna och fatta ett beslut i ärendet. Länken Öppna ärendet kräver inloggning i administrationen."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Uusi mielenosoitus odottaa hyväksyntää"
+msgstr "Ny demonstration väntar på godkännande"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Uusi mielenosoitus odottaa käsittelyä"
+msgstr "Ny demonstration väntar på handläggning"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Uusi mielenosoitus odottaa käsittelyä: %(city)s"
+msgstr "Ny demonstration väntar på handläggning: %(city)s"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Uusi muokkauspyyntö organisaatiolle"
+msgstr "Ny begäran om ändring för organisation"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Uusi organisaatiotietojen muokkauspyyntö"
+msgstr "Ny begäran om ändring av organisationsuppgifter"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Uusi tapaus #%(running_num)s: %(type_label)s"
+msgstr "Nytt ärende #%(running_num)s: %(type_label)s"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Uusi tapaus odottaa käsittelyä"
+msgstr "Nytt ärende väntar på handläggning"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Varmista, että kaikki ilmoituksen tiedot ovat kunnossa ja näyttävät oikein. Tarkista erityisesti tapahtuman perustiedot, ajankohta ja sijainti sekä ilmoittajan, järjestäjän ja mahdollisten organisaatioiden tiedot. Varmista myös, ettei ilmoituksessa ole selvästi virheellisiä, puutteellisia tai epäasiallisia tietoja."
+msgstr "Verifiera att alla uppgifter i anmälan stämmer och ser korrekta ut. Kontrollera särskilt evenemangets grunduppgifter, tidpunkt och plats samt uppgifterna om anmälaren, arrangören och eventuella organisationer. Se också till att anmälan inte innehåller uppenbart felaktiga, bristfälliga eller olämpliga uppgifter."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Vastaanotettu:"
+msgstr "Mottaget:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ylläpitoilmoitus"
+msgstr "Administrationsmeddelande"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ylläpitoon on avattu uusi tapaus, jonka voit käsitellä. Avaa tapaus ylläpidossa nähdäksesi sen tiedot."
+msgstr "Ett nytt ärende som du kan hantera har öppnats i administrationen. Öppna ärendet i administrationen för att se dess uppgifter."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ylläpitoon saapui ehdotus, joka koskee mielenosoitusta <strong>%(title)s</strong>."
+msgstr "Ett förslag om demonstrationen <strong>%(title)s</strong> har kommit in till administratörerna."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tarkista alla olevat muutokset ja merkitse pyyntö käsitellyksi admin-paneelin ehdotusnäkymässä."
+msgstr "Granska ändringarna nedan och markera begäran som hanterad i adminpanelens förslagsvy."
