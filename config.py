@@ -149,12 +149,9 @@ class Config:
         cls.DEMO_AUTO_TRANSLATE_DAILY_LIMIT = config.get("DEMO_AUTO_TRANSLATE_DAILY_LIMIT", 30)
         cls.DEMO_AUTO_TRANSLATE_BATCH = config.get("DEMO_AUTO_TRANSLATE_BATCH", 5)
         # Free geocoding API used to resolve demonstration address coordinates.
-        # Keep the legacy key as the default so existing deployments keep
-        # working until they add their own GEOCODE_API_KEY to config.
-        cls.GEOCODE_API_KEY = config.get(
-            "GEOCODE_API_KEY",
-            "66df12ce96495339674278ivnc82595",
-        )
+        # No default: set GEOCODE_API_KEY in config.yaml. Without it, lookups run
+        # keyless (geocode.maps.co may rate-limit or refuse them).
+        cls.GEOCODE_API_KEY = config.get("GEOCODE_API_KEY", "")
         # Public key (PEM) that seals a deleted account's identity; the private key is
         # kept offline. Unset: no seal is stored. See docs/account-erasure.md.
         cls.ERASURE_SEAL_PUBLIC_KEY = config.get("ERASURE_SEAL_PUBLIC_KEY", "")
