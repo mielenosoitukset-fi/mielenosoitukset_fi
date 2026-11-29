@@ -483,3 +483,23 @@ def test_refused_step_shows_a_sentence_under_each_wrong_field(app, live_server, 
     expect(page.locator("#name")).to_have_attribute("aria-describedby", "name-error")
     page.locator("#name").fill("React demonstration")
     expect(page.locator("#name-error")).to_have_count(0)
+
+
+def test_calendar_is_finnish_and_reachable_with_the_keyboard(app, live_server, browser_page):
+    """Arrow Down in the date field opens the calendar on a day; Enter picks it; labels are Finnish."""
+    enable_react(app)
+    page = browser_page
+    open_react_form(page, live_server)
+    fill_page_two(page)
+    page.locator("#date-display").focus()
+    page.keyboard.press("ArrowDown")
+    assert page.evaluate("document.activeElement.classList.contains('flatpickr-day')") is True
+    labels = page.evaluate(
+        "[...document.querySelectorAll('.flatpickr-calendar [aria-label]')].map(e => e.getAttribute('aria-label'))"
+    )
+    assert "Kuukausi" in labels and "Vuosi" in labels
+    assert "Edellinen kuukausi" in labels and "Seuraava kuukausi" in labels
+    page.keyboard.press("ArrowRight")
+    page.keyboard.press("Enter")
+    assert page.evaluate("document.activeElement.id") == "date-display"
+    assert page.evaluate("document.getElementById('date').value") != ""

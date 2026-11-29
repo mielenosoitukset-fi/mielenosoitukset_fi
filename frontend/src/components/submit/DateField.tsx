@@ -19,6 +19,14 @@ type TwelveMonths = [string, string, string, string, string, string, string, str
 
 const FINNISH_LOCALE = {
   firstDayOfWeek: 1,
+  // Flatpickr names its controls in English ("Month", "Year", "Hour"); a Finnish screen
+  // reader should hear Finnish.
+  monthAriaLabel: 'Kuukausi',
+  yearAriaLabel: 'Vuosi',
+  hourAriaLabel: 'Tunti',
+  minuteAriaLabel: 'Minuutti',
+  scrollTitle: 'Vieritä vaihtaaksesi',
+  toggleTitle: 'Vaihda',
   weekdays: {
     shorthand: ['Su', 'Ma', 'Ti', 'Ke', 'To', 'Pe', 'La'] as SevenDays,
     longhand: ['Sunnuntai', 'Maanantai', 'Tiistai', 'Keskiviikko', 'Torstai', 'Perjantai', 'Lauantai'] as SevenDays,
@@ -102,6 +110,7 @@ export function DateField({
           allowInput: true,
           disableMobile: true,
           locale: FINNISH_LOCALE,
+          ariaDateFormat: 'l, j. F Y',
           onChange: (_dates: Date[], text: string) => onChangeRef.current(committedValue(text ?? '', 'date')),
         }
       : {
@@ -111,6 +120,7 @@ export function DateField({
           allowInput: true,
           disableMobile: true,
           time_24hr: true,
+          locale: FINNISH_LOCALE,
           onChange: (_dates: Date[], text: string) => onChangeRef.current(committedValue(text ?? '', 'time')),
         };
 
@@ -122,14 +132,49 @@ export function DateField({
     config.onClose = commit;
     config.onValueUpdate = commit;
 
+    // The month arrows are bare spans; give them a name and a role so they can be found.
+    config.onReady = (_dates: Date[], _text: string, instance: Instance) => {
+      const name = (element: HTMLElement | undefined, label: string) => {
+        if (!element) return;
+        element.setAttribute('role', 'button');
+        element.setAttribute('tabindex', '0');
+        element.setAttribute('aria-label', label);
+        element.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            element.click();
+          }
+        });
+      };
+      name(instance.prevMonthNav, 'Edellinen kuukausi');
+      name(instance.nextMonthNav, 'Seuraava kuukausi');
+    };
+
+    // Arrow Down in the field opens the calendar and moves focus to a day. From there the
+    // arrow keys move between days, Enter picks one and Esc closes it and returns to the field.
+    const openCalendar = (event: KeyboardEvent) => {
+      if (mode !== 'date' || event.key !== 'ArrowDown' || event.altKey) return;
+      const instance = pickerRef.current;
+      if (!instance) return;
+      event.preventDefault();
+      instance.open();
+      const days = instance.daysContainer;
+      const target = days?.querySelector<HTMLElement>('.flatpickr-day.selected')
+        ?? days?.querySelector<HTMLElement>('.flatpickr-day.today')
+        ?? days?.querySelector<HTMLElement>('.flatpickr-day:not(.prevMonthDay):not(.nextMonthDay)');
+      target?.focus();
+    };
+
     const picker = flatpickr(input, config) as unknown as Instance;
     input.addEventListener('change', commit);
     input.addEventListener('blur', commit);
+    input.addEventListener('keydown', openCalendar);
     picker.calendarContainer?.classList.add('public-date-calendar', 'submit-date-calendar');
     pickerRef.current = picker;
     return () => {
       input.removeEventListener('change', commit);
       input.removeEventListener('blur', commit);
+      input.removeEventListener('keydown', openCalendar);
       picker.destroy();
       pickerRef.current = null;
     };
