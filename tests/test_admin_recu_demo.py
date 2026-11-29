@@ -756,3 +756,41 @@ def test_break_ranges_are_bounded_by_the_edit_form_part_limit():
 
     ok = MultiDict([("break_start_dates", "2099-01-01"), ("break_end_dates", "2099-12-31")])
     assert len(_collect_break_dates(ok)) <= MAX_BREAK_DATES
+
+
+def test_recurring_runner_skips_and_flags_parent_without_city_and_address(monkeypatch, db):
+    from mielenosoitukset_fi.scripts import repeat_v2
+
+    db.recu_demos.delete_many({})
+    db.demonstrations.delete_many({})
+    db.recurring_demo_problems.delete_many({})
+    parent_id = ObjectId()
+    parent = {
+        "_id": parent_id,
+        "title": "Incomplete series",
+        "date": "2099-06-24",
+        "start_time": "12:00",
+        "end_time": "13:00",
+        "city": "",
+        "address": None,
+        "approved": True,
+        "repeat_schedule": {"frequency": "weekly", "interval": 1, "weekday": "wednesday"},
+        "organizers": [],
+    }
+    db.recu_demos.insert_one(parent)
+    monkeypatch.setattr(repeat_v2, "demonstrations_collection", db.demonstrations)
+    monkeypatch.setattr(repeat_v2, "recu_demos_collection", db.recu_demos)
+    monkeypatch.setattr(repeat_v2, "recurring_problems_collection", db.recurring_demo_problems)
+    monkeypatch.setattr(repeat_v2, "stats_collection", db.recu_stats)
+    monkeypatch.setattr(repeat_v2, "DRY_RUN", False)
+
+    repeat_v2.process_demo(db.recu_demos.find_one({"_id": parent_id}))
+    repeat_v2.process_demo(db.recu_demos.find_one({"_id": parent_id}))
+
+    flags = list(db.recurring_demo_problems.find({}))
+    assert len(flags) == 1
+    assert flags[0]["_id"] == parent_id
+    assert flags[0]["missing_fields"] == ["city", "address"]
+    assert flags[0]["resolved"] is False
+    assert db.recu_demos.find_one({"_id": parent_id}) == parent
+    assert db.demonstrations.count_documents({"parent": parent_id}) == 0

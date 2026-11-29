@@ -86,6 +86,7 @@ client = mongo_client(mongo_uri)
 db = client[db_name]
 recu_demos_collection = db["recu_demos"]
 demonstrations_collection = db["demonstrations"]
+recurring_problems_collection = db["recurring_demo_problems"]
 runtime_log_collection = db["runtime_log"]
 runtimes_collection = db["runtimes"]
 runtime_actions = []
@@ -327,11 +328,65 @@ def get(obj: dict, key: str, default=None):
 
 
 
+REQUIRED_PARENT_FIELDS = ("title", "date", "start_time", "city", "address")
+
+
+def _flag_incomplete_parent(demo: dict, missing: list) -> None:
+    """Log a recurring parent that lacks required fields and flag it for moderators.
+
+    The parent's own data is never edited. The flag is one document per parent in
+    ``recurring_demo_problems`` (updated on every run, so no duplicates) that a
+    moderator view can list; it is cleared when the parent is complete again.
+    """
+    logger.warning(
+        "Skipping recurring demo %s: missing required fields %s",
+        demo.get("_id"),
+        ", ".join(missing),
+    )
+    if DRY_RUN:
+        return
+    try:
+        now = utcnow()
+        recurring_problems_collection.update_one(
+            {"_id": demo["_id"]},
+            {
+                "$set": {
+                    "kind": "missing_required_fields",
+                    "missing_fields": list(missing),
+                    "title": demo.get("title"),
+                    "last_seen_at": now,
+                    "resolved": False,
+                },
+                "$setOnInsert": {"first_seen_at": now},
+            },
+            upsert=True,
+        )
+    except Exception:
+        logger.exception("Could not flag incomplete recurring demo %s", demo.get("_id"))
+
+
+def _clear_parent_flag(demo: dict) -> None:
+    if DRY_RUN:
+        return
+    try:
+        recurring_problems_collection.update_one(
+            {"_id": demo["_id"], "resolved": False},
+            {"$set": {"resolved": True, "resolved_at": utcnow()}},
+        )
+    except Exception:
+        logger.exception("Could not clear flag for recurring demo %s", demo.get("_id"))
+
+
 def process_demo(demo: dict, only_calculate: bool = False):
     """
     Process one recurring demonstration: create, update, remove child demos.
     """
     try:
+        missing = [f for f in REQUIRED_PARENT_FIELDS if not demo.get(f)]
+        if missing:
+            _flag_incomplete_parent(demo, missing)
+            return
+        _clear_parent_flag(demo)
         _demo = RecurringDemonstration.from_dict(demo)
         schedule: RepeatSchedule = _demo.repeat_schedule or RepeatSchedule()
         created_until = _demo.created_until

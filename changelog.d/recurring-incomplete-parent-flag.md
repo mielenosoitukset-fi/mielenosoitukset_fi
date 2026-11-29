@@ -1,0 +1,1 @@
+- The recurring demonstration refresh now skips a recurring parent that lacks a title, date, start time, city or address with a clear log line, and flags it in a new `recurring_demo_problems` list for moderators instead of logging an error on every run. The parent's data is not edited.
