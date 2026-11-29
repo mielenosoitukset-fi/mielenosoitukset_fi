@@ -93,9 +93,9 @@ export function PrivacyContent() {
       <ul>
         <li><strong>Käyttäjätili ja palvelupyynnöt:</strong> niin kauan kuin tili tai pyyntö on voimassa. Avoimen tapauksen tiedot säilytetään, kunnes tapaus on suljettu. Mielenosoitusten julkaisu- ja muutoshistoria voidaan säilyttää tapahtuman jälkeenkin palvelun historian, moderoinnin ja oikeusvaateiden vuoksi.</li>
         <li><strong>Kirjautumislokit, väärinkäytösilmoitukset ja virheilmoitukset (tietoturvalokit):</strong> säilytetään toistaiseksi tietoturvan ja väärinkäytön selvittämiseksi. 12 kuukauden jälkeen IP-osoite typistetään verkon tasolle ja korvataan pseudonyymillä (avaimellinen tiiviste), ja sähköpostiosoite korvataan samoin. Samasta IP-osoitteesta tai sähköpostista tehdyt rivit voidaan siten yhdistää esimerkiksi toistuvan häirinnän selvittämiseksi, mutta alkuperäistä arvoa ei voi lukea ilman erillistä avainta, jota ei säilytetä tietokannassa. User-Agent poistetaan. Jos käyttäjää koskee avoin turvallisuustapaus, tietoja ei pseudonymisoida ennen tapauksen päättymistä.</li>
-        <li><strong>Lomakkeen lähetysvirheet:</strong> lomaketiedot 30 päivää, koko virhetieto 90 päivää.</li>
-        <li><strong>Mielenosoituksen muistutuksen IP-osoite ja User-Agent:</strong> 90 päivää. Sähköpostiosoite säilyy, kunnes perut muistutuksen, enintään 24 kuukautta.</li>
-        <li><strong>Salasanan palautuslinkin käyntitiedot (IP-osoite ja User-Agent):</strong> 30 päivää.</li>
+        <li><strong>Lomakkeen lähetysvirheet:</strong> lomaketiedot 30 päivää. 90 päivän jälkeen IP-osoite typistetään ja pseudonymisoidaan ja User-Agent poistetaan.</li>
+        <li><strong>Mielenosoituksen muistutuksen IP-osoite ja User-Agent:</strong> 90 päivän jälkeen IP-osoite typistetään ja pseudonymisoidaan ja User-Agent poistetaan. Sähköpostiosoite säilyy, kunnes perut muistutuksen.</li>
+        <li><strong>Salasanan palautuslinkin käyntitiedot:</strong> 30 päivän jälkeen IP-osoite ja sähköpostiosoite pseudonymisoidaan, User-Agent ja linkin tiiviste poistetaan.</li>
         <li><strong>Ylläpidon sähköpostien avaustieto:</strong> 90 päivää.</li>
         <li><strong>Ylläpidon toimien ja tietokantamuutosten historia:</strong> 2 vuotta.</li>
         <li><strong>Kaupunkiadmin-hakemus:</strong> kunnes se on käsitelty. Hylätyn tai perutun hakemuksen tekstit poistetaan 90 päivän ja hyväksytyn 365 päivän kuluttua päätöksestä. Paikkakunnat, tila ja päivämäärät jäävät.</li>
