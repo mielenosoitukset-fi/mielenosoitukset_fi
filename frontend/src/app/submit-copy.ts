@@ -23,7 +23,7 @@ const fi: SubmitMessages = {
   importEmptyUrl: 'Lisää Facebook-tapahtuman linkki ensin yllä olevaan kenttään.', importLoading: 'Haetaan mielenosoituksen tietoja…',
   importFailed: 'Tietojen hakeminen epäonnistui. Yritä uudelleen tai täytä lomake käsin.', importImported: 'Tuotu:', importMissing: 'Täydennettävä:',
   titleLabel: 'Mielenosoituksen nimi', titlePlaceholder: 'esim. Ilmastonmuutoksen vastainen marssi', titleHelper: 'Valitse lyhyt ja kuvaava nimi',
-  tagsLabel: 'Tagit (pilkuilla erotettuna)', tagsPlaceholder: 'esim. ilmasto, tasa-arvo, oikeudet', tagsHelper: 'Tagit auttavat ihmisiä löytämään mielenosoituksesi. Lisää ne ilman #-merkkiä.',
+  tagsLabel: 'Aiheet (pilkuilla erotettuna)', tagsPlaceholder: 'esim. ilmasto, tasa-arvo, oikeudet', tagsHelper: 'Aiheet auttavat ihmisiä löytämään mielenosoituksesi. Lisää ne ilman #-merkkiä.',
   languageLabel: 'Sisällön kieli', languageHelper: 'Valitse, millä kielellä kirjoitat otsikon, tagit ja kuvauksen. Varsinaiset käännökset voi lisätä myöhemmin.',
   descriptionLabel: 'Kuvausteksti', descriptionHelper: 'Kuvaile mielenosoituksen tarkoitus ja tavoitteet',
   imageLabel: 'Kuva (valinnainen)', imageHelper: 'JPEG, PNG, WebP tai GIF, enintään 8 Mt ja 40 megapikseliä. Suositus: vaakakuva, vähintään 1200 × 675 px.', removeImage: 'Poista kuva',

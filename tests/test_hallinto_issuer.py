@@ -824,3 +824,58 @@ def test_hallinto_sends_bans_and_precedents_to_flask(owner, db):
         db.moderation_blocks.delete_many({})
         db.users.update_one({"_id": ObjectId(subject)}, {"$unset": {"role": ""}})
 
+
+
+def test_organization_notice_is_off_until_enabled_and_sends_once(owner, db, monkeypatch):
+    from datetime import datetime, timezone
+    from mielenosoitukset_fi.users import hallinto_issuer
+    app, subject = owner
+    mails = []
+
+    class Sender:
+        def queue_email(self, **kwargs):
+            mails.append(kwargs)
+
+    monkeypatch.setattr(hallinto_issuer, "invite_sender", lambda: Sender())
+    browser = app.test_client()
+    _login(browser)
+    claims = _identity(browser)
+    db.users.update_one({"_id": ObjectId(subject)}, {"$set": {"role": "admin"}})
+    now = datetime.now(timezone.utc)
+    base = {"applicant": {"name": "Ehdottaja", "email": "ehdottaja@example.test"}, "status": "received",
+            "status_token_hash": "x", "created_at": now, "updated_at": now}
+    suggestion = db.organization_requests.insert_one({
+        **base, "organization": {"name": "Rauha ry", "email": "info@rauha-notice.example"}, "represents": False}).inserted_id
+    own = db.organization_requests.insert_one({
+        **base, "organization": {"name": "Oma ry", "email": "info@oma-notice.example"}, "represents": True}).inserted_id
+    app.config["ORG_NOTICE_ENABLED"] = False
+    try:
+        listed = _org_requests(app.test_client(), claims, "list", {}).json["items"]
+        assert {i["id"]: i["notice"]["required"] for i in listed}[str(suggestion)] is False
+        assert _org_requests(app.test_client(), claims, "notice", {"id": str(suggestion)}).status_code == 404
+        assert not mails
+        app.config["ORG_NOTICE_ENABLED"] = True
+        listed = _org_requests(app.test_client(), claims, "list", {}).json["items"]
+        required = {i["id"]: i["notice"]["required"] for i in listed}
+        assert required[str(suggestion)] is True and required[str(own)] is False
+        assert _org_requests(app.test_client(), claims, "notice", {"id": str(own)}).status_code == 409
+        assert _org_requests(app.test_client(), claims, "notice", {"id": "nope"}).status_code == 400
+        assert _org_requests(app.test_client(), claims, "objection", {"id": str(suggestion), "received": True}).status_code == 409
+        for _ in range(2):
+            sent = _org_requests(app.test_client(), claims, "notice", {"id": str(suggestion)})
+            assert sent.status_code == 200
+        assert len(mails) == 1 and mails[0]["recipients"] == ["info@rauha-notice.example"]
+        assert mails[0]["extra_headers"]["Reply-To"] == "hallinto@mielenosoitukset.fi"
+        assert "Ehdottaja" not in mails[0]["plain_body"] and "ehdottaja@" not in mails[0]["plain_body"]
+        notice = sent.json["item"]["notice"]
+        assert notice["sent_on"] and notice["ends_on"] and notice["objected_on"] is None
+        stored = db.organization_requests.find_one({"_id": suggestion})
+        assert "info@rauha-notice.example" not in str(stored["notice"])
+        objected = _org_requests(app.test_client(), claims, "objection", {"id": str(suggestion), "received": True})
+        assert objected.status_code == 200 and objected.json["item"]["notice"]["objected_on"]
+        cleared = _org_requests(app.test_client(), claims, "objection", {"id": str(suggestion), "received": False})
+        assert cleared.json["item"]["notice"]["objected_on"] is None
+    finally:
+        app.config["ORG_NOTICE_ENABLED"] = False
+        db.organization_requests.delete_many({"_id": {"$in": [suggestion, own]}})
+        db.outreach_rate.delete_many({"name": "notice"})

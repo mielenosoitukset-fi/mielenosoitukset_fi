@@ -8,7 +8,7 @@ export const passwordResetRequestCopy = {
   lead: 'Syötä sähköpostiosoitteesi, niin lähetämme sinulle salasanan palautusohjeet',
   emailLabel: 'Sähköpostiosoite',
   emailPlaceholder: 'nimi@esimerkki.fi',
-  emailHint: 'Käytä mielenosoitukset.fi -palvelussa käyttämääsi sähköpostiosoitetta',
+  emailHint: 'Käytä Mielenosoitukset.fi-palvelussa käyttämääsi sähköpostiosoitetta',
   submit: 'Lähetä palautuslinkki',
   remembered: 'Muistitko salasanasi?',
   backToLogin: 'Takaisin kirjautumiseen',

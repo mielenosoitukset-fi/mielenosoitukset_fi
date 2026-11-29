@@ -29,6 +29,7 @@ from mielenosoitukset_fi.utils.auth import (
     verify_reset_token,
 )
 from mielenosoitukset_fi.utils.flashing import flash_message
+from mielenosoitukset_fi.utils import invite_tokens
 from mielenosoitukset_fi.utils.helpers import is_strong_password
 from mielenosoitukset_fi.utils.validators import (
     is_reserved_identity_name,
@@ -528,11 +529,53 @@ def register():
             return redirect(url_for("users.auth.login"))
 
         user_data = User.create_user(username, password, email)
+
+        claim = session.get("org_invite_claim")
+        invited_org = invitation = None
+        if claim and invite_tokens.enabled():
+            invited_org, invitation = invite_tokens.find_invitation(
+                mongo, claim.get("organization_id"), claim.get("token")
+            )
+            if not invitation:
+                session.pop("org_invite_claim", None)
+                flash_message("Kutsu on vanhentunut tai se on jo käytetty.", "error")
+                return redirect(url_for("users.auth.register"))
+            if normalize_email(invitation["email"]) != email:
+                # The link belongs to one address; no account or membership is made for another.
+                flash_message("Kutsu on lähetetty toiselle sähköpostiosoitteelle. Käytä osoitetta %(email)s.", "error", email=normalize_email(invitation["email"]))
+                return redirect(url_for("users.auth.register"))
+            if not invite_tokens.spend_invitation(mongo, invited_org["_id"], invitation):
+                session.pop("org_invite_claim", None)
+                flash_message("Kutsu on vanhentunut tai se on jo käytetty.", "error")
+                return redirect(url_for("users.auth.register"))
+            # The link reached this address, so it is confirmed.
+            user_data["confirmed"] = True
+
         try:
-            mongo.users.insert_one(user_data)
+            inserted = mongo.users.insert_one(user_data)
         except DuplicateKeyError:
+            if invitation:
+                invite_tokens.restore_invitation(mongo, invited_org["_id"], invitation)
             flash_message("Käyttäjänimi tai sähköpostiosoite on jo käytössä.", "warning")
             return redirect(url_for("users.auth.register"))
+
+        if invitation:
+            session.pop("org_invite_claim", None)
+            from mielenosoitukset_fi.utils.classes import Organization
+            from mielenosoitukset_fi.utils.invitations import invited_role
+
+            try:
+                # The membership role comes from the invitation; org_admin follows from it, never from the invite itself.
+                Organization.from_dict(invited_org).add_member(
+                    inserted.inserted_id, role=invited_role(invitation), permissions=[]
+                )
+            except Exception:
+                current_app.logger.exception("Kutsun jäsenyyden luonti epäonnistui")
+                invite_tokens.restore_invitation(mongo, invited_org["_id"], invitation)
+                flash_message("Tili luotiin, mutta organisaatioon liittyminen ei onnistunut. Kutsu on yhä voimassa: kirjaudu sisään ja avaa kutsu uudelleen.", "error")
+                return redirect(url_for("users.auth.login"))
+            flash_message("Tili luotu ja liityit organisaatioon %(organization)s. Kirjaudu sisään.", "success", organization=invited_org.get("name", ""))
+            return redirect(url_for("users.auth.login"))
 
         try:
             verify_emailer(email, username)

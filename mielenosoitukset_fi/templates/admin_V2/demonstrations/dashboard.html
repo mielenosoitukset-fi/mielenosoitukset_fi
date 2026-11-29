@@ -5,6 +5,7 @@
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin/demonstrations.css', v='20261121-command-center') }}">{% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/admin_demo_edit_links.js') }}"></script>
+<script src="{{ url_for('static', filename='js/admin_demo_copy_link.js') }}"></script>
 
 
 {% endblock %} {% block main_content %}
@@ -486,7 +487,7 @@
         bulkBtn.addEventListener('click', async () => {
           if (selected.size === 0) return;
           const ids = Array.from(selected);
-          const reason = prompt({{ _("Syötä peruutuksen syy (valinnainen)")|tojson }});
+          const reason = prompt({{ _("Syötä peruutuksen syy (valinnainen). Jokaisesta valitusta mielenosoituksesta ilmoitetaan sen seuraajille ja kiinnostuneille, ja jokaisesta avataan tapaus.")|tojson }});
           if (reason === null) return;
           bulkBtn.disabled = true;
           bulkBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>{{ _("Peruutetaan...") }}';

@@ -149,13 +149,14 @@
       "sha256": "156e2df53a6480d891ad29dc745a41cfcaad8c4e19ef6b4d3e600ac415740c59"
     },
     "mielenosoitukset_fi/admin/admin_bp.py": {
-      "count": 36,
+      "count": 37,
       "coverage": [
         "integration",
         "e2e-admin",
-        "tests/test_admin_nav_fixes.py"
+        "tests/test_admin_nav_fixes.py",
+        "tests/test_pseudonym_lookup.py"
       ],
-      "sha256": "8f0ac8f63b7f475c436d01b673910693f88d8f297708999d7bf0a9bfa700acbd"
+      "sha256": "4b9b63aebe9398b4d25adc65b515633a3b70e43beb6445d59c408333fff517d8"
     },
     "mielenosoitukset_fi/admin/admin_case_bp.py": {
       "count": 24,
@@ -172,7 +173,7 @@
       "coverage": [
         "integration"
       ],
-      "sha256": "651daec4ff338a32e0ee863fb56c268fe26cafac872b016a53066275b7490b46"
+      "sha256": "c3f0f638184af26ca2c4deafda79289ffb9600efc04fa9b8f56f930654ac281b"
     },
     "mielenosoitukset_fi/admin/admin_demo_bp.py": {
       "count": 54,
@@ -374,12 +375,12 @@
       "sha256": "ef283cb4a8e626884e57cc3a233cf2fbf28d92b5e2e1d6b4a0d9f7f014576761"
     },
     "mielenosoitukset_fi/users/BPs/orgs.py": {
-      "count": 3,
+      "count": 4,
       "coverage": [
         "integration",
         "e2e-user"
       ],
-      "sha256": "dcdc8ff71d1edc45a3bbeef08de9d79d991dcfdd624df91e3b72becc4ce940fe"
+      "sha256": "e348e009f952b43d1f492816dae9be8974f39f9958b0de5681632f81a22adffa"
     },
     "mielenosoitukset_fi/users/BPs/passkeys.py": {
       "count": 15,
