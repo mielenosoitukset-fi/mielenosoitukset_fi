@@ -512,3 +512,31 @@ class TestSubmitWizardChooser:
         assert len(re.findall(r'<li\b[^>]*class="progress-step(?: active| completed)?"', page)) == 6
         assert 'aria-current="step"' in page
         assert "Aloitus" in page
+
+def test_facebook_import_route_is_rate_limited_per_visitor(app_factory, monkeypatch):
+    """The paid, slow import call is bounded and answers in the form's JSON shape."""
+    calls = []
+
+    def fake_import(self, url):
+        calls.append(url)
+        raise FacebookImportError("invalid_url", status_code=400)
+
+    monkeypatch.setattr(FacebookEventImporter, "import_event", fake_import)
+    protected_app = app_factory(
+        ENFORCE_RATELIMIT=True,
+        FACEBOOK_IMPORT_PER_IP_LIMIT="2 per minute",
+        FACEBOOK_IMPORT_GLOBAL_LIMIT="100 per minute",
+    )
+    for limiter in protected_app.extensions.get("limiter", ()):
+        limiter.reset()
+    client = protected_app.test_client()
+
+    first = client.post("/submit/facebook_import", data={"url": "x"})
+    second = client.post("/submit/facebook_import", data={"url": "x"})
+    limited = client.post("/submit/facebook_import", data={"url": "x"})
+
+    assert first.status_code == 400 and second.status_code == 400
+    assert limited.status_code == 429
+    assert limited.get_json()["success"] is False
+    assert limited.get_json()["code"] == "rate_limited"
+    assert len(calls) == 2
