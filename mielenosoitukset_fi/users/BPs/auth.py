@@ -972,8 +972,9 @@ def mfa_check():
         answer = {"enabled": user.mfa_enabled, "valid": True}
         if user.mfa_enabled:
             # Only after the password check: whether this account may ask for an SMS code.
-            answer["sms_available"] = bool(
-                sms_gateway.login_codes_enabled() and sms_gateway.code_login_allowed(user_doc))
+            # Present only when true, so the answer keeps its old shape for everyone else.
+            if sms_gateway.login_codes_enabled() and sms_gateway.code_login_allowed(user_doc):
+                answer["sms_available"] = True
         return jsonify(answer)
 
     except Exception as e:
