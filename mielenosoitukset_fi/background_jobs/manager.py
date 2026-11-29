@@ -52,6 +52,9 @@ def resume_next_run(doc, trigger, trigger_args, now=None, grace_seconds=120):
     if interval <= timedelta(0):
         return None
     now = now or datetime.now(timezone.utc)
+    if interval <= timedelta(hours=1):
+        # Frequent jobs (mail delivery and the like) must not wait minutes after a deploy.
+        grace_seconds = min(grace_seconds, 60)
     if not isinstance(last, datetime):
         return now + timedelta(seconds=grace_seconds)
     if last.tzinfo is None:
