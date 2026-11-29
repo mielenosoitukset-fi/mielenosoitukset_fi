@@ -34,6 +34,7 @@ from mielenosoitukset_fi.utils.system_teams import active_account
 from mielenosoitukset_fi.utils.time_utils import utcnow
 
 ENV_FLAG = "SMS_GATEWAY_ENABLED"
+LOGIN_ENV_FLAG = "SMS_LOGIN_CODES_ENABLED"
 ON_VALUES = {"1", "true", "yes", "on"}
 
 OUTBOX = "sms_outbox"
@@ -69,6 +70,12 @@ _FI_MOBILE = re.compile(r"^\+358(4[0-9]|50)[0-9]{5,8}$")
 def is_enabled(environ=None):
     environ = os.environ if environ is None else environ
     return str(environ.get(ENV_FLAG, "")).strip().lower() in ON_VALUES
+
+
+def login_codes_enabled(environ=None):
+    """Login code fallback needs the gateway flag and its own flag (both default off)."""
+    environ = os.environ if environ is None else environ
+    return is_enabled(environ) and str(environ.get(LOGIN_ENV_FLAG, "")).strip().lower() in ON_VALUES
 
 
 def allowed_prefixes(environ=None):
@@ -342,6 +349,57 @@ def code_login_allowed(user_doc):
     if user_doc.get("role", "user") != "user":
         return False
     return not (user_doc.get("global_admin") or user_doc.get("global_permissions"))
+
+
+LOGIN_CODES = "sms_login_codes"
+LOGIN_CODE_TTL = timedelta(minutes=5)
+LOGIN_CODE_MIN_GAP = timedelta(seconds=60)
+LOGIN_CODE_MAX_TRIES = 3
+
+
+def send_login_code(db, user_doc, environ=None, now=None):
+    """Text a one-time login code to the account's verified number.
+
+    Only for accounts that pass ``code_login_allowed``; at most one code a minute.
+    Returns True when a message was queued. The caller must already hold a live
+    password-verified pending-MFA proof.
+    """
+    now = now or utcnow()
+    if not login_codes_enabled(environ) or not code_login_allowed(user_doc) or not active_account(user_doc):
+        return False
+    held = db[LOGIN_CODES].find_one({"_id": user_doc["_id"]})
+    if held and held["sent_at"] + LOGIN_CODE_MIN_GAP > now:
+        return False
+    code = _code()
+    code_hash = keyed_hash(f"login:{user_doc['_id']}:{code}", environ)
+    if code_hash is None:
+        return False
+    text = f"Mielenosoitukset.fi kirjautumiskoodi: {code}. Älä kerro sitä kenellekään."
+    row_id = enqueue(db, user_doc, LOGIN_CODE, text, f"{user_doc['_id']}:{secrets.token_hex(6)}",
+                     environ=environ, now=now)
+    if row_id is None:
+        return False
+    db[LOGIN_CODES].replace_one({"_id": user_doc["_id"]}, {
+        "_id": user_doc["_id"], "code_hash": code_hash, "sent_at": now,
+        "expires_at": now + LOGIN_CODE_TTL, "tries": 0}, upsert=True)
+    return True
+
+
+def verify_login_code(db, user_doc, code, environ=None, now=None):
+    """Check a login code once; every check counts as a try, success burns the code."""
+    now = now or utcnow()
+    if not login_codes_enabled(environ) or not code_login_allowed(user_doc):
+        return False
+    held = db[LOGIN_CODES].find_one_and_update(
+        {"_id": user_doc["_id"], "expires_at": {"$gt": now}, "tries": {"$lt": LOGIN_CODE_MAX_TRIES}},
+        {"$inc": {"tries": 1}})
+    if not held:
+        return False
+    expected = keyed_hash(f"login:{user_doc['_id']}:{str(code).strip()}", environ)
+    if expected is None or not hmac.compare_digest(expected, held["code_hash"]):
+        return False
+    db[LOGIN_CODES].delete_one({"_id": user_doc["_id"]})
+    return True
 
 
 # --- admin case notices -----------------------------------------------------

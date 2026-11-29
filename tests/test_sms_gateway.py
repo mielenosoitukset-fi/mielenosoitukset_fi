@@ -126,3 +126,50 @@ def test_case_notice_needs_opt_in(db):
     assert sms.notify_case_admin(db, opted, case, "Virheilmoitus", environ=ENV)
     text = db[sms.OUTBOX].find_one({"user_id": opted["_id"]})["text"]
     assert "#42" in text and "Virheilmoitus" in text
+
+
+LOGIN_ENV = {**ENV, "SMS_LOGIN_CODES_ENABLED": "1"}
+
+
+def _sent_code(db):
+    row = db[sms.OUTBOX].find({"purpose": sms.LOGIN_CODE}).sort("created_at", -1)[0]
+    return row["text"].split("kirjautumiskoodi: ")[1][:6]
+
+
+def test_login_code_needs_its_own_flag(db):
+    user = _user(db)
+    assert not sms.send_login_code(db, user, environ=ENV)
+    assert sms.send_login_code(db, user, environ=LOGIN_ENV)
+
+
+def test_login_code_roundtrip_single_use_and_gap(db):
+    user = _user(db)
+    now = utcnow()
+    assert sms.send_login_code(db, user, environ=LOGIN_ENV, now=now)
+    assert not sms.send_login_code(db, user, environ=LOGIN_ENV, now=now + timedelta(seconds=10))
+    code = _sent_code(db)
+    wrong = "000000" if code != "000000" else "111111"
+    assert not sms.verify_login_code(db, user, wrong, environ=LOGIN_ENV, now=now)
+    assert sms.verify_login_code(db, user, code, environ=LOGIN_ENV, now=now)
+    assert not sms.verify_login_code(db, user, code, environ=LOGIN_ENV, now=now)
+
+
+def test_login_code_locks_after_tries_and_expires(db):
+    user = _user(db)
+    now = utcnow()
+    sms.send_login_code(db, user, environ=LOGIN_ENV, now=now)
+    code = _sent_code(db)
+    wrong = "000000" if code != "000000" else "111111"
+    for _ in range(3):
+        assert not sms.verify_login_code(db, user, wrong, environ=LOGIN_ENV, now=now)
+    assert not sms.verify_login_code(db, user, code, environ=LOGIN_ENV, now=now)
+    sms.send_login_code(db, user, environ=LOGIN_ENV, now=now + timedelta(minutes=2))
+    code = _sent_code(db)
+    assert not sms.verify_login_code(db, user, code, environ=LOGIN_ENV, now=now + timedelta(minutes=9))
+
+
+def test_login_code_refused_for_privileged_account(db):
+    for extra in ({"role": "global_admin"}, {"global_permissions": ["VIEW_CASE"]}, {"global_admin": True}):
+        user = _user(db, **extra)
+        assert not sms.send_login_code(db, user, environ=LOGIN_ENV)
+        assert not sms.verify_login_code(db, user, "123456", environ=LOGIN_ENV)

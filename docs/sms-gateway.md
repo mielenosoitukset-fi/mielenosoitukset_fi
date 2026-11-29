@@ -8,11 +8,17 @@ and credentials are set up by the maintainer; code never creates credentials.
 1. **Admin notices.** An admin who opts in gets one text per new case that waits
    on them (text: case number, type label, link; no personal data). At most 5 a day.
 2. **Phone verification.** A signed-in user proves a number with a 6-digit code.
-3. **Login code fallback (not wired yet).** For ordinary accounts that cannot use
-   an authenticator app. `sms_gateway.code_login_allowed` refuses every account
-   with a site role, global rights or an admin flag: SIM swaps make SMS too weak
-   for them, and step-up in Hallinto stays passkey or password plus TOTP. Wiring
-   it into login is an authentication change and needs the maintainer's approval.
+3. **Login code fallback** (own flag `SMS_LOGIN_CODES_ENABLED`, needs the gateway
+   flag too). For ordinary accounts that have MFA on but cannot use their
+   authenticator app. After the password step, `POST /users/auth/sms_code` texts a
+   6-digit code (5 minutes, 3 tries, one a minute); the normal code field accepts
+   it as well as the TOTP code. The route spends one of the pending login's 5
+   bounded attempts per call. `code_login_allowed` refuses every account with a
+   site role, global rights or an admin flag: SIM swaps make SMS too weak for
+   them, and Hallinto step-up stays passkey or password plus TOTP. Maintainer
+   go: Olivia, 29 Nov 2026 ("for 2fa codes if the user can't use OTP").
+   Open: the React login screen has no "send code by SMS" button yet (needs
+   visual review), and SMS cannot be the only second factor.
 
 ## Architecture
 
@@ -85,6 +91,6 @@ SMS_GATEWAY_PHONE1_SIM=1        # optional
 
 ## Not done yet
 
-Delivery webhooks, a settings page for adding a number and opting in (React for
-public, Flask admin for admins), wiring the login fallback, outbox retention,
+The login button in React, delivery webhooks, a settings page for adding a number and opting in (React for
+public, Flask admin for admins), outbox retention,
 erasure hook, a health card for phones (state is in `sms_phone_state`).
