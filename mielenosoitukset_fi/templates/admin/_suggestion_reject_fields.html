@@ -7,7 +7,7 @@
   </select>
 </div>
 <div class="mb-0">
-  <label class="form-label" for="reject-note">{{ _('Lisätieto (valinnainen, pakollinen kun syy on "Muu syy")') }}</label>
+  <label class="form-label" for="reject-note" id="reject-note-label">{{ _('Lisätieto (valinnainen)') }}</label>
   <textarea class="form-control" id="reject-note" name="note" rows="3" maxlength="1000"></textarea>
 </div>
 <script>
@@ -15,7 +15,11 @@
     // "Muu syy" needs a note: say so before the form is sent, so nothing typed or picked is lost.
     const key = document.getElementById('reject-reason-key');
     const note = document.getElementById('reject-note');
-    const sync = () => { note.required = key.value === 'other'; };
+    const label = document.getElementById('reject-note-label');
+    const sync = () => {
+      note.required = key.value === 'other';
+      label.textContent = note.required ? {{ _('Kerro syy (pakollinen)')|tojson }} : {{ _('Lisätieto (valinnainen)')|tojson }};
+    };
     key.addEventListener('change', sync);
     sync();
   })();
