@@ -1,0 +1,1 @@
+- Account settings: English users can now save their language (the Go API accepted only Finnish and answered 400 when English was chosen).
