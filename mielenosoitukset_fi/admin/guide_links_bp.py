@@ -21,6 +21,7 @@ from mielenosoitukset_fi.utils.logger import logger
 
 from .board_compliance import governance_csrf_token
 from .utils import _ADMIN_TEMPLATE_FOLDER, mongo
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 guide_links_bp = Blueprint("guide_links", __name__)
 _SENDER = None
@@ -61,7 +62,7 @@ def send_link(db, account_doc, actor):
         return False
     token = guide_links.issue_link(db, account_doc["_id"], actor=actor)
     _sender().queue_email(
-        template_name="guide_link.html", subject="Henkilökohtainen linkkisi ohjevideoihin",
+        template_name="guide_link.html", subject=email_subject("Henkilökohtainen linkkisi ohjevideoihin"),
         recipients=[email],
         context={"user_name": account_doc.get("displayname") or account_doc.get("username") or "",
                  "guides_url": link_url(token)},

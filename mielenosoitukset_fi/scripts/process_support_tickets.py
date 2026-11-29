@@ -45,6 +45,7 @@ from mielenosoitukset_fi.utils.content_formatting import (
 )
 from mielenosoitukset_fi.utils.time_utils import utcnow
 from config import Config
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 # Regex for the contact-form HTML wrapper produced by
 # templates/emails/customer_support/new_ticket.html:
@@ -508,7 +509,7 @@ def _queue_auto_reply(email_sender, config, reply_to: str, ticket_label: str, or
         extra_headers["References"] = in_reply_to
     email_sender.queue_email(
         template_name="customer_support/ticket_auto_reply.html",
-        subject=f"Vahvistus tukipyynnöstä {ticket_label}",
+        subject=email_subject("Vahvistus tukipyynnöstä %(ticket_label)s", ticket_label=ticket_label),
         recipients=[reply_to],
         sender=_ticket_sender(config),
         extra_headers=extra_headers,
@@ -529,7 +530,7 @@ def _queue_urgent_alert(email_sender, config, sender_email: str, ticket_label: s
     message_id = _new_outbound_message_id()
     email_sender.queue_email(
         template_name="customer_support/ticket_urgent_alert.html",
-        subject=f"URGENT tukipyyntö {ticket_label}: {subject[:80]}",
+        subject=email_subject("URGENT tukipyyntö %(ticket_label)s: %(subject)s", ticket_label=ticket_label, subject=subject[:80]),
         recipients=[escalation_email],
         sender=_ticket_sender(config),
         extra_headers={"Message-ID": message_id},

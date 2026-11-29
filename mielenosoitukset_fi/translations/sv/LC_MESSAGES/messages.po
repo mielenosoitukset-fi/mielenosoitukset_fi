@@ -825,7 +825,7 @@ msgstr ""
 #: mielenosoitukset_fi/templates/list.html:405
 #: mielenosoitukset_fi/templates/tag_list.html:455
 msgid "Tulevat mielenosoitukset"
-msgstr ""
+msgstr "Kommande demonstrationer"
 
 #: mielenosoitukset_fi/templates/list.html:9
 #: mielenosoitukset_fi/templates/tag_list.html:9
@@ -15644,6 +15644,130 @@ msgstr "Mielenosoitukset.fi:s administration"
 #: mielenosoitukset_fi/templates/emails/org_objection_notice.html
 msgid "Lähetämme tämän viestin vain kerran tästä ehdotuksesta."
 msgstr "Vi skickar detta meddelande bara en gång om förslaget."
+
+#: email subject
+msgid "Henkilökohtainen linkkisi ohjevideoihin"
+msgstr "Din personliga länk till instruktionsvideorna"
+
+#: email subject
+msgid "Kiitos ilmoittautumisesta! Vahvista sähköpostisi"
+msgstr "Tack för din anmälan! Bekräfta din e-postadress"
+
+#: email subject
+msgid "Kiitos mielenosoituksen ilmoittamisesta"
+msgstr "Tack för att du anmälde demonstrationen"
+
+#: email subject
+msgid "Kutsu käyttämään Mielenosoitukset.fi-palvelua"
+msgstr "En inbjudan att använda Mielenosoitukset.fi"
+
+#: email subject
+msgid "Kutsu liittyä organisaatioon %(name)s"
+msgstr "Inbjudan att gå med i organisationen %(name)s"
+
+#: email subject
+msgid "Kutsu liittyä organisaatioon %(organization_name)s"
+msgstr "Inbjudan att gå med i organisationen %(organization_name)s"
+
+#: email subject
+msgid "Käyttäjäasetusten muutokset"
+msgstr "Ändringar i dina användarinställningar"
+
+#: email subject
+msgid "Käyttäjänimi ja näyttönimi on vaihdettava"
+msgstr "Ditt användarnamn och visningsnamn måste ändras"
+
+#: email subject
+msgid "Käyttäjätilisi tunnistetiedot on päivitetty"
+msgstr "Kontots identifieringsuppgifter har uppdaterats"
+
+#: email subject
+msgid "Mielenosoitukset.fi: tilisi poistetaan viikon kuluttua"
+msgstr "Mielenosoitukset.fi: ditt konto raderas om en vecka"
+
+#: email subject
+msgid "Mielenosoitukset.fi: tilisi poistetaan, jos et kirjaudu"
+msgstr "Mielenosoitukset.fi: ditt konto raderas om du inte loggar in"
+
+#: email subject
+msgid "Mielenosoitukset.fi:n pienkeräys on nyt auki"
+msgstr "Mielenosoitukset.fi:s småinsamling är nu öppen"
+
+#: email subject
+msgid "Muokkauslinkki mielenosoitukseen: %(title)s"
+msgstr "Redigeringslänk till demonstrationen: %(title)s"
+
+#: email subject
+msgid "Organisaatiollesi on luotu tili mielenosoitukset.fi-palveluun"
+msgstr "Ett konto har skapats för din organisation på mielenosoitukset.fi"
+
+#: email subject
+msgid "Salasanan palautuspyyntö"
+msgstr "Begäran om återställning av lösenord"
+
+#: email subject
+msgid "Salasanan vaihto"
+msgstr "Byte av lösenord"
+
+#: email subject
+msgid "Salasanasi on vaihdettu"
+msgstr "Ditt lösenord har ändrats"
+
+#: email subject
+msgid "Scope-pyyntö sovellukselle %(name)s"
+msgstr "Begäran om behörighetsområde för applikationen %(name)s"
+
+#: email subject
+msgid "Sinulle on luotu tili mielenosoitukset.fi-palveluun"
+msgstr "Ett konto har skapats åt dig på mielenosoitukset.fi"
+
+#: email subject
+msgid "Tapaus #%(number)s odottaa OT:n päätöstä"
+msgstr "Ärende #%(number)s väntar på nationella teamets beslut"
+
+#: email subject
+msgid "Tilisi tiedot on päivitetty"
+msgstr "Dina kontouppgifter har uppdaterats"
+
+#: email subject
+msgid "URGENT tukipyyntö %(ticket_label)s: %(subject)s"
+msgstr "BRÅDSKANDE supportärende %(ticket_label)s: %(subject)s"
+
+#: email subject
+msgid "Uusi ehdotus mielenosoitukselle: %(title)s"
+msgstr "Nytt förslag för demonstrationen: %(title)s"
+
+#: email subject
+msgid "Uusi mielenosoitus odottaa hyväksyntää: %(city)s"
+msgstr "En ny demonstration väntar på godkännande: %(city)s"
+
+#: email subject
+msgid "Uusi organisaatiotietojen muokkauspyyntö: %(name)s"
+msgstr "Ny begäran om att ändra organisationsuppgifter: %(name)s"
+
+#: email subject
+msgid "Uusi tukipyyntö!"
+msgstr "Ny supportbegäran!"
+
+#: email subject
+msgid "Vahvista ilmoittautumisesi banderollin kantajaksi"
+msgstr "Bekräfta din anmälan som banderollbärare"
+
+#: email subject
+msgid "Vahvista ilmoittautumisesi kampanjan avajaisiin"
+msgstr "Bekräfta din anmälan till kampanjens öppning"
+
+#: email subject
+msgid "Vahvista muistutuksen tilaus: Mielenosoitukset.fi:n pienkeräys"
+msgstr "Bekräfta din påminnelseprenumeration: Mielenosoitukset.fi:s småinsamling"
+
+#: email subject
+msgid "Vahvista rekisteröitymisesi"
+msgstr "Bekräfta din registrering"
+
+#: email subject
+msgid "Vahvistus tukipyynnöstä %(ticket_label)s"
+msgstr "Bekräftelse av ditt supportärende %(ticket_label)s"
 
 msgid "Tuntematon päätös."
 msgstr "Okänt beslut."
