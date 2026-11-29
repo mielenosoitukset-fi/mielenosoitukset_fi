@@ -1,0 +1,1 @@
+- Organisaation muutosehdotuksen käsittely alkaa nyt aina tapauksesta: ylläpidon sähköposti ja hallintapaneelin tehtävälista avaavat tapauksen, ja kenttäkohtainen käsittelysivu kertoo, minkä tapauksen osa se on.
