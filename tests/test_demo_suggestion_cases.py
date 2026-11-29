@@ -327,3 +327,24 @@ def test_bark_push_is_opt_in_private_and_capped(app, db, seeded_data, monkeypatc
     assert admin_alerts.valid_key(key) and not admin_alerts.valid_key("short") and not admin_alerts.valid_key("a/b" * 5)
     assert admin_alerts.level_for("demo_error_report") == "timeSensitive"
     assert admin_alerts.level_for("new_demo") == "active"
+
+
+def test_admin_saves_and_removes_bark_key(app, db, seeded_data, monkeypatch):
+    city = _create_scoped_admin(db, ["helsinki"], ["LIST_CASES", "VIEW_CASE"])
+    client = _client_for_user(app, city)
+    # Switch off: route and form are hidden.
+    monkeypatch.delenv("BARK_CASE_ALERTS_ENABLED", raising=False)
+    assert client.post("/admin/case/bark_alerts/", data={"bark_key": "AbCdEfGhIjKlMn"}).status_code == 404
+    monkeypatch.setenv("BARK_CASE_ALERTS_ENABLED", "1")
+    assert "Bark-ilmoitukset puhelimeen" in client.get("/admin/case/").get_data(as_text=True)
+    # Bad key is refused, nothing stored.
+    client.post("/admin/case/bark_alerts/", data={"bark_key": "a/b"})
+    assert "bark_key" not in db.users.find_one({"_id": city})
+    # Good key is stored, never echoed back; removal clears it.
+    client.post("/admin/case/bark_alerts/", data={"bark_key": "AbCdEfGhIjKlMn"})
+    doc = db.users.find_one({"_id": city})
+    assert doc["bark_key"] == "AbCdEfGhIjKlMn" and doc["bark_case_alerts"] is True
+    assert "AbCdEfGhIjKlMn" not in client.get("/admin/case/").get_data(as_text=True)
+    client.post("/admin/case/bark_alerts/", data={"action": "remove"})
+    doc = db.users.find_one({"_id": city})
+    assert "bark_key" not in doc and "bark_case_alerts" not in doc
