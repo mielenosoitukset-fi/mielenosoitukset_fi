@@ -13741,3 +13741,23 @@ msgstr "Lista avautuu JavaScriptillä. Jos se ei lataudu, päivitä sivu."
 #: mielenosoitukset_fi/templates/index.html:2
 msgid "Tulevat mielenosoitukset Suomessa | Mielenosoitukset.fi"
 msgstr ""
+
+#: frontend/src/app/submit-copy.ts
+msgid "Kursivointi"
+msgstr ""
+
+#: frontend/src/app/submit-copy.ts
+msgid "Lisää linkki"
+msgstr ""
+
+#: frontend/src/app/submit-copy.ts
+msgid "Lainaus"
+msgstr ""
+
+#: frontend/src/app/submit-copy.ts
+msgid "Numeroitu lista"
+msgstr ""
+
+#: frontend/src/app/submit-copy.ts
+msgid "Luettelomerkitty lista"
+msgstr ""

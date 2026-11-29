@@ -6226,7 +6226,7 @@ msgstr ""
 
 #: mielenosoitukset_fi/templates/suggest_change.html:663
 msgid "Lihavointi"
-msgstr ""
+msgstr "Bold"
 
 #: mielenosoitukset_fi/templates/suggest_change.html:664
 msgid "Kursiivi"
@@ -15668,3 +15668,23 @@ msgstr "Case link"
 #: mielenosoitukset_fi/templates/index.html:2
 msgid "Tulevat mielenosoitukset Suomessa | Mielenosoitukset.fi"
 msgstr "Upcoming demonstrations in Finland | Mielenosoitukset.fi"
+
+#: frontend/src/app/submit-copy.ts
+msgid "Kursivointi"
+msgstr "Italic"
+
+#: frontend/src/app/submit-copy.ts
+msgid "Lisää linkki"
+msgstr "Add link"
+
+#: frontend/src/app/submit-copy.ts
+msgid "Lainaus"
+msgstr "Quote"
+
+#: frontend/src/app/submit-copy.ts
+msgid "Numeroitu lista"
+msgstr "Numbered list"
+
+#: frontend/src/app/submit-copy.ts
+msgid "Luettelomerkitty lista"
+msgstr "Bulleted list"
