@@ -2,7 +2,7 @@
 <html lang="fi">
 <head>
     <meta charset="UTF-8">
-    <title>Pahoittelumme: ilmoitustasi ei ehditty käsitellä</title>
+    <title>{% trans trimmed %}Pahoittelumme: ilmoitustasi ei ehditty käsitellä{% endtrans %}</title>
     <style>
         body { font-family: Arial, sans-serif; line-height: 1.6; background-color: #f8f8f8; color: #333; padding: 20px; }
         .container { max-width: 700px; margin: 0 auto; background-color: #fff; border-radius: 8px; padding: 30px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
@@ -13,21 +13,21 @@
 </head>
 <body>
     <div class="container">
-        <h2>Pahoittelemme, ettemme ehtineet käsitellä ilmoitustasi</h2>
-        <p>Kiitos, että ilmoitit mielenosoituksesta. Ylläpitomme ei valitettavasti ehtinyt käsitellä ilmoitusta ennen tapahtuman päivää, joten se ei näkynyt sivustolla. Tämä oli meidän virheemme, ei sinun.</p>
+        <h2>{% trans trimmed %}Pahoittelemme, ettemme ehtineet käsitellä ilmoitustasi{% endtrans %}</h2>
+        <p>{% trans trimmed %}Kiitos, että ilmoitit mielenosoituksesta. Ylläpitomme ei valitettavasti ehtinyt käsitellä ilmoitusta ennen tapahtuman päivää, joten se ei näkynyt sivustolla. Tämä oli meidän virheemme, ei sinun.{% endtrans %}</p>
 
         <div class="details">
-            <p><strong>Otsikko:</strong> {{ title }}</p>
-            <p><strong>Päivämäärä:</strong> {{ date }}</p>
-            <p><strong>Kaupunki:</strong> {{ city }}</p>
+            <p><strong>{{ _("Otsikko:") }}</strong> {{ title }}</p>
+            <p><strong>{{ _("Päivämäärä:") }}</strong> {{ date }}</p>
+            <p><strong>{{ _("Kaupunki:") }}</strong> {{ city }}</p>
         </div>
 
         <hr>
 
-        <p>Ilmoitusta ei hylätty. Jos järjestät tapahtuman uudelleen, ilmoita siitä mielellään uudestaan. Teemme töitä, jotta ilmoitukset käsitellään jatkossa ajoissa.</p>
-        <p>Jos haluat kertoa asiasta lisää, vastaa tähän viestiin tai kirjoita osoitteeseen <a href="mailto:tuki@mielenosoitukset.fi">tuki@mielenosoitukset.fi</a>.</p>
+        <p>{% trans trimmed %}Ilmoitusta ei hylätty. Jos järjestät tapahtuman uudelleen, ilmoita siitä mielellään uudestaan. Teemme töitä, jotta ilmoitukset käsitellään jatkossa ajoissa.{% endtrans %}</p>
+        <p>{% trans trimmed %}Jos haluat kertoa asiasta lisää, vastaa tähän viestiin tai kirjoita osoitteeseen <a href="mailto:tuki@mielenosoitukset.fi">tuki@mielenosoitukset.fi</a>.{% endtrans %}</p>
 
-        <p>Ystävällisin terveisin<br>Mielenosoitukset.fi-tiimi</p>
+        <p>{% trans trimmed %}Ystävällisin terveisin<br>Mielenosoitukset.fi-tiimi{% endtrans %}</p>
     </div>
 </body>
 </html>
