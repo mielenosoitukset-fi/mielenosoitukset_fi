@@ -15456,3 +15456,40 @@ msgstr "The Mielenosoitukset.fi administration"
 #: mielenosoitukset_fi/templates/emails/org_objection_notice.html
 msgid "Lähetämme tämän viestin vain kerran tästä ehdotuksesta."
 msgstr "We send this message only once about this proposal."
+
+#: mielenosoitukset_fi/templates/emails/sms_exception_notification.html
+msgid "Kirjautuminen"
+msgstr "Login"
+
+#: mielenosoitukset_fi/templates/emails/sms_exception_notification.html
+msgid "Tekstiviestikirjautumisen poikkeus myönnetty"
+msgstr "SMS login exception granted"
+
+#: mielenosoitukset_fi/templates/emails/sms_exception_notification.html
+msgid "Tekstiviestikirjautumisen poikkeus peruttu"
+msgstr "SMS login exception revoked"
+
+#: mielenosoitukset_fi/templates/emails/sms_exception_notification.html
+msgid "Tekstiviestikirjautumisen poikkeus jäädytetty"
+msgstr "SMS login exception frozen"
+
+#: mielenosoitukset_fi/templates/emails/sms_exception_notification.html
+msgid "Hallinto on myöntänyt sinulle poikkeuksen: voit pyytää kirjautumiskoodin tekstiviestillä, jos et voi käyttää tunnistautumissovellusta. Tekstiviestit maksavat, joten poikkeus on voimassa vain rajatun ajan."
+msgstr "Hallinto has granted you an exception: you can ask for a login code by text message if you cannot use an authenticator app. Text messages cost money, so the exception is valid only for a limited time."
+
+#: mielenosoitukset_fi/templates/emails/sms_exception_notification.html
+msgid "Hallinnon päätöksellä tekstiviestikirjautumisen poikkeuksesi on peruttu. Voit kirjautua jatkossa tunnistautumissovelluksella tai muulla käyttöönotetulla tavalla."
+msgstr "By a decision of Hallinto your SMS login exception has been revoked. From now on you can log in with an authenticator app or another method you have set up."
+
+#: mielenosoitukset_fi/templates/emails/sms_exception_notification.html
+msgid "Hallinnon päätöksellä tekstiviestikirjautumisen poikkeuksesi on jäädytetty. Voit kirjautua jatkossa tunnistautumissovelluksella tai muulla käyttöönotetulla tavalla."
+msgstr "By a decision of Hallinto your SMS login exception has been frozen. From now on you can log in with an authenticator app or another method you have set up."
+
+#: mielenosoitukset_fi/templates/emails/sms_exception_notification.html
+#, python-format
+msgid "%(until)s asti (UTC)"
+msgstr "until %(until)s (UTC)"
+
+#: mielenosoitukset_fi/templates/emails/sms_exception_notification.html
+msgid "Saat tämän viestin, koska poikkeus koskee tiliäsi."
+msgstr "You are receiving this message because the exception concerns your account."
