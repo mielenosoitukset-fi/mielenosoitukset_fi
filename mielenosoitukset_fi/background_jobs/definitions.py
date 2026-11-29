@@ -19,6 +19,7 @@ from mielenosoitukset_fi.scripts.process_submission_notifications import (
 from mielenosoitukset_fi.scripts.process_ui_translation_sync import (
     run as process_ui_translation_sync,
 )
+from mielenosoitukset_fi.utils.demo_auto_translate import main as auto_translate_demos
 from mielenosoitukset_fi.utils.analytics import prep
 from mielenosoitukset_fi.utils.aggregate_analytics import rebuild_demo_analytics
 from mielenosoitukset_fi.scripts.auto_close_cases import main as auto_close_cases
@@ -159,6 +160,13 @@ JOB_DEFINITIONS: List[JobDefinition] = [
         description="Pushes approved UI translation catalog changes to the configured Git branch/PR flow.",
         func=process_ui_translation_sync,
         default_trigger=_interval(minutes=10),
+    ),
+    JobDefinition(
+        key="auto_translate_demos",
+        name="Demo machine translation (Claude)",
+        description="Machine-translates upcoming demonstrations nobody translated after a grace period; keeps them in the translation queue for review. Needs DEMO_AUTO_TRANSLATE_ENABLED and ANTHROPIC_API_KEY.",
+        func=auto_translate_demos,
+        default_trigger=_interval(minutes=30),
     ),
     JobDefinition(
         key="auto_close_cases",

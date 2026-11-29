@@ -129,6 +129,15 @@ class Config:
             "DEEPL_API_URL",
             "https://api-free.deepl.com/v2/translate",
         )
+        # Claude machine translation of demonstrations nobody translated. Off by
+        # default and a no-op without the key (a credential: set in server config only).
+        cls.DEMO_AUTO_TRANSLATE_ENABLED = bool(config.get("DEMO_AUTO_TRANSLATE_ENABLED", False))
+        cls.ANTHROPIC_API_KEY = config.get("ANTHROPIC_API_KEY", "")
+        cls.DEMO_AUTO_TRANSLATE_MODEL = config.get("DEMO_AUTO_TRANSLATE_MODEL", "claude-sonnet-5-5")
+        cls.DEMO_AUTO_TRANSLATE_LANGUAGES = config.get("DEMO_AUTO_TRANSLATE_LANGUAGES", ["en"])
+        cls.DEMO_AUTO_TRANSLATE_GRACE_HOURS = config.get("DEMO_AUTO_TRANSLATE_GRACE_HOURS", 24)
+        cls.DEMO_AUTO_TRANSLATE_DAILY_LIMIT = config.get("DEMO_AUTO_TRANSLATE_DAILY_LIMIT", 30)
+        cls.DEMO_AUTO_TRANSLATE_BATCH = config.get("DEMO_AUTO_TRANSLATE_BATCH", 5)
         # Free geocoding API used to resolve demonstration address coordinates.
         # Keep the legacy key as the default so existing deployments keep
         # working until they add their own GEOCODE_API_KEY to config.
