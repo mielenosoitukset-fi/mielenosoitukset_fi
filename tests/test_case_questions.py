@@ -90,7 +90,7 @@ def test_new_question_rotates_the_link(db, case):
     case_questions.ask(db, case, AUTHOR, "Kaksi?", sender)
     with pytest.raises(case_questions.QuestionError) as error:
         case_questions.resolve(db, old)
-    assert error.value.code == "revoked"
+    assert error.value.code == "replaced"
     assert case_questions.resolve(db, _token(sender))[1]["_id"] == case["_id"]
 
 
