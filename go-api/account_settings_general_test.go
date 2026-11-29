@@ -289,3 +289,11 @@ func jsonEqual(a, b any) bool {
 	y, _ := json.Marshal(b)
 	return string(x) == string(y)
 }
+
+func TestSettingsWriteAcceptsEnglishLanguage(t *testing.T) {
+	g := settingsRig(t, copySettings(nil))
+	code, answer := g.postSettings(`{"city":"Helsinki","display_name":"Alice","language":"en","dark_mode":true}`)
+	if code != 200 {
+		t.Fatal(code, answer)
+	}
+}

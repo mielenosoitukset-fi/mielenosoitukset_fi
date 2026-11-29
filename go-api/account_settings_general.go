@@ -100,7 +100,7 @@ func parseGeneralSettings(raw map[string]json.RawMessage) (values map[string]any
 			values[key] = text
 		case "language":
 			var text string
-			if json.Unmarshal(value, &text) != nil || text != "fi" {
+			if json.Unmarshal(value, &text) != nil || (text != "fi" && text != "en") {
 				return nil, bad
 			}
 			values[key] = text
