@@ -11044,7 +11044,7 @@ msgstr ""
 #: mielenosoitukset_fi/templates/admin_V2/recu_demonstrations/_form_v2.html:370
 #: mielenosoitukset_fi/templates/admin_V2/recu_demonstrations/_form_v2.html:429
 msgid "Sarjan taukopäivä"
-msgstr ""
+msgstr "Seriens uppehållsdag"
 
 #: mielenosoitukset_fi/templates/admin_V2/recu_demonstrations/_form_v2.html:376
 msgid "Lisää taukopäivä"
@@ -15784,3 +15784,6 @@ msgstr "Öppna ärendet igen för att fatta beslut."
 
 msgid "Kehittäjäpyynnön päätös"
 msgstr "Beslut om utvecklarbegäran"
+
+msgid "Tapauslinkki"
+msgstr "Ärendelänk"

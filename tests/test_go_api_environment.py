@@ -225,7 +225,7 @@ def test_follow_signup_is_on_only_with_submissions_and_its_own_flag(tmp_path):
     cases = (
         ({}, False),
         ({"FOLLOW_SIGNUP": True}, False),  # no submissions, no signup
-        ({"GO_SUBMIT_ENABLED": True}, False),
+        ({"GO_SUBMIT_ENABLED": True}, True),  # on by default since 29 November 2026
         ({"GO_SUBMIT_ENABLED": True, "FOLLOW_SIGNUP": False}, False),
         ({"GO_SUBMIT_ENABLED": True, "FOLLOW_SIGNUP": True}, True),
     )
