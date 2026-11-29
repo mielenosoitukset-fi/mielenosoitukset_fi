@@ -133,7 +133,7 @@ const serialize = (value: unknown) => JSON.stringify(value)
   .replaceAll('&', '\\u0026').replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029');
 
 /** The existing detail stylesheet; the host page uses the same markup. */
-const DETAIL_STYLESHEET = '/static/css/public-detail.css?v=20261129-recurring-1';
+const DETAIL_STYLESHEET = '/static/css/public-detail.css?v=20261129-targets-3';
 
 /**
  * The home batch is the same for every anonymous visitor, so the server reads it
@@ -249,7 +249,7 @@ ${options.jsonLd ? `<script type="application/ld+json">${serialize(options.jsonL
 <noscript><link rel="stylesheet" href="https://cdn2.mielenosoitukset.fi/vendor/bootstrap/5.3.0/bootstrap.min.css" crossorigin></noscript>
 <link rel="stylesheet" href="/static/css/home.css?v=20261112-quick-picks">
 <link rel="stylesheet" href="/static/css/product-tokens.css?v=20261110-pride-contrast-1">
-<link rel="stylesheet" href="/static/css/user-workspace.css?v=20261129-user-workspace-11">
+<link rel="stylesheet" href="/static/css/user-workspace.css?v=20261129-user-workspace-12">
 <link rel="stylesheet" href="/static/css/public-header.css?v=20261129-header-150-1">
 <link rel="stylesheet" href="/static/css/flash.css?v=20261121-plain-info-1">
 <link rel="stylesheet" href="/static/css/public_hero.css?v=20261015-hero-width-1">
