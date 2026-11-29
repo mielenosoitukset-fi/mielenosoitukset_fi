@@ -3489,3 +3489,35 @@ main .logout-confirm .detail-actions {
   position: absolute;
   inset: 0;
 }
+
+/* Tap targets (M1): front page hero links, today-page breadcrumbs and the
+   organization sign-in link reach 44px without larger text. Padding is
+   replaced by min-height so wrapped text does not overlap its neighbours. */
+.home-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  min-height: 44px;
+  padding-block: 0;
+}
+
+.city-discovery .discovery-breadcrumbs {
+  margin-block: 0 0.75rem;
+}
+
+.city-discovery .discovery-breadcrumbs li {
+  display: flex;
+  align-items: center;
+}
+
+.city-discovery .discovery-breadcrumbs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.org-follow-login a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
