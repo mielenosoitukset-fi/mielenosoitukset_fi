@@ -42,7 +42,6 @@ DAY = timedelta(days=1)
 
 # (collection, date field, days, fields to unset; empty means delete the row, extra query)
 RULES = (
-    ("reports", "date", 365, (), None),
     ("demo_submission_errors", "created_at", 30, ("form_snapshot",), None),
     ("demo_submission_errors", "created_at", 90, (), None),
     ("demo_reminders", "created_at", 90, ("user_ip", "user_agent"), None),
