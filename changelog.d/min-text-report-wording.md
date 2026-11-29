@@ -1,0 +1,1 @@
+- Pienimmät tekstit (merkit ja lisätiedot) ovat hieman isompia, ja mielenosoituksen sivun virheilmoituspainike kertoo selvemmin, mitä se tekee (»Ilmoita virheellisistä tiedoista»).

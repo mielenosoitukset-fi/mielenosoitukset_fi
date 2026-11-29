@@ -64,6 +64,12 @@ if (container) {
       void import('./ListingScreen').then(({ default: ListingScreen }) => {
         hydrateRoot(container, <Root {...props} serverPage={<ListingScreen route={route} config={props.config} session={props.session} listing={listing} />} />);
       }).catch(error => console.error('Could not start the listing page', error));
+    } else if (route?.name === 'cities' && props.cities && !window.location.search) {
+      // The server rendered the unfiltered directory; a filtered URL falls through to a client render.
+      const cities = props.cities;
+      void import('../pages/CitiesPage').then(({ default: CitiesPage }) => {
+        hydrateRoot(container, <Root {...props} serverPage={<CitiesPage initialData={cities} endpoint={`${props.config.apiBase}/cities`} />} />);
+      }).catch(error => console.error('Could not start the cities page', error));
     } else if (route?.name === 'status') {
       void import('./StatusScreen').then(({ default: StatusScreen }) => {
         hydrateRoot(container, <Root {...props} serverPage={<StatusScreen status={props.serviceStatus ?? null} />} />);

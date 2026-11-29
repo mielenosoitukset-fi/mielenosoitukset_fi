@@ -704,6 +704,7 @@ try {
   const directory = cityDocuments[0];
   assert.equal(directory.status, 200);
   assert.equal(bootstrap(directory.html).cities.cities[0].upcoming_count, 3);
+  assert.match(directory.html, /<div id="app">[\s\S]*class="city-discovery"/, 'unfiltered directory is server-rendered');
   assert(!directory.html.includes('DO-NOT-BOOTSTRAP'));
   assert.match(directory.html, /<link rel="canonical" href="https:\/\/example.test\/cities">/);
   assert.equal((directory.html.match(/<title>/g) ?? []).length, 1);
@@ -731,6 +732,7 @@ try {
   assert.match(directoryFallback, /class="city-link-context visually-hidden"> 1 tuleva mielenosoitus<\/span>/);
   assert.match(directoryFallback, /Tänään 2 mielenosoitusta/);
   const filteredDirectory = await detailPage({ path: '/cities', search: '?q=Helsinki&today=1&utm_source=test' });
+  assert(!/<div id="app">[^<]*<[^>]*city-discovery/.test(filteredDirectory.html), 'filtered directory is client-rendered');
   assert.match(filteredDirectory.html, /<meta name="robots" content="noindex, follow"\s*\/?>/);
   assert.match(filteredDirectory.html, /<link rel="canonical" href="https:\/\/example.test\/cities">/);
   assert.equal((filteredDirectory.html.match(/data-city-key=/g) ?? []).length, cityCatalog.length);

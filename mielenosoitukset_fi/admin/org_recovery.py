@@ -33,6 +33,7 @@ from mielenosoitukset_fi.utils.time_utils import utcnow
 
 from . import city_grants as cg
 from . import org_outreach
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 NEEDS = ("owner_change", "add_member", "lost_access")
 ROLES = ("owner", "admin", "member")
@@ -199,7 +200,7 @@ def _queue_mail(address: str, organization: dict) -> None:
     path = url_for("users.user_orgs.accept_invite", organization_id=str(organization["_id"]))
     _email_sender().queue_email(
         template_name="invite_to_organization.html",
-        subject=f"Kutsu liittyä organisaatioon {organization.get('name')}",
+        subject=email_subject("Kutsu liittyä organisaatioon %(name)s", name=organization.get('name')),
         recipients=[address],
         context={"invite_url": f"{SITE_URL}{path}",
                  "inviter_name": "Mielenosoitukset.fi", "organization_name": organization.get("name")},
