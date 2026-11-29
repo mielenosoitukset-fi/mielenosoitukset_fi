@@ -1,2 +1,1 @@
-- The English interface catalog is now complete: about 2,200 missing or unreviewed strings were drafted with AI and reviewed by a second, stronger model.
-- English is switched on for visitors by this change (it is listed as reviewed in `config.py`), so the language picker and `/en` pages become available after deploy. `BABEL: HIDE_REVIEWED_LOCALES: true` in the server config hides it again without a deploy.
+- The English interface catalog is now complete: about 2,200 missing or unreviewed strings were drafted with AI and reviewed by a second, stronger model. English stays hidden from visitors for now, because the React pages (listing, event, submit, sign-in) do not use this catalog yet. Nothing changes for visitors.

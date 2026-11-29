@@ -5,7 +5,8 @@ from typing import Any, Dict
 import yaml
 
 
-REVIEWED_PUBLIC_LOCALES = ("en",)
+# English stays out until the React pages carry English copy (visual review, 29 Nov 2026).
+REVIEWED_PUBLIC_LOCALES = ()
 
 
 class Config:
@@ -125,7 +126,6 @@ class Config:
         # Catalogs reviewed complete are published by the code itself, so switching a
         # language on is a pull request and deploy, not a server edit. Roll back by
         # reverting this or by setting `BABEL: HIDE_REVIEWED_LOCALES: true` in config.yaml.
-        # English: AI draft + AI review of 2187 strings, 29 Nov 2026 (Sv is not reviewed).
         if not cls.BABEL_CONFIG.get("HIDE_REVIEWED_LOCALES", False):
             for locale in REVIEWED_PUBLIC_LOCALES:
                 if locale in cls.BABEL_SUPPORTED_LOCALES and locale not in cls.BABEL_PUBLIC_LOCALES:

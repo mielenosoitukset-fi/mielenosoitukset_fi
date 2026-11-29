@@ -68,18 +68,19 @@ class ConfigReloadTests(unittest.TestCase):
         finally:
             DatabaseManager._instance = original
 
-    def test_reload_publishes_reviewed_english_unless_hidden(self):
+    def test_reload_publishes_reviewed_locales_unless_hidden(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             config_path = Path(temp_dir) / "config.yaml"
-            for text, expected in (
-                ("{}", ["fi", "en"]),
-                ("BABEL:\n  PUBLIC_LOCALES: [fi]\n", ["fi", "en"]),
-                ("BABEL:\n  HIDE_REVIEWED_LOCALES: true\n", ["fi"]),
-            ):
-                config_path.write_text(text, encoding="utf-8")
-                with patch.dict(os.environ, {"CONFIG_YAML_PATH": str(config_path)}):
-                    config_module.Config.reload()
-                self.assertEqual(config_module.Config.BABEL_PUBLIC_LOCALES, expected)
+            with patch.object(config_module, "REVIEWED_PUBLIC_LOCALES", ("en",)):
+                for text, expected in (
+                    ("{}", ["fi", "en"]),
+                    ("BABEL:\n  PUBLIC_LOCALES: [fi]\n", ["fi", "en"]),
+                    ("BABEL:\n  HIDE_REVIEWED_LOCALES: true\n", ["fi"]),
+                ):
+                    config_path.write_text(text, encoding="utf-8")
+                    with patch.dict(os.environ, {"CONFIG_YAML_PATH": str(config_path)}):
+                        config_module.Config.reload()
+                    self.assertEqual(config_module.Config.BABEL_PUBLIC_LOCALES, expected)
 
     def test_reload_supports_translation_catalogs(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -96,7 +97,7 @@ class ConfigReloadTests(unittest.TestCase):
             )
             self.assertEqual(
                 config_module.Config.BABEL_PUBLIC_LOCALES,
-                ["fi", "en"],
+                ["fi"],
             )
             self.assertEqual(
                 config_module.Config.BABEL_LANGUAGES,
