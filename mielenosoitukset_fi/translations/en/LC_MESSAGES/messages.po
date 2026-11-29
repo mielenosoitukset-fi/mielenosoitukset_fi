@@ -10608,7 +10608,7 @@ msgstr ""
 #: mielenosoitukset_fi/templates/admin_V2/recu_demonstrations/_form_v2.html:370
 #: mielenosoitukset_fi/templates/admin_V2/recu_demonstrations/_form_v2.html:429
 msgid "Sarjan taukopäivä"
-msgstr ""
+msgstr "Series break day"
 
 #: mielenosoitukset_fi/templates/admin_V2/recu_demonstrations/_form_v2.html:376
 msgid "Lisää taukopäivä"
@@ -15624,3 +15624,6 @@ msgstr "Paste the key from the Bark app"
 #: mielenosoitukset_fi/admin/admin_case_bp.py
 msgid "Ilmoitus kertoo vain tapauksen numeron ja tyypin. Avainta ei näytetä uudelleen."
 msgstr "The notification shows only the case number and type. The key is not shown again."
+
+msgid "Tapauslinkki"
+msgstr "Case link"
