@@ -552,3 +552,71 @@ def test_current_rebuild_owner_renews_lease_and_completes(db):
     assert stats["rebuilt"] == 1
     assert db.d_analytics.find_one({"_id": demo_id}) is not None
     _release_rebuild(meta, "rebuild-a")
+
+
+@pytest.mark.integration
+@pytest.mark.jobs
+def test_pass_write_is_fenced_by_a_newer_rebuild_epoch(db):
+    """Verify a stalled pass cannot increment a document a rebuild already stamped."""
+    _reset_meta(db)
+    meta = db["_meta"]
+    demo_id = ObjectId()
+    now = datetime(2026, 6, 1, 9, 50, 0, tzinfo=timezone.utc)
+    db.analytics.insert_one({"_id": _oid_at(now), "demo_id": demo_id, "timestamp": now})
+
+    # Pass claims under epoch 0, then a rebuild finishes and stamps epoch 1
+    # while the pass is stalled with its lease still valid.
+    assert _claim_pass(meta, "pass-a") is True
+    meta.update_one({"_id": META_ID}, {"$set": {"paused": False}, "$inc": {"rebuild_epoch": 1}})
+    db.d_analytics.insert_one({"_id": demo_id, "rebuild_epoch": 1, "analytics": {"2026-06-01": {"12": {"50": 1}}}})
+
+    stats = _rollup_pass(db.analytics, db.d_analytics, meta, "pass-a")
+
+    assert stats == {"stale": True}
+    doc = db.d_analytics.find_one({"_id": demo_id})
+    assert _total_views(doc["analytics"]) == 1
+    assert get_last_seen_id(meta) == ObjectId("000000000000000000000000")
+
+
+@pytest.mark.integration
+@pytest.mark.jobs
+def test_displaced_rebuild_write_is_rejected_by_epoch_after_lease_check(db):
+    """Verify a rebuild older than the stamped data cannot replace it."""
+    _reset_meta(db)
+    meta = db["_meta"]
+    demo_id = ObjectId()
+    now = datetime(2026, 6, 1, 9, 50, 0, tzinfo=timezone.utc)
+    db.analytics.insert_one({"_id": _oid_at(now), "demo_id": demo_id, "timestamp": now})
+    db.d_analytics.insert_one({"_id": demo_id, "rebuild_epoch": 5, "analytics": {"x": {"y": {"z": 9}}}})
+
+    assert _acquire_rebuild(meta, "rebuild-a") is True  # epoch 1 < 5
+    with pytest.raises(_RebuildLeaseLost):
+        _rebuild_from_raw(db.analytics, db.d_analytics, meta, "rebuild-a")
+    assert db.d_analytics.find_one({"_id": demo_id})["analytics"] == {"x": {"y": {"z": 9}}}
+
+
+@pytest.mark.integration
+@pytest.mark.jobs
+def test_rebuild_prune_keeps_aggregate_newer_than_snapshot(db):
+    """Verify pruning keeps a new demo's aggregate and drops older orphans with markers."""
+    _reset_meta(db)
+    meta = db["_meta"]
+    demo_id = ObjectId()
+    orphan = ObjectId()
+    now = datetime(2026, 6, 1, 9, 50, 0, tzinfo=timezone.utc)
+    ev_id = _oid_at(now)
+    db.analytics.insert_one({"_id": ev_id, "demo_id": demo_id, "timestamp": now})
+    newer = _oid_at(now + timedelta(hours=1))
+    fresh = ObjectId()
+    db.d_analytics.insert_one({"_id": fresh, "last_event_id": newer, "analytics": {"2026-06-01": {"10": {"50": 1}}}})
+    db.d_analytics.insert_one({"_id": orphan, "analytics": {"2026-06-01": {"09": {"50": 7}}}})
+    meta.update_one({"_id": META_ID}, {"$set": {"on_demand_max_ids": {str(orphan): ev_id}}})
+
+    assert _acquire_rebuild(meta, "rebuild-a") is True
+    stats = _rebuild_from_raw(db.analytics, db.d_analytics, meta, "rebuild-a")
+
+    assert stats["removed"] == 1
+    assert db.d_analytics.find_one({"_id": fresh}) is not None
+    assert db.d_analytics.find_one({"_id": orphan}) is None
+    assert str(orphan) not in (meta.find_one({"_id": META_ID}).get("on_demand_max_ids") or {})
+    _release_rebuild(meta, "rebuild-a")
