@@ -182,3 +182,41 @@ def test_same_ip_and_email_give_same_token_and_differ_by_kind():
     assert pseudonym.token("email", "A@Example.test") == pseudonym.token("email", "a@example.test")
     assert pseudonym.token("ip", "1.2.3.4") != pseudonym.token("ip", "1.2.3.5")
     assert pseudonym.token("ip", "junk") is None
+
+
+def test_scrub_contacts_tokenises_emails_and_drops_phones():
+    from mielenosoitukset_fi.scripts.purge_personal_logs import scrub_contacts
+    from mielenosoitukset_fi.utils import pseudonym
+
+    snapshot = {
+        "title": "Series",
+        "organizers": [{"name": "Org", "email": "A@Example.test", "phone": "0400", "website": "https://x.test"}],
+        "contact_email": "b@example.test",
+    }
+    out = scrub_contacts(snapshot)
+    assert out["title"] == "Series"
+    assert out["organizers"][0] == {
+        "name": "Org", "website": "https://x.test", "email_token": pseudonym.token("email", "a@example.test"),
+    }
+    assert out["contact_email_token"] == pseudonym.token("email", "b@example.test") and "contact_email" not in out
+    assert snapshot["organizers"][0]["email"] == "A@Example.test"  # input untouched
+
+
+def test_deleted_series_snapshot_is_pseudonymised_after_a_year(db):
+    from mielenosoitukset_fi.scripts import purge_personal_logs as purge
+
+    docs = [
+        {**MARK, "n": "old", "event": "delete_recu_demo", "timestamp": _days(366), "snapshot": {"organizers": [{"email": "a@example.test"}]}},
+        {**MARK, "n": "fresh", "event": "delete_recu_demo", "timestamp": _days(100), "snapshot": {"organizers": [{"email": "a@example.test"}]}},
+    ]
+    db.admin_logs.delete_many(MARK)
+    db.admin_logs.insert_many(docs)
+    try:
+        purge.purge(db, now=NOW)
+        old = db.admin_logs.find_one({"n": "old", **MARK})
+        assert "email" not in old["snapshot"]["organizers"][0] and old["snapshot"]["organizers"][0]["email_token"].startswith("ps1:")
+        assert "anonymized_at" in old
+        fresh = db.admin_logs.find_one({"n": "fresh", **MARK})
+        assert fresh["snapshot"]["organizers"][0]["email"] == "a@example.test"
+    finally:
+        db.admin_logs.delete_many(MARK)

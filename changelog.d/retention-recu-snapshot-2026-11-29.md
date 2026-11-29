@@ -1,0 +1,1 @@
+- Retention job now also pseudonymises contact data (emails to tokens, phone numbers removed) inside the snapshot kept when a recurring demonstration series is deleted, after 12 months; the rest of the snapshot stays so the series can be restored.

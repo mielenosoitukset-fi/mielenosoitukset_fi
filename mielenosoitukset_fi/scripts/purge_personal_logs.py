@@ -18,6 +18,11 @@ Maintainer decision (24.11.2026), see issue #596:
   stays until the person unsubscribes, at most 24 months.
 - ``reports`` (error reports from the public form, with IP and reporter email):
   pseudonymised after 12 months like the security logs; the row and text stay.
+- Deleted recurring demonstrations keep a snapshot in ``admin_logs`` and
+  ``super_audit_logs`` (``delete_recu_demo``) so they can be restored by hand. After
+  12 months the contact data inside the snapshot (any ``*email*`` value, which gets a
+  ``<field>_token`` like the logs above, and any phone number) is pseudonymised; the
+  rest of the snapshot and the row stay.
 - ``password_changes``: the visit rows of reset links (IP, User-Agent, email)
   are deleted after 30 days. Rows of completed password changes stay.
 
@@ -61,6 +66,53 @@ PSEUDONYMISE = (
     ("password_changes", "datetime", 30, ("user_agent", "token_hash"), {"ip": "ip", "email": "email"},
      {"visit": True, "changed": {"$ne": True}}),
 )
+
+
+# Audit rows that hold a snapshot of a hard-deleted record, so it can be restored by
+# hand: (collection, date field, event field, event value, path of the snapshot).
+SNAPSHOT_RULES = (
+    ("admin_logs", "timestamp", "event", "delete_recu_demo", "snapshot"),
+    ("super_audit_logs", "timestamp", "event", "admin:delete_recu_demo", "payload.snapshot"),
+)
+SNAPSHOT_DAYS = 365
+_PHONE_HINTS = ("phone", "puhelin")
+
+
+def scrub_contacts(value):
+    """Copy of ``value`` where emails are replaced by tokens and phone numbers dropped."""
+    if isinstance(value, list):
+        return [scrub_contacts(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+    result = {}
+    for key, item in value.items():
+        name = str(key).lower()
+        if any(hint in name for hint in _PHONE_HINTS) and isinstance(item, (str, int)):
+            continue
+        if "email" in name and isinstance(item, str):
+            tok = pseudonym.token("email", item) if item.strip() else None
+            if tok:
+                result[f"{key}_token"] = tok
+            continue
+        result[key] = scrub_contacts(item)
+    return result
+
+
+def _pseudonymise_snapshots(db, collection, date_field, event_field, event, path, now, dry_run):
+    query = {event_field: event, date_field: {"$lt": now - SNAPSHOT_DAYS * DAY}, "anonymized_at": {"$exists": False}}
+    cursor = db[collection].find(query, {path: 1})
+    if dry_run:
+        return sum(1 for _ in cursor)
+    done = 0
+    for doc in cursor:
+        node = doc
+        for part in path.split("."):
+            node = node.get(part) if isinstance(node, dict) else None
+        update = {"anonymized_at": now}
+        if node is not None:
+            update[path] = scrub_contacts(node)
+        done += db[collection].update_one({"_id": doc["_id"], "anonymized_at": {"$exists": False}}, {"$set": update}).modified_count
+    return done
 
 
 def truncate_ip(value):
@@ -140,6 +192,9 @@ def purge(db, now=None, dry_run=False):
         name = f"{collection}:{days}:pseudonymise"
         # Without the key nothing is touched, so no raw value is lost or half-handled.
         result[name] = _pseudonymise(db, collection, query, drop, tokens, now, dry_run) if key_ready else 0
+    for collection, date_field, event_field, event, path in SNAPSHOT_RULES:
+        name = f"{collection}:{SNAPSHOT_DAYS}:snapshot"
+        result[name] = _pseudonymise_snapshots(db, collection, date_field, event_field, event, path, now, dry_run) if key_ready else 0
     return {"dry_run": dry_run, "counts": result, "protected_users": len(protected), "pseudonym_key": key_ready}
 
 
