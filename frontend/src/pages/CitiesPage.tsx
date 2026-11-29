@@ -6,7 +6,8 @@ import { CityDirectory } from '../components/cities/CityDirectory';
 import '../components/cities/cities.css';
 
 function filters() {
-  const query = new URLSearchParams(window.location.search);
+  // The server render has no query string; a filtered URL is never hydrated (see client.tsx).
+  const query = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
   return { search: (query.get('q') ?? '').slice(0, 200), today: query.get('today') === '1' };
 }
 

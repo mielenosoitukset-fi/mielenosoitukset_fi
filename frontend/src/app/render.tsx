@@ -27,6 +27,7 @@ import type { CalendarBootstrap } from './calendar';
 import type { HomeData } from '../pages/HomePage';
 import { PrideDetails, prideCopy, prideRoute } from './PrideScreen';
 import ListingScreen from './ListingScreen';
+import CitiesPage from '../pages/CitiesPage';
 import CampaignScreen from './CampaignScreen';
 import FundraisingScreen from './FundraisingScreen';
 import ContactScreen from './ContactScreen';
@@ -899,6 +900,11 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       + renderToStaticMarkup(<CityDirectory cities={cities?.cities ?? []} />)
       + '<a href="/demonstrations">Kaikki mielenosoitukset</a></article></noscript>';
     if (!cities) { status = 503; headers['Retry-After'] = '30'; headers['X-Robots-Tag'] = 'noindex, follow'; }
+    // Unfiltered directory only: filters live in the query string, which the server render does not read.
+    if (cities && !input.search) {
+      appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path}
+        serverPage={<CitiesPage initialData={cities} endpoint={`${config.apiBase}/cities`} />} />);
+    }
   }
   if (route.name === 'today') {
     const todayRoute = { name: 'listing', scope: route.value ? 'city-today' : 'today', value: route.value } as const;
