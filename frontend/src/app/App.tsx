@@ -16,6 +16,7 @@ import { SiteFooter } from './Footer';
 import { useSession } from './useSession';
 import { headerProps } from './header-props';
 import { catalog } from './i18n';
+import { LocaleContext } from './locale';
 import type { AppRoute } from './routes';
 import type { SessionSummary } from './session';
 import { lazy, Suspense } from 'react';
@@ -89,7 +90,7 @@ export function App({ config, session, route, path, detail, series, home, listin
   const text = catalog(config.locale);
   // Only after a failed server session read: ask the bridge once so the shell does not show guest buttons to a signed-in visitor.
   const shell = useSession(session, { endpoint: config.urls.authMe, refreshOnMount: Boolean(session.unverified) }).session;
-  return <>
+  return <LocaleContext.Provider value={config.locale}>
     {/* First in the DOM so the first Tab stop skips the banner too (rule A22). */}
     <a href="#main-content" className="skip-link">{text.header.skip}</a>
     {route.name !== 'fundraising' && session.fundraisingBar.enabled
@@ -97,29 +98,29 @@ export function App({ config, session, route, path, detail, series, home, listin
     <SiteHeader {...headerProps(config, shell, text, path)} skipLink={false} hydrating={route.name === 'listing' || route.name === 'cities' || route.name === 'api-docs' || route.name === 'status' || route.name === 'information' || route.name === 'campaign' || route.name === 'fundraising' || route.name === 'contact' || route.name === 'follow' || route.name === 'city-admin' || route.name === 'organization-fill' || route.name === 'suggest-change' || route.name === 'cancel-link' || route.name === 'volunteer-confirm' || route.name === 'email-confirm' || route.name === 'org-invite' || route.name === 'developer' || route.name === 'profile' || route.name === 'account-settings' || route.name === 'password-reset-request' || route.name === 'login' || route.name === 'notifications' || route.name === 'register' || route.name === 'password-reset' || route.name === 'case-answer' || route.name === 'logout' || route.name === 'register-next-steps' || route.name === 'forced-password' || route.name === 'forced-identity'} />
     <main className={`container-main-content ${route.name === 'submit' ? 'submit-workspace' : route.name === 'detail' || route.name === 'series' ? 'public-detail-main' : 'public-layout-wide'}`} id="main-content" tabIndex={-1}>
       {serverPage}
-      {route.name === 'god-auth' && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>Ladataan kirjautumista…</p>}><GodScreen /></Suspense>}
-      {route.name === 'calendar' && calendar && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>Ladataan kalenteria…</p>}>
+      {route.name === 'god-auth' && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>{config.locale === 'en' ? 'Loading sign-in…' : 'Ladataan kirjautumista…'}</p>}><GodScreen /></Suspense>}
+      {route.name === 'calendar' && calendar && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>{config.locale === 'en' ? 'Loading calendar…' : 'Ladataan kalenteria…'}</p>}>
         <CalendarScreen calendar={calendar} config={config} session={session} />
       </Suspense>}
-      {route.name === 'calendar-year' && calendar && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>Ladataan kalenteria…</p>}>
+      {route.name === 'calendar-year' && calendar && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>{config.locale === 'en' ? 'Loading calendar…' : 'Ladataan kalenteria…'}</p>}>
         <YearCalendarScreen calendar={calendar} />
       </Suspense>}
-      {route.name === 'submit' && submission && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>Ladataan lomaketta…</p>}>
+      {route.name === 'submit' && submission && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>{config.locale === 'en' ? 'Loading form…' : 'Ladataan lomaketta…'}</p>}>
         <SubmitScreen config={config} submission={submission} />
       </Suspense>}
-      {route.name === 'cities' && !serverPage && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>Ladataan kaupunkeja…</p>}>
-        <CitiesPage initialData={cities ?? null} endpoint={`${config.apiBase}/cities`} />
+      {route.name === 'cities' && !serverPage && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>{config.locale === 'en' ? 'Loading cities…' : 'Ladataan kaupunkeja…'}</p>}>
+        <CitiesPage initialData={cities ?? null} endpoint={`${config.apiBase}/cities`} locale={config.locale} />
       </Suspense>}
-      {route.name === 'today' && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>Ladataan mielenosoituksia…</p>}>
+      {route.name === 'today' && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>{config.locale === 'en' ? 'Loading demonstrations…' : 'Ladataan mielenosoituksia…'}</p>}>
         <TodayScreen city={route.value} listing={listing} config={config} session={session} />
       </Suspense>}
-      {route.name === 'organization' && organization && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>Ladataan organisaatiota…</p>}>
+      {route.name === 'organization' && organization && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>{config.locale === 'en' ? 'Loading organization…' : 'Ladataan organisaatiota…'}</p>}>
         <OrganizationScreen key={path} organization={organization} config={config} session={session} />
       </Suspense>}
-      {route.name === 'pride' && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>Ladataan mielenosoituksia…</p>}>
+      {route.name === 'pride' && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>{config.locale === 'en' ? 'Loading demonstrations…' : 'Ladataan mielenosoituksia…'}</p>}>
         <PrideScreen config={config} session={session} listing={listing} />
       </Suspense>}
-      {route.name === 'listing' && !serverPage && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>Ladataan mielenosoituksia…</p>}>
+      {route.name === 'listing' && !serverPage && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>{config.locale === 'en' ? 'Loading demonstrations…' : 'Ladataan mielenosoituksia…'}</p>}>
         <ListingScreen key={path} route={route} config={config} session={session} listing={listing} />
       </Suspense>}
       {route.name === 'home' && <HomePage
@@ -153,5 +154,5 @@ export function App({ config, session, route, path, detail, series, home, listin
           </section>)}
     </main>
     <SiteFooter config={config} session={shell} text={text} hideLogout={route.name === 'logout'} />
-  </>;
+  </LocaleContext.Provider>;
 }

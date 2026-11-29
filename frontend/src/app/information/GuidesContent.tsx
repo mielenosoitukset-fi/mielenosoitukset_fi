@@ -1,6 +1,9 @@
+import { useLocale } from '../locale';
+import { GuidesContentEn } from './en';
 import { GuideVideos } from './GuideVideos';
 
 export function GuidesContent() {
+  if (useLocale() === 'en') return <GuidesContentEn />;
   return (
     <div className="guide-page">
       <header className="guide-hero">

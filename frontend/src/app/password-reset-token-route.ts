@@ -2,6 +2,7 @@
 // The link check (spent, signature, expiry, account, issued before the last change) and the
 // visit log run in Flask through POST /users/auth/api/password_reset/status, and the form
 // posts to the unchanged Flask handler, which checks everything again.
+import type { AppLocale } from './config';
 export const passwordResetTokenPattern = /^\/users\/auth\/password_reset\/([A-Za-z0-9_.-]{1,2048})$/;
 export const passwordResetStatusApi = '/users/auth/api/password_reset/status';
 
@@ -31,6 +32,34 @@ export const passwordResetCopy = {
   backToLogin: 'Takaisin kirjautumiseen',
   requestPath: '/users/auth/password_reset_request',
 };
+
+export const passwordResetCopyEn: Record<keyof typeof passwordResetCopy, string> = {
+  title: 'Change password',
+  lead: 'Create a strong, secure new password for your account.',
+  checking: 'Checking the reset link…',
+  checkFailed: 'The link could not be checked. You can still try to change your password.',
+  password: 'New password',
+  passwordPlaceholder: 'Enter a strong password',
+  confirm: 'Confirm password',
+  confirmPlaceholder: 'Enter the password again',
+  showPassword: 'Show password',
+  generate: 'Generate a strong password',
+  generated: 'A password was generated and is shown in the field. Save it in your password manager.',
+  requirements: 'Password requirements',
+  reqLength: 'At least 12 characters long',
+  reqCategories: 'At least 3 of these: lowercase letter, uppercase letter, number, special character',
+  reqIdentity: 'Must not contain your username or email address (checked on submit)',
+  met: 'met',
+  notMet: 'not met',
+  mismatch: 'The passwords do not match',
+  match: 'The passwords match',
+  fixErrors: 'Fix the marked fields before continuing.',
+  submit: 'Change password',
+  remembered: 'Remembered your password?',
+  backToLogin: 'Back to sign-in',
+  requestPath: '/users/auth/password_reset_request',
+};
+export const passwordResetCopyFor = (locale: AppLocale): Record<keyof typeof passwordResetCopy, string> => locale === 'en' ? passwordResetCopyEn : passwordResetCopy;
 
 /** The token from the path, or null. Never decoded: the path segment is sent back as is. */
 export function resetTokenFromPath(path: string): string | null {

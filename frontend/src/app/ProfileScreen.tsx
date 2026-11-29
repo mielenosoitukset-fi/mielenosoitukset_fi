@@ -3,10 +3,11 @@ import type { ReactNode } from 'react';
 import type { AppConfig } from './config';
 import type { SessionSummary } from './session';
 import {
-  classifyProfileResponse, defaultProfilePicture, profileActionApi, profileActionMode, profileApi, profileCopy as copy,
+  classifyProfileResponse, defaultProfilePicture, profileActionApi, profileActionMode, profileApi, profileCopyFor,
   profilePath, profileShareMessage, readProfile,
 } from './profile-route';
 import type { ProfileAction, ProfileInitial, ProfilePerson, ProfileRead } from './profile-route';
+import { useLocale } from './locale';
 import './profile/profile.css';
 
 type Dialog = 'followers' | 'following' | 'share' | null;
@@ -27,6 +28,8 @@ const notice = (kind: 'error' | 'info', children: ReactNode) =>
 
 /** A modal built on the native dialog element: focus stays inside, Escape closes, focus returns to the opener. */
 function ProfileDialog({ title, close, children }: { title: string; close(): void; children: ReactNode }) {
+  const locale = useLocale();
+  const copy = profileCopyFor(locale);
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useId();
   useEffect(() => {
@@ -46,6 +49,8 @@ function ProfileDialog({ title, close, children }: { title: string; close(): voi
 }
 
 function PeopleList({ people, empty }: { people: ProfilePerson[]; empty: string }) {
+  const locale = useLocale();
+  const copy = profileCopyFor(locale);
   if (!people.length) return <p className="profile-muted">{empty}</p>;
   return <ul className="profile-people">
     {people.map((person, index) => <li key={`${person.username}-${index}`}>
@@ -61,7 +66,9 @@ function PeopleList({ people, empty }: { people: ProfilePerson[]; empty: string 
 }
 
 function ShareDialog({ url, close }: { url: string; close(): void }) {
-  const message = profileShareMessage(url);
+  const locale = useLocale();
+  const copy = profileCopyFor(locale);
+  const message = profileShareMessage(url, locale);
   const linkId = useId();
   const messageId = useId();
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
@@ -85,6 +92,8 @@ function ShareDialog({ url, close }: { url: string; close(): void }) {
 }
 
 function OwnLists({ profile, config }: { profile: ProfileRead; config: AppConfig }) {
+  const locale = useLocale();
+  const copy = profileCopyFor(locale);
   return <>
     <section className="profile-section" aria-labelledby="profile-organizations">
       <h2 id="profile-organizations">{copy.organizations}</h2>
@@ -127,6 +136,8 @@ function OwnLists({ profile, config }: { profile: ProfileRead; config: AppConfig
 type Props = { config: AppConfig; session: SessionSummary; username: string; initial: ProfileInitial };
 
 export default function ProfileScreen({ config, session, username, initial }: Props) {
+  const locale = useLocale();
+  const copy = profileCopyFor(locale);
   // The server read has no cookie. `fresh` is the browser's own read, which knows the owner and the viewer.
   const [fresh, setFresh] = useState<ProfileRead | null>(null);
   const [readFailed, setReadFailed] = useState(false);

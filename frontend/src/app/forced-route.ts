@@ -3,6 +3,7 @@
 // Only the pages move to React. Flask keeps every check, the change itself, the log rows,
 // the confirmation mail and the redirect to the next step; it also keeps a flagged account
 // on these pages until the steps are done.
+import type { AppLocale } from './config';
 export const forcedPasswordPath = '/users/auth/forced_pwd_reset/';
 export const forcedIdentityPath = '/users/auth/forced_identity_change/';
 
@@ -28,6 +29,29 @@ export const forcedPasswordCopy = {
   submit: 'Vaihda salasana',
 };
 
+export const forcedPasswordCopyEn: Record<keyof typeof forcedPasswordCopy, string> = {
+  title: 'Change password',
+  lead: 'An administrator requires a new password before you can continue using the service.',
+  password: 'New password',
+  passwordPlaceholder: 'Enter a strong password',
+  confirm: 'Confirm password',
+  confirmPlaceholder: 'Enter the password again',
+  showPassword: 'Show password',
+  generate: 'Generate a strong password',
+  generated: 'A password was generated and is shown in the field. Save it in your password manager.',
+  requirements: 'Password requirements',
+  reqLength: 'At least 12 characters long',
+  reqCategories: 'At least 3 of these: lowercase letter, uppercase letter, number, special character',
+  reqIdentity: 'Must not contain your username or email address (checked on submit)',
+  met: 'met',
+  notMet: 'not met',
+  mismatch: 'The passwords do not match',
+  match: 'The passwords match',
+  fixErrors: 'Fix the marked fields before continuing.',
+  submit: 'Change password',
+};
+export const forcedPasswordCopyFor = (locale: AppLocale): Record<keyof typeof forcedPasswordCopy, string> => locale === 'en' ? forcedPasswordCopyEn : forcedPasswordCopy;
+
 export const forcedIdentityCopy = {
   title: 'Valitse uudet nimet',
   lead: 'Valitse uusi käyttäjätunnus ja näyttönimi, ennen kuin voit jatkaa palvelun käyttöä.',
@@ -46,12 +70,39 @@ export const forcedIdentityCopy = {
   submit: 'Tallenna uudet nimet',
 };
 
+export const forcedIdentityCopyEn: Record<keyof typeof forcedIdentityCopy, string> = {
+  title: 'Choose new names',
+  lead: 'Choose a new username and display name before you can continue using the service.',
+  reserved: 'Admin and @Admin are reserved for the service administrators.',
+  username: 'New username',
+  usernameHint: '3–30 characters: lowercase letters, numbers, underscores and hyphens. No two underscores or hyphens in a row, and none at the start or end.',
+  displayname: 'New display name',
+  displaynameHint: '2–80 characters. Visible to others in the service.',
+  checking: 'Checking availability…',
+  available: 'The username is available',
+  taken: 'The username is taken',
+  invalidUsername: 'The username is not valid',
+  checkFailed: 'Availability could not be checked. You can still continue.',
+  displaynameLength: 'The display name must be 2–80 characters long.',
+  fixErrors: 'Fix the marked fields before continuing.',
+  submit: 'Save new names',
+};
+export const forcedIdentityCopyFor = (locale: AppLocale): Record<keyof typeof forcedIdentityCopy, string> => locale === 'en' ? forcedIdentityCopyEn : forcedIdentityCopy;
+
 export const forcedCommonCopy = {
   help: 'Tarvitsetko apua? Ota yhteyttä:',
   helpEmail: 'tuki@mielenosoitukset.fi',
   logoutLead: 'Etkö halua jatkaa nyt?',
   logout: 'Kirjaudu ulos',
 };
+
+export const forcedCommonCopyEn: Record<keyof typeof forcedCommonCopy, string> = {
+  help: 'Need help? Contact:',
+  helpEmail: 'tuki@mielenosoitukset.fi',
+  logoutLead: 'Not ready to continue now?',
+  logout: 'Sign out',
+};
+export const forcedCommonCopyFor = (locale: AppLocale): Record<keyof typeof forcedCommonCopy, string> => locale === 'en' ? forcedCommonCopyEn : forcedCommonCopy;
 
 export type ForcedSteps = { password: boolean; identity: boolean } | undefined;
 

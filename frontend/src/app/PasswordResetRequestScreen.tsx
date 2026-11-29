@@ -1,11 +1,12 @@
 import type { AppConfig } from './config';
 import { FlashNotices, useFlashNotices } from './flash-notices';
-import { passwordResetRequestCopy as copy, passwordResetRequestPath } from './password-reset-route';
+import { passwordResetRequestCopyFor, passwordResetRequestPath } from './password-reset-route';
 import './information/information.css';
 import './auth-pages/auth-pages.css';
 
 /** Plain form posting to Flask, so it works the same with and without JavaScript. */
 export default function PasswordResetRequestScreen({ config }: { config: AppConfig }) {
+  const copy = passwordResetRequestCopyFor(config.locale);
   // Flask's reset-link page redirects here with a flash when a link is used, expired or invalid.
   const notices = useFlashNotices();
   return <article className="public-page-shell information-page auth-page" aria-labelledby="reset-request-title">

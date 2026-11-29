@@ -913,6 +913,8 @@ export function SubmitPage(props: SubmitPageProps) {
               <div className="form-group">
                 <label id="date-label" htmlFor="date-display">{messages.dateLabel}<span className="required-asterisk">*</span></label>
                 <DateField
+                  locale={props.locale}
+                  placeholder={messages.dateExample}
                   id="date"
                   name="date"
                   invalid={invalid.has('date')}
@@ -930,6 +932,8 @@ export function SubmitPage(props: SubmitPageProps) {
               <div className="form-group">
                 <label htmlFor="start_time-display">{messages.startTimeLabel}<span className="required-asterisk">*</span></label>
                 <DateField
+                  locale={props.locale}
+                  placeholder={messages.timeExample}
                   id="start_time"
                   name="start_time"
                   invalid={invalid.has('startTime')}
@@ -947,6 +951,8 @@ export function SubmitPage(props: SubmitPageProps) {
             <div className="form-group">
               <label id="end_date-label" htmlFor="end_date-display">{messages.endDateLabel}</label>
               <DateField
+                locale={props.locale}
+                placeholder={messages.dateExample}
                 id="end_date"
                 name="end_date"
                 invalid={invalid.has('endDate')}
@@ -964,6 +970,8 @@ export function SubmitPage(props: SubmitPageProps) {
             <div className="form-group">
               <label htmlFor="end_time-display">{messages.endTimeLabel}</label>
               <DateField
+                locale={props.locale}
+                placeholder={messages.timeExample}
                 id="end_time"
                 name="end_time"
                 invalid={invalid.has('endTime')}

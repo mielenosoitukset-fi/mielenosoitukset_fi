@@ -2077,14 +2077,19 @@ def init_routes(app):
         description, verified, logo } ... ], total_pages }
         """
         page, per_page = public_page_args(request.args)
+        max_search_length = 100
         search = (request.args.get("search") or "").strip()
+        if len(search) > max_search_length:
+            return jsonify({"error": _("Hakuteksti on liian pitkä.")}), 400
 
         query = {}
         if search:
+            # Treat visitor input as text, never as a caller-controlled regular expression.
+            pattern = re.escape(search)
             query = {
                 "$or": [
-                    {"name": {"$regex": search, "$options": "i"}},
-                    {"email": {"$regex": search, "$options": "i"}},
+                    {"name": {"$regex": pattern, "$options": "i"}},
+                    {"email": {"$regex": pattern, "$options": "i"}},
                 ]
             }
 

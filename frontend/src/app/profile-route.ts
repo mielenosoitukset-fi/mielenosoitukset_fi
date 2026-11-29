@@ -1,3 +1,5 @@
+import type { AppLocale } from './config';
+
 // Public profile page, GET /users/profile/<username>. The data comes from the Go
 // read route (go-api/profile.go); the copy is the Flask template's Finnish msgids.
 // The server renders the public part without a cookie. After hydration the browser
@@ -55,6 +57,48 @@ export const profileCopy = {
   loginNeeded: 'Toiminto vaatii sisäänkirjautumisen',
   picture: 'Profiilikuva',
 } as const;
+
+const profileCopyEn: Record<keyof typeof profileCopy, string> = {
+  notFound: "The user profile was not found.",
+  home: "Back to the front page",
+  unavailable: "The profile could not be loaded. Try again in a moment.",
+  retry: "Try again",
+  actionFailed: "The action failed. Try again.",
+  adminBadge: "System administrator",
+  posts: "Posts",
+  followers: "Followers",
+  following: "Following",
+  noPosts: "This user has no posts yet.",
+  noFollowers: "This user has no followers yet.",
+  noFollowing: "This user is not following anyone yet.",
+  organizations: "Organizations I follow",
+  noOrganizations: "You are not following any organizations yet.",
+  showOrganization: "Show the organization",
+  recurring: "Recurring demonstrations I follow",
+  noRecurring: "You are not following any recurring demonstrations yet.",
+  openRecurring: "Open the demonstration",
+  edit: "Edit profile",
+  share: "Share your profile",
+  shareTitle: "Share your profile with others",
+  shareLead: "Want friends and followers to find you more easily? Send them your link and a ready-made message:",
+  shareLink: "Profile link",
+  shareMessage: "Ready-made message",
+  close: "Close",
+  copy: "Copy the link and message",
+  copied: "The link and message were copied to the clipboard.",
+  copyFailed: "Copying failed. Select the text and copy it yourself.",
+  follow: "Follow",
+  unfollow: "Unfollow",
+  addFriend: "Add as a friend",
+  accept: "Accept request",
+  reject: "Decline request",
+  requestSent: "Friend request sent",
+  friend: "Friend",
+  loginNeeded: "This action requires signing in",
+  picture: "Profile picture",
+};
+
+export const profileCopyFor = (locale: AppLocale): Record<keyof typeof profileCopy, string> => locale === 'en' ? profileCopyEn : profileCopy;
 
 export type FriendState = 'friends' | 'incoming_request' | 'outgoing_request' | 'none';
 const friendStates: readonly string[] = ['friends', 'incoming_request', 'outgoing_request', 'none'];
@@ -186,10 +230,11 @@ export async function loadProfile(readBase: string, username: string, fetcher: t
   } finally { clearTimeout(timer); }
 }
 
-export const profileTitle = (displayname: string) => `Profiili: ${displayname}`;
+export const profileTitle = (displayname: string, locale: AppLocale = 'fi') => `${locale === 'en' ? 'Profile' : 'Profiili'}: ${displayname}`;
 
 /** The share message of the Flask page, with the profile's absolute address. */
-export function profileShareMessage(profileUrl: string): string {
+export function profileShareMessage(profileUrl: string, locale: AppLocale = 'fi'): string {
+  if (locale === 'en') return `Hi! Come and follow my profile on Mielenosoitukset.fi: ${profileUrl}\nWe can also add each other as friends!`;
   return `Hei! Tule seuraamaan profiiliani Mielenosoitukset.fi:ssä: ${profileUrl}\nVoimme myös lisätä toisemme ystäviksi!`;
 }
 

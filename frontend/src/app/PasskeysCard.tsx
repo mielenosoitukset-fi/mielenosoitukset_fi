@@ -1,11 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, MouseEvent } from 'react';
-import { accountCopy as copy, accountSettingsApi, classifyAccountResponse, readAccountSettings } from './account-settings-route';
+import { accountCopy, accountSettingsApi, classifyAccountResponse, readAccountSettings } from './account-settings-route';
 import type { AccountPasskey } from './account-settings-route';
 import { cleanDeviceName, mfaDeviceNameMax } from './account-mfa';
 import {
-  passkeyCopy as text, passkeyDeleteRequest, passkeyRenameRequest, readPasskeyResult, registerPasskey,
+  passkeyAccountCopyEn, passkeyCopyFor, passkeyDeleteRequest, passkeyRenameRequest, readPasskeyResult, registerPasskey,
 } from './account-passkeys';
+import type { AppLocale } from './config';
 import { useStepUp } from './StepUpDialog';
 import { formatDeveloperDate } from './developer-route';
 
@@ -22,7 +23,9 @@ const notice = (message: Message) => message && <div className={`flash-message f
  * check, rename and remove ask for step-up; the shared dialog handles it). After a change the list is read
  * again from the Go settings read, so what is shown is what is stored.
  */
-export function PasskeysCard({ initial }: { initial: AccountPasskey[] }) {
+export function PasskeysCard({ initial, locale = 'fi' }: { initial: AccountPasskey[]; locale?: AppLocale }) {
+  const copy = locale === 'en' ? passkeyAccountCopyEn : accountCopy;
+  const text = passkeyCopyFor(locale);
   const [keys, setKeys] = useState<AccountPasskey[]>(initial);
   const [mode, setMode] = useState<Mode>({ kind: 'idle' });
   const [busy, setBusy] = useState(false);
@@ -73,7 +76,7 @@ export function PasskeysCard({ initial }: { initial: AccountPasskey[] }) {
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
     const opener = submitter instanceof HTMLElement ? submitter : null;
     setMessage(null); setBusy(true);
-    const result = await registerPasskey(cleanDeviceName(name) ?? '', request => withStepUp(request, opener));
+    const result = await registerPasskey(cleanDeviceName(name) ?? '', request => withStepUp(request, opener), undefined, undefined, locale);
     setBusy(false);
     if (!result) return;
     if (!result.ok) { setMessage({ kind: 'error', text: result.message }); return; }
