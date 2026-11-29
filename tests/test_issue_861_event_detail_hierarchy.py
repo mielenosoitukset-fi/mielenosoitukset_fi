@@ -218,8 +218,7 @@ def test_long_event_description_expands_across_viewports_and_themes(
                 "description": "".join(
                     (
                         f"""<p>Long accessible event description paragraph
-                        {index}. <a href="https://example.test/{index}"
-                        {" tabindex='2'" if index == 11 else ""}>
+                        {index}. <a href="https://example.test/{index}">
                         Source {index}</a>.</p>"""
                     )
                     for index in range(12)
@@ -271,6 +270,18 @@ def test_long_event_description_expands_across_viewports_and_themes(
     assert content.evaluate("node => node.scrollHeight <= node.clientHeight + 1")
     # The page restores the links' tabindex values after the expand click has been handled;
     # wait for that instead of reading the attributes in the same instant (flaky in CI).
+    expect(content.locator('a[tabindex="-1"]')).to_have_count(0)
+    # Stored descriptions are sanitised and lose every attribute except href, so no
+    # link carries an authored tabindex. Give the last link one in the page, collapse
+    # and expand again: the page must restore exactly that value, and no other link
+    # may gain a tabindex.
+    expect(content.locator("a").first).not_to_have_attribute("tabindex", re.compile(r".*"))
+    content.locator("a").last.evaluate("link => link.setAttribute('tabindex', '2')")
+    toggle.click()
+    expect(toggle).to_have_attribute("aria-expanded", "false")
+    expect(content.locator('a[tabindex="-1"]')).to_have_count(12)
+    toggle.click()
+    expect(toggle).to_have_attribute("aria-expanded", "true")
     expect(content.locator('a[tabindex="-1"]')).to_have_count(0)
     expect(content.locator("a").first).not_to_have_attribute("tabindex", re.compile(r".*"))
     expect(content.locator("a").last).to_have_attribute("tabindex", "2")
