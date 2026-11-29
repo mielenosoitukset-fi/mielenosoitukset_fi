@@ -1413,7 +1413,7 @@ def init_routes(app):
             md = markdown.Markdown(
                 extensions=["fenced_code", "tables", "toc"],
                 extension_configs={
-                    "toc": {"permalink": True}
+                    "toc": {"permalink": True, "baselevel": 2}
                 },
             )
             api_doc_html = md.convert(docs_text)
