@@ -35,6 +35,7 @@ from datetime import datetime, timedelta, timezone
 from bson import ObjectId
 
 from mielenosoitukset_fi.utils.time_utils import utcnow
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 DAY = timedelta(days=1)
 INACTIVE_DAYS = 730          # 24 months without a login
@@ -103,11 +104,11 @@ def _mail(db, doc, stage, first_at, now):
     deadline = first_at + GRACE_DAYS * DAY
     day = f"{deadline:%-d.%-m.%Y}"
     if stage == "first":
-        subject = "Mielenosoitukset.fi: tilisi poistetaan, jos et kirjaudu"
+        subject = email_subject("Mielenosoitukset.fi: tilisi poistetaan, jos et kirjaudu")
         lead = (f"Et ole kirjautunut Mielenosoitukset.fi-tilillesi yli kahteen vuoteen. "
                 f"Poistamme tilin {day}, ellet kirjaudu sisään ennen sitä.")
     else:
-        subject = "Mielenosoitukset.fi: tilisi poistetaan viikon kuluttua"
+        subject = email_subject("Mielenosoitukset.fi: tilisi poistetaan viikon kuluttua")
         lead = f"Tilisi poistetaan {day}, ellet kirjaudu sisään ennen sitä. Aikaa on enää 7 päivää."
     body = (f"Hei {doc.get('username') or ''},\n\n{lead}\n\n"
             f"Kirjaudu sisään: {LOGIN_URL}\n\n"

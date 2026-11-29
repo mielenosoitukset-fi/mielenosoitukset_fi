@@ -28,6 +28,7 @@ from mielenosoitukset_fi.utils.logger import logger
 from mielenosoitukset_fi.utils.time_utils import utcnow
 
 from . import city_grants as cg
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 INVITATIONS = "org_invitations"
 OPTOUTS = "outreach_optouts"
@@ -207,7 +208,7 @@ def _queue_mail(intent: dict, token: str, optout_token: str) -> None:
     form_url, optout_url = _links(token, optout_token)
     _email_sender().queue_email(
         template_name="org_invitation.html",
-        subject="Kutsu käyttämään Mielenosoitukset.fi-palvelua",
+        subject=email_subject("Kutsu käyttämään Mielenosoitukset.fi-palvelua"),
         recipients=[intent["address"]],
         context={"organization_name": intent["organization_name"], "form_url": form_url,
                  "optout_url": optout_url, "source_url": intent["source_url"], "note": intent.get("note", "")},

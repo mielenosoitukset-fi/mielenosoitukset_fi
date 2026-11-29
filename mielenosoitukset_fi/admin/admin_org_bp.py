@@ -542,7 +542,7 @@ def invite_to_organization(invitee_email, organization_id):
             )
         email_sender.queue_email(
             template_name="invite_to_organization.html",
-            subject=f"Kutsu liittyä organisaatioon {get_organization_name(organization_id)}",
+            subject=email_subject("Kutsu liittyä organisaatioon %(organization_name)s", organization_name=get_organization_name(organization_id)),
             recipients=[invitee_email],
             context={
                 "invite_url": invite_url,
@@ -1391,6 +1391,7 @@ def reject_suggestion(org_id, suggestion_id):
 
 
 from datetime import datetime, timedelta
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 def get_suggestion_with_expiry_check(suggestion_id):
     suggestion = mongo.org_edit_suggestions.find_one({"_id": ObjectId(suggestion_id)})
