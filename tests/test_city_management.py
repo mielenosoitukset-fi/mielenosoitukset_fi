@@ -2,29 +2,22 @@ from tests.conftest import _client_for_user
 from mielenosoitukset_fi.utils.time_utils import utcnow
 
 
-def test_public_cities_lists_enabled_contact_cities_and_demo_cities(app, db, seeded_data):
+def test_public_cities_lists_every_city(app, db, seeded_data):
     response = app.test_client().get("/cities")
 
     assert response.status_code == 200
     page = response.get_data(as_text=True)
     assert "Tampere" in page
     assert "Helsinki" in page
-    assert "Varkaus" not in page
+    assert "Varkaus" in page
 
 
-def test_admin_city_control_can_toggle_enabled_city(app, db, seeded_data):
+def test_admin_city_control_has_no_switch_and_rejects_posts(app, db, seeded_data):
     client = _client_for_user(app, seeded_data["admin_id"])
 
-    response = client.post(
-        "/admin/cities/",
-        data={"enabled_cities[]": ["tampere", "oulu"]},
-        follow_redirects=True,
-    )
-
-    assert response.status_code == 200
-    assert db.city_settings.find_one({"city_key": "tampere"})["enabled"] is True
-    assert db.city_settings.find_one({"city_key": "oulu"})["enabled"] is True
-    assert db.city_settings.find_one({"city_key": "turku"})["enabled"] is False
+    page = client.get("/admin/cities/").get_data(as_text=True)
+    assert "enabled_cities[]" not in page
+    assert client.post("/admin/cities/", data={"enabled_cities[]": ["oulu"]}).status_code == 405
 
 
 def test_admin_city_control_aggregates_counts_and_offers_bulk_tools(app, db, seeded_data):
@@ -49,11 +42,10 @@ def test_admin_city_control_aggregates_counts_and_offers_bulk_tools(app, db, see
 
     assert response.status_code == 200
     page = response.get_data(as_text=True)
-    assert 'data-city-name="Helsinki" data-demo-count="4" data-grant-count="1"' in page
-    assert 'data-city-name="Turku" data-demo-count="0" data-grant-count="1"' in page
+    assert 'data-city-name="helsinki" data-demo-count="4" data-grant-count="1"' in page
+    assert 'data-city-name="turku" data-demo-count="0" data-grant-count="1"' in page
     assert '<option value="relevant" selected>' in page
-    assert "Ota näkyvät käyttöön" in page
-    assert "Poista näkyvät käytöstä" in page
+    assert "Ota näkyvät käyttöön" not in page
     assert "Näytetään" in page
 
 
@@ -118,3 +110,20 @@ def test_admin_city_control_shows_admin_coverage_against_the_two_admin_target(ap
     assert '<option value="needs-admins">' in page
     assert "city-admin-coverage--national" in coverage_cell("Helsinki") and "Valtakunnallinen tiimi" in coverage_cell("Helsinki")
     assert "Tavoite on vähintään 2 aktiivista kaupunkiadminia" in page
+
+
+def test_every_city_is_enabled_and_sitemap_lists_only_used_ones(db):
+    from mielenosoitukset_fi.utils.cities import CITY_KEY_TO_NAME
+    from mielenosoitukset_fi.utils.city_settings import enabled_city_keys, listed_city_keys
+
+    db.city_settings.delete_many({})
+    db.demonstrations.delete_many({})
+    db.admin_scope_grants.delete_many({})
+    assert enabled_city_keys(db) == set(CITY_KEY_TO_NAME)
+    assert "lahti" not in listed_city_keys(db)
+    db.demonstrations.insert_one({"city_key": "lahti", "approved": True})
+    assert "lahti" in listed_city_keys(db)
+    db.admin_scope_grants.insert_one({"scope_type": "city", "scope_keys": ["kotka"], "user_id": "x"})
+    assert "kotka" in listed_city_keys(db)
+    db.demonstrations.insert_one({"city_key": "hamina", "approved": False})
+    assert "hamina" not in listed_city_keys(db)

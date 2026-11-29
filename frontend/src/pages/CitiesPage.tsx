@@ -49,11 +49,13 @@ export default function CitiesPage({ initialData, endpoint }: { initialData: Cit
   const available = data?.cities ?? [];
   const rows = available.filter(city => (!filter.today || city.today_count > 0)
     && cityKey(city.name).includes(cityKey(filter.search)));
+  const split = !filter.search && !filter.today;
+  const active = rows.filter(city => city.demo_count > 0);
+  const others = rows.filter(city => city.demo_count === 0);
   const todayCities = available.filter(city => city.today_count > 0).length;
   return <article className="city-discovery">
     <header className="city-intro"><div><h1>Kaupungit</h1>
-      <p>Valitse kaupunki ja löydä tulevat mielenosoitukset. Tänään järjestettävät tapahtumat näet yhdellä painalluksella.</p>
-      <p className="city-scope-note">Lista ei kata kaikkia Suomen kuntia. Siinä näkyvät paikkakunnat, joilla on ollut tai on tulossa mielenosoituksia, sekä paikkakunnat, joilla palvelu on otettu käyttöön, esimerkiksi kun paikkakunnalle on nimetty kaupunkiadmin.</p></div>
+      <p>Valitse kaupunki ja löydä tulevat mielenosoitukset. Tänään järjestettävät tapahtumat näet yhdellä painalluksella.</p></div>
       <a className="detail-button" href="/mielenosoitukset-tanaan">Mielenosoitukset tänään <span aria-hidden="true">→</span></a>
     </header>
     <section className="city-search-panel" aria-label="Etsi kaupunki">
@@ -72,7 +74,12 @@ export default function CitiesPage({ initialData, endpoint }: { initialData: Cit
     {failed && <section className="city-error" role="alert"><p>Kaupunkien lataaminen epäonnistui. Yritä uudelleen.</p>
       <button className="detail-button" type="button" disabled={loading} onClick={() => void retry()}>Yritä uudelleen</button></section>}
     {data && <><p className="city-result-count" role="status" aria-live="polite">{rows.length} {rows.length === 1 ? 'kaupunki' : 'kaupunkia'}</p>
-      <CityDirectory cities={rows} loading={loading} showJumpLinks={!filter.search} />
+      {split ? <>
+        {active.length > 0 && <><h2 className="city-section-title">Kaupungit, joissa on mielenosoituksia</h2>
+          <CityDirectory cities={active} loading={loading} idPrefix="city" /></>}
+        {others.length > 0 && <><h2 className="city-section-title">Muut kaupungit</h2>
+          <CityDirectory cities={others} loading={loading} idPrefix="other-city" /></>}
+      </> : <CityDirectory cities={rows} loading={loading} showJumpLinks={!filter.search} />}
       {!rows.length && <section className="city-empty"><h2>{filter.today ? 'Ei tapahtumia tänään näissä kaupungeissa' : 'Kaupunkia ei löytynyt'}</h2>
         <p>Kokeile toista hakua tai näytä kaikki kaupungit.</p><button className="detail-button" type="button" onClick={() => { change({ search: '', today: false }, true); searchInput.current?.focus(); }}>Näytä kaikki kaupungit</button></section>}
     </>}

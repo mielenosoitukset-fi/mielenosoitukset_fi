@@ -226,6 +226,13 @@ def notify_case(db, case, users=None, email_sender=None):
         # Bark push (opt-in, off until its own switch): once, with the new notice.
         if result.upserted_id is not None and admin_alerts.is_enabled():
             admin_alerts.push_case(db, doc, case, payload, TYPE_LABELS.get(case.get("type"), "Tapaus"))
+        if result.upserted_id is not None:
+            try:
+                from mielenosoitukset_fi.utils import sms_gateway
+                sms_gateway.notify_case_admin(
+                    db, doc, case, TYPE_LABELS.get(case.get("type"), "Tapaus"))
+            except Exception:
+                logger.exception("Failed to queue case notice SMS for case %s", case.get("_id"))
         # Read back so a rerun after a crash still reports mail sent earlier.
         notice = db.notifications.find_one({"_id": f"case:{case['_id']}:{user_id}"}, {"emailed": 1, "barked_at": 1}) or {}
         emailed = bool(notice.get("emailed"))

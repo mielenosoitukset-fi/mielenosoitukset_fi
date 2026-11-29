@@ -15,7 +15,7 @@ export const forcedPasswordCopy = {
   confirmPlaceholder: 'Syötä salasana uudelleen',
   showPassword: 'Näytä salasana',
   generate: 'Luo vahva salasana',
-  generated: 'Salasana luotu ja näytetään kentässä. Tallenna se salasanojen hallintaan.',
+  generated: 'Salasana on luotu ja näkyy kentässä. Tallenna se salasanojen hallintaan.',
   requirements: 'Salasanan vaatimukset',
   reqLength: 'Vähintään 12 merkkiä pitkä',
   reqCategories: 'Vähintään 3 seuraavista: pieni kirjain, iso kirjain, numero, erikoismerkki',
@@ -30,7 +30,7 @@ export const forcedPasswordCopy = {
 
 export const forcedIdentityCopy = {
   title: 'Valitse uudet nimet',
-  lead: 'Ylläpito edellyttää uuden käyttäjätunnuksen ja näyttönimen valitsemista ennen kuin voit jatkaa palvelun käyttöä.',
+  lead: 'Valitse uusi käyttäjätunnus ja näyttönimi, ennen kuin voit jatkaa palvelun käyttöä.',
   reserved: 'Admin ja @Admin ovat varattuja palvelun ylläpidolle.',
   username: 'Uusi käyttäjätunnus',
   usernameHint: '3–30 merkkiä: pieniä kirjaimia, numeroita, alaviivoja ja yhdysmerkkejä. Ei kahta alaviivaa tai yhdysmerkkiä peräkkäin, ei alussa eikä lopussa.',

@@ -30,6 +30,7 @@ from mielenosoitukset_fi.scripts.notify_overdue_moderation_reviews import main a
 from mielenosoitukset_fi.scripts.purge_city_admin_applications import main as purge_city_admin_applications
 from mielenosoitukset_fi.scripts.deliver_case_notices import main as deliver_case_notices
 from mielenosoitukset_fi.scripts.sync_org_admins import main as sync_org_admins
+from mielenosoitukset_fi.scripts.deliver_sms import main as deliver_sms
 from mielenosoitukset_fi.scripts.deliver_fundraising_reminder_confirmations import main as deliver_fundraising_reminder_confirmations
 from mielenosoitukset_fi.scripts.send_fundraising_reminders import main as send_fundraising_reminders
 from mielenosoitukset_fi.scripts.purge_fundraising_reminders import main as purge_fundraising_reminders
@@ -222,6 +223,13 @@ JOB_DEFINITIONS: List[JobDefinition] = [
         default_trigger=_interval(minutes=2),
     ),
     JobDefinition(
+        key="deliver_sms",
+        name="Send queued SMS",
+        description="Sends queued text messages through the Android phones of our own SMS gateway, with failover between phones. Does nothing unless SMS_GATEWAY_ENABLED is set.",
+        func=deliver_sms,
+        default_trigger=_interval(minutes=1),
+    ),
+    JobDefinition(
         key="purge_city_admin_applications",
         name="City admin application retention",
         description="Erases the text of decided city admin applications after their retention period. Does nothing unless CITY_ADMIN_APPLICATION_RETENTION_ENABLED is set.",
@@ -266,7 +274,7 @@ JOB_DEFINITIONS: List[JobDefinition] = [
     JobDefinition(
         key="purge_personal_logs",
         name="Personal log retention",
-        description="Deletes login logs and malicious reports older than 12 months (not for users with an open security case), removes form snapshots from submission errors after 30 days and deletes them after 90, and removes IP and User-Agent from reminder subscriptions after 90 days. Does nothing unless PERSONAL_LOG_RETENTION_ENABLED is set.",
+        description="Keeps login logs and malicious reports but, after 12 months, cuts the IP to its network and removes User-Agent and reporter email (not for users with an open security case); does the same for error reports, removes form snapshots from submission errors after 30 days, and after 90 days (reminders, submission errors) or 30 days (reset-link visits) pseudonymises their IP the same way. Never deletes rows. On by default; PERSONAL_LOG_RETENTION_ENABLED=0 switches it off. The pseudonymising needs the key in /etc/mielenosoitukset/pseudonym-pepper (or PSEUDONYM_PEPPER) and does nothing without it.",
         func=purge_personal_logs,
         default_trigger=_interval(days=1),
     ),

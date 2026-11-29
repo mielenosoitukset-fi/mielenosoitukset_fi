@@ -24,7 +24,7 @@ function Root(props: Bootstrap) {
       // Matomo loads only after the visitor accepts analytics cookies; consent.js shows the bar.
       if (session.matomoEnabled && !secretPath && !document.getElementById('public-app-consent')) {
         const script = document.createElement('script');
-        script.id = 'public-app-consent'; script.src = '/static/js/consent.js?v=20261124-consent-1'; script.async = true;
+        script.id = 'public-app-consent'; script.src = '/static/js/consent.js?v=20261129-consent-2'; script.async = true;
         script.setAttribute('data-matomo', '1');
         script.setAttribute('data-matomo-src', '/static/js/matomo.js');
         document.head.appendChild(script);
@@ -58,6 +58,12 @@ if (container) {
       const html = document.getElementById('api-docs-page')?.innerHTML;
       if (!html) throw new Error('Missing API documentation');
       hydrateRoot(container, <Root {...props} serverPage={<div id="api-docs-page" dangerouslySetInnerHTML={{ __html: html }} />} />);
+    } else if (route?.name === 'listing' && props.listing) {
+      // The server rendered the first page of results; hydrate the same tree.
+      const listing = props.listing;
+      void import('./ListingScreen').then(({ default: ListingScreen }) => {
+        hydrateRoot(container, <Root {...props} serverPage={<ListingScreen route={route} config={props.config} session={props.session} listing={listing} />} />);
+      }).catch(error => console.error('Could not start the listing page', error));
     } else if (route?.name === 'status') {
       void import('./StatusScreen').then(({ default: StatusScreen }) => {
         hydrateRoot(container, <Root {...props} serverPage={<StatusScreen status={props.serviceStatus ?? null} />} />);

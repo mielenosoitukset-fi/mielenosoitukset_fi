@@ -17,6 +17,12 @@
   display: contents;
 }
 
+/* Results arrive from the API after hydration. Keep the footer below the first screen so
+   it does not jump (CLS) when the cards render. */
+.public-react-list {
+  min-height: 100svh;
+}
+
 .public-react-list .public-search-toggle {
   display: none;
 }
@@ -77,7 +83,7 @@
 }
 
 @media (max-width: 560px) {
-  .public-react-list .public-search-toggle {
+  .js .public-react-list .public-search-toggle {
     display: inline-flex;
     flex-basis: 100%;
   }
@@ -90,7 +96,7 @@
     min-width: 0;
   }
 
-  .public-react-list .public-search-secondary[data-collapsed="true"] {
+  .js .public-react-list .public-search-secondary[data-collapsed="true"] {
     display: none;
   }
 }

@@ -17,6 +17,9 @@
       <a href="{{ url_for('admin.retention_preview') }}" class="admin-page-hero__action">
         <i class="fa-solid fa-broom" aria-hidden="true"></i>{{ _('Säilytysaikojen esikatselu') }}
       </a>
+      <a href="{{ url_for('admin.pseudonym_lookup') }}" class="admin-page-hero__action">
+        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>{{ _('Pseudonyymihaku') }}
+      </a>
       {% endif %}
     {% endcall %}
 

@@ -47,6 +47,31 @@ export function displayToIso(display: string): string {
   return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
 }
 
+/** True when `iso` (YYYY-MM-DD) is a real calendar day; `2027-02-31` is not. */
+function isRealIsoDate(iso: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return false;
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  return date.getUTCFullYear() === Number(match[1]) && date.getUTCMonth() === Number(match[2]) - 1
+    && date.getUTCDate() === Number(match[3]);
+}
+
+/** `14:30`, `14.30` or `9:05` -> `14:30` / `09:05`; anything else becomes empty. */
+export function displayToTime(display: string): string {
+  const match = /^(\d{1,2})[:.](\d{2})$/.exec(display.trim());
+  if (!match) return '';
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  return hours > 23 || minutes > 59 ? '' : `${String(hours).padStart(2, '0')}:${match[2]}`;
+}
+
+/** What the form should send for the text currently visible in the field. */
+export function committedValue(text: string, mode: 'date' | 'time'): string {
+  if (mode === 'time') return displayToTime(text);
+  const iso = displayToIso(text);
+  return isRealIsoDate(iso) ? iso : '';
+}
+
 type DateFieldProps = {
   id: string;
   name: string;
@@ -77,7 +102,7 @@ export function DateField({
           allowInput: true,
           disableMobile: true,
           locale: FINNISH_LOCALE,
-          onChange: (_dates: Date[], text: string) => onChangeRef.current(displayToIso(text ?? '')),
+          onChange: (_dates: Date[], text: string) => onChangeRef.current(committedValue(text ?? '', 'date')),
         }
       : {
           enableTime: true,
@@ -86,13 +111,25 @@ export function DateField({
           allowInput: true,
           disableMobile: true,
           time_24hr: true,
-          onChange: (_dates: Date[], text: string) => onChangeRef.current(text ?? ''),
+          onChange: (_dates: Date[], text: string) => onChangeRef.current(committedValue(text ?? '', 'time')),
         };
 
+    // Flatpickr does not call onChange when typed text is committed by tapping
+    // away, or when the picker's own hour/minute boxes are edited. Commit
+    // whatever the field shows on every one of those paths so the value sent
+    // always equals the value on screen.
+    const commit = () => onChangeRef.current(committedValue(input.value, mode));
+    config.onClose = commit;
+    config.onValueUpdate = commit;
+
     const picker = flatpickr(input, config) as unknown as Instance;
+    input.addEventListener('change', commit);
+    input.addEventListener('blur', commit);
     picker.calendarContainer?.classList.add('public-date-calendar', 'submit-date-calendar');
     pickerRef.current = picker;
     return () => {
+      input.removeEventListener('change', commit);
+      input.removeEventListener('blur', commit);
       picker.destroy();
       pickerRef.current = null;
     };

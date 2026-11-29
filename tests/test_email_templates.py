@@ -1,8 +1,10 @@
 from jinja2 import Environment, FileSystemLoader
 
+from mielenosoitukset_fi.emailer.environment import make_email_environment
+
 
 def test_submission_confirmation_email_formats_event_date():
-    env = Environment(loader=FileSystemLoader("mielenosoitukset_fi/templates/emails"))
+    env = make_email_environment()
     template = env.get_template("demo_submitter_confirmation.html")
 
     for stored, displayed in (("2026-11-09", "9.11.2026"), ("2028-02-29", "29.2.2028"),
@@ -14,7 +16,7 @@ def test_submission_confirmation_email_formats_event_date():
 
 
 def test_settings_changed_email_template_renders():
-    env = Environment(loader=FileSystemLoader("mielenosoitukset_fi/templates/emails"))
+    env = make_email_environment()
     template = env.get_template("auth/settings_changed.html")
 
     rendered = template.render(
@@ -34,7 +36,7 @@ def test_settings_changed_email_template_renders():
 
 
 def test_demo_cancellation_link_email_explains_verified_vs_reviewed_paths():
-    env = Environment(loader=FileSystemLoader("mielenosoitukset_fi/templates/emails"))
+    env = make_email_environment()
     template = env.get_template("demo_cancellation_link.html")
 
     verified_rendered = template.render(
@@ -79,7 +81,7 @@ def _city_assignment_context():
 
 
 def test_city_assignment_email_template_renders():
-    env = Environment(loader=FileSystemLoader("mielenosoitukset_fi/templates/emails"))
+    env = make_email_environment()
     template = env.get_template("admin_demo_city_assignment.html")
 
     rendered = template.render(_city_assignment_context())
@@ -93,7 +95,7 @@ def test_city_assignment_email_template_renders():
 
 
 def test_city_assignment_escalation_email_template_renders():
-    env = Environment(loader=FileSystemLoader("mielenosoitukset_fi/templates/emails"))
+    env = make_email_environment()
     template = env.get_template("admin_demo_city_escalation.html")
 
     rendered = template.render(_city_assignment_context())

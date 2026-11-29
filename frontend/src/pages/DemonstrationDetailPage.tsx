@@ -140,11 +140,11 @@ function EventContent({ event, props }: { event: DetailEvent; props: DetailProps
         {safeHref(organizer.logo) && <img className="detail-organizer__logo" src={safeHref(organizer.logo)} alt="" width={48} height={48} loading="lazy" decoding="async" />}
         <h3>{organizer.name || text.anonymousOrganizer}</h3><div>{organizer.organization_id && !organizer.is_private && <a href={safeHref(`${props.urls.organizationPrefix}${encodeURIComponent(organizer.organization_id)}`)}>{text.organizerProfile}</a>}{props.authenticated && organizer.organization_id && (props.followableOrganizations ?? []).includes(organizer.organization_id) && <FollowButton props={props} organizationId={organizer.organization_id} disabled />}
         {safeHref(organizer.website) && <a href={safeHref(organizer.website)} target="_blank" rel="noopener noreferrer">{text.website}<Icon name="arrow-up-right-from-square" /></a>}
-        {organizer.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(organizer.email) && <a href={`mailto:${encodeURIComponent(organizer.email)}`}>{organizer.email}</a>}</div>
+        {organizer.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(organizer.email) && <a className="detail-organizer__mail" href={`mailto:${encodeURIComponent(organizer.email)}`} aria-label={`${text.sendEmail ?? 'Lähetä sähköpostia'}: ${organizer.name || text.anonymousOrganizer}, ${organizer.email}`}><Icon name="envelope" /><span>{text.sendEmail ?? 'Lähetä sähköpostia'}</span><span className="detail-organizer__address">{organizer.email}</span></a>}</div>
       </li>)}</ul> : <p className="detail-note">{text.noOrganizers}</p>}</section>
       {event.tags.length > 0 && <div className="detail-tags">{event.tags.map(tag => <a key={tag} href={safeHref(`${props.urls.tagPrefix}${encodeURIComponent(tag)}`)}>#{tag}</a>)}</div>}
       {externalEvent && <LinkButton href={externalEvent}>{text.facebook}</LinkButton>}
-    </div><aside className="detail-aside">
+    </div><div className="detail-aside">
       <section className="detail-section detail-location"><h2>{text.location}</h2><p>{location}</p><a href={directions} target="_blank" rel="noopener noreferrer">{text.directions}<Icon name="arrow-up-right-from-square" /></a>
         {((event.latitude !== null && event.longitude !== null) || location) && (mapVisible
           ? <MapBoundary fallback={<p>{text.mapError ?? text.error}</p>}><Suspense fallback={<p role="status">{text.mapLoading}</p>}><DetailMap key={event._id} latitude={event.latitude} longitude={event.longitude} query={location} messages={text} /></Suspense></MapBoundary>
@@ -159,7 +159,7 @@ function EventContent({ event, props }: { event: DetailEvent; props: DetailProps
             <button type="button" className="detail-button" onClick={() => setDialog('invite')}>{text.invite}</button>
           </section>}
       <section className="detail-section"><h2>{text.share}</h2><ShareActions url={props.canonicalUrl} title={event.title} messages={text} /></section>
-    </aside></div>
+    </div></div>
     {dialog && <DetailActionDialog key={dialog} kind={dialog} event={event} props={props} close={() => setDialog(null)} />}
   </>;
 }

@@ -73,7 +73,7 @@ from mielenosoitukset_fi.utils.city_assignment import (
     active_city_admins_for_city,
     assign_demo_to_city,
 )
-from mielenosoitukset_fi.utils.city_settings import enabled_city_names
+from mielenosoitukset_fi.utils.city_settings import enabled_city_names, listed_city_names
 from mielenosoitukset_fi.utils.flashing import flash_message
 from mielenosoitukset_fi.utils.database import DEMO_FILTER
 from mielenosoitukset_fi.utils.public_pagination import (
@@ -1644,7 +1644,7 @@ def init_routes(app):
 
             enabled_city_keys_for_sitemap = {
                 normalize_city_key(city)
-                for city in enabled_city_names(mongo)
+                for city in listed_city_names(mongo)
                 if normalize_city_key(city) in CITY_KEY_TO_NAME
             }
             for city_key in sorted(
@@ -4504,7 +4504,7 @@ def init_routes(app):
         # The case links the organisation and the suggestion by id. It does
         # not copy the suggestion, so the submitter's IP and user agent stay
         # only on the suggestion record (purged by purge_suggestion_ips).
-        Case.create_new(
+        org_suggestion_case = Case.create_new(
             case_type="organization_edit_suggestion",
             organization_id=ObjectId(org_id),
             submitter_id=getattr(current_user, "_id", None) if current_user.is_authenticated else None,
@@ -4513,10 +4513,11 @@ def init_routes(app):
         )
 
         # --- 💌 Email notifications ---
+        # Others' requests are decided inside the case; the case links on to
+        # the field-by-field review.
         review_link = url_for(
-            "admin_org.review_suggestion",
-            org_id=org_id,
-            suggestion_id=suggestion_id,
+            "admin_case.single_case",
+            case_id=str(org_suggestion_case._id),
             _external=True
         )
 

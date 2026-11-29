@@ -1,5 +1,4 @@
 {# templates/admin_base.html – sidebar edition #}
-{% import 'admin_V2/organizations/macros.html' as org_macros %}
 
 <!DOCTYPE html>
 <html lang="{{ session.get('locale', 'fi') }}" class="dark" data-bs-theme="dark">
@@ -23,7 +22,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='fa/css/all.css') }}">
     {% block styles %}{% endblock %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/product-tokens.css', v='20261110-pride-contrast-1') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin/workspace.css', v='20261121-admin-ui-95') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin/workspace.css', v='20261129-admin-ui-96') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/admin/analytics.css', v='20261120-analytics-61') }}">
 </head>
 
@@ -98,7 +97,7 @@
     <div class="card mb-2 border rounded bg-body-tertiary">
       <div class="card-body p-2 d-flex justify-content-between align-items-center">
         <a href="{{ next_task.link }}" class="text-decoration-none fw-bold flex-grow-1 me-2 text-truncate">          {% if next_task.type == 'demo' %}
-            <i class="fas fa-bullhorn text-primary me-1"></i>
+            <i class="fas fa-hourglass-half text-primary me-1" aria-hidden="true"></i>
           {% elif next_task.type == 'org_suggestion' %}
             <i class="fas fa-building text-warning me-1"></i>
           {% endif %}
@@ -115,7 +114,7 @@
         <li class="list-group-item d-flex justify-content-between align-items-center">
           <a href="{{ task.link }}" class="admin-sidebar-task-link text-decoration-none text-truncate">
             {% if task.type == 'demo' %}
-              <i class="fas fa-bullhorn text-primary me-1"></i>
+              <i class="fas fa-hourglass-half text-primary me-1" aria-hidden="true"></i>
             {% elif task.type == 'org_suggestion' %}
               <i class="fas fa-building text-warning me-1"></i>
             {% endif %}
@@ -141,37 +140,13 @@
 <div class="card admin-sidebar-card mb-3">
   <div class="card-body d-grid gap-2">
     <a href="{{ url_for('admin_demo.manage_magic_tokens') }}" class="btn btn-outline-light btn-sm d-flex align-items-center justify-content-center">
-      <i class="fa-solid fa-link-slash me-2"></i>{{ _('Tokenit') }}
+      <i class="fa-solid fa-envelope-open-text me-2"></i>{{ _('Sähköpostilinkit') }}
     </a>
   </div>
 </div>
 {% endif %}
 
 
-<script>
-function confirmAction(action, taskId) {
-  const modalEl = document.getElementById('taskConfirmModal');
-  const modal = new bootstrap.Modal(modalEl);
-  const messageEl = document.getElementById('taskConfirmMessage');
-  const confirmBtn = document.getElementById('taskConfirmBtn');
-
-  messageEl.textContent = action === 'approve' 
-    ? '{{ _("Haluatko varmasti hyväksyä tämän mielenosoituksen?") }}' 
-    : '{{ _("Haluatko varmasti hylätä tämän mielenosoituksen?") }}';
-
-  confirmBtn.onclick = () => {
-    fetch(`/api/admin/demo/${taskId}/${action}`, { method: 'POST' })
-      .then(res => res.json())
-      .then(data => {
-        if(data.success) location.reload(); // reload to show next task
-      })
-      .catch(err => console.error(err));
-    modal.hide();
-  };
-
-  modal.show();
-}
-</script>
 
 
   <!-- Navigation -->
@@ -187,11 +162,11 @@ function confirmAction(action, taskId) {
         </li>
         <li class="nav-item">
           <a class="nav-link admin-sidebar-link {% if admin_endpoint == 'guide_links.admin_page' %}active{% endif %}" href="{{ url_for('guide_links.admin_page') }}">
-            <i class="fas fa-circle-play me-2"></i>{{ _('Ohjeet') }}
+            <i class="fas fa-circle-play me-2"></i>{{ _('Ohjevideot') }}
           </a>
         </li>
       {% endif %}
-      {% if current_user.is_authenticated and current_user.has_city_admin_scope_grants() %}
+      {% if current_user.is_authenticated and current_user.has_city_admin_scope_grants() and not current_user.has_permission("LIST_DEMOS") %}
         <li class="nav-item">
           <a class="nav-link admin-sidebar-link" href="{{ url_for('admin_demo.demo_control') }}">
             <i class="fas fa-location-dot me-2"></i>{{ _('Kaupunkiadminin näkymä') }}
@@ -206,7 +181,7 @@ function confirmAction(action, taskId) {
       {% if current_user.has_permission("LIST_DEMOS") %}
         <li class="nav-item">
           <a class="nav-link admin-sidebar-link {% if admin_endpoint == 'admin_demo.demo_control' or admin_endpoint == 'admin_demo.demo_command_center' %}active{% endif %}" href="{{ url_for('admin_demo.demo_control') }}">
-            <i class="fas fa-bullhorn me-2"></i>{{ _('Mielenosoitukset') }}
+            <i class="fas fa-people-group me-2"></i>{{ _('Mielenosoitukset') }}
           </a>
         </li>
       {% endif %}
@@ -290,8 +265,8 @@ function confirmAction(action, taskId) {
 
       {% if config.get('HALLINTO_URL') and (current_user.global_admin or current_user.has_permission("MANAGE_CLEARANCE") or current_user.has_permission("VIEW_CLEARANCE_AUDIT") or current_user.has_permission("MANAGE_CITIES")) %}
       <li class="nav-item">
-        <a class="nav-link admin-sidebar-link" href="{{ config.get('HALLINTO_URL') }}" rel="noopener">
-          <i class="fas fa-landmark me-2"></i>{{ _('Hallinto') }}
+        <a class="nav-link admin-sidebar-link" href="{{ config.get('HALLINTO_URL') }}" rel="noopener" title="{{ _('Avautuu erilliseen Hallinto-palveluun') }}">
+          <i class="fas fa-landmark me-2"></i>{{ _('Hallinto') }} <i class="fas fa-arrow-up-right-from-square ms-1 small" aria-hidden="true"></i><span class="visually-hidden">{{ _('(avautuu erilliseen palveluun)') }}</span>
         </a>
       </li>
       {% endif %}
@@ -312,6 +287,13 @@ function confirmAction(action, taskId) {
         <li class="nav-item">
           <a class="nav-link admin-sidebar-link {% if admin_endpoint == 'admin.background_jobs' %}active{% endif %}" href="{{ url_for('admin.background_jobs') }}">
             <i class="fas fa-gears me-2"></i>{{ _('Taustatyöt') }}
+          </a>
+        </li>
+      {% endif %}
+      {% if current_user.global_admin %}
+        <li class="nav-item">
+          <a class="nav-link admin-sidebar-link {% if admin_endpoint == 'admin.admin_status' %}active{% endif %}" href="{{ url_for('admin.admin_status') }}">
+            <i class="fas fa-heart-pulse me-2"></i>{{ _('Järjestelmän tila') }}
           </a>
         </li>
       {% endif %}
@@ -472,16 +454,6 @@ function confirmAction(action, taskId) {
         // Initialize theme on page load
         initializeTheme();
 
-        const sidebar = document.querySelector('.container-sidebar');
-        const toggleBtn = document.getElementById('maintoggle');
-
-        if (toggleBtn) {
-            toggleBtn.addEventListener('click', () => {
-                sidebar.classList.toggle('collapsed');
-                document.querySelector('main').classList.toggle('collapsed');
-            });
-        }
-
     </script>
     <script>
 document.addEventListener("DOMContentLoaded", () => {
@@ -547,35 +519,16 @@ document.addEventListener("DOMContentLoaded", () => {
         <p id="countdown" class="fw-bold text-center fs-4">5</p>
       </div>
       <div class="modal-footer">
-        <button type="button" id="cancelLogoutBtn" class="btn btn-danger" data-bs-dismiss="modal">{{ _('Peruuta') }}</button>
+        <button type="button" id="cancelLogoutBtn" class="btn btn-outline-secondary" data-bs-dismiss="modal">{{ _('Peruuta') }}</button>
         <form method="post" action="{{ url_for('users.auth.logout') }}" id="logoutForm" class="d-inline">
           <input type="hidden" name="logout_token" value="{{ logout_form_token() }}" />
-        <button type="submit" id="confirmLogoutBtn" class="btn btn-primary">{{ _('Kirjaudu ulos nyt') }}</button>
+        <button type="submit" id="confirmLogoutBtn" class="btn btn-danger">{{ _('Kirjaudu ulos nyt') }}</button>
         </form>
       </div>
     </div>
   </div>
 </div>
 
-<!-- Confirmation modal -->
-
-<div class="modal fade" id="taskConfirmModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title">{{ _('Vahvista tehtävä') }}</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ _('Sulje') }}"></button>
-      </div>
-      <div class="modal-body">
-        <p id="taskConfirmMessage"></p>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ _('Peruuta') }}</button>
-        <button type="button" class="btn btn-primary" id="taskConfirmBtn">{{ _('Kyllä') }}</button>
-      </div>
-    </div>
-  </div>
-</div>
 </body>
 
 </html>

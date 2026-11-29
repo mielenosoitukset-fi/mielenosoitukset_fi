@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Käyttäjäasetusten muutokset</title>
+    <title>{{ _("Käyttäjäasetusten muutokset") }}</title>
     <style>
         body {
             background: #f4f4f4;
@@ -51,25 +51,25 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>Käyttäjäasetuksia muutettiin</h1>
+            <h1>{% trans %}Käyttäjäasetuksia muutettiin{% endtrans %}</h1>
         </div>
         <div class="content">
-            <p>Hei {{ user_name }},</p>
-            <p>Tilisi käyttäjäasetuksia on päivitetty. Muutetut kentät:</p>
+            <p>{% trans %}Hei {{ user_name }},{% endtrans %}</p>
+            <p>{% trans %}Tilisi käyttäjäasetuksia on päivitetty. Muutetut kentät:{% endtrans %}</p>
             <ul class="changes">
                 {% for field, values in changed_fields.items() %}
                 <li>
                     <strong>{{ field }}</strong><br>
-                    <span class="value-label">Vanha arvo:</span> {{ values.old if values.old is not none else "ei asetettu" }}<br>
-                    <span class="value-label">Uusi arvo:</span> {{ values.new if values.new is not none else "ei asetettu" }}
+                    <span class="value-label">{% trans %}Vanha arvo:{% endtrans %}</span> {{ values.old if values.old is not none else _("ei asetettu") }}<br>
+                    <span class="value-label">{% trans %}Uusi arvo:{% endtrans %}</span> {{ values.new if values.new is not none else _("ei asetettu") }}
                 </li>
                 {% endfor %}
             </ul>
-            <p>Jos et tehnyt tätä muutosta, ota välittömästi yhteyttä tukeemme.</p>
-            <p>Ystävällisin terveisin,<br>Tiimimme</p>
+            <p>{% trans %}Jos et tehnyt tätä muutosta, ota välittömästi yhteyttä tukeemme.{% endtrans %}</p>
+            <p>{% trans %}Ystävällisin terveisin,<br>Tiimimme{% endtrans %}</p>
         </div>
         <div class="footer">
-            <p>Tämä on automaattinen viesti, älä vastaa tähän sähköpostiin.</p>
+            <p>{% trans %}Tämä on automaattinen viesti, älä vastaa tähän sähköpostiin.{% endtrans %}</p>
         </div>
     </div>
 </body>
