@@ -706,7 +706,8 @@ def single_case(case_id):
             "requested_by": (demo or {}).get("cancellation_requested_by")
             or (case.meta or {}).get("requested_by"),
             "source": (demo or {}).get("cancellation_request_source")
-            or (case.meta or {}).get("source"),
+            or (case.meta or {}).get("source")
+            or ((case.meta or {}).get("cancelled_by") or {}).get("source"),
             "cancelled": bool((demo or {}).get("cancelled")),
             "cancelled_at": (demo or {}).get("cancelled_at"),
         }

@@ -77,23 +77,28 @@ with a time and no personal data. A removal deletes the row (and the events with
 
 | Switch | Where | Effect |
 | --- | --- | --- |
-| `FOLLOW_SIGNUP: true` in `config.yaml` (needs `GO_SUBMIT_ENABLED`) | deploy writes `FOLLOW_SIGNUP_ENABLED=true` for the Go API | the routes exist; without the unique index they stay off |
-| `FOLLOW_MAILS_ENABLED` | Flask scheduler environment | confirmation mails are queued |
-| `FOLLOW_DIGEST_ENABLED` | Flask scheduler environment | digests are queued |
+| `FOLLOW_SIGNUP: false` in `config.yaml` opts out (on by default since 29 Nov 2026; needs `GO_SUBMIT_ENABLED`) | deploy writes `FOLLOW_SIGNUP_ENABLED=true` for the Go API | the routes exist; without the unique index they stay off |
+| `FOLLOW_MAILS_ENABLED=0` | Flask scheduler environment | switches confirmation mails off (on by default since 29 Nov 2026) |
+| `FOLLOW_DIGEST_ENABLED=0` | Flask scheduler environment | switches digests off (on by default since 29 Nov 2026) |
 | `FOLLOW_BASE_URL` | not used | links use `FUNDRAISING_REMINDER_BASE_URL` (default `https://mielenosoitukset.fi`) |
 
-## Activation
+## Activation (done 29 November 2026)
 
-1. Backup: newest nightly archive (never a manual dump).
-2. Index: `python -m mielenosoitukset_fi.scripts.ensure_follow_subscription_indexes`.
-   Revert: `db.follow_subscriptions.dropIndex("email_unique")`.
-3. Flask: `FOLLOW_MAILS_ENABLED`, restart the scheduler; confirm one test address.
-4. Go: `FOLLOW_SIGNUP: true`, deploy.
-5. Dry run: `python -m mielenosoitukset_fi.scripts.send_follow_digests --dry-run`, then `FOLLOW_DIGEST_ENABLED`.
+Switched on by pull request, not by hand on the server:
+
+1. `provision_public_indexes` (runs on every deploy before the workers reload) creates the unique e-mail
+   index on `follow_subscriptions`. The collection is new and empty, so there is nothing to back up beyond
+   the nightly archive. Revert: `db.follow_subscriptions.dropIndex("email_unique")`.
+2. `FOLLOW_SIGNUP` defaults to on in `deploy/go-api/configure_environment.py`; the Go routes still answer 404
+   without the index.
+3. `FOLLOW_MAILS_ENABLED` and `FOLLOW_DIGEST_ENABLED` default to on in Flask. Digests go only to confirmed rows,
+   so with no subscribers nothing is sent. Check before the first Monday:
+   `python -m mielenosoitukset_fi.scripts.send_follow_digests --dry-run`.
+4. Apache routes `GET /seuraa` to the React host; the footer links to it.
 
 ## Revert
 
-Remove `FOLLOW_SIGNUP` and redeploy (routes answer 404), unset both Flask flags, and delete the data with
+Set `FOLLOW_SIGNUP: false` in `config.yaml` and redeploy (routes answer 404), set `FOLLOW_MAILS_ENABLED=0` and `FOLLOW_DIGEST_ENABLED=0` for the Flask scheduler, remove the `/seuraa` Apache rule, and delete the data with
 `db.follow_subscriptions.drop()`. `git revert` of the PR needs no migration.
 
 ## Limits

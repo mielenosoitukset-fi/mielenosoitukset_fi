@@ -49,8 +49,9 @@ WEEKLY_HOUR = 9
 
 
 def _enabled(name, environ=None):
+    """On by default since 29 November 2026; ``NAME=0`` (or false/no/off) switches it off."""
     value = (environ if environ is not None else os.environ).get(name, "")
-    return str(value).strip().lower() in ("1", "true", "yes", "on")
+    return str(value).strip().lower() not in ("0", "false", "no", "off")
 
 
 def mails_enabled(environ=None):
