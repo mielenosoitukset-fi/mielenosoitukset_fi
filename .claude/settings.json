@@ -116,7 +116,21 @@
       "mcp__claude-code-remote__add_repo",
       "mcp__Hallinto__hallinto_document_create",
       "mcp__Hallinto__hallinto_document_save_text",
-      "mcp__Hallinto__hallinto_document_link"
+      "mcp__Hallinto__hallinto_document_link",
+      "mcp__github",
+      "mcp__oliviaos",
+      "mcp__hearthbot",
+      "mcp__claude-code-remote",
+      "mcp__Hallinto",
+      "mcp__Gmail",
+      "mcp__Google_Drive",
+      "mcp__Google_Sheets",
+      "mcp__Google_Docs",
+      "mcp__Google_Slides",
+      "mcp__Claude_Docs",
+      "mcp__cloudflare",
+      "mcp__claude-in-chrome",
+      "mcp__remote-devices"
     ]
   }
 }
