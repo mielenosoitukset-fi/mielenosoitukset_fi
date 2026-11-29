@@ -4,28 +4,39 @@
 
 Maintainer decision (24.11.2026), see issue #596:
 
-- ``login_logs`` (IP, User-Agent, username): deleted after 12 months, except rows
-  of a user who is the subject of an open security case.
-- ``malicious_reports`` (IP, User-Agent, email): deleted after 12 months.
+- ``login_logs`` and ``malicious_reports`` are security logs and are kept for good
+  (Olivia, 29.11.2026). After 12 months the rows are pseudonymised instead of
+  deleted: the IP address is cut to its network (IPv4 /24, IPv6 /48) and gets a
+  keyed token (``ip_token``), an email gets ``<field>_token`` and is removed, the
+  User-Agent is removed, and ``anonymized_at`` is set. Equal IPs/emails give equal
+  tokens across collections (see ``utils/pseudonym.py``); without the key the
+  job leaves these rows untouched.
+  Rows of a user who is the subject of an open security case stay untouched.
 - ``demo_submission_errors``: the form snapshot is removed after 30 days and the
   whole row is deleted after 90 days.
 - ``demo_reminders``: IP and User-Agent are removed after 90 days. The address
   stays until the person unsubscribes, at most 24 months.
 - ``reports`` (error reports from the public form, with IP and reporter email):
-  deleted after 12 months. Open cases keep their own copy until closed.
+  pseudonymised after 12 months like the security logs; the row and text stay.
 - ``password_changes``: the visit rows of reset links (IP, User-Agent, email)
   are deleted after 30 days. Rows of completed password changes stay.
 
 Audit logs and kept records of deleted accounts follow their own retention
 (``AUDIT_RETENTION_DAYS``, ``ERASURE_RETENTION_DAYS``). Does nothing unless
-``PERSONAL_LOG_RETENTION_ENABLED`` is set; ``--dry-run`` only counts.
+``PERSONAL_LOG_RETENTION_ENABLED`` is set to 0/false/no/off (it is on by default);
+``--dry-run`` only counts. The pseudonymise rules also need the key described in
+``utils/pseudonym.py`` and do nothing without it.
 """
 import argparse
+import ipaddress
 import json
 import os
 from datetime import datetime, timedelta, timezone
 
+from pymongo import UpdateOne
+
 from mielenosoitukset_fi.database_manager import DatabaseManager
+from mielenosoitukset_fi.utils import pseudonym
 from mielenosoitukset_fi.utils.logger import logger
 from mielenosoitukset_fi.utils.security_cases import TERMINAL
 
@@ -33,15 +44,62 @@ DAY = timedelta(days=1)
 
 # (collection, date field, days, fields to unset; empty means delete the row, extra query)
 RULES = (
-    ("login_logs", "timestamp", 365, (), None),
-    ("malicious_reports", "reported_at", 365, (), None),
-    ("reports", "date", 365, (), None),
     ("demo_submission_errors", "created_at", 30, ("form_snapshot",), None),
     ("demo_submission_errors", "created_at", 90, (), None),
     ("demo_reminders", "created_at", 90, ("user_ip", "user_agent"), None),
     ("demo_reminders", "created_at", 730, (), None),
     ("password_changes", "datetime", 30, (), {"visit": True, "changed": {"$ne": True}}),
 )
+
+# Records kept for good, pseudonymised after the period (needs the key in
+# utils.pseudonym; without it the rule does nothing):
+# (collection, date field, days, fields removed, {raw field: kind} replaced by "<field>_token")
+PSEUDONYMISE = (
+    ("login_logs", "timestamp", 365, ("user_agent",), {"ip": "ip"}),
+    ("malicious_reports", "reported_at", 365, ("user_agent",), {"ip": "ip", "user_email": "email"}),
+    ("reports", "date", 365, (), {"ip": "ip", "reporter_email": "email"}),
+)
+
+
+def truncate_ip(value):
+    """Cut an IP address to its network; anything unparseable is dropped (None)."""
+    try:
+        addr = ipaddress.ip_address(str(value).strip())
+    except ValueError:
+        return None
+    prefix = 24 if addr.version == 4 else 48
+    return str(ipaddress.ip_network(f"{addr}/{prefix}", strict=False).network_address) + f"/{prefix}"
+
+
+def _pseudonymise(db, collection, query, drop, tokens, now, dry_run):
+    cursor = db[collection].find(query, {field: 1 for field in tokens})
+    if dry_run:
+        return sum(1 for _ in cursor)
+    done, ops = 0, []
+    for doc in cursor:
+        update = {"$set": {"anonymized_at": now}, "$unset": {field: "" for field in drop}}
+        for field, kind in tokens.items():
+            raw = doc.get(field)
+            if raw in (None, ""):
+                continue
+            tok = pseudonym.token(kind, raw)
+            if tok:
+                update["$set"][f"{field}_token"] = tok
+            if kind == "ip":
+                network = truncate_ip(raw)
+                if network:
+                    update["$set"][field] = network
+                else:
+                    update["$unset"][field] = ""
+            else:
+                update["$unset"][field] = ""
+        ops.append(UpdateOne({"_id": doc["_id"], "anonymized_at": {"$exists": False}}, update))
+        if len(ops) >= 500:
+            done += db[collection].bulk_write(ops, ordered=False).modified_count
+            ops = []
+    if ops:
+        done += db[collection].bulk_write(ops, ordered=False).modified_count
+    return done
 
 
 def _protected_user_ids(db):
@@ -72,11 +130,20 @@ def purge(db, now=None, dry_run=False):
             result[key] = db[collection].update_many(query, {"$unset": {field: "" for field in fields}}).modified_count
         else:
             result[key] = db[collection].delete_many(query).deleted_count
-    return {"dry_run": dry_run, "counts": result, "protected_users": len(protected)}
+    key_ready = pseudonym.available()
+    for collection, date_field, days, drop, tokens in PSEUDONYMISE:
+        query = {date_field: {"$lt": now - days * DAY}, "anonymized_at": {"$exists": False}}
+        if collection == "login_logs" and protected:
+            query["user_id"] = {"$nin": list(protected)}
+        name = f"{collection}:{days}:pseudonymise"
+        # Without the key nothing is touched, so no raw value is lost or half-handled.
+        result[name] = _pseudonymise(db, collection, query, drop, tokens, now, dry_run) if key_ready else 0
+    return {"dry_run": dry_run, "counts": result, "protected_users": len(protected), "pseudonym_key": key_ready}
 
 
 def is_enabled():
-    return os.environ.get("PERSONAL_LOG_RETENTION_ENABLED", "").strip().lower() in {"1", "true", "yes"}
+    """On by default (Olivia, 29.11.2026); ``PERSONAL_LOG_RETENTION_ENABLED=0`` switches it off."""
+    return os.environ.get("PERSONAL_LOG_RETENTION_ENABLED", "").strip().lower() not in {"0", "false", "no", "off"}
 
 
 def main(db=None, dry_run=False):

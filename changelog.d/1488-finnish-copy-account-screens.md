@@ -1,0 +1,1 @@
+- Korjattu kirjautumisen, rekisteröitymisen, tilin asetusten ja organisaatiohakemuksen suomenkielisiä tekstejä: selkeämmät virheilmoitukset, ei huutomerkkejä asiatekstissä, luonnollisempi sanajärjestys. Merkitys ei muutu. (#960)

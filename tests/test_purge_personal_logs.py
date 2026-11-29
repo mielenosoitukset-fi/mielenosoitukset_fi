@@ -6,6 +6,15 @@ from bson import ObjectId
 
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
 MARK = {"seeded_by": "personal-log-test"}
+PEPPER = "test-pepper-" + "x" * 32
+
+
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _pepper(monkeypatch):
+    monkeypatch.setenv("PSEUDONYM_PEPPER", PEPPER)
 COLLECTIONS = ("login_logs", "malicious_reports", "demo_submission_errors", "demo_reminders", "security_cases")
 
 
@@ -48,13 +57,20 @@ def test_purge_deletes_and_unsets_only_old_data(db):
     _seed(db, protected_id)
     try:
         dry = purge.purge(db, now=NOW, dry_run=True)
-        assert dry["counts"]["login_logs:365"] >= 1
+        assert dry["counts"]["login_logs:365:pseudonymise"] >= 1
         assert db.login_logs.count_documents(MARK) == 3
 
         purge.purge(db, now=NOW)
         names = lambda coll: {d["n"] for d in db[coll].find(MARK)}
-        assert names("login_logs") == {"fresh", "protected"}
-        assert names("malicious_reports") == {"fresh"}
+        assert names("login_logs") == {"old", "fresh", "protected"}
+        assert names("malicious_reports") == {"old", "fresh"}
+        old = db.login_logs.find_one({"n": "old", **MARK})
+        assert old["ip"] == "1.2.3.0/24" and "anonymized_at" in old
+        from mielenosoitukset_fi.utils import pseudonym
+        assert old["ip_token"] == pseudonym.token("ip", "1.2.3.4") and old["ip_token"].startswith("ps1:")
+        assert "ip_token" not in db.login_logs.find_one({"n": "fresh", **MARK})
+        assert db.login_logs.find_one({"n": "fresh", **MARK})["ip"] == "1.2.3.4"
+        assert db.login_logs.find_one({"n": "protected", **MARK})["ip"] == "1.2.3.4"
         assert names("demo_submission_errors") == {"scrubbed", "fresh"}
         scrubbed = db.demo_submission_errors.find_one({"n": "scrubbed", **MARK})
         assert "form_snapshot" not in scrubbed and scrubbed["error_code"] == "x"
@@ -67,26 +83,35 @@ def test_purge_deletes_and_unsets_only_old_data(db):
         _cleanup(db)
 
 
+def test_truncate_ip():
+    from mielenosoitukset_fi.scripts.purge_personal_logs import truncate_ip
+
+    assert truncate_ip("1.2.3.4") == "1.2.3.0/24"
+    assert truncate_ip("2001:db8:1:2:3:4:5:6") == "2001:db8:1::/48"
+    assert truncate_ip("junk") is None
+
+
 def test_closed_security_case_does_not_protect_login_rows(db):
     from mielenosoitukset_fi.scripts import purge_personal_logs as purge
 
     user_id = ObjectId()
     _cleanup(db)
-    db.login_logs.insert_one({**MARK, "n": "old", "user_id": user_id, "timestamp": _days(400)})
+    db.login_logs.insert_one({**MARK, "n": "old", "user_id": user_id, "timestamp": _days(400), "ip": "1.2.3.4"})
     db.security_cases.insert_one({**MARK, "status": "restored", "target_id": user_id})
     try:
         purge.purge(db, now=NOW)
-        assert db.login_logs.count_documents(MARK) == 0
+        assert db.login_logs.find_one(MARK)["ip"] == "1.2.3.0/24"
     finally:
         _cleanup(db)
 
 
-def test_scheduled_run_does_nothing_without_the_flag(db, monkeypatch):
+def test_scheduled_run_is_on_by_default_and_off_when_disabled(db, monkeypatch):
     from mielenosoitukset_fi.scripts import purge_personal_logs as purge
 
-    monkeypatch.delenv("PERSONAL_LOG_RETENTION_ENABLED", raising=False)
+    monkeypatch.setenv("PERSONAL_LOG_RETENTION_ENABLED", "0")
     assert purge.main(db=db) == {"enabled": False, "changed": 0}
-    monkeypatch.setenv("PERSONAL_LOG_RETENTION_ENABLED", "1")
+    monkeypatch.delenv("PERSONAL_LOG_RETENTION_ENABLED", raising=False)
+    assert purge.is_enabled() is True
     assert purge.main(db=db, dry_run=True)["dry_run"] is True
 
 
@@ -117,9 +142,36 @@ def test_reports_reminder_cap_and_reset_visits(db):
     try:
         purge.purge(db, now=NOW)
         names = lambda coll: {d["n"] for d in db[coll].find(MARK)}
-        assert names("reports") == {"fresh"}
+        assert names("reports") == {"old", "fresh"}
+        old_report = db.reports.find_one({"n": "old", **MARK})
+        assert "reporter_email" not in old_report and old_report["reporter_email_token"].startswith("ps1:")
+        assert old_report["ip"] == "1.2.3.0/24" and old_report["ip_token"].startswith("ps1:")
         assert names("demo_reminders") == {"kept"}
         assert names("password_changes") == {"fresh_visit", "old_change"}
     finally:
         for name in ("reports", "demo_reminders", "password_changes"):
             db[name].delete_many(MARK)
+
+
+def test_without_the_key_nothing_is_pseudonymised(db, monkeypatch):
+    from mielenosoitukset_fi.scripts import purge_personal_logs as purge
+
+    monkeypatch.delenv("PSEUDONYM_PEPPER", raising=False)
+    monkeypatch.setenv("PSEUDONYM_PEPPER_FILE", "/nonexistent/pepper")
+    _seed(db, ObjectId())
+    try:
+        result = purge.purge(db, now=NOW)
+        assert result["pseudonym_key"] is False
+        assert db.login_logs.find_one({"n": "old", **MARK})["ip"] == "1.2.3.4"
+        assert "anonymized_at" not in db.login_logs.find_one({"n": "old", **MARK})
+    finally:
+        _cleanup(db)
+
+
+def test_same_ip_and_email_give_same_token_and_differ_by_kind():
+    from mielenosoitukset_fi.utils import pseudonym
+
+    assert pseudonym.token("ip", "1.2.3.4") == pseudonym.token("ip", " 1.2.3.4 ")
+    assert pseudonym.token("email", "A@Example.test") == pseudonym.token("email", "a@example.test")
+    assert pseudonym.token("ip", "1.2.3.4") != pseudonym.token("ip", "1.2.3.5")
+    assert pseudonym.token("ip", "junk") is None
