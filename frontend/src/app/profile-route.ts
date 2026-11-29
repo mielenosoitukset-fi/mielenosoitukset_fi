@@ -52,7 +52,7 @@ export const profileCopy = {
   reject: 'Hylkää pyyntö',
   requestSent: 'Ystäväpyyntö lähetetty',
   friend: 'Ystävä',
-  loginNeeded: 'Sinun tulee kirjautua sisään käyttääksesi tätä',
+  loginNeeded: 'Toiminto vaatii sisäänkirjautumisen',
   picture: 'Profiilikuva',
 } as const;
 
