@@ -20,6 +20,10 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
+#: mielenosoitukset_fi/admin
+msgid "Toinen viesti on juuri lähdössä tähän tapaukseen. Yritä hetken kuluttua uudelleen."
+msgstr "Another message to this case is just being sent. Try again in a moment."
+
 #: mielenosoitukset_fi/templates/emails/customer_support/case_link.html
 #, python-format
 msgid "Uusi linkki ilmoituksesi viesteihin (#%(running_num)s)"
