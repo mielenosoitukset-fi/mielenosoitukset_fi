@@ -514,11 +514,13 @@
           </div>
           <div class="detail-item"><strong>{{ _('Pyytäjän perustelu') }}</strong><div class="note-box">{{ dev.reason or _('Perustelua ei annettu.') }}</div></div>
           {% if dev.decision_reason %}<div class="detail-item"><strong>{{ _('Päätöksen perustelu') }}</strong><div class="note-box">{{ dev.decision_reason }}</div></div>{% endif %}
-          {% if global_case_controls and dev.status == 'pending' %}
+          {% if global_case_controls and dev.status == 'pending' and case.meta and case.meta.closed %}
+          <p class="text-muted mb-0">{{ _('Avaa tapaus uudelleen tehdäksesi päätöksen.') }}</p>
+          {% elif global_case_controls and dev.status == 'pending' %}
           <form method="POST" action="{{ url_for('admin_case.developer_decision', case_id=case._id) }}" class="admin-stack">
             <div class="admin-field">
               <label for="developer-decision-reason">{{ _('Perustelu (pakollinen hylättäessä)') }}</label>
-              <textarea id="developer-decision-reason" name="reason" rows="3" maxlength="1000"></textarea>
+              <textarea id="developer-decision-reason" class="form-control" name="reason" rows="3" maxlength="1000"></textarea>
               <small class="admin-field__help">{% if dev.kind == 'access' %}{{ _('Hyväksyminen ottaa API-avainten käytön käyttöön tilillä ja lähettää käyttäjälle sähköpostin. Hylkääminen pitää sen pois käytöstä.') }}{% else %}{{ _('Hyväksyminen lisää pyydetyt scopet sovellukselle heti. Hylkääminen ei muuta sovellusta.') }}{% endif %}</small>
             </div>
             <div class="d-flex gap-2 flex-wrap">

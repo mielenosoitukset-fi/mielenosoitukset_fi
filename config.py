@@ -330,6 +330,8 @@ class Config:
         # Outbound organization invitations from Hallinto (O6). Off until OT and the maintainer switch it on.
         cls.ORG_OUTREACH_ENABLED = config.get("ORG_OUTREACH_ENABLED", False)
         cls.ORG_RECOVERY_ENABLED = config.get("ORG_RECOVERY_ENABLED", False)
+        # The 7-day objection notice mailed to a suggested organization (Hallinto O3). Off until Olivia says yes.
+        cls.ORG_NOTICE_ENABLED = config.get("ORG_NOTICE_ENABLED", False)
         # org_admin role follows owner/admin membership (Olivia, 22 Nov 2026). The
         # grants carry no rights beyond the membership role until the cutover, so
         # the sync is on by default; Hallinto's end route is a separate, off switch.

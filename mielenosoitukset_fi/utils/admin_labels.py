@@ -36,6 +36,7 @@ TASK_STATUS = {
 
 CASE_ACTIONS = {
     "created": _l("Luotu"),
+    "developer_request_decision": _l("Kehittäjäpyynnön päätös"),
     "note": _l("Muistiinpano"),
     "follow_up": _l("Seurantatoimi"),
     "contacted": _l("Oltu yhteydessä"),

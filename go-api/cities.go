@@ -12,7 +12,6 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
-	"go.mongodb.org/mongo-driver/v2/mongo/options"
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -71,10 +70,6 @@ type citiesStore interface {
 }
 
 func (s mongoStore) FindCities(ctx context.Context, day string) (citiesPayload, error) {
-	enabled, err := s.enabledCities(ctx)
-	if err != nil {
-		return citiesPayload{}, err
-	}
 	all, err := s.cityEventCounts(ctx, day, false)
 	if err != nil {
 		return citiesPayload{}, err
@@ -86,40 +81,11 @@ func (s mongoStore) FindCities(ctx context.Context, day string) (citiesPayload, 
 	rows := []citySummary{}
 	for key, city := range cityCatalog {
 		count := all[key]
-		if !enabled[key] && count.DemoCount == 0 {
-			continue
-		}
 		rows = append(rows, citySummary{Key: key, Name: city.Name, Phrase: city.Phrase,
 			DemoCount: count.DemoCount, TodayCount: count.TodayCount, UpcomingCount: upcoming[key].DemoCount})
 	}
 	sort.Slice(rows, func(i, j int) bool { return rows[i].Name < rows[j].Name })
 	return citiesPayload{Day: day, Cities: rows}, nil
-}
-
-func (s mongoStore) enabledCities(ctx context.Context) (map[string]bool, error) {
-	result := map[string]bool{}
-	for key, city := range cityCatalog {
-		result[key] = city.DefaultEnabled
-	}
-	cursor, err := s.collection.Database().Collection("city_settings").Find(ctx, bson.M{},
-		options.Find().SetProjection(bson.M{"city_key": 1, "enabled": 1}))
-	if err != nil {
-		return nil, err
-	}
-	defer cursor.Close(ctx)
-	for cursor.Next(ctx) {
-		var setting struct {
-			Key     string `bson:"city_key"`
-			Enabled bool   `bson:"enabled"`
-		}
-		if err := cursor.Decode(&setting); err != nil {
-			return nil, err
-		}
-		if _, known := cityCatalog[setting.Key]; known {
-			result[setting.Key] = setting.Enabled
-		}
-	}
-	return result, cursor.Err()
 }
 
 func (s mongoStore) cityEventCounts(ctx context.Context, day string, upcoming bool) (map[string]citySummary, error) {

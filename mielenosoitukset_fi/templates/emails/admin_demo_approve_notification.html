@@ -1,56 +1,55 @@
 {% extends "admin_email_base.html" %}
-{% set eyebrow = "Moderointipyyntö" %}
-{% set heading = "Uusi mielenosoitus odottaa hyväksyntää" %}
+{% set eyebrow = _("Moderointipyyntö") %}
+{% set heading = _("Uusi mielenosoitus odottaa hyväksyntää") %}
 
-{% block subject %}Uusi mielenosoitus odottaa hyväksyntää{% endblock %}
+{% block subject %}{{ _("Uusi mielenosoitus odottaa hyväksyntää") }}{% endblock %}
 
 {% block body %}
 <p>
-    Uusi ilmoitus on jonossa julkaistavaksi. Tarkista tiedot ja tee päätös tapauksessa.
-    Avaa tapaus -linkki vaatii kirjautumisen ylläpitoon.
+    {% trans trimmed %}Uusi ilmoitus on jonossa julkaistavaksi. Tarkista tiedot ja tee päätös tapauksessa. Avaa tapaus -linkki vaatii kirjautumisen ylläpitoon.{% endtrans %}
  </p>
 
 <ul class="data-list">
     <li>
-        <strong>Otsikko</strong>
+        <strong>{{ _("Otsikko") }}</strong>
         {{ title }}
     </li>
     <li>
-        <strong>Päivämäärä</strong>
+        <strong>{{ _("Päivämäärä") }}</strong>
         {{ date }}
     </li>
     <li>
-        <strong>Kaupunki</strong>
+        <strong>{{ _("Kaupunki") }}</strong>
         {{ city }}
     </li>
     <li>
-        <strong>Osoite</strong>
+        <strong>{{ _("Osoite") }}</strong>
         {{ address }}
     </li>
 </ul>
 
-<h2>Ilmoittajan tiedot</h2>
+<h2>{{ _("Ilmoittajan tiedot") }}</h2>
 <ul class="data-list">
     <li>
-        <strong>Nimi</strong>
+        <strong>{{ _("Nimi") }}</strong>
         {{ submitter_name }}
     </li>
     <li>
-        <strong>Sähköposti</strong>
+        <strong>{{ _("Sähköposti") }}</strong>
         {{ submitter_email }}
     </li>
     <li>
-        <strong>Rooli</strong>
+        <strong>{{ _("Rooli") }}</strong>
         {{ submitter_role }}
     </li>
 </ul>
 
 <div class="btn-group">
-    <a href="{{ approve_link }}" class="btn btn-primary">Avaa tapaus</a>
-    <a href="{{ preview_link }}" class="btn btn-muted">Esikatsele mielenosoitusta</a>
+    <a href="{{ approve_link }}" class="btn btn-primary">{{ _("Avaa tapaus") }}</a>
+    <a href="{{ preview_link }}" class="btn btn-muted">{{ _("Esikatsele mielenosoitusta") }}</a>
 </div>
 
 <div class="meta">
-    <p>Esikatselulinkki on voimassa 24 tuntia. Hyväksyntä ja hylkäys tehdään tapauksessa, jossa näet esikatselun ja päätöksen seuraukset.</p>
+    <p>{% trans trimmed %}Esikatselulinkki on voimassa 24 tuntia. Hyväksyntä ja hylkäys tehdään tapauksessa, jossa näet esikatselun ja päätöksen seuraukset.{% endtrans %}</p>
 </div>
 {% endblock %}

@@ -1,9 +1,9 @@
 {% extends 'admin_base.html' %}
 {% from 'admin_V2/macros.html' import admin_page_hero %}
-{% block title %}Ohjeet – Mielenosoitukset.fi{% endblock %}
+{% block title %}Ohjevideot – Mielenosoitukset.fi{% endblock %}
 {% block main_content %}
 <section class="admin-page admin-workspace">
-  {{ admin_page_hero('Ohjeet', 'Videoohjeet tehtäviisi. Tekstitys on päällä.', 'Ohjeet', [('Hallintapaneeli', url_for('admin.admin_dashboard')), ('Ohjeet', none)], back_url=url_for('admin.admin_dashboard')) }}
+  {{ admin_page_hero('Ohjevideot', 'Videoohjeet tehtäviisi. Tekstitys on päällä. Kirjallinen käyttöohje on sivupalkin kohdassa Käyttöohje.', 'Ohjevideot', [('Hallintapaneeli', url_for('admin.admin_dashboard')), ('Ohjevideot', none)], back_url=url_for('admin.admin_dashboard')) }}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/guide_videos.css') }}">
   <div class="guide-videos">
     {% if groups %}{% include '_partials/guide_video_groups.html' %}{% else %}<p>Sinulle ei ole vielä ohjevideoita. Kaikille avoimet ohjeet ovat sivulla <a href="/ohjeet">Ohjeet</a>.</p>{% endif %}

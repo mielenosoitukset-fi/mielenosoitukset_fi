@@ -30,8 +30,9 @@ def test_fragment_without_body_is_wrapped():
 
 
 def test_every_template_survives_the_shell():
-    from jinja2 import Environment, FileSystemLoader, Undefined
-    env = Environment(loader=FileSystemLoader(ROOT / "mielenosoitukset_fi/templates/emails"), autoescape=True)
+    from jinja2 import FileSystemLoader, Undefined
+    from mielenosoitukset_fi.emailer.environment import make_email_environment
+    env = make_email_environment(loader=FileSystemLoader(ROOT / "mielenosoitukset_fi/templates/emails"), autoescape=True)
     names = [p.relative_to(env.loader.searchpath[0]).as_posix()
              for p in Path(env.loader.searchpath[0]).rglob("*.html")
              if p.name not in {"admin_email_base.html", "admin_email_macros.html", "macros_new.html"}]

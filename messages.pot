@@ -1086,7 +1086,7 @@ msgid "Mielenosoituksen nimi"
 msgstr ""
 
 #: mielenosoitukset_fi/templates/submit.html:250
-msgid "Tagit (pilkuilla erotettuna)"
+msgid "Aiheet (pilkuilla erotettuna)"
 msgstr ""
 
 #: mielenosoitukset_fi/templates/submit.html:255

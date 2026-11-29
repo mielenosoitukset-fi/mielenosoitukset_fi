@@ -172,7 +172,7 @@
       "coverage": [
         "integration"
       ],
-      "sha256": "651daec4ff338a32e0ee863fb56c268fe26cafac872b016a53066275b7490b46"
+      "sha256": "c3f0f638184af26ca2c4deafda79289ffb9600efc04fa9b8f56f930654ac281b"
     },
     "mielenosoitukset_fi/admin/admin_demo_bp.py": {
       "count": 54,
