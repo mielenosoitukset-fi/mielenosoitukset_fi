@@ -397,6 +397,13 @@
         "e2e-user"
       ],
       "sha256": "b37c2cb18bafe4543983980a245b92d19c33181847f234469a10e63f4013d874"
+    },
+    "mielenosoitukset_fi/admin/admin_moderation_rules_bp.py": {
+      "count": 6,
+      "coverage": [
+        "integration"
+      ],
+      "sha256": "e9b1c85d66da11504cd975fb0f7307f6f933bfff44d7df4599c0f5e463afbe7d"
     }
   },
   "socketio": {

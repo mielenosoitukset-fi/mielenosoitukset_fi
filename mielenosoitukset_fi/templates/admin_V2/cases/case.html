@@ -597,6 +597,15 @@
                 <option value="contacted">{{ _('Oltu yhteydessä') }}</option>
               </select>
             </label>
+            {% if rule_choices %}
+            <label>
+              {{ _('Liitä sääntöön (valinnainen)') }}
+              <select name="rule_slug">
+                <option value="">{{ _('Ei sääntöä') }}</option>
+                {% for slug, title in rule_choices %}<option value="{{ slug }}">{{ title }}</option>{% endfor %}
+              </select>
+            </label>
+            {% endif %}
             <label>
               {{ _('Sisältö') }}
               <textarea name="reason" placeholder="{{ _('Kirjoita, mitä tehtiin tai mitä seuraavaksi tarvitaan...') }}"></textarea>
@@ -691,6 +700,7 @@
               </div>
               {% if log.action_type %}<div class="muted">{{ log.action_type|case_action_label }}</div>{% endif %}
               <div>{{ log.reason or log.note or _('Ei lisätietoja') }}</div>
+              {% if log.rule and can_read_rules %}<div class="muted">{{ _('Sääntö:') }} <a href="{{ url_for('admin_moderation_rules.view_version', slug=log.rule.slug, number=log.rule.version) }}">{{ log.rule.title }} (v{{ log.rule.version }})</a></div>{% endif %}
             </div>
             {% endfor %}
           </div>
@@ -717,6 +727,7 @@
               {% if event.metadata and event.metadata.reason %}
               <div>{{ event.metadata.reason }}</div>
               {% endif %}
+              {% if event.metadata and event.metadata.rule and can_read_rules %}<div><a href="{{ url_for('admin_moderation_rules.view_version', slug=event.metadata.rule.slug, number=event.metadata.rule.version) }}">{{ _('Sääntö:') }} {{ event.metadata.rule.title }} (v{{ event.metadata.rule.version }})</a></div>{% endif %}
               {% if event.metadata and event.metadata.duplicate_of_case_id %}
               <div><a href="{{ url_for('admin_case.single_case', case_id=event.metadata.duplicate_of_case_id) }}">{{ _('Avaa alkuperäinen tapaus') }}{% if event.metadata.duplicate_of_case_num %} #{{ event.metadata.duplicate_of_case_num }}{% endif %}</a></div>
               {% elif event.metadata and event.metadata.duplicate_of_demo_id %}
@@ -745,6 +756,7 @@
 
   const rejectReasons = {{ reject_reasons|tojson }};
   const closeReasons = {{ close_reasons|tojson }};
+  const ruleChoices = {{ rule_choices|tojson }};
 
   // One dialog for rejecting a demonstration and closing a case: a fixed reason,
   // the original for a duplicate, and a note (required for "Muu syy").
@@ -767,6 +779,8 @@
           <div><label class="form-label" for="reason-key">{{ _('Syy') }}</label>
           <select id="reason-key" class="form-select">${options}</select></div>
           <div id="reason-dup-wrap" hidden>${duplicateField}</div>
+          ${ruleChoices.length ? `<div><label class="form-label" for="reason-rule">{{ _('Liitä sääntöön (valinnainen)') }}</label>
+          <select id="reason-rule" class="form-select"><option value="">{{ _('Ei sääntöä') }}</option>${ruleChoices.map(([slug, title]) => { const o = document.createElement("option"); o.value = slug; o.textContent = title; return o.outerHTML; }).join("")}</select></div>` : ""}
           <div><label class="form-label" for="reason-note" id="reason-note-label">{{ _('Lisätieto (valinnainen)') }}</label>
           <textarea id="reason-note" class="form-control" rows="3" maxlength="1000" placeholder="{{ _('Kirjoita lyhyt perustelu...') }}"></textarea></div>
         </div>`,
@@ -823,7 +837,8 @@
             : "{{ _('Anna alkuperäisen tapauksen numero.') }}");
           return false;
         }
-        return { reason_key: reasonKey, note, duplicate_of: reasonKey === "duplicate" ? duplicateValue : "" };
+        const ruleField = document.getElementById("reason-rule");
+        return { reason_key: reasonKey, note, duplicate_of: reasonKey === "duplicate" ? duplicateValue : "", rule_slug: ruleField ? ruleField.value : "" };
       },
     });
   }

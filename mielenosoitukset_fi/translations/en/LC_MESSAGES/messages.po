@@ -8268,6 +8268,14 @@ msgstr ""
 msgid "Toimintaloki"
 msgstr ""
 
+#: mielenosoitukset_fi/admin/admin_moderation_rules_bp.py
+msgid "Sääntö lisätty."
+msgstr "Rule added."
+
+#: mielenosoitukset_fi/admin/admin_moderation_rules_bp.py
+msgid "Uusi versio tallennettu."
+msgstr "New version saved."
+
 #: mielenosoitukset_fi/templates/admin_V2/cases/case.html:368 mielenosoitukset_fi/templates/admin_V2/cases/case.html:395
 msgid "Jarjestelma"
 msgstr ""
