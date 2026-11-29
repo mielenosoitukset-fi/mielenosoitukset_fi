@@ -5166,7 +5166,7 @@ msgstr ""
 
 #: mielenosoitukset_fi/templates/base.html:880
 msgid "Ohjeet"
-msgstr ""
+msgstr "Guides"
 
 #: mielenosoitukset_fi/templates/base.html:882
 msgid "Kehittäjille"
@@ -5178,11 +5178,11 @@ msgstr ""
 
 #: mielenosoitukset_fi/templates/cancel_demonstration.html:15
 msgid "Päivämäärä:"
-msgstr ""
+msgstr "Date:"
 
 #: mielenosoitukset_fi/templates/cancel_demonstration.html:16
 msgid "Kaupunki:"
-msgstr ""
+msgstr "City:"
 
 #: mielenosoitukset_fi/templates/cancel_demonstration.html:17
 msgid "Tämä linkki on tarkoitettu mielenosoituksen järjestäjille."
@@ -6084,7 +6084,7 @@ msgstr "Send report"
 
 #: mielenosoitukset_fi/templates/submit.html:2694
 msgid "Kiitos ilmoituksestasi!"
-msgstr ""
+msgstr "Thank you for your submission!"
 
 #: mielenosoitukset_fi/templates/submit.html:2700
 msgid "Yhdessä teemme muutosta! Kiitos, että jaat tärkeää tietoa yhteisön kanssa."
@@ -8174,7 +8174,7 @@ msgstr ""
 #: mielenosoitukset_fi/templates/admin_V2/organizations/dashboard.html:44
 #: mielenosoitukset_fi/templates/organizations/details.html:764
 msgid "Organisaatio"
-msgstr ""
+msgstr "Organization"
 
 #: mielenosoitukset_fi/templates/admin_V2/cases/case.html:284
 msgid "Nykyinen"
@@ -8267,6 +8267,14 @@ msgstr ""
 #: mielenosoitukset_fi/templates/admin_V2/cases/case.html:360
 msgid "Toimintaloki"
 msgstr ""
+
+#: mielenosoitukset_fi/admin/admin_moderation_rules_bp.py
+msgid "Sääntö lisätty."
+msgstr "Rule added."
+
+#: mielenosoitukset_fi/admin/admin_moderation_rules_bp.py
+msgid "Uusi versio tallennettu."
+msgstr "New version saved."
 
 #: mielenosoitukset_fi/templates/admin_V2/cases/case.html:368 mielenosoitukset_fi/templates/admin_V2/cases/case.html:395
 msgid "Jarjestelma"
@@ -8371,7 +8379,7 @@ msgstr ""
 
 #: mielenosoitukset_fi/templates/admin_V2/cases/case.html:570
 msgid "peruttu"
-msgstr ""
+msgstr "revoked"
 
 #: mielenosoitukset_fi/templates/admin_V2/cases/case.html:598
 msgid "Haku epaonnistui."
@@ -8688,7 +8696,7 @@ msgstr ""
 #: mielenosoitukset_fi/templates/admin_V2/demonstrations/audit_log.html:61
 #: mielenosoitukset_fi/templates/admin_V2/demonstrations/audit_timeline.html:88
 msgid "Syy:"
-msgstr ""
+msgstr "Reason:"
 
 #: mielenosoitukset_fi/templates/admin_V2/demonstrations/audit_log.html:71
 msgid "Ei audit-merkintöjä tälle mielenosoitukselle."
@@ -9343,7 +9351,7 @@ msgstr ""
 #: mielenosoitukset_fi/templates/admin_V2/demonstrations/form.html:860
 #: mielenosoitukset_fi/templates/users/auth/settings.html:712
 msgid "Voimassa"
-msgstr ""
+msgstr "Valid"
 
 #: mielenosoitukset_fi/templates/admin_V2/demonstrations/form.html:861
 #: mielenosoitukset_fi/templates/admin_V2/demonstrations/magic_tokens.html:34
@@ -13655,7 +13663,6 @@ msgstr "Queued at"
 msgid "Ei vielä vastauksia."
 msgstr "No replies yet."
 
-
 #: templates/_layouts/demonstration-list.html
 msgid "Lista avautuu JavaScriptillä. Jos se ei lataudu, päivitä sivu."
 msgstr "The list requires JavaScript. If it does not load, refresh the page."
@@ -13764,7 +13771,6 @@ msgstr "A submission must not contain discrimination or hate speech."
 #: mielenosoitukset_fi/templates/pride-nakyvaksi/index.html
 msgid "Lue käyttöehdot"
 msgstr "Read the terms of use"
-
 
 #: mielenosoitukset_fi/templates/admin_V2/site_analytics.html
 msgid "Avainsana"
@@ -14400,3 +14406,1189 @@ msgstr "A suggestion about the demonstration <strong>%(title)s</strong> has arri
 #: mielenosoitukset_fi/templates/emails
 msgid "Tarkista alla olevat muutokset ja merkitse pyyntö käsitellyksi admin-paneelin ehdotusnäkymässä."
 msgstr "Review the changes below and mark the request as handled in the admin panel's suggestion view."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Roolipaketti jäädytetty"
+msgstr "Role bundle frozen"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Löydät mielenosoituksen täältä:"
+msgstr "You can find the demonstration here:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ystävällisin terveisin<br>Mielenosoitukset.fi-tiimi"
+msgstr "Kind regards,<br>The Mielenosoitukset.fi team"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Jos haluat kertoa asiasta lisää, vastaa tähän viestiin tai kirjoita osoitteeseen <a href=\"mailto:tuki@mielenosoitukset.fi\">tuki@mielenosoitukset.fi</a>."
+msgstr "If you want to tell us more, reply to this message or write to <a href=\"mailto:tuki@mielenosoitukset.fi\">tuki@mielenosoitukset.fi</a>."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Katso tapahtuman tiedot"
+msgstr "View event details"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Kutsun on lähettänyt: <b>%(inviter_name)s</b>"
+msgstr "The invitation was sent by: <b>%(inviter_name)s</b>"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Hyväksymisoikeuspyyntö hylätty"
+msgstr "Approval right request rejected"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Olemme vastaanottaneet pyyntösi peruuttaa osallistumisesi \"%(action_name)s\" -aktioon. Osallistumisesi on nyt peruutettu."
+msgstr "We have received your request to cancel your participation in the \"%(action_name)s\" action. Your participation has now been cancelled."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Monivaiheinen tunnistautuminen on poistettu käytöstä"
+msgstr "Multi-factor authentication has been disabled"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tämä on muistutus: mielenosoitus järjestetään huomenna."
+msgstr "This is a reminder: the demonstration takes place tomorrow."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Jos olet eri mieltä, voit pyytää uudelleenarviointia osoitteesta <a href=\"mailto:hallinto@mielenosoitukset.fi\">hallinto@mielenosoitukset.fi</a>. Pyynnön ratkaisee joku muu kuin alkuperäisen päätöksen tekijä, viimeistään 30 päivän kuluessa."
+msgstr "If you disagree, you can request a re-evaluation at <a href=\"mailto:hallinto@mielenosoitukset.fi\">hallinto@mielenosoitukset.fi</a>. The request will be decided by someone other than the author of the original decision, within 30 days at the latest."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Uusi arvo:"
+msgstr "New value:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "jäädytetty"
+msgstr "frozen"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tervetuloa käännöstiimiin"
+msgstr "Welcome to the translation team"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Avaa hakulomake"
+msgstr "Open the application form"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Hallinto ei myöntänyt organisaatiollenne oikeutta hyväksyä omat mielenosoituksenne. Mielenosoitusten tarkastus jatkuu entiseen tapaan moderaattoreiden kautta. Voitte pyytää oikeutta uudelleen, kun tilanne on muuttunut."
+msgstr "The administration did not grant your organization the right to approve its own demonstrations. Demonstrations continue to be reviewed by moderators as before. You can request the right again when the situation has changed."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Päivämäärä: %(action_date)s"
+msgstr "Date: %(action_date)s"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Kiitos osallistumisestasi"
+msgstr "Thank you for participating"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Hei %(name)s,"
+msgstr "Hello %(name)s,"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Vastaa tähän viestiin liittyvän hakemuksen tilasivun kautta tai lähetä uusi hakemus."
+msgstr "Reply through the status page of the application linked to this message, or submit a new application."
+
+#: mielenosoitukset_fi/templates/emails
+#: email subject
+msgid "Käyttäjänimi ja näyttönimi on vaihdettava"
+msgstr "Your username and display name must be changed"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Vastaa tähän viestiin, jos tarvitset lisäapua. Vastauksesi liitetään automaattisesti samaan tukipyyntöön (%(ticket_id)s)."
+msgstr "Reply to this message if you need further help. Your reply is automatically attached to the same support request (%(ticket_id)s)."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Mitä seuraavaksi"
+msgstr "What happens next"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ota tili käyttöön asettamalla salasana:"
+msgstr "Activate your account by setting a password:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Jos et halua kutsuja: <a href=\"%(optout_url)s\">lopeta kutsut</a>."
+msgstr "If you do not want invitations: <a href=\"%(optout_url)s\">stop invitations</a>."
+
+#: mielenosoitukset_fi/templates/emails
+#: email subject
+msgid "Käyttäjäasetusten muutokset"
+msgstr "Changes to user settings"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Perustelu:"
+msgstr "Reason:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Kutsu organisaatioon"
+msgstr "Invitation to an organization"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tarvitsemme lisätietoja"
+msgstr "We need more information"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tarkistus viivästyy"
+msgstr "The review is delayed"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Kutsu Mielenosoitukset.fi-palveluun"
+msgstr "Invitation to Mielenosoitukset.fi"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Käyttäjäasetuksia muutettiin"
+msgstr "User settings were changed"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Kaikkien sivustolla julkaistavien mielenosoitusten on oltava Suomen lakien ja asetusten mukaisia. Sivustomme pidättää oikeuden olla julkaisematta ilmoitusta ilman erillistä perustelua."
+msgstr "All demonstrations published on the site must comply with Finnish laws and regulations. We reserve the right not to publish a submission without separate justification."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tämä on muistutus: mielenosoitus järjestetään viikon kuluttua."
+msgstr "This is a reminder: the demonstration takes place in a week."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Vastaus tukipyyntöösi %(ticket_id)s"
+msgstr "Reply to your support request %(ticket_id)s"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Aseta salasana"
+msgstr "Set password"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Hylkäys on tarkistettu"
+msgstr "The rejection has been reviewed"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Roolipaketti peruttu"
+msgstr "Role bundle revoked"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Pahoittelumme: ilmoitustasi ei ehditty käsitellä"
+msgstr "Our apologies: your submission was not processed in time"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Jos et tarkoittanut perua tapahtumaa, voit jättää tämän viestin huomiotta."
+msgstr "If you did not mean to cancel the event, you can ignore this message."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Käyttäjällesi on nyt avattu mahdollisuus kääntää"
+msgstr "Your user account can now translate"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ohjeet MFA:n käyttöönottoon:"
+msgstr "Instructions for enabling MFA:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Avaa peruutuslinkki"
+msgstr "Open cancellation link"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Osoite:"
+msgstr "Address:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Jos et odottanut tätä viestiä, voit jättää sen huomiotta."
+msgstr "If you were not expecting this message, you can ignore it."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Käännösten <strong>tarkistusoikeudet</strong> myönnetään erikseen kokeneimmille kääntäjille. Otamme mielellämme yhteyttä, kun toimintasi on vakiintunut."
+msgstr "<strong>Review rights</strong> for translations are granted separately to the most experienced translators. We will gladly get in touch once your activity has become established."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Kiireellinen tukipyyntö on saapunut ja odottaa huomiotasi:"
+msgstr "An urgent support request has arrived and is waiting for your attention:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Hallinto on myöntänyt organisaatiollenne oikeuden hyväksyä omat mielenosoituksensa. Organisaation ylläpitäjät ja omistajat voivat nyt päättää organisaationne mielenosoitusten tapaukset. Jos mielenosoituksella on myös muita järjestäjiä, joilla ei ole omaa oikeutta, päätös kuuluu edelleen moderaattoreille."
+msgstr "The administration has granted your organization the right to approve its own demonstrations. The organization's admins and owners can now decide on the cases of your organization's demonstrations. If a demonstration also has other organizers who do not have their own right, the decision still belongs to moderators."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "%(decision_id)s, versio %(decision_revision)s"
+msgstr "%(decision_id)s, version %(decision_revision)s"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Kiitos, että ilmoitit mielenosoituksesta. Ylläpitomme ei valitettavasti ehtinyt käsitellä ilmoitusta ennen tapahtuman päivää, joten se ei näkynyt sivustolla. Tämä oli meidän virheemme, ei sinun."
+msgstr "Thank you for submitting your demonstration. Unfortunately our administrators did not have time to process the submission before the day of the event, so it was not shown on the site. This was our mistake, not yours."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Valitettavasti mielenosoituksesi on hylätty"
+msgstr "Unfortunately, your demonstration has been rejected"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Kiitos, että ilmoittauduit toimimaan tukiroolissa \"%(action_name)s\" -aktiossa. Valitse vuorosi napsauttamalla alla olevaa painiketta."
+msgstr "Thank you for signing up for a support role in the \"%(action_name)s\" action. Choose your shift by clicking the button below."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Mielenosoituksesi on poistettu sivustolta"
+msgstr "Your demonstration has been removed from the site"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Uusimmat mielenosoitukset"
+msgstr "Latest demonstrations"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tämä on automaattinen vastaus. Voit vastata tähän viestiin — vastauksesi liitetään tukipyyntöösi %(ticket_id)s."
+msgstr "This is an automated reply. You can reply to this message — your reply will be attached to your support request %(ticket_id)s."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Käyttöehdot – Mielenosoitukset.fi"
+msgstr "Terms of use – Mielenosoitukset.fi"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ystävällisin terveisin,<br>Tiimimme"
+msgstr "Kind regards,<br>Our team"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Lisätiedot ja mahdolliset muutokset löydät osoitteesta:"
+msgstr "You can find more information and any changes at:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Hyväksymisoikeus peruttu"
+msgstr "Approval right revoked"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Kiitos osallistumisestasi!"
+msgstr "Thank you for participating!"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Hei!"
+msgstr "Hello!"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Peruuta osallistuminen"
+msgstr "Cancel participation"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Kiitos, että vahvistit osallistumisesi \"%(action_name)s\" -aktioon. Olemme iloisia, että olet mukana!"
+msgstr "Thank you for confirming your participation in the \"%(action_name)s\" action. We are glad you are joining us!"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Lähetämme kutsun samaan osoitteeseen enintään kerran kolmessa kuukaudessa."
+msgstr "We send an invitation to the same address at most once every three months."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ystävällisin terveisin,<br>Järjestäjätiimi"
+msgstr "Kind regards,<br>The organizing team"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Hyväksymisoikeus jäädytetty"
+msgstr "Approval right frozen"
+
+#: mielenosoitukset_fi/templates/emails
+#: email subject
+msgid "Henkilökohtainen linkkisi ohjevideoihin"
+msgstr "Your personal link to the guide videos"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Vastaa osoitteeseen <a href=\"mailto:hallinto@mielenosoitukset.fi\">hallinto@mielenosoitukset.fi</a>. Hylkäys on väliaikainen siihen asti, kun tarkistus on valmis."
+msgstr "Reply to <a href=\"mailto:hallinto@mielenosoitukset.fi\">hallinto@mielenosoitukset.fi</a>. The rejection is provisional until the review is complete."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Linkin kautta lähetetty pyyntö ohjautuu ensin Mielenosoitukset.fi:n ylläpidon käsiteltäväksi."
+msgstr "A request sent through the link is first routed to the Mielenosoitukset.fi administrators for handling."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ylläpito on luonut sinulle tilin mielenosoitukset.fi-palveluun. Käyttäjänimesi on <strong>%(username)s</strong>."
+msgstr "The administrators have created an account for you on mielenosoitukset.fi. Your username is <strong>%(username)s</strong>."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Saat kirjallisen lopullisen päätöksen sähköpostilla. Tähän päätökseen ei voi hakea muutosta."
+msgstr "You will receive a written final decision by e-mail. This decision cannot be appealed."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Hallinnon päätöksellä organisaationne oikeus hyväksyä omat mielenosoituksensa on jäädytetty. Oikeus poistui heti, eikä uutta pyyntöä voi tehdä ennen uutta Hallinnon päätöstä."
+msgstr "By decision of the administration, your organization's right to approve its own demonstrations has been frozen. The right was removed immediately, and a new request cannot be made before a new administration decision."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Vahvista ilmoittautuminen"
+msgstr "Confirm sign-up"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Organisaation ylläpito-oikeus peruttu"
+msgstr "Organization admin right revoked"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Hallinnon päätöksellä tilin roolipaketti on %(state)s. Oikeudet poistuivat heti."
+msgstr "By decision of the administration, the account's role bundle has been %(state)s. The permissions were removed immediately."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Kun vastaat tähän viestiin, vastauksesi liitetään automaattisesti samaan tukipyyntöön (%(ticket_id)s)."
+msgstr "When you reply to this message, your reply is automatically attached to the same support request (%(ticket_id)s)."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Roolisi:"
+msgstr "Your role:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Hei,"
+msgstr "Hello,"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tili"
+msgstr "Account"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Mielenosoitus on peruttu"
+msgstr "The demonstration has been cancelled"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Hei %(name)s!"
+msgstr "Hello %(name)s!"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Sinut on kutsuttu muokkaamaan mielenosoitusta."
+msgstr "You have been invited to edit a demonstration."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Hyviä uutisia!"
+msgstr "Good news!"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Sinut on merkitty mielenosoituksen järjestäjäksi."
+msgstr "You have been listed as the organiser of a demonstration."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ystävällisin terveisin<br><strong>Mielenosoitukset.fi-ylläpito</strong>"
+msgstr "Kind regards,<br><strong>Mielenosoitukset.fi administration</strong>"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Voit hakea uudelleen, kun hylkäyksen syy on korjattu."
+msgstr "You can apply again once the reason for the rejection has been fixed."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Hallinnon päätöksellä tilille on annettu roolipaketti. Oikeudet tulevat voimaan heti."
+msgstr "By decision of the administration, a role bundle has been given to the account. The permissions take effect immediately."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tilisi mielenosoitukset.fi-palvelussa"
+msgstr "Your account on mielenosoitukset.fi"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Hyväksymisoikeus myönnetty"
+msgstr "Approval right granted"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Avaa käännössivu"
+msgstr "Open the translation page"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Mielenosoituksen järjestäjä on ilmoittanut tapahtuman perutuksi. Sinun ei tarvitse tehdä mitään, mutta halusimme kertoa asiasta mahdollisimman pian."
+msgstr "The demonstration's organiser has announced that the event is cancelled. You do not need to do anything, but we wanted to let you know as soon as possible."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tämä on muistutus: mielenosoitus järjestetään tänään."
+msgstr "This is a reminder: the demonstration takes place today."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Voit jakaa tapahtuman linkkiä ja kutsua muita mukaan!"
+msgstr "You can share the event link and invite others to join!"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Vastaus tukipyyntöösi"
+msgstr "Reply to your support request"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ilmoittamasi mielenosoitus ei täyttänyt hyväksymiskriteereitämme tai ylläpito on hylännyt sen."
+msgstr "The demonstration you submitted did not meet our approval criteria or has been rejected by the administrators."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Salasanan palauttaminen"
+msgstr "Password reset"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Vahvista sähköpostiosoite"
+msgstr "Confirm email address"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ilmoituksesi hylkäyksen tarkistus kestää tavallista kauemmin. Hylkäys on yhä väliaikainen, eikä se vahvistu itsestään. Kerromme tuloksen perusteluineen heti, kun tarkistus on valmis."
+msgstr "The review of your submission's rejection is taking longer than usual. The rejection is still provisional and will not become final on its own. We will tell you the result with reasons as soon as the review is complete."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ylläpidon toimintaryhmä tarkisti ilmoituksesi hylkäyksen ja kumosi sen. Mielenosoituksesi on nyt julkaistu. Perustelu:"
+msgstr "The administrators' action group reviewed the rejection of your submission and overturned it. Your demonstration has now been published. Reasoning:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Saat tämän viestin, koska olet organisaation omistaja tai ylläpitäjä."
+msgstr "You are receiving this message because you are an owner or admin of the organization."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Hakemuksesi organisaatiolle <strong>%(organization_name)s</strong> tarvitsee lisätietoja."
+msgstr "Your application for the organization <strong>%(organization_name)s</strong> needs more information."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Olemme vastaanottaneet pyynnön salasanasi palauttamiseksi. Voit asettaa uuden salasanan klikkaamalla alla olevaa painiketta:"
+msgstr "We have received a request to reset your password. You can set a new password by clicking the button below:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Rekisteröinnin vahvistus"
+msgstr "Registration confirmation"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Uusi mielenosoitus ilmoitettu"
+msgstr "New demonstration submitted"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Olet ilmoittanut uuden mielenosoituksen palveluumme. Tiimimme tarkistaa ilmoituksen ja julkaisee sen pian."
+msgstr "You have submitted a new demonstration to our service. Our team will review the submission and publish it soon."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Linkki on voimassa tunnin. Sen jälkeen saat uuden linkin <a href=\"%(reset_request_url)s\">salasanan palautuksen</a> kautta."
+msgstr "The link is valid for one hour. After that you can get a new link through <a href=\"%(reset_request_url)s\">password reset</a>."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Vahvista osallistuminen"
+msgstr "Confirm participation"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Sinut ohjataan nimien vaihtoon seuraavalla kirjautumiskerralla ennen palvelun käytön jatkamista."
+msgstr "You will be taken to change the names the next time you log in, before you can continue using the service."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Mielenosoituksesi on nyt tarkistettu ja hyväksytty. Se näkyy nyt Mielenosoitukset.fi-palvelussa."
+msgstr "Your demonstration has now been reviewed and approved. It is now visible on Mielenosoitukset.fi."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Kerroimme aiemmin, että tämä mielenosoitus on peruttu. Peruutus on nyt kumottu, ja tapahtuma järjestetään sittenkin. Tarkista ajankohta ja paikka tapahtuman sivulta."
+msgstr "We previously told you this demonstration was cancelled. The cancellation has now been reversed and the event will take place after all. Please check the time and place on the event page."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Mielenosoituksesi on hylätty"
+msgstr "Your demonstration has been rejected"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Paketti"
+msgstr "Bundle"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Jos sinulla on kysyttävää tai haluat auttaa muissa tehtävissä, vastaa tähän sähköpostiin tai ota yhteyttä: <a href=\"mailto:kaannoshanke@mielenosoitukset.fi\">kaannoshanke@mielenosoitukset.fi</a>."
+msgstr "If you have questions or want to help with other tasks, reply to this email or get in touch: <a href=\"mailto:kaannoshanke@mielenosoitukset.fi\">kaannoshanke@mielenosoitukset.fi</a>."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tervetuloa mielenosoitukset.fi-palveluun"
+msgstr "Welcome to mielenosoitukset.fi"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tästä linkistä pääset katsomaan tehtäviisi kuuluvat ohjevideot. Sinun ei tarvitse kirjautua."
+msgstr "With this link you can watch the guide videos for your duties. You do not need to log in."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Sinut on kutsuttu liittymään organisaatioon \"%(organization_name)s\"."
+msgstr "You have been invited to join the organization \"%(organization_name)s\"."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Monivaiheinen tunnistautuminen (MFA) on poistettu käytöstä tililtäsi. Jos et tehnyt tätä muutosta, ota välittömästi yhteyttä tukeemme."
+msgstr "Multi-factor authentication (MFA) has been disabled on your account. If you did not make this change, please contact our support immediately."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Vastaamme yhteydenottoon yleensä <strong>alle %(sla_hours)s tunnin</strong> kuluessa."
+msgstr "We usually reply to contact requests <strong>within %(sla_hours)s hours</strong>."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "<strong>Huom!</strong> Organisaatiosi on vahvistettu Mielenosoitukset.fi:ssä, ja tämä sähköposti vastaa organisaation virallista yhteysosoitetta."
+msgstr "<strong>Note!</strong> Your organisation has been verified on Mielenosoitukset.fi, and this e-mail matches the organisation's official contact address."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Muistutus: %(title)s"
+msgstr "Reminder: %(title)s"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Avaa ohjevideot"
+msgstr "Open the guide videos"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Saat tämän viestin, koska olet tilin haltija."
+msgstr "You are receiving this message because you are the account holder."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ilmoittajan rooli:"
+msgstr "Submitter's role:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Hakemuksesi organisaatiolle <strong>%(organization_name)s</strong> on hylätty. Tiliä ei luotu."
+msgstr "Your application for the organization <strong>%(organization_name)s</strong> has been rejected. No account was created."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Monivaiheinen tunnistautuminen on otettu käyttöön"
+msgstr "Multi-factor authentication has been enabled"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Olet tilannut päivittäiset ilmoitukset uusista mielenosoituksista. Tästä johtuen lähetämme sinulle tämän sähköpostin."
+msgstr "You have subscribed to daily notifications about new demonstrations. That is why we are sending you this email."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Organisaatiot:"
+msgstr "Organizations:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "URGENT tukipyyntö %(ticket_id)s"
+msgstr "URGENT support request %(ticket_id)s"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Voimassa asti"
+msgstr "Valid until"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Oikeudet:"
+msgstr "Permissions:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Kiitos kärsivällisyydestäsi!"
+msgstr "Thank you for your patience!"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ystävällisin terveisin<br>Mielenosoitukset.fi"
+msgstr "Kind regards,<br>Mielenosoitukset.fi"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tämä on automaattinen viesti. Tarkista aina tietoturvaohjeemme ennen tuntemattomien linkkien avaamista."
+msgstr "This is an automated message. Always check our security guidelines before opening unfamiliar links."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Uusi yhteydenotto"
+msgstr "New contact request"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Jos mielenosoitustasi ei julkaista ja koet päätöksen olevan virheellinen, voit tehdä valituksen seuraavasti:"
+msgstr "If your demonstration is not published and you believe the decision is mistaken, you can file an appeal as follows:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "%(date)s asti (UTC)"
+msgstr "until %(date)s (UTC)"
+
+#: mielenosoitukset_fi/templates/emails
+#: email subject
+msgid "Vahvista rekisteröitymisesi"
+msgstr "Confirm your registration"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ilmoitusta ei hylätty. Jos järjestät tapahtuman uudelleen, ilmoita siitä mielellään uudestaan. Teemme töitä, jotta ilmoitukset käsitellään jatkossa ajoissa."
+msgstr "Your submission was not rejected. If you organise the event again, please submit it again. We are working to make sure submissions are processed in time in the future."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "<strong>sivuston käyttöliittymän käännöksiä</strong>."
+msgstr "<strong>translations of the site's user interface</strong>."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Jos sinulla on kysyttävää, voit myös ottaa yhteyttä ylläpitoon."
+msgstr "If you have any questions, you can also contact the administrators."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Monivaiheinen tunnistautuminen (MFA) on otettu käyttöön tililläsi. Tämä parantaa tilisi turvallisuutta. Jos et tehnyt tätä muutosta, ota välittömästi yhteyttä tukeemme."
+msgstr "Multi-factor authentication (MFA) has been enabled on your account. This improves your account security. If you did not make this change, please contact our support immediately."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Mielenosoitukset.fi on suomalainen mielenosoitusten ilmoituspalvelu. Haluamme kutsua organisaation <strong>%(organization_name)s</strong> käyttämään palvelua, jotta organisaationne tapahtumat löytyvät yhdestä paikasta."
+msgstr "Mielenosoitukset.fi is a Finnish service for announcing demonstrations. We would like to invite the organization <strong>%(organization_name)s</strong> to use the service so that your organization's events can be found in one place."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Hyväksy kutsu"
+msgstr "Accept invitation"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Pyyntöäsi organisaation <strong>%(organization_name)s</strong> tilin käytöstä ei hyväksytty. Pääsyä ei annettu."
+msgstr "Your request to use the account of the organization <strong>%(organization_name)s</strong> was not approved. Access was not granted."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Mielenosoitus peruuntuu vasta, kun ylläpito hyväksyy pyynnön."
+msgstr "The demonstration will be cancelled only once the administrators approve the request."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Pidämme sinut ajan tasalla mielenosoitukseen liittyvistä muutoksista ja ilmoitamme, kun se on hyväksytty ja julkaistu."
+msgstr "We will keep you up to date on changes related to the demonstration and let you know when it has been approved and published."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Vahvista ilmoittautumisesi"
+msgstr "Confirm your registration"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Jos haluat peruuttaa osallistumisesi, napsauta alla olevaa linkkiä:"
+msgstr "If you want to cancel your participation, click the link below:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ystävällisin terveisin,<br>Mielenosoitukset.fi"
+msgstr "Kind regards,<br>Mielenosoitukset.fi"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Mielenosoituksesi julkaistiin"
+msgstr "Your demonstration was published"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Osallistumisesi peruutettu"
+msgstr "Your participation has been cancelled"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Organisaation ylläpito-oikeus jäädytetty"
+msgstr "Organization admin right frozen"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Sovellus luo kertakäyttöisen koodin, jota käytät kirjautuessasi sisään tilillesi."
+msgstr "The app generates a one-time code that you use when logging in to your account."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tehtäväsi ohjevideot löytyvät omasta linkistäsi. Sinun ei tarvitse kirjautua. <a href=\"%(guides_url)s\">Avaa ohjevideot</a>. Linkki on vain sinua varten, joten älä jaa sitä."
+msgstr "The guide videos for your task are available through your own link. You do not need to log in. <a href=\"%(guides_url)s\">Open the guide videos</a>. The link is only for you, so do not share it."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Lähetä valituksesi sähköpostilla osoitteeseen <a href=\"mailto:hallinto@mielenosoitukset.fi\">hallinto@mielenosoitukset.fi</a>."
+msgstr "Send your appeal by e-mail to <a href=\"mailto:hallinto@mielenosoitukset.fi\">hallinto@mielenosoitukset.fi</a>."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Jos et ole pyytänyt tätä muutosta, ota heti yhteyttä tukeen tai kirjaudu sisään tarkistaaksesi tilisi tietoja: <a href=\"%(login_link)s\">Kirjaudu sisään</a>."
+msgstr "If you did not request this change, contact support right away or log in to check your account details: <a href=\"%(login_link)s\">Log in</a>."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Jos haluat peruuttaa osallistumisesi, voit tehdä sen alla olevasta painikkeesta."
+msgstr "If you want to cancel your participation, you can do so with the button below."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Päätös"
+msgstr "Decision"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tarkistamme ilmoituksesi hylkäystä ja tarvitsemme sinulta lisätietoja:"
+msgstr "We are reviewing the rejection of your submission and need more information from you:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Toiminnan tiedot:"
+msgstr "Action details:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tarvitsetko apua? Vastaa tähän viestiin tai ota yhteyttä: %(support_contact)s"
+msgstr "Need help? Reply to this message or get in touch: %(support_contact)s"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Päätös on väliaikainen. Ylläpidon toimintaryhmä tarkistaa sen, yleensä kahdessa arkipäivässä ja viimeistään %(review_by)s. Kerromme sinulle tuloksen perusteluineen. Jos tarvitsemme lisätietoja, kysymme niitä tähän osoitteeseen."
+msgstr "The decision is provisional. The administrators' action group will review it, usually within two working days and at the latest by %(review_by)s. We will tell you the result with reasons. If we need more information, we will ask for it at this address."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Hallinnon päätöksellä tilin organisaation ylläpito-oikeus on %(state)s. Oikeus poistui heti. Voit yhä olla organisaation jäsen."
+msgstr "By decision of the administration, the account's organization admin right has been %(state)s. The right was removed immediately. You can still be a member of the organization."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Hei %(applicant_name)s,"
+msgstr "Hello %(applicant_name)s,"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Hallinnon päätöksellä organisaationne oikeus hyväksyä omat mielenosoituksensa on peruttu. Oikeus poistui heti, ja mielenosoitukset tarkastetaan jatkossa moderaattoreiden kautta."
+msgstr "By decision of the administration, your organization's right to approve its own demonstrations has been revoked. The right was removed immediately, and demonstrations will from now on be reviewed by moderators."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "URGENT tukipyyntö"
+msgstr "URGENT support request"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tilisi tietoja on päivitetty seuraavasti:"
+msgstr "Your account details have been updated as follows:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Osallistumisesi vahvistettu!"
+msgstr "Your participation is confirmed!"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Paikka: %(action_location)s"
+msgstr "Location: %(action_location)s"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Pyyntötunnus: %(request_id)s"
+msgstr "Request ID: %(request_id)s"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tämä on automaattinen viesti mielenosoitukset.fi tukijärjestelmästä."
+msgstr "This is an automated message from the mielenosoitukset.fi support system."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Aika:"
+msgstr "Time:"
+
+#: mielenosoitukset_fi/templates/emails
+#: email subject
+msgid "Salasanan palautuspyyntö"
+msgstr "Password reset request"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tervetuloa käännöstiimiin!"
+msgstr "Welcome to the translation team!"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Käyttäjätietojen päivitys"
+msgstr "User details update"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tilisi käyttäjäasetuksia on päivitetty. Muutetut kentät:"
+msgstr "Your account's user settings have been updated. Changed fields:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Otsikko:"
+msgstr "Title:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ilmoittajan nimi:"
+msgstr "Submitter's name:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Liityit juuri mukaan Mielenosoitukset.fi:n käännöstyöhön. Kiitos avustasi!"
+msgstr "You just joined the translation work of Mielenosoitukset.fi. Thank you for your help!"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Salasana vaihdettu"
+msgstr "Password changed"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Kiitos yhteydenotostasi"
+msgstr "Thank you for contacting us"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Linkki on voimassa 24 tuntia."
+msgstr "The link is valid for 24 hours."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Järjestäjätiimi"
+msgstr "The organizing team"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ylläpito edellyttää, että valitset tilillesi uuden käyttäjänimen ja näyttönimen. Nimet Admin ja @Admin on varattu palvelun sisäiseen ylläpitokäyttöön."
+msgstr "The administrators require you to choose a new username and display name for your account. The names Admin and @Admin are reserved for the service's internal administrative use."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Jos et halua liittyä organisaatioon, voit jättää tämän viestin huomiotta."
+msgstr "If you do not want to join the organization, you can ignore this message."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Uusi tukipyyntö"
+msgstr "New support request"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "&copy; 2023 Järjestäjätiimi. Kaikki oikeudet pidätetään."
+msgstr "&copy; 2023 Organizing team. All rights reserved."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Lähettäjä:"
+msgstr "Sender:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Jos et rekisteröitynyt palveluumme, voit jättää tämän sähköpostin huomiotta."
+msgstr "If you did not register for our service, you can ignore this email."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Hakulomakkeella voit hakea organisaatiolle tiliä. Hakemus käsitellään ihmisten voimin, ja varmistamme ensin, että hakija edustaa organisaatiota. Mitään ei tehdä ilman vastaustanne."
+msgstr "With the application form you can apply for an account for the organization. Applications are handled by people, and we first make sure the applicant represents the organization. Nothing is done without your reply."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Saat tämän viestin, koska olet tilin haltija tai kansallisen ylläpitotiimin jäsen."
+msgstr "You are receiving this message because you are the account holder or a member of the national admin team."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Pääset käännöstyöhön tästä:"
+msgstr "You can get to the translation work here:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Jos asiasi on <strong>kiireellinen</strong>, kirjoita vastauksesi alkuun sana <strong>%(urgent_keyword)s</strong> — se ohjataan välittömästi kiireellisenä eteenpäin."
+msgstr "If your matter is <strong>urgent</strong>, start your reply with the word <strong>%(urgent_keyword)s</strong> — it will be forwarded immediately as urgent."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Vastaamme tukipyyntöösi %(ticket_id)s:"
+msgstr "We are replying to your support request %(ticket_id)s:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Avaa sovellus ja valitse ”Lisää uusi tili” tai ”+”-painike."
+msgstr "Open the app and choose “Add new account” or the “+” button."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Oikeudet"
+msgstr "Permissions"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Pyyntösi organisaation <strong>%(organization_name)s</strong> tilin käytöstä on hyväksytty. Henkilö saa kutsun sähköpostiinsa."
+msgstr "Your request to use the account of the organization <strong>%(organization_name)s</strong> has been approved. The person will receive an invitation by email."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Olemme vastaanottaneet yhteydenottosi ja se on nyt käsittelyssä. Viestisi on tallennettu tukipyyntönä, jonka tunnus on:"
+msgstr "We have received your message and it is now being processed. Your message has been saved as a support request with the ID:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Mielenosoitus ei olekaan peruttu"
+msgstr "The demonstration is not cancelled after all"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Jos et pyytänyt salasanan palautusta, voit jättää tämän sähköpostin huomiotta."
+msgstr "If you did not request a password reset, you can ignore this email."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ilmoittautumisesi on peruutettu"
+msgstr "Your registration has been cancelled"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Jos et tehnyt tätä muutosta, ota välittömästi yhteyttä tukeemme."
+msgstr "If you did not make this change, please contact our support immediately."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tämä on automaattinen viesti, älä vastaa tähän sähköpostiin."
+msgstr "This is an automated message, please do not reply to this email."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Mielenosoituksesi on hyväksytty"
+msgstr "Your demonstration has been approved"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Aseta uusi salasana"
+msgstr "Set a new password"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Kiitos, että ilmoittauduit vapaaehtoiseksi. Vahvista sähköpostisi klikkaamalla alla olevaa linkkiä:"
+msgstr "Thank you for signing up as a volunteer. Confirm your email by clicking the link below:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Jos sinulla on kysyttävää, voit ottaa meihin yhteyttä alla olevaan sähköpostiosoitteeseen:"
+msgstr "If you have any questions, you can contact us at the email address below:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Kiitos, että ilmoittauduit toimimaan tukiroolissa \"%(action_name)s\" -aktiossa. Vahvista osallistumisesi napsauttamalla alla olevaa painiketta."
+msgstr "Thank you for signing up for a support role in the \"%(action_name)s\" action. Confirm your participation by clicking the button below."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Kiitos rekisteröitymisestä palveluumme! Vahvista sähköpostiosoitteesi klikkaamalla alla olevaa painiketta:"
+msgstr "Thank you for registering for our service! Confirm your email address by clicking the button below:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Osallistumisesi toimintaan \"%(action_name)s\" on vahvistettu."
+msgstr "Your participation in the \"%(action_name)s\" action has been confirmed."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Vanha arvo:"
+msgstr "Old value:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Muistutus mielenosoituksesta"
+msgstr "Demonstration reminder"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Siksi tämän linkin kautta tehty peruminen tulee voimaan heti."
+msgstr "Therefore a cancellation made through this link takes effect immediately."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Lataa ja asenna autentikaatiosovellus (esim. Google Authenticator tai Authy) mobiililaitteeseesi."
+msgstr "Download and install an authenticator app (e.g. Google Authenticator or Authy) on your mobile device."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Muutoksen tyyppi:"
+msgstr "Type of change:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Pakettiin kuuluu %(count)s oikeutta."
+msgstr "The bundle includes %(count)s permissions."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Linkki on vain sinua varten, joten älä jaa sitä muille. Jos sait uuden linkin, vanha lakkasi toimimasta. Linkki lakkaa toimimasta myös, kun roolisi päättyy. Jos linkki ei aukea, liitä koko linkki sivulle %(base)s/."
+msgstr "The link is only for you, so do not share it with others. If you received a new link, the old one stopped working. The link also stops working when your role ends. If the link does not open, paste the whole link into the page %(base)s/."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Viestin lähettäjä:"
+msgstr "Sender:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tämä oli uudelleenarvioinnin ratkaisu, ja se on lopullinen."
+msgstr "This was the outcome of the re-evaluation, and it is final."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Virallinen käyttäjätili-ilmoitus"
+msgstr "Official user account notice"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ystävällisin terveisin,"
+msgstr "Kind regards,"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Jos tapahtuma täytyy perua, voit tehdä sen turvallisesti alla olevasta linkistä."
+msgstr "If the event needs to be cancelled, you can do it securely using the link below."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Jos koet poiston olevan virheellinen, voit tehdä valituksen seuraavasti:"
+msgstr "If you believe the removal is mistaken, you can file an appeal as follows:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tarkista tukipyyntö hallintapaneelista ja vastaa mahdollisimman pian."
+msgstr "Check the support request in the admin panel and reply as soon as possible."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Hakemuksesi organisaatiolle <strong>%(organization_name)s</strong> on hyväksytty. Saat erillisen viestin, kun organisaatiotili on valmis."
+msgstr "Your application for the organization <strong>%(organization_name)s</strong> has been approved. You will get a separate message when the organization account is ready."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Jos olet tarkistuksen jälkeen eri mieltä, voit pyytää uudelleenarviointia osoitteesta <a href=\"mailto:hallinto@mielenosoitukset.fi\">hallinto@mielenosoitukset.fi</a>. Pyynnön ratkaisee joku muu kuin alkuperäisen päätöksen tekijä, viimeistään 30 päivän kuluessa."
+msgstr "If you still disagree after the review, you can request a re-evaluation at <a href=\"mailto:hallinto@mielenosoitukset.fi\">hallinto@mielenosoitukset.fi</a>. The request will be decided by someone other than the author of the original decision, within 30 days at the latest."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Jos et tunnista tätä pyyntöä, jätä tämä viesti huomiotta."
+msgstr "If you do not recognise this request, please ignore this message."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Klikkaa alla olevaa painiketta hyväksyäksesi kutsun:"
+msgstr "Click the button below to accept the invitation:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "ei asetettu"
+msgstr "not set"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Roolipaketti myönnetty"
+msgstr "Role bundle granted"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Löysimme osoitteen sivulta: %(source_url)s"
+msgstr "We found the address on the page: %(source_url)s"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ylläpidon toimintaryhmä tarkisti ilmoituksesi hylkäyksen ja vahvisti sen. Perustelu:"
+msgstr "The administrators' action group reviewed the rejection of your submission and upheld it. Reasoning:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "MFA otettu käyttöön"
+msgstr "MFA enabled"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Kutsu liittyä organisaatioon: \"%(organization_name)s\""
+msgstr "Invitation to join the organization: \"%(organization_name)s\""
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Pahoittelemme, ettemme ehtineet käsitellä ilmoitustasi"
+msgstr "We are sorry we did not have time to process your submission"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tässä ovat uusimmat mielenosoitukset:"
+msgstr "Here are the latest demonstrations:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Hei %(user_name)s!"
+msgstr "Hello %(user_name)s!"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Linkki on voimassa 30 päivää."
+msgstr "The link is valid for 30 days."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ylläpito on poistanut aiemmin julkaistun mielenosoituksesi sivustolta. Mielenosoituksen sivulla näkyy nyt lyhyt ilmoitus poistosta ja sen syystä."
+msgstr "The administrators have removed your previously published demonstration from the site. The demonstration's page now shows a short notice of the removal and its reason."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Pyyntösi organisaation <strong>%(organization_name)s</strong> tilin käytöstä tarvitsee lisätietoja."
+msgstr "Your request to use the account of the organization <strong>%(organization_name)s</strong> needs more information."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "<strong>mielenosoitustapahtumien tekstejä</strong> (otsikot ja kuvaustekstit) sekä"
+msgstr "<strong>demonstration event texts</strong> (titles and descriptions) and"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Organisaatiotilihakemus"
+msgstr "Organization account application"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Aika: %(action_time)s"
+msgstr "Time: %(action_time)s"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Valitse vuorosi"
+msgstr "Choose your shift"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Peru mielenosoitus"
+msgstr "Cancel demonstration"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Hei %(user_name)s,"
+msgstr "Hello %(user_name)s,"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Jos asiasi on <strong>kiireellinen</strong>, kirjoita vastauksesi alkuun sana <strong>URGENT</strong> — se ohjataan välittömästi kiireellisenä eteenpäin."
+msgstr "If your matter is <strong>urgent</strong>, start your reply with the word <strong>URGENT</strong> — it will be forwarded immediately as urgent."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "MFA poistettu käytöstä"
+msgstr "MFA disabled"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Klikkaa alla olevaa painiketta päästäksesi muokkaamaan mielenosoituksen tietoja:"
+msgstr "Click the button below to edit the demonstration's details:"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Ystävällisin terveisin<br>Tiimimme"
+msgstr "Kind regards,<br>Our team"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tämä on automaattinen viesti. Älä vastaa tähän sähköpostiin."
+msgstr "This is an automated message. Please do not reply to this email."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Käyttäjätietojasi on muutettu"
+msgstr "Your user details have been changed"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Salasanasi on vaihdettu onnistuneesti. Jos et tehnyt tätä muutosta, ota välittömästi yhteyttä tukeemme."
+msgstr "Your password has been changed successfully. If you did not make this change, please contact our support immediately."
+
+#: mielenosoitukset_fi/templates/emails
+#: email subject
+msgid "Kiitos mielenosoituksen ilmoittamisesta"
+msgstr "Thank you for submitting your demonstration"
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Tarkista ja hyväksy uusi ilmoitus ylläpitosivulta."
+msgstr "Review and approve the new submission on the admin page."
+
+#: mielenosoitukset_fi/templates/emails
+msgid "Skannaa QR-koodi tai syötä manuaalisesti tilin tiedot, jotka näet tilisi asetuksissa."
+msgstr "Scan the QR code or manually enter the account details shown in your account settings."
+
+#: mielenosoitukset_fi/templates/emails/invite_to_organization.html
+msgid "Tälle sähköpostiosoitteelle ei ole vielä tiliä. Painikkeesta pääset luomaan tilin, ja liityt organisaatioon samalla. Linkki toimii kerran ja vanhenee 7 päivässä."
+msgstr "This email address does not have an account yet. The button lets you create one and join the organisation at the same time. The link works once and expires in 7 days."
+
+#: mielenosoitukset_fi/templates/emails/invite_to_organization.html
+msgid "Luo tili ja liity"
+msgstr "Create account and join"
+
+#: mielenosoitukset_fi/templates/emails/org_objection_notice.html
+msgid "Ilmoitus organisaatiotilistä"
+msgstr "Notice about an organisation account"
+
+#: mielenosoitukset_fi/templates/emails/org_objection_notice.html
+msgid "Mielenosoitukset.fi on saanut ehdotuksen, että organisaatiolle <strong>%(organization_name)s</strong> luodaan tili palveluun. Ehdotus on vielä käsittelemättä."
+msgstr "Mielenosoitukset.fi has received a proposal to create an account for the organisation <strong>%(organization_name)s</strong>. The proposal has not been processed yet."
+
+#: mielenosoitukset_fi/templates/emails/org_objection_notice.html
+msgid "<strong>Jos et tunne asiaa tai vastustat tiliä, vastaa tähän viestiin viimeistään %(ends_on)s.</strong> Käsittelemme ehdotuksen vasta, kun seitsemän päivää on kulunut, ja vastauksesi pysäyttää sen."
+msgstr "<strong>If you do not know about this or object to the account, reply to this message by %(ends_on)s at the latest.</strong> We only process the proposal after seven days have passed, and your reply stops it."
+
+#: mielenosoitukset_fi/templates/emails/org_objection_notice.html
+msgid "Tiliä ei luoda ilman organisaation omaa vahvistusta. Vastaukset menevät osoitteeseen %(reply_to)s."
+msgstr "The account is not created without the organisation's own confirmation. Replies go to %(reply_to)s."
+
+#: mielenosoitukset_fi/templates/emails/org_objection_notice.html
+msgid "Mielenosoitukset.fi:n hallinto"
+msgstr "The Mielenosoitukset.fi administration"
+
+#: mielenosoitukset_fi/templates/emails/org_objection_notice.html
+msgid "Lähetämme tämän viestin vain kerran tästä ehdotuksesta."
+msgstr "We send this message only once about this proposal."
+
+#: email subject
+msgid "Kiitos ilmoittautumisesta! Vahvista sähköpostisi"
+msgstr "Thank you for signing up! Confirm your email"
+
+#: email subject
+msgid "Kutsu käyttämään Mielenosoitukset.fi-palvelua"
+msgstr "An invitation to use Mielenosoitukset.fi"
+
+#: email subject
+msgid "Kutsu liittyä organisaatioon %(name)s"
+msgstr "Invitation to join the organization %(name)s"
+
+#: email subject
+msgid "Kutsu liittyä organisaatioon %(organization_name)s"
+msgstr "Invitation to join the organization %(organization_name)s"
+
+#: email subject
+msgid "Käyttäjätilisi tunnistetiedot on päivitetty"
+msgstr "Your account's identifying details have been updated"
+
+#: email subject
+msgid "Mielenosoitukset.fi: tilisi poistetaan viikon kuluttua"
+msgstr "Mielenosoitukset.fi: your account will be deleted in a week"
+
+#: email subject
+msgid "Mielenosoitukset.fi: tilisi poistetaan, jos et kirjaudu"
+msgstr "Mielenosoitukset.fi: your account will be deleted if you do not log in"
+
+#: email subject
+msgid "Mielenosoitukset.fi:n pienkeräys on nyt auki"
+msgstr "The Mielenosoitukset.fi small-scale fundraiser is now open"
+
+#: email subject
+msgid "Muokkauslinkki mielenosoitukseen: %(title)s"
+msgstr "Edit link for the demonstration: %(title)s"
+
+#: email subject
+msgid "Organisaatiollesi on luotu tili mielenosoitukset.fi-palveluun"
+msgstr "An account has been created for your organization on mielenosoitukset.fi"
+
+#: email subject
+msgid "Salasanan vaihto"
+msgstr "Changing your password"
+
+#: email subject
+msgid "Salasanasi on vaihdettu"
+msgstr "Your password has been changed"
+
+#: email subject
+msgid "Scope-pyyntö sovellukselle %(name)s"
+msgstr "Scope request for the application %(name)s"
+
+#: email subject
+msgid "Sinulle on luotu tili mielenosoitukset.fi-palveluun"
+msgstr "An account has been created for you on mielenosoitukset.fi"
+
+#: email subject
+msgid "Tapaus #%(number)s odottaa OT:n päätöstä"
+msgstr "Case #%(number)s is waiting for the national team's decision"
+
+#: email subject
+msgid "Tilisi tiedot on päivitetty"
+msgstr "Your account details have been updated"
+
+#: email subject
+msgid "URGENT tukipyyntö %(ticket_label)s: %(subject)s"
+msgstr "URGENT support request %(ticket_label)s: %(subject)s"
+
+#: email subject
+msgid "Uusi ehdotus mielenosoitukselle: %(title)s"
+msgstr "New suggestion for the demonstration: %(title)s"
+
+#: email subject
+msgid "Uusi mielenosoitus odottaa hyväksyntää: %(city)s"
+msgstr "A new demonstration is waiting for approval: %(city)s"
+
+#: email subject
+msgid "Uusi organisaatiotietojen muokkauspyyntö: %(name)s"
+msgstr "New request to edit organization details: %(name)s"
+
+#: email subject
+msgid "Uusi tukipyyntö!"
+msgstr "New support request!"
+
+#: email subject
+msgid "Vahvista ilmoittautumisesi banderollin kantajaksi"
+msgstr "Confirm your sign-up as a banner carrier"
+
+#: email subject
+msgid "Vahvista ilmoittautumisesi kampanjan avajaisiin"
+msgstr "Confirm your sign-up for the campaign opening"
+
+#: email subject
+msgid "Vahvista muistutuksen tilaus: Mielenosoitukset.fi:n pienkeräys"
+msgstr "Confirm your reminder subscription: the Mielenosoitukset.fi small-scale fundraiser"
+
+#: email subject
+msgid "Vahvistus tukipyynnöstä %(ticket_label)s"
+msgstr "Confirmation of your support request %(ticket_label)s"
+
+msgid "Tuntematon päätös."
+msgstr "Unknown decision."
+
+msgid "Hylkäämiseen tarvitaan perustelu."
+msgstr "A reason is required to reject."
+
+msgid "Pyyntö on jo käsitelty."
+msgstr "The request has already been handled."
+
+msgid "Pyyntöä ei löytynyt."
+msgstr "Request not found."
+
+msgid "Päätöstä ei voitu tallentaa."
+msgstr "The decision could not be saved."
+
+msgid "Päätös tallennettu."
+msgstr "Decision saved."
+
+msgid "Avaa tapaus uudelleen tehdäksesi päätöksen."
+msgstr "Reopen the case to make a decision."
+
+msgid "Kehittäjäpyynnön päätös"
+msgstr "Developer request decision"

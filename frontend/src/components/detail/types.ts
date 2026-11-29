@@ -15,7 +15,7 @@ export type DetailMessages = {
   suggestEditTitle: string; suggestEdit: string; reportOnlyTitle: string; reportOnly: string;
   loading: string; error: string; retry: string; notFound: string; allEvents: string;
   date: string; location: string; startingFrom: string; cancelled: string; description: string;
-  organizers: string; noOrganizers: string; organizerProfile: string; website: string;
+  organizers: string; noOrganizers: string; organizerProfile: string; website: string; sendEmail?: string;
   route: string; map: string; showMap: string; mapLoading: string; mapError?: string; directions: string;
   series: string; nextOccurrence: string; otherDates: string; pastDates: string;
   gallery: string; openImage: string; close: string; previous: string; next: string; imageUnavailable: string;

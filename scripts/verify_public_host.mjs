@@ -209,6 +209,15 @@ try {
     assert.equal(down.headers['Set-Cookie'], undefined);
   } finally { contactSessions.close(); }
   console.log('PASS: contact page mints a private per-visitor form token, forwards the session cookie, skips HEAD and degrades to email');
+  const follow = await page({ path: '/seuraa' });
+  assert.equal(follow.status, 200);
+  for (const text of ['Seuraa mielenosoituksia sähköpostilla', 'name="city"', 'name="tag"', 'name="email"', 'name="frequency"',
+    'name="consent"', 'name="hp_trap"', 'rel="canonical" href="https://example.test/seuraa"']) {
+    assert(follow.html.includes(text), `Follow page lacks ${text}`);
+  }
+  assert.equal(follow.headers['Referrer-Policy'], 'no-referrer');
+  assert(follow.html.includes('Tilaus tarvitsee JavaScriptin'), 'Follow page needs the no-script notice');
+  console.log('PASS: follow page renders the signup form with no referrer and the no-script notice');
   let fundState = { status: 503, body: {} };
   let campaignState = { status: 200, body: { published: false } };
   const campaignApi = createServer((req, res) => {
@@ -661,6 +670,10 @@ try {
     const event = bootstrap(result.html).listing.page.results[0];
     return event.start_time === '12:00' && event.end_time === '14:00';
   }), 'Finnish display formatting must not change the API/bootstrap clock values');
+  // The first page of results is in the HTML, so the page paints before the bundle runs.
+  assert.match(listings[0].html, /<div id="app"><a href="#main-content" class="skip-link">[^<]*<\/a><div class="public-header-ready">/);
+  assert.match(listings[0].html, /class="[^"]*demo-card[^"]*"/, 'Listing results are server-rendered');
+  assert.doesNotMatch(listings[0].html, /Ladataan mielenosoituksia/, 'Server-rendered listing must not show the loading placeholder');
   await detailPage({ path: '/demonstrations' });
   assert.equal(localReads.filter(read => read.startsWith('/api/demonstrations?')).length, beforeListing + 1,
     'Concurrent and warm listings coalesce and ignore campaign cache fragmentation');
@@ -691,6 +704,7 @@ try {
   const directory = cityDocuments[0];
   assert.equal(directory.status, 200);
   assert.equal(bootstrap(directory.html).cities.cities[0].upcoming_count, 3);
+  assert.match(directory.html, /<div id="app">[\s\S]*class="city-discovery"/, 'unfiltered directory is server-rendered');
   assert(!directory.html.includes('DO-NOT-BOOTSTRAP'));
   assert.match(directory.html, /<link rel="canonical" href="https:\/\/example.test\/cities">/);
   assert.equal((directory.html.match(/<title>/g) ?? []).length, 1);
@@ -718,6 +732,7 @@ try {
   assert.match(directoryFallback, /class="city-link-context visually-hidden"> 1 tuleva mielenosoitus<\/span>/);
   assert.match(directoryFallback, /Tänään 2 mielenosoitusta/);
   const filteredDirectory = await detailPage({ path: '/cities', search: '?q=Helsinki&today=1&utm_source=test' });
+  assert(!/<div id="app">[^<]*<[^>]*city-discovery/.test(filteredDirectory.html), 'filtered directory is client-rendered');
   assert.match(filteredDirectory.html, /<meta name="robots" content="noindex, follow"\s*\/?>/);
   assert.match(filteredDirectory.html, /<link rel="canonical" href="https:\/\/example.test\/cities">/);
   assert.equal((filteredDirectory.html.match(/data-city-key=/g) ?? []).length, cityCatalog.length);

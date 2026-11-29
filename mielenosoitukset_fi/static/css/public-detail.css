@@ -285,6 +285,15 @@
   gap:.5rem;
   align-items:center
 }
+.detail-organizers a.detail-organizer__mail {
+  flex-wrap:wrap;
+  min-height:44px;
+  overflow-wrap:anywhere
+}
+.detail-organizer__address {
+  color:var(--product-text-muted);
+  font-size:.9rem
+}
 .detail-tags {
   display:flex;
   flex-wrap:wrap;
