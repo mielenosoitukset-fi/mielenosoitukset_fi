@@ -79,3 +79,79 @@ def test_admin_email_templates_have_no_untranslated_finnish_text():
             if finnish.search(line):
                 leftovers.append(f"{path}:{number}: {line.strip()}")
     assert leftovers == []
+
+
+class _Users:
+    def __init__(self, documents):
+        self.documents = documents
+
+    def find_one(self, query, projection=None):
+        return self.documents.get(query["email_canonical"])
+
+
+class _Db(dict):
+    """Users are real; every other collection (open-tracking pixels) is a stub."""
+
+    def __missing__(self, name):
+        from unittest.mock import MagicMock
+
+        return MagicMock()
+
+
+def _db(**accounts):
+    return _Db(users=_Users(accounts))
+
+
+def test_recipient_locale_uses_the_stored_language_of_a_single_recipient():
+    from mielenosoitukset_fi.emailer.environment import recipient_locale
+
+    db = _db(**{"a@example.test": {"language": "EN"}, "b@example.test": {"language": "sv"}})
+    public = ["fi", "en"]
+    assert recipient_locale(db, [" A@Example.test "], public) == "en"
+    # published languages only: Swedish is not public here
+    assert recipient_locale(db, ["b@example.test"], public) is None
+    # several recipients share one rendering, so Finnish
+    assert recipient_locale(db, ["a@example.test", "b@example.test"], ["fi", "en", "sv"]) is None
+    # unknown account, Finnish, no database, broken database
+    assert recipient_locale(db, ["nobody@example.test"], public) is None
+    assert recipient_locale(_db(**{"c@example.test": {"language": "fi"}}), ["c@example.test"], public) is None
+    assert recipient_locale(None, ["a@example.test"], public) is None
+
+    class Broken:
+        def __getitem__(self, name):
+            raise RuntimeError("down")
+
+    assert recipient_locale(Broken(), ["a@example.test"], public) is None
+
+
+def test_subject_is_translated_when_the_catalog_has_it():
+    from mielenosoitukset_fi.emailer.environment import translate_subject
+
+    assert translate_subject("Uusi mielenosoitus odottaa hyväksyntää", None) == "Uusi mielenosoitus odottaa hyväksyntää"
+    assert translate_subject("Uusi mielenosoitus odottaa hyväksyntää", "fi") == "Uusi mielenosoitus odottaa hyväksyntää"
+    assert translate_subject("Uusi mielenosoitus odottaa hyväksyntää", "en") != "Uusi mielenosoitus odottaa hyväksyntää"
+    assert translate_subject("Ei käännöstä tälle", "en") == "Ei käännöstä tälle"
+
+
+def test_queue_email_renders_in_the_recipients_language():
+    from types import SimpleNamespace
+
+    from mielenosoitukset_fi.emailer.EmailSender import EmailSender
+
+    inserted = []
+    sender = object.__new__(EmailSender)
+    sender._instance_id = "test"
+    sender._env = make_email_environment()
+    sender._db = _db(**{"a@example.test": {"language": "en"}})
+    sender._config = SimpleNamespace(BABEL_PUBLIC_LOCALES=["fi", "en"])
+    sender._queue_collection = SimpleNamespace(insert_one=lambda doc: inserted.append(doc))
+    sender._logger = SimpleNamespace(error=lambda *a, **k: None, info=lambda *a, **k: None)
+
+    for address, expected_open in (("a@example.test", False), ("other@example.test", True)):
+        sender.queue_email(
+            "admin_case_notification.html", "Uusi mielenosoitus odottaa hyväksyntää",
+            [address], CONTEXT,
+        )
+        job = inserted[-1]
+        assert ("Avaa tapaus" in job["html"]) is expected_open
+        assert (job["subject"] == "Uusi mielenosoitus odottaa hyväksyntää") is expected_open
