@@ -222,6 +222,13 @@ def notify_case(db, case, users=None, email_sender=None):
                 db.notifications.update_one({"_id": f"case:{case['_id']}:{user_id}"}, {"$set": {"emailed": True}})
             except Exception:
                 logger.exception("Failed to queue case notice mail for case %s", case.get("_id"))
+        if result.upserted_id is not None:
+            try:
+                from mielenosoitukset_fi.utils import sms_gateway
+                sms_gateway.notify_case_admin(
+                    db, doc, case, TYPE_LABELS.get(case.get("type"), "Tapaus"))
+            except Exception:
+                logger.exception("Failed to queue case notice SMS for case %s", case.get("_id"))
         # Read back so a rerun after a crash still reports mail sent earlier.
         notice = db.notifications.find_one({"_id": f"case:{case['_id']}:{user_id}"}, {"emailed": 1}) or {}
         emailed = bool(notice.get("emailed"))

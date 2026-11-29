@@ -2,7 +2,7 @@
 <html lang="fi">
 <head>
     <meta charset="UTF-8">
-    <title>Mielenosoituksesi on hyväksytty</title>
+    <title>{% trans trimmed %}Mielenosoituksesi on hyväksytty{% endtrans %}</title>
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -52,32 +52,32 @@
 </head>
 <body>
     <div class="container">
-        <h2>Hyviä uutisia!</h2>
-        <p>Mielenosoituksesi on nyt tarkistettu ja hyväksytty. Se näkyy nyt Mielenosoitukset.fi-palvelussa.</p>
+        <h2>{% trans trimmed %}Hyviä uutisia!{% endtrans %}</h2>
+        <p>{% trans trimmed %}Mielenosoituksesi on nyt tarkistettu ja hyväksytty. Se näkyy nyt Mielenosoitukset.fi-palvelussa.{% endtrans %}</p>
 
         <hr>
 
         <div class="details">
-            <p><strong>Otsikko:</strong> {{ title }}</p>
-            <p><strong>Päivämäärä:</strong> {{ date }}</p>
-            <p><strong>Kaupunki:</strong> {{ city }}</p>
-            <p><strong>Osoite:</strong> {{ address }}</p>
+            <p><strong>{{ _("Otsikko:") }}</strong> {{ title }}</p>
+            <p><strong>{{ _("Päivämäärä:") }}</strong> {{ date }}</p>
+            <p><strong>{{ _("Kaupunki:") }}</strong> {{ city }}</p>
+            <p><strong>{{ _("Osoite:") }}</strong> {{ address }}</p>
         </div>
 
         <hr>
 
-        <p>Voit jakaa tapahtuman linkkiä ja kutsua muita mukaan!</p>
-        <i>Löydät mielenosoituksen täältä: 
+        <p>{% trans trimmed %}Voit jakaa tapahtuman linkkiä ja kutsua muita mukaan!{% endtrans %}</p>
+        <i>{% trans trimmed %}Löydät mielenosoituksen täältä:{% endtrans %}
             <a href="{{ url }}">{{ url }}</a>
         </i>
 
-        <p>Ystävällisin terveisin<br>Mielenosoitukset.fi-tiimi</p>
+        <p>{% trans trimmed %}Ystävällisin terveisin<br>Mielenosoitukset.fi-tiimi{% endtrans %}</p>
 
         <hr>
 
         <small>
-            Käyttöehdot – Mielenosoitukset.fi<br>
-            Kaikkien sivustolla julkaistavien mielenosoitusten on oltava Suomen lakien ja asetusten mukaisia. Sivustomme pidättää oikeuden olla julkaisematta ilmoitusta ilman erillistä perustelua.
+            {{ _("Käyttöehdot – Mielenosoitukset.fi") }}<br>
+            {% trans trimmed %}Kaikkien sivustolla julkaistavien mielenosoitusten on oltava Suomen lakien ja asetusten mukaisia. Sivustomme pidättää oikeuden olla julkaisematta ilmoitusta ilman erillistä perustelua.{% endtrans %}
         </small>
     </div>
 </body>
