@@ -668,7 +668,7 @@
               </div>
               {% if log.action_type %}<div class="muted">{{ log.action_type|case_action_label }}</div>{% endif %}
               <div>{{ log.reason or log.note or _('Ei lisätietoja') }}</div>
-              {% if log.rule %}<div class="muted">{{ _('Sääntö:') }} <a href="{{ url_for('admin_moderation_rules.view_version', slug=log.rule.slug, number=log.rule.version) }}">{{ log.rule.title }} (v{{ log.rule.version }})</a></div>{% endif %}
+              {% if log.rule and can_read_rules %}<div class="muted">{{ _('Sääntö:') }} <a href="{{ url_for('admin_moderation_rules.view_version', slug=log.rule.slug, number=log.rule.version) }}">{{ log.rule.title }} (v{{ log.rule.version }})</a></div>{% endif %}
             </div>
             {% endfor %}
           </div>
@@ -695,7 +695,7 @@
               {% if event.metadata and event.metadata.reason %}
               <div>{{ event.metadata.reason }}</div>
               {% endif %}
-              {% if event.metadata and event.metadata.rule %}<div><a href="{{ url_for('admin_moderation_rules.view_version', slug=event.metadata.rule.slug, number=event.metadata.rule.version) }}">{{ _('Sääntö:') }} {{ event.metadata.rule.title }} (v{{ event.metadata.rule.version }})</a></div>{% endif %}
+              {% if event.metadata and event.metadata.rule and can_read_rules %}<div><a href="{{ url_for('admin_moderation_rules.view_version', slug=event.metadata.rule.slug, number=event.metadata.rule.version) }}">{{ _('Sääntö:') }} {{ event.metadata.rule.title }} (v{{ event.metadata.rule.version }})</a></div>{% endif %}
               {% if event.metadata and event.metadata.duplicate_of_case_id %}
               <div><a href="{{ url_for('admin_case.single_case', case_id=event.metadata.duplicate_of_case_id) }}">{{ _('Avaa alkuperäinen tapaus') }}{% if event.metadata.duplicate_of_case_num %} #{{ event.metadata.duplicate_of_case_num }}{% endif %}</a></div>
               {% elif event.metadata and event.metadata.duplicate_of_demo_id %}

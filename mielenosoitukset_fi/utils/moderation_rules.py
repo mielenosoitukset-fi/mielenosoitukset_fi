@@ -27,6 +27,7 @@ SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}$")
 TITLE_MAX = 120
 BODY_MAX = 20000
 NOTE_MAX = 300
+MAX_VERSION = 1_000_000
 
 
 def can_read(user) -> bool:

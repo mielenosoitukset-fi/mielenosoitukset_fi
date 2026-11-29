@@ -822,6 +822,7 @@ def single_case(case_id):
         reject_reasons=case_reasons.reject_choices(
             mongo, mongo.demonstrations.find_one({"_id": ObjectId(str(case.demo_id))}) if case.demo_id and ObjectId.is_valid(str(case.demo_id)) else None),
         close_reasons=case_reasons.choices(case_reasons.CLOSE_KEYS),
+        can_read_rules=moderation_rules.can_read(current_user),
         rule_choices=moderation_rules.choices(mongo) if not link and moderation_rules.can_read(current_user) else [],
     )
 

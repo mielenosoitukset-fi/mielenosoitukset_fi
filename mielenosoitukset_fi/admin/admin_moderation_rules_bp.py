@@ -30,7 +30,8 @@ def _can_edit():
 
 def _check_csrf():
     expected = session.get("governance_csrf_token", "")
-    if not expected or not hmac.compare_digest(expected, request.form.get("csrf_token", "")):
+    given = request.form.get("csrf_token", "")
+    if not expected or not hmac.compare_digest(expected.encode(), given.encode()):
         abort(403)
 
 
@@ -98,6 +99,8 @@ def view(slug):
 @global_permission_required("LIST_CASES")
 def view_version(slug, number):
     rule = _rule_or_404(slug)
+    if number > rules.MAX_VERSION:
+        abort(404)
     old = rules.get_version(mongo, slug, number)
     if not old:
         abort(404)
@@ -120,6 +123,8 @@ def history(slug):
         b = int(request.args.get("b", ""))
     except ValueError:
         a = b = None
+    if a and b and max(a, b) > rules.MAX_VERSION:
+        abort(404)
     if a and b:
         old, new_ = rules.get_version(mongo, slug, a), rules.get_version(mongo, slug, b)
         if not old or not new_:
