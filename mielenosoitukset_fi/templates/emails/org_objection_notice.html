@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Ilmoitus organisaatiotilistä</title>
+    <title>{% trans trimmed %}Ilmoitus organisaatiotilistä{% endtrans %}</title>
     <style>
         body { background: #f4f4f4; color: #333333; margin: 0; padding: 0; font-family: Arial, Helvetica, sans-serif; line-height: 1.5; }
         .container { width: 100%; max-width: 600px; padding: 20px; background: #ffffff; margin: 0 auto; border-radius: 8px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1); }
@@ -15,17 +15,17 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>Ilmoitus organisaatiotilistä</h1>
+            <h1>{% trans trimmed %}Ilmoitus organisaatiotilistä{% endtrans %}</h1>
         </div>
         <div class="content">
-            <p>Hei,</p>
-            <p>Mielenosoitukset.fi on saanut ehdotuksen, että organisaatiolle <strong>{{ organization_name }}</strong> luodaan tili palveluun. Ehdotus on vielä käsittelemättä.</p>
-            <p><strong>Jos et tunne asiaa tai vastustat tiliä, vastaa tähän viestiin viimeistään {{ ends_on }}.</strong> Käsittelemme ehdotuksen vasta, kun seitsemän päivää on kulunut, ja vastauksesi pysäyttää sen.</p>
-            <p>Tiliä ei luoda ilman organisaation omaa vahvistusta. Vastaukset menevät osoitteeseen {{ reply_to }}.</p>
-            <p>Mielenosoitukset.fi:n hallinto</p>
+            <p>{% trans trimmed %}Hei,{% endtrans %}</p>
+            <p>{% trans trimmed %}Mielenosoitukset.fi on saanut ehdotuksen, että organisaatiolle <strong>{{ organization_name }}</strong> luodaan tili palveluun. Ehdotus on vielä käsittelemättä.{% endtrans %}</p>
+            <p>{% trans trimmed %}<strong>Jos et tunne asiaa tai vastustat tiliä, vastaa tähän viestiin viimeistään {{ ends_on }}.</strong> Käsittelemme ehdotuksen vasta, kun seitsemän päivää on kulunut, ja vastauksesi pysäyttää sen.{% endtrans %}</p>
+            <p>{% trans trimmed %}Tiliä ei luoda ilman organisaation omaa vahvistusta. Vastaukset menevät osoitteeseen {{ reply_to }}.{% endtrans %}</p>
+            <p>{% trans trimmed %}Mielenosoitukset.fi:n hallinto{% endtrans %}</p>
         </div>
         <div class="footer">
-            <p>Lähetämme tämän viestin vain kerran tästä ehdotuksesta.</p>
+            <p>{% trans trimmed %}Lähetämme tämän viestin vain kerran tästä ehdotuksesta.{% endtrans %}</p>
         </div>
     </div>
 </body>

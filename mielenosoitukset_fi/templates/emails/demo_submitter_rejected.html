@@ -2,7 +2,7 @@
 <html lang="fi">
 <head>
     <meta charset="UTF-8">
-    <title>Mielenosoituksesi on hylätty</title>
+    <title>{% trans trimmed %}Mielenosoituksesi on hylätty{% endtrans %}</title>
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -49,8 +49,8 @@
 </head>
 <body>
     <div class="container">
-        <h2>Valitettavasti mielenosoituksesi on hylätty</h2>
-        <p>Ilmoittamasi mielenosoitus ei täyttänyt hyväksymiskriteereitämme tai ylläpito on hylännyt sen.</p>
+        <h2>{% trans trimmed %}Valitettavasti mielenosoituksesi on hylätty{% endtrans %}</h2>
+        <p>{% trans trimmed %}Ilmoittamasi mielenosoitus ei täyttänyt hyväksymiskriteereitämme tai ylläpito on hylännyt sen.{% endtrans %}</p>
 
         {% if reason %}
         <div class="details">
@@ -59,39 +59,39 @@
         {% endif %}
 
         <div class="details">
-            <p><strong>Otsikko:</strong> {{ title }}</p>
-            <p><strong>Päivämäärä:</strong> {{ date }}</p>
-            <p><strong>Kaupunki:</strong> {{ city }}</p>
-            <p><strong>Osoite:</strong> {{ address }}</p>
+            <p><strong>{{ _("Otsikko:") }}</strong> {{ title }}</p>
+            <p><strong>{{ _("Päivämäärä:") }}</strong> {{ date }}</p>
+            <p><strong>{{ _("Kaupunki:") }}</strong> {{ city }}</p>
+            <p><strong>{{ _("Osoite:") }}</strong> {{ address }}</p>
         </div>
 
         <hr>
 
         <div class="appeal">
         {% if review_by %}
-            <h3>Mitä seuraavaksi</h3>
-            <p>Päätös on väliaikainen. Ylläpidon toimintaryhmä tarkistaa sen, yleensä kahdessa arkipäivässä ja viimeistään {{ review_by }}. Kerromme sinulle tuloksen perusteluineen. Jos tarvitsemme lisätietoja, kysymme niitä tähän osoitteeseen.</p>
-            <p>Jos olet tarkistuksen jälkeen eri mieltä, voit pyytää uudelleenarviointia osoitteesta <a href="mailto:hallinto@mielenosoitukset.fi">hallinto@mielenosoitukset.fi</a>. Pyynnön ratkaisee joku muu kuin alkuperäisen päätöksen tekijä, viimeistään 30 päivän kuluessa.</p>
+            <h3>{% trans trimmed %}Mitä seuraavaksi{% endtrans %}</h3>
+            <p>{% trans trimmed %}Päätös on väliaikainen. Ylläpidon toimintaryhmä tarkistaa sen, yleensä kahdessa arkipäivässä ja viimeistään {{ review_by }}. Kerromme sinulle tuloksen perusteluineen. Jos tarvitsemme lisätietoja, kysymme niitä tähän osoitteeseen.{% endtrans %}</p>
+            <p>{% trans trimmed %}Jos olet tarkistuksen jälkeen eri mieltä, voit pyytää uudelleenarviointia osoitteesta <a href="mailto:hallinto@mielenosoitukset.fi">hallinto@mielenosoitukset.fi</a>. Pyynnön ratkaisee joku muu kuin alkuperäisen päätöksen tekijä, viimeistään 30 päivän kuluessa.{% endtrans %}</p>
         {% else %}
-            <h3>Valitusprosessi</h3>
-            <p>Jos mielenosoitustasi ei julkaista ja koet päätöksen olevan virheellinen, voit tehdä valituksen seuraavasti:</p>
+            <h3>{% trans trimmed %}Valitusprosessi{% endtrans %}</h3>
+            <p>{% trans trimmed %}Jos mielenosoitustasi ei julkaista ja koet päätöksen olevan virheellinen, voit tehdä valituksen seuraavasti:{% endtrans %}</p>
             <ol>
-                <li>Lähetä valituksesi sähköpostilla osoitteeseen <a href="mailto:hallinto@mielenosoitukset.fi">hallinto@mielenosoitukset.fi</a>.</li>
-                <li>Käsittelemme valituksesi 30 vuorokauden kuluessa sen vastaanottamisesta.</li>
-                <li>Saat kirjallisen lopullisen päätöksen sähköpostilla. Tähän päätökseen ei voi hakea muutosta.</li>
+                <li>{% trans trimmed %}Lähetä valituksesi sähköpostilla osoitteeseen <a href="mailto:hallinto@mielenosoitukset.fi">hallinto@mielenosoitukset.fi</a>.{% endtrans %}</li>
+                <li>{% trans trimmed %}Käsittelemme valituksesi 30 vuorokauden kuluessa sen vastaanottamisesta.{% endtrans %}</li>
+                <li>{% trans trimmed %}Saat kirjallisen lopullisen päätöksen sähköpostilla. Tähän päätökseen ei voi hakea muutosta.{% endtrans %}</li>
             </ol>
         {% endif %}
         </div>
 
-        <p>Jos sinulla on kysyttävää, voit myös ottaa yhteyttä ylläpitoon.</p>
+        <p>{% trans trimmed %}Jos sinulla on kysyttävää, voit myös ottaa yhteyttä ylläpitoon.{% endtrans %}</p>
 
-        <p>Ystävällisin terveisin<br>Mielenosoitukset.fi-tiimi</p>
+        <p>{% trans trimmed %}Ystävällisin terveisin<br>Mielenosoitukset.fi-tiimi{% endtrans %}</p>
 
         <hr>
 
         <small>
-            Käyttöehdot – Mielenosoitukset.fi<br>
-            Kaikkien sivustolla julkaistavien mielenosoitusten on oltava Suomen lakien ja asetusten mukaisia. Sivustomme pidättää oikeuden olla julkaisematta ilmoitusta ilman erillistä perustelua.
+            {{ _("Käyttöehdot – Mielenosoitukset.fi") }}<br>
+            {% trans trimmed %}Kaikkien sivustolla julkaistavien mielenosoitusten on oltava Suomen lakien ja asetusten mukaisia. Sivustomme pidättää oikeuden olla julkaisematta ilmoitusta ilman erillistä perustelua.{% endtrans %}
         </small>
     </div>
 </body>

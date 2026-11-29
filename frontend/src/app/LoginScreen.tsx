@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AppConfig } from './config';
 import { FlashNotices, useFlashNotices } from './flash-notices';
-import { classifyMfaCheck, loginApi, loginCopy as copy, loginFormAction, loginNext, pendingMfa, signInWithPasskey } from './login-route';
+import { classifyMfaCheck, loginApi, loginCopy as copy, loginFormAction, loginNext, pendingMfa, signInWithPasskey, smsOffered } from './login-route';
 import './information/information.css';
 import './auth-pages/auth-pages.css';
 
@@ -20,7 +20,9 @@ export default function LoginScreen({ config, search }: { config: AppConfig; sea
   const next = loginNext(search);
   const [step, setStep] = useState<'password' | 'mfa'>(() => pendingMfa(search) ? 'mfa' : 'password');
   const [message, setMessage] = useState<Message>(null);
-  const [busy, setBusy] = useState<'password' | 'passkey' | 'mfa' | null>(null);
+  const [busy, setBusy] = useState<'password' | 'passkey' | 'mfa' | 'sms' | null>(null);
+  const [smsAvailable, setSmsAvailable] = useState(false);
+  const [smsWait, setSmsWait] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [code, setCode] = useState('');
   const loginForm = useRef<HTMLFormElement>(null);
@@ -62,7 +64,8 @@ export default function LoginScreen({ config, search }: { config: AppConfig; sea
     try {
       const response = await fetch(loginApi.mfaCheck, { method: 'POST', body: new FormData(form), credentials: 'same-origin',
         cache: 'no-store', headers: { Accept: 'application/json' } });
-      const result = classifyMfaCheck(response.status, await response.json().catch(() => null));
+      const body = await response.json().catch(() => null);
+      const result = classifyMfaCheck(response.status, body);
       if (result === 'valid') {
         setMessage({ kind: 'success', text: copy.loginSuccess });
         form.submit();
@@ -70,6 +73,7 @@ export default function LoginScreen({ config, search }: { config: AppConfig; sea
       }
       if (result === 'mfa') {
         (form.elements.namedItem('password') as HTMLInputElement).value = '';
+        setSmsAvailable(smsOffered(body));
         setStep('mfa');
       } else {
         setMessage({ kind: 'error', text: result === 'throttled' ? copy.throttled : result === 'unverified' ? copy.unverified
@@ -103,7 +107,29 @@ export default function LoginScreen({ config, search }: { config: AppConfig; sea
     if (digits.length === 6 && busy !== 'mfa') { setBusy('mfa'); queueMicrotask(() => mfaForm.current?.requestSubmit()); }
   }
 
+  async function onSms() {
+    setBusy('sms');
+    setMessage(null);
+    try {
+      const response = await fetch(loginApi.smsCode, { method: 'POST', credentials: 'same-origin', cache: 'no-store',
+        headers: { Accept: 'application/json' } });
+      if (response.status === 404) setSmsAvailable(false);
+      else if (response.ok) {
+        setMessage({ kind: 'success', text: copy.smsSent });
+        // The server sends one text a minute; keep the button off meanwhile.
+        setSmsWait(true);
+        window.setTimeout(() => setSmsWait(false), 60_000);
+      } else setMessage({ kind: 'error', text: copy.smsFailed });
+    } catch {
+      setMessage({ kind: 'error', text: copy.smsFailed });
+    }
+    setBusy(null);
+    queueMicrotask(() => document.getElementById('login-mfa-code')?.focus());
+  }
+
   function backToPassword() {
+    setSmsAvailable(false);
+    setSmsWait(false);
     setStep('password');
     setCode('');
     setMessage(null);
@@ -154,6 +180,11 @@ export default function LoginScreen({ config, search }: { config: AppConfig; sea
           inputMode="numeric" autoComplete="one-time-code" required={step === 'mfa'} value={code}
           onChange={event => onCode(event.target.value)} aria-describedby="login-mfa-hint" />
         <p className="auth-hint" id="login-mfa-hint">{copy.mfaHint}</p>
+        {smsAvailable && <div className="login-sms">
+          <button type="button" className="detail-button" onClick={onSms} disabled={busy !== null || smsWait}
+            aria-busy={busy === 'sms'} aria-describedby="login-sms-hint">{busy === 'sms' ? copy.smsBusy : copy.sms}</button>
+          <p className="auth-hint" id="login-sms-hint">{copy.smsHint}</p>
+        </div>}
         <div className="detail-actions">
           <button type="submit" className="detail-button detail-button--primary" disabled={busy === 'mfa'}>{copy.mfaSubmit}</button>
           <button type="button" className="detail-button" onClick={backToPassword}>{copy.back}</button>
