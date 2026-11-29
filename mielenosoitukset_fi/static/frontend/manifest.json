@@ -1,6 +1,6 @@
 {
-  "_DemonstrationCard-BnGTUNyt.js": {
-    "file": "assets/DemonstrationCard-BnGTUNyt.js",
+  "_DemonstrationCard-DKaveblO.js": {
+    "file": "assets/DemonstrationCard-DKaveblO.js",
     "name": "DemonstrationCard",
     "imports": [
       "_mount-island-Bd8CA551.js",
@@ -22,9 +22,9 @@
     "file": "assets/mount-island-Bd8CA551.js",
     "name": "mount-island"
   },
-  "_public-detail-JGx4aMGu.css": {
-    "file": "assets/public-detail-JGx4aMGu.css",
-    "src": "_public-detail-JGx4aMGu.css"
+  "_public-detail-DMRVyElB.css": {
+    "file": "assets/public-detail-DMRVyElB.css",
+    "src": "_public-detail-DMRVyElB.css"
   },
   "src/components/detail/DetailMap.tsx": {
     "file": "assets/DetailMap-uKjRRwbO.js",
@@ -55,7 +55,7 @@
     ]
   },
   "src/entries/detail.tsx": {
-    "file": "assets/detail-DjVwWCEH.js",
+    "file": "assets/detail-C2RsUNJf.js",
     "name": "detail",
     "src": "src/entries/detail.tsx",
     "isEntry": true,
@@ -77,43 +77,43 @@
     ]
   },
   "src/entries/home.tsx": {
-    "file": "assets/home-BhRJQZon.js",
+    "file": "assets/home-B-JtR7d7.js",
     "name": "home",
     "src": "src/entries/home.tsx",
     "isEntry": true,
     "imports": [
       "_mount-island-Bd8CA551.js",
-      "_DemonstrationCard-BnGTUNyt.js"
+      "_DemonstrationCard-DKaveblO.js"
     ],
     "css": [
-      "assets/public-detail-JGx4aMGu.css"
+      "assets/public-detail-DMRVyElB.css"
     ]
   },
   "src/entries/listing.tsx": {
-    "file": "assets/listing-B3Y4M-Ad.js",
+    "file": "assets/listing-TrNLNlXs.js",
     "name": "listing",
     "src": "src/entries/listing.tsx",
     "isEntry": true,
     "imports": [
       "_mount-island-Bd8CA551.js",
-      "_DemonstrationCard-BnGTUNyt.js"
+      "_DemonstrationCard-DKaveblO.js"
     ],
     "css": [
-      "assets/public-detail-JGx4aMGu.css"
+      "assets/public-detail-DMRVyElB.css"
     ]
   },
   "src/entries/pride.tsx": {
-    "file": "assets/pride-1be9IfEr.js",
+    "file": "assets/pride-D1kQU1VR.js",
     "name": "pride",
     "src": "src/entries/pride.tsx",
     "isEntry": true,
     "imports": [
       "_mount-island-Bd8CA551.js",
-      "_DemonstrationCard-BnGTUNyt.js"
+      "_DemonstrationCard-DKaveblO.js"
     ]
   },
   "src/entries/submit-react.tsx": {
-    "file": "assets/submitReact-CVXehQZ-.js",
+    "file": "assets/submitReact-xAvTYKGy.js",
     "name": "submitReact",
     "src": "src/entries/submit-react.tsx",
     "isEntry": true,

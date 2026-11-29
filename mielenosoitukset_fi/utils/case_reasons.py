@@ -91,6 +91,37 @@ def _case_by_reference(db, reference):
     return None
 
 
+def demo_by_reference(db, reference):
+    """Find a demonstration from what a person pasted, or ``None``.
+
+    Accepts the id, the running number, the Lyhytlinkki (slug), the address of
+    the public page (``/demonstration/<id, number or slug>``) and an admin
+    address that holds the id. A public link is enough: no admin access needed.
+    """
+    from urllib.parse import unquote, urlsplit
+
+    from mielenosoitukset_fi.utils.react_detail import resolve_any
+
+    text = str(reference or "").strip()
+    if not text or len(text) > 300:
+        return None
+    candidates = []
+    if "/" in text:
+        path = urlsplit(text if "://" in text else "//" + text).path
+        segments = [unquote(part) for part in path.split("/") if part]
+        for index, part in enumerate(segments[:-1]):
+            if part.lower() in ("demonstration", "demonstrations"):
+                candidates.append(segments[index + 1])
+        candidates += re.findall(r"\b[0-9a-f]{24}\b", path.lower())
+    else:
+        candidates.append(text.lstrip("#").strip())
+    for candidate in candidates:
+        found = candidate and resolve_any(db, candidate)
+        if found:
+            return found
+    return None
+
+
 def parse_reason(payload, keys, db, *, case_id=None, demo_id=None, can_view_case=None, allow_rules=True):
     """Return the reason metadata for a request body, or raise ReasonError.
 
@@ -134,9 +165,9 @@ def parse_reason(payload, keys, db, *, case_id=None, demo_id=None, can_view_case
     if key == "duplicate":
         reference = str(payload.get("duplicate_of") or "").strip()
         if demo_id is not None:
-            if not ObjectId.is_valid(reference):
+            if not reference:
                 raise ReasonError("Valitse alkuperäinen mielenosoitus.")
-            original = db.demonstrations.find_one({"_id": ObjectId(reference)}, {"_id": 1, "title": 1})
+            original = demo_by_reference(db, reference)
             if not original:
                 raise ReasonError("Alkuperäistä mielenosoitusta ei löytynyt.")
             if str(original["_id"]) == str(demo_id):

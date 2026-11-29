@@ -692,6 +692,21 @@ def test_resume_next_run_keeps_the_daily_rhythm_across_restarts():
     # Overdue (even with a naive stored time): runs shortly after boot.
     overdue = {"last_run_started_at": datetime(2026, 11, 27, 12, 0)}
     assert resume_next_run(overdue, "interval", daily, now=now, grace_seconds=120) == now + timedelta(seconds=120)
-    # Never ran, or not an interval job: APScheduler's default applies.
-    assert resume_next_run({}, "interval", daily, now=now) is None
+    # Never ran: also starts shortly after boot, not one interval later.
+    assert resume_next_run({}, "interval", daily, now=now, grace_seconds=90) == now + timedelta(seconds=90)
+    # Not an interval job: APScheduler's default applies.
     assert resume_next_run(recent, "cron", {"hour": 3}, now=now) is None
+
+
+def test_resume_next_run_short_interval_jobs_restart_within_a_minute():
+    from datetime import timezone
+    from mielenosoitukset_fi.background_jobs.manager import resume_next_run
+
+    now = datetime(2026, 11, 29, 12, 0, tzinfo=timezone.utc)
+    every_two_minutes = {"minutes": 2}
+    overdue = {"last_run_started_at": now - timedelta(minutes=30)}
+    assert resume_next_run(overdue, "interval", every_two_minutes, now=now, grace_seconds=250) == now + timedelta(seconds=60)
+    assert resume_next_run({}, "interval", every_two_minutes, now=now, grace_seconds=250) == now + timedelta(seconds=60)
+    # A longer interval keeps the spread-out delay.
+    daily = {"days": 1}
+    assert resume_next_run(overdue | {"last_run_started_at": now - timedelta(days=2)}, "interval", daily, now=now, grace_seconds=250) == now + timedelta(seconds=250)

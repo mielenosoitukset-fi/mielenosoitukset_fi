@@ -259,3 +259,55 @@ def test_hallinto_rejects_an_escalated_case_as_a_duplicate(owner, db, monkeypatc
     finally:
         db.cases.delete_many({"_id": case_id})
         db.demonstrations.delete_many({"_id": {"$in": [original, duplicate]}})
+
+
+def test_hallinto_finds_the_original_of_a_duplicate_from_a_public_link(owner, db, monkeypatch):  # noqa: F811
+    from mielenosoitukset_fi.users import hallinto_issuer
+    from mielenosoitukset_fi.utils.time_utils import utcnow
+
+    app, subject = owner
+    monkeypatch.setattr(hallinto_issuer, "_invite_sender", _Sender())
+    browser = app.test_client()
+    _login(browser)
+    claims = _identity(browser)
+    db.users.update_one({"_id": ObjectId(subject)}, {"$set": {"role": "admin"}})
+    original = db.demonstrations.insert_one({
+        "title": "Alkuperäinen", "date": "2030-01-01", "city": "Helsinki", "approved": True,
+        "slug": "kaksoiskappale-testi-alku", "running_number": 987654321}).inserted_id
+    duplicate = db.demonstrations.insert_one({
+        "title": "Kopio", "date": "2030-01-01", "city": "Helsinki", "approved": False, "rejected": False,
+        "slug": "kaksoiskappale-testi-kopio"}).inserted_id
+    case_id = db.cases.insert_one({
+        "type": "new_demo", "demo_id": duplicate, "running_num": 7101, "updated_at": utcnow(),
+        "meta": {"superior_needed": True, "escalation_level": 3}, "case_history": [],
+    }).inserted_id
+    try:
+        def resolve(reference):
+            return _escalated(app.test_client(), claims, "resolve-demo", {"id": str(case_id), "reference": reference})
+
+        # A public link, the Lyhytlinkki, the running number and an admin address all find it.
+        for reference in (
+            "https://mielenosoitukset.fi/demonstration/kaksoiskappale-testi-alku",
+            "mielenosoitukset.fi/demonstration/987654321?utm=x",
+            "kaksoiskappale-testi-alku", "987654321", str(original),
+            f"https://mielenosoitukset.fi/admin/demo/command_center/{original}",
+        ):
+            found = resolve(reference)
+            assert found.status_code == 200, (reference, found.json)
+            assert found.json["demo"] == {"id": str(original), "title": "Alkuperäinen"}
+        for reference, error in (
+            ("", "original_missing"), ("ei-ole-olemassa", "original_not_found"),
+            ("https://mielenosoitukset.fi/demonstration/kaksoiskappale-testi-kopio", "original_is_case"),
+        ):
+            refused = resolve(reference)
+            assert (refused.status_code, refused.json["error"]) == (400, error)
+        # The decision accepts the same link and stores the demonstration it names.
+        done = _escalated(app.test_client(), claims, "update", {
+            "id": str(case_id), "action": "reject", "reason_key": "duplicate",
+            "duplicate_of": "https://mielenosoitukset.fi/demonstration/kaksoiskappale-testi-alku"})
+        assert done.status_code == 200, done.json
+        meta = db.demonstrations.find_one({"_id": duplicate})["moderation_decision"]
+        assert meta["duplicate_of_demo_id"] == str(original)
+    finally:
+        db.cases.delete_many({"_id": case_id})
+        db.demonstrations.delete_many({"_id": {"$in": [original, duplicate]}})

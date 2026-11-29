@@ -290,3 +290,61 @@ def test_reporter_details_need_demo_edit_right(app, db, seeded_data):
     assert "Käsittele ehdotus" not in _client_for_user(app, viewer).get(case_url).get_data(as_text=True)
     assert "Salainen kommentti" in _client_for_user(app, editor).get(case_url).get_data(as_text=True)
 
+
+
+def test_bark_push_is_opt_in_private_and_capped(app, db, seeded_data, monkeypatch):
+    from mielenosoitukset_fi.utils import admin_alerts
+
+    pushes = []
+    monkeypatch.setattr(admin_alerts, "send_bark", lambda *args, **kwargs: pushes.append(args))
+    monkeypatch.setenv("BARK_CASE_ALERTS_ENABLED", "1")
+    admin_id = seeded_data["admin_id"]
+    key = "AbCdEfGhIjKlMn"
+
+    # Not opted in: no push.
+    _run(db)
+    assert pushes == []
+
+    # Opted in: one push per new notice, privacy-safe, urgent type is time sensitive.
+    db.users.update_one({"_id": admin_id}, {"$set": {"bark_key": key, "bark_case_alerts": True}})
+    db.notifications.delete_many({"payload.case_id": seeded_data["suggestion_id"]})
+    db.cases.update_one({"_id": seeded_data["suggestion_id"]}, {"$unset": {"notified_at": ""}})
+    _run(db)
+    assert pushes, "opted-in admin gets a push"
+    sent = [p for p in pushes if p[0] == key]
+    assert sent and all(f"/admin/case/" in p[3] for p in sent)
+    assert "rep@" not in str(sent) and "demo_title" not in str(sent)
+    count = len(pushes)
+
+    # Rerun does not push again for an existing notice.
+    db.cases.update_one({"_id": seeded_data["suggestion_id"]}, {"$unset": {"notified_at": ""}})
+    _run(db)
+    assert len(pushes) == count
+
+    # Switch off, bad key, urgency levels.
+    monkeypatch.delenv("BARK_CASE_ALERTS_ENABLED")
+    assert admin_alerts.is_enabled() is False
+    assert admin_alerts.valid_key(key) and not admin_alerts.valid_key("short") and not admin_alerts.valid_key("a/b" * 5)
+    assert admin_alerts.level_for("demo_error_report") == "timeSensitive"
+    assert admin_alerts.level_for("new_demo") == "active"
+
+
+def test_admin_saves_and_removes_bark_key(app, db, seeded_data, monkeypatch):
+    city = _create_scoped_admin(db, ["helsinki"], ["LIST_CASES", "VIEW_CASE"])
+    client = _client_for_user(app, city)
+    # Switch off: route and form are hidden.
+    monkeypatch.delenv("BARK_CASE_ALERTS_ENABLED", raising=False)
+    assert client.post("/admin/case/bark_alerts/", data={"bark_key": "AbCdEfGhIjKlMn"}).status_code == 404
+    monkeypatch.setenv("BARK_CASE_ALERTS_ENABLED", "1")
+    assert "Bark-ilmoitukset puhelimeen" in client.get("/admin/case/").get_data(as_text=True)
+    # Bad key is refused, nothing stored.
+    client.post("/admin/case/bark_alerts/", data={"bark_key": "a/b"})
+    assert "bark_key" not in db.users.find_one({"_id": city})
+    # Good key is stored, never echoed back; removal clears it.
+    client.post("/admin/case/bark_alerts/", data={"bark_key": "AbCdEfGhIjKlMn"})
+    doc = db.users.find_one({"_id": city})
+    assert doc["bark_key"] == "AbCdEfGhIjKlMn" and doc["bark_case_alerts"] is True
+    assert "AbCdEfGhIjKlMn" not in client.get("/admin/case/").get_data(as_text=True)
+    client.post("/admin/case/bark_alerts/", data={"action": "remove"})
+    doc = db.users.find_one({"_id": city})
+    assert "bark_key" not in doc and "bark_case_alerts" not in doc

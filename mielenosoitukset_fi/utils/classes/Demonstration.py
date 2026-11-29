@@ -173,6 +173,7 @@ class Demonstration(BaseModel):
         description: str = None,
         default_language: str = "fi",
         translations: dict = None,
+        translation_proposals: dict = None,
         _dont_override: bool = True,
         _rejected: bool = False,
         cover_source: str = None,
@@ -290,6 +291,11 @@ class Demonstration(BaseModel):
         self.description = description
         self.default_language = (default_language or "fi").strip().lower()
         self.translations = self._normalize_translations(translations)
+        # Pending/reviewed translation proposals live on the document next to the
+        # approved translations. Keep them only when present so saving a model never
+        # adds an empty field or overwrites proposals it did not load.
+        if isinstance(translation_proposals, dict) and translation_proposals:
+            self.translation_proposals = copy.deepcopy(translation_proposals)
 
         # Removed direct assignment for date, start_time, end_time
 
@@ -961,6 +967,7 @@ class Demonstration(BaseModel):
             description=get("description"),
             default_language=get("default_language", "fi"),
             translations=get("translations") or {},
+            translation_proposals=get("translation_proposals"),
             date=get("date"),
             start_time=get("start_time"),
             end_time=get("end_time"),
