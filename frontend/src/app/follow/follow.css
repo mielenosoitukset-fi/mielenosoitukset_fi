@@ -100,3 +100,12 @@
 .follow-link > :first-child {
   margin-top: 0;
 }
+
+/* Break a word only when it cannot fit a line on its own: hyphenate (lang="fi") first and cap the
+   size by the room so "mielenosoituksia" fits whole at large text instead of splitting mid-word. */
+#follow-title {
+  /* The longest word is about 9.5em wide; the page gutter is 1rem per side. */
+  font-size: min(clamp(2rem, 4vw, 2.75rem), calc((100vw - 2rem) / 9.7));
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
