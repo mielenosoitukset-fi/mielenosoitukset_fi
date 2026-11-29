@@ -73,12 +73,14 @@ Chromium at 390 px width (reproduce with the steps in "How to measure").
 3. Making `style.css`, Font Awesome and Bootstrap render-blocking instead of
    `preload`-then-swap changed neither CLS nor first paint on the slow profile,
    so it was not shipped. Do not retry it without new evidence.
-4. The zone served about 290k requests in 48 hours. About 39% (4 URLs, one
-   request per 15 s each) was OliviaOS polling Hallinto meetings through
-   `hallinto.mielenosoitukset.fi`. It is uncacheable because answers depend on
-   the signed-in actor. It does not affect visitors' TTFB but it does hide the
-   real traffic in Cloudflare analytics (see `incidents/`). Hallinto now
-   returns `ETag`/`304`; the poll interval itself belongs to OliviaOS.
+4. The zone served about 290k requests in the 48 hours to 29 November
+   (UTC). About 39% (four URLs) was OliviaOS polling Hallinto meetings through
+   `hallinto.mielenosoitukset.fi`, in bursts of up to 26k requests an hour on
+   27-28 November. OliviaOS added a 60-second cache for each group's meeting
+   list on 28 November (15:22 Helsinki time); since the evening of 28 November
+   the rate is 10-250 requests an hour. It never affected visitors' TTFB, but
+   it hid the real traffic in Cloudflare analytics: read analytics from 29
+   November onwards, or filter out `hallinto.mielenosoitukset.fi`.
 
 ## Order of work
 
