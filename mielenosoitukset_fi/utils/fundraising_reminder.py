@@ -17,6 +17,7 @@ from pymongo.errors import DuplicateKeyError
 
 from mielenosoitukset_fi.emailer.EmailJob import EmailJob
 from mielenosoitukset_fi.utils.logger import logger
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 COLLECTION = "fundraising_reminders"
 SENT_COLLECTION = "fundraising_reminder_sent"
@@ -70,7 +71,7 @@ def _unsubscribe_links(token, environ=None):
 def confirmation_message(token, unsubscribe_token, environ=None):
     base = base_url(environ)
     page, _ = _unsubscribe_links(unsubscribe_token, environ)
-    subject = "Vahvista muistutuksen tilaus: Mielenosoitukset.fi:n pienkeräys"
+    subject = email_subject("Vahvista muistutuksen tilaus: Mielenosoitukset.fi:n pienkeräys")
     body = (
         "Hei,\n\n"
         "tämä osoite annettiin Mielenosoitukset.fi:n sivulla, kun pyydettiin muistutusta pienkeräyksen alkamisesta. "
@@ -91,7 +92,7 @@ def confirmation_message(token, unsubscribe_token, environ=None):
 def reminder_message(unsubscribe_token, environ=None):
     base = base_url(environ)
     page, _ = _unsubscribe_links(unsubscribe_token, environ)
-    subject = "Mielenosoitukset.fi:n pienkeräys on nyt auki"
+    subject = email_subject("Mielenosoitukset.fi:n pienkeräys on nyt auki")
     body = (
         "Hei,\n\n"
         "Mielenosoitukset.fi:n pienkeräys alkoi 16.11.2026. Lahjoitusohjeet ja keräyksen tiedot ovat sivulla:\n\n"

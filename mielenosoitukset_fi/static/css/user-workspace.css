@@ -1497,7 +1497,7 @@ h1 {
 .demo-badge {
   display: inline-block;
   padding: 0.2em 0.65em;
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   font-weight: 700;
   border-radius: 999px;
   color: var(--product-on-action);
@@ -1873,7 +1873,7 @@ h1 {
 .notif-badge {
   background: var(--product-danger);
   color: light-dark(var(--product-on-action), var(--product-surface));
-  font-size: 0.7rem;
+  font-size: 0.8rem;
   font-weight: 800;
   line-height: 1;
   min-width: 1.25rem;
