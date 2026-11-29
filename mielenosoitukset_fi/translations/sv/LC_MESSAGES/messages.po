@@ -14633,3 +14633,16 @@ msgstr "Ett förslag om demonstrationen <strong>%(title)s</strong> har kommit in
 #: mielenosoitukset_fi/templates/emails
 msgid "Tarkista alla olevat muutokset ja merkitse pyyntö käsitellyksi admin-paneelin ehdotusnäkymässä."
 msgstr "Granska ändringarna nedan och markera begäran som hanterad i adminpanelens förslagsvy."
+
+#: mielenosoitukset_fi/templates/emails/admin_case_answer.html
+#, python-format
+msgid "Ilmoittaja vastasi tapauksessa #%(running_num)s"
+msgstr "Anmälaren svarade i ärende #%(running_num)s"
+
+#: mielenosoitukset_fi/templates/emails/admin_case_answer.html
+msgid "Ilmoittaja vastasi kysymykseesi"
+msgstr "Anmälaren svarade på din fråga"
+
+#: mielenosoitukset_fi/templates/emails/admin_case_answer.html
+msgid "Mielenosoituksen ilmoittaja on vastannut tapauksessa esitettyyn kysymykseen. Avaa tapaus ylläpidossa lukeaksesi vastauksen."
+msgstr "Anmälaren av demonstrationen har svarat på frågan i ärendet. Öppna ärendet i administrationen för att läsa svaret."

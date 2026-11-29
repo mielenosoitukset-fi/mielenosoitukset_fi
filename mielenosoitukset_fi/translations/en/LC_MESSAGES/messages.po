@@ -14445,3 +14445,16 @@ msgstr "A suggestion about the demonstration <strong>%(title)s</strong> has arri
 #: mielenosoitukset_fi/templates/emails
 msgid "Tarkista alla olevat muutokset ja merkitse pyyntö käsitellyksi admin-paneelin ehdotusnäkymässä."
 msgstr "Review the changes below and mark the request as handled in the admin panel's suggestion view."
+
+#: mielenosoitukset_fi/templates/emails/admin_case_answer.html
+#, python-format
+msgid "Ilmoittaja vastasi tapauksessa #%(running_num)s"
+msgstr "The reporter replied in case #%(running_num)s"
+
+#: mielenosoitukset_fi/templates/emails/admin_case_answer.html
+msgid "Ilmoittaja vastasi kysymykseesi"
+msgstr "The reporter answered your question"
+
+#: mielenosoitukset_fi/templates/emails/admin_case_answer.html
+msgid "Mielenosoituksen ilmoittaja on vastannut tapauksessa esitettyyn kysymykseen. Avaa tapaus ylläpidossa lukeaksesi vastauksen."
+msgstr "The demonstration reporter has answered the question asked in the case. Open the case in the admin to read the answer."
