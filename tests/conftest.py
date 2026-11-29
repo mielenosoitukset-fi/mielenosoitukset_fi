@@ -1049,6 +1049,11 @@ def browser_page(playwright_browser):
     )
     context.set_default_timeout(15000)
     context.route("**/*", _allow_local_requests)
+    # The cookie bar (#596) sits over the bottom of small viewports and blocks
+    # clicks. Browser tests are not about consent, so record a choice up front.
+    context.add_init_script(
+        "document.cookie = 'moso_consent=denied; Max-Age=86400; Path=/; SameSite=Lax';"
+    )
     page = context.new_page()
     try:
         yield page
