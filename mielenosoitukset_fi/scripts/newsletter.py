@@ -3,6 +3,7 @@ from mielenosoitukset_fi.database_manager import DatabaseManager
 from datetime import datetime
 from mielenosoitukset_fi.emailer.EmailSender import EmailSender
 import logging
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 # Initialize the Flask app
 app = Flask(__name__)
@@ -79,7 +80,7 @@ def send_newsletter_to_users() -> None:
         context = {"user": user, "demonstrations": upcoming_demonstrations}
         email_sender.queue_email(
             template_name="newsletter.html",
-            subject="Upcoming Demonstrations",
+            subject=email_subject("Tulevat mielenosoitukset"),
             recipients=[user.get("email")],
             context=context,
         )

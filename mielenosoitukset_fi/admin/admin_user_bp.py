@@ -813,7 +813,7 @@ def save_user(user_id):
     if forced_identity_change and not identity_change_was_forced:
         email_sender.queue_email(
             template_name="auth/identity_change_required.html",
-            subject="Käyttäjänimi ja näyttönimi on vaihdettava",
+            subject=email_subject("Käyttäjänimi ja näyttönimi on vaihdettava"),
             recipients=[email],
             context={
                 "user_name": displayname or username,
@@ -839,7 +839,7 @@ def save_user(user_id):
     # Send email notification
     email_sender.queue_email(
         template_name="user_update_notification.html",
-        subject="Tilisi tiedot on päivitetty",
+        subject=email_subject("Tilisi tiedot on päivitetty"),
         recipients=[email],
         context={
             "user_name": user.displayname or user.username,
@@ -1024,6 +1024,7 @@ def delete_user():
         return redirect(request.referrer or url_for("admin_user.user_control"))
 
 from werkzeug.security import generate_password_hash
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 @admin_user_bp.route("/create_user", methods=["POST"])
 @login_required
@@ -1130,7 +1131,7 @@ def create_user():
 
     email_sender.queue_email(
         template_name="hallinto_account_invite.html",
-        subject="Sinulle on luotu tili mielenosoitukset.fi-palveluun",
+        subject=email_subject("Sinulle on luotu tili mielenosoitukset.fi-palveluun"),
         recipients=[email],
         context={
             "user_name": displayname,

@@ -26,6 +26,7 @@ from bson import ObjectId
 
 from mielenosoitukset_fi.utils.logger import logger
 from mielenosoitukset_fi.utils.time_utils import utcnow
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 MAX_LEVEL = 4
 OT_LEVEL = 3
@@ -211,7 +212,7 @@ def notify_level(db, case_doc, level, users, *, reason="", from_user=""):
             try:
                 _email_sender().queue_email(
                     template_name="admin_case_escalated.html",
-                    subject=f"Tapaus #{payload.get('running_num') or ''} eskaloitu sinulle (taso {level})",
+                    subject=email_subject("Tapaus #%(running_num)s eskaloitu sinulle (taso %(level)s)", running_num=payload.get('running_num') or '', level=level),
                     recipients=[email],
                     context={
                         "running_num": payload.get("running_num") or "", "level": level,
