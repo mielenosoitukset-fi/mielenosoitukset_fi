@@ -42,22 +42,24 @@ from mielenosoitukset_fi.utils.security_cases import TERMINAL
 
 DAY = timedelta(days=1)
 
-# (collection, date field, days, fields to unset; empty means delete the row, extra query)
+# (collection, date field, days, fields to unset, extra query). Nothing here deletes a
+# row any more (Olivia, 29.11.2026): rows are pseudonymised (PSEUDONYMISE below) or
+# only lose a free-form field.
 RULES = (
     ("demo_submission_errors", "created_at", 30, ("form_snapshot",), None),
-    ("demo_submission_errors", "created_at", 90, (), None),
-    ("demo_reminders", "created_at", 90, ("user_ip", "user_agent"), None),
-    ("demo_reminders", "created_at", 730, (), None),
-    ("password_changes", "datetime", 30, (), {"visit": True, "changed": {"$ne": True}}),
 )
 
 # Records kept for good, pseudonymised after the period (needs the key in
 # utils.pseudonym; without it the rule does nothing):
-# (collection, date field, days, fields removed, {raw field: kind} replaced by "<field>_token")
+# (collection, date field, days, fields removed, {raw field: kind} replaced by "<field>_token"[, extra query])
 PSEUDONYMISE = (
     ("login_logs", "timestamp", 365, ("user_agent",), {"ip": "ip"}),
     ("malicious_reports", "reported_at", 365, ("user_agent",), {"ip": "ip", "user_email": "email"}),
     ("reports", "date", 365, (), {"ip": "ip", "reporter_email": "email"}),
+    ("demo_submission_errors", "created_at", 90, ("user_agent",), {"ip": "ip"}),
+    ("demo_reminders", "created_at", 90, ("user_agent",), {"user_ip": "ip"}),
+    ("password_changes", "datetime", 30, ("user_agent", "token_hash"), {"ip": "ip", "email": "email"},
+     {"visit": True, "changed": {"$ne": True}}),
 )
 
 
@@ -131,8 +133,8 @@ def purge(db, now=None, dry_run=False):
         else:
             result[key] = db[collection].delete_many(query).deleted_count
     key_ready = pseudonym.available()
-    for collection, date_field, days, drop, tokens in PSEUDONYMISE:
-        query = {date_field: {"$lt": now - days * DAY}, "anonymized_at": {"$exists": False}}
+    for collection, date_field, days, drop, tokens, *more in PSEUDONYMISE:
+        query = {date_field: {"$lt": now - days * DAY}, "anonymized_at": {"$exists": False}, **(more[0] if more else {})}
         if collection == "login_logs" and protected:
             query["user_id"] = {"$nin": list(protected)}
         name = f"{collection}:{days}:pseudonymise"

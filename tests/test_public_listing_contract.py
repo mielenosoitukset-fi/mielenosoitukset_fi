@@ -46,9 +46,13 @@ def test_react_listing_filter_disclosure_preserves_plain_fields_and_focus():
     source = Path('frontend/src/components/listings/ReactSearchFilters.tsx').read_text()
     stylesheet = Path('frontend/src/components/listings/react-listing.css').read_text()
 
-    assert 'data-collapsed={hydrated && !filtersOpen}' in source
+    assert 'data-collapsed={!filtersOpen}' in source
+    assert 'hydrated' not in source  # hydration must not change layout (CLS)
+    assert '.js .public-react-list .public-search-secondary[data-collapsed="true"]' in stylesheet
+    assert '.public-react-list {\n  min-height: 100svh;' in stylesheet
     assert 'aria-expanded={filtersOpen}' in source
     assert 'aria-controls="secondary-filters"' in source
+    assert 'useState(hasSecondaryValues)' in source
     assert 'if (hasSecondaryValues) setFiltersOpen(true)' in source
     assert 'className="detail-button public-search-toggle"' in source
     assert '@media (max-width: 560px)' in stylesheet
