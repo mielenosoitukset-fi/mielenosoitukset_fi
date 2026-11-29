@@ -1087,7 +1087,7 @@ msgid "Mielenosoituksen nimi"
 msgstr ""
 
 #: mielenosoitukset_fi/templates/submit.html:250
-msgid "Tagit (pilkuilla erotettuna)"
+msgid "Aiheet (pilkuilla erotettuna)"
 msgstr ""
 
 #: mielenosoitukset_fi/templates/submit.html:255
@@ -6441,7 +6441,7 @@ msgid "Valitse lyhyt ja kuvaava nimi"
 msgstr ""
 
 #: mielenosoitukset_fi/templates/submit.html:2079
-msgid "Tagit auttavat ihmisiä löytämään tapahtumasi. Lisää ne ilman #-merkkiä."
+msgid "Aiheet auttavat ihmisiä löytämään tapahtumasi. Lisää ne ilman #-merkkiä."
 msgstr ""
 
 #: mielenosoitukset_fi/templates/submit.html:2085
