@@ -31,6 +31,7 @@ from mielenosoitukset_fi.scripts.purge_city_admin_applications import main as pu
 from mielenosoitukset_fi.scripts.deliver_case_notices import main as deliver_case_notices
 from mielenosoitukset_fi.scripts.sync_org_admins import main as sync_org_admins
 from mielenosoitukset_fi.scripts.deliver_sms import main as deliver_sms
+from mielenosoitukset_fi.scripts.deliver_admin_alerts import main as deliver_admin_alerts
 from mielenosoitukset_fi.scripts.deliver_fundraising_reminder_confirmations import main as deliver_fundraising_reminder_confirmations
 from mielenosoitukset_fi.scripts.send_fundraising_reminders import main as send_fundraising_reminders
 from mielenosoitukset_fi.scripts.purge_fundraising_reminders import main as purge_fundraising_reminders
@@ -224,6 +225,13 @@ JOB_DEFINITIONS: List[JobDefinition] = [
         description="Opens a case for each open demonstration suggestion (DEMO_SUGGESTION_CASES_ENABLED) and sends a site inbox notice about each new case to the admins who may view it (CASE_NOTIFICATIONS_ENABLED). Does nothing unless a switch is set. Sends no e-mail.",
         func=deliver_case_notices,
         default_trigger=_interval(minutes=2),
+    ),
+    JobDefinition(
+        key="deliver_admin_alerts",
+        name="Bark alerts for applications and late reviews",
+        description="Sends a Bark push to admins who saved their own key when a city admin application arrives, and to global admins when an OT moderation review passes its two- or five-working-day mark. Text carries no personal data. BARK_CASE_ALERTS_ENABLED=0 turns it off.",
+        func=deliver_admin_alerts,
+        default_trigger=_interval(minutes=5),
     ),
     JobDefinition(
         key="deliver_sms",

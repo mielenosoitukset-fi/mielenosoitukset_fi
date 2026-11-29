@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import type { DraftDelta } from './draft';
+import type { EditorToolbarLabels } from './types';
 
 /**
  * Rich text description editor.
@@ -27,6 +28,7 @@ type DescriptionEditorProps = {
   initialDelta?: DraftDelta | null;
   onChange: (html: string, delta: DraftDelta | null) => void;
   ariaLabel: string;
+  toolbarLabels: EditorToolbarLabels;
   describedBy?: string;
 };
 
@@ -35,15 +37,6 @@ const TOOLBAR = [
   ['link', 'blockquote'],
   [{ list: 'ordered' }, { list: 'bullet' }],
 ];
-
-const TOOLBAR_LABELS: Record<string, string> = {
-  bold: 'Lihavointi',
-  italic: 'Kursivointi',
-  link: 'Lisää linkki',
-  blockquote: 'Lainaus',
-  'list:ordered': 'Numeroitu lista',
-  'list:bullet': 'Luettelomerkitty lista',
-};
 
 function toolbarKey(button: HTMLButtonElement): string {
   const format = Array.from(button.classList).find((name) => name.startsWith('ql-'))?.slice(3) ?? '';
@@ -67,7 +60,7 @@ const KEYBOARD = {
 };
 
 export const DescriptionEditor = forwardRef<DescriptionEditorHandle, DescriptionEditorProps>(
-  function DescriptionEditor({ initialHtml, initialDelta, onChange, ariaLabel, describedBy }, ref) {
+  function DescriptionEditor({ initialHtml, initialDelta, onChange, ariaLabel, toolbarLabels, describedBy }, ref) {
     const quillRef = useRef<ReactQuill>(null);
     const onChangeRef = useRef(onChange);
     onChangeRef.current = onChange;
@@ -102,14 +95,18 @@ export const DescriptionEditor = forwardRef<DescriptionEditorHandle, Description
     // Quill names its toolbar buttons in English ("bold", "list: ordered"); a Finnish
     // screen reader should hear Finnish names.
     useEffect(() => {
+      const toolbarNames: Record<string, string> = {
+        bold: toolbarLabels.bold, italic: toolbarLabels.italic, link: toolbarLabels.link,
+        blockquote: toolbarLabels.blockquote, 'list:ordered': toolbarLabels.orderedList, 'list:bullet': toolbarLabels.bulletList,
+      };
       const toolbar = getEditor()?.getModule('toolbar') as { container?: HTMLElement } | undefined;
       toolbar?.container?.querySelectorAll<HTMLButtonElement>('button').forEach((button) => {
-        const name = TOOLBAR_LABELS[toolbarKey(button)];
+        const name = toolbarNames[toolbarKey(button)];
         if (!name) return;
         button.setAttribute('aria-label', name);
         button.setAttribute('title', name);
       });
-    }, []);
+    }, [toolbarLabels]);
 
     // Restore a stored draft once, after Quill has mounted.
     useEffect(() => {

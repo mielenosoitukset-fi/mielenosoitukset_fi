@@ -839,6 +839,7 @@ export function SubmitPage(props: SubmitPageProps) {
                 initialHtml={fields.descriptionHtml}
                 initialDelta={restoredDelta}
                 ariaLabel={messages.descriptionLabel}
+                toolbarLabels={messages.editorToolbar}
                 onChange={(html, nextDelta) => {
                   setDelta(nextDelta);
                   setFields((current) => (current.descriptionHtml === html ? current : { ...current, descriptionHtml: html }));

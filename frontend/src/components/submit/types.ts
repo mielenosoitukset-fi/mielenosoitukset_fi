@@ -89,6 +89,7 @@ export type SubmitMessages = {
   languageLabel: string;
   languageHelper: string;
   descriptionLabel: string;
+  editorToolbar: EditorToolbarLabels;
   descriptionHelper: string;
   imageLabel: string;
   imageHelper: string;
@@ -212,4 +213,18 @@ export type ConflictData = {
 };
 
 /** A validation failure the page can focus. */
+<<<<<<< HEAD
 export type InvalidField = { name: keyof SubmitFields | 'organizers' | 'organizerEmail'; message: string; id?: string };
+=======
+export type InvalidField = { name: keyof SubmitFields | 'organizers'; message: string };
+
+/** Accessible names for the description editor toolbar buttons. */
+export type EditorToolbarLabels = {
+  bold: string;
+  italic: string;
+  link: string;
+  blockquote: string;
+  orderedList: string;
+  bulletList: string;
+};
+>>>>>>> origin/main
