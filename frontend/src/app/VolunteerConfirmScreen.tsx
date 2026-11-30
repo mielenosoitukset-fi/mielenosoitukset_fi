@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { confirmationCopy } from '../data/campaign';
 import { focusTargetFor } from './confirm-focus';
-import { confirmVolunteer, volunteerConfirmCopy as c, type VolunteerConfirmOutcome } from './volunteer-confirm';
+import type { AppLocale } from './config';
+import { confirmVolunteer, volunteerConfirmCopyFor, volunteerVerdictCopyEn, type VolunteerConfirmOutcome } from './volunteer-confirm';
 import './information/information.css';
 import './suggest-change/suggest-change.css';
 
 type Phase = 'idle' | 'working' | VolunteerConfirmOutcome;
 
-export default function VolunteerConfirmScreen({ token }: { token: string }) {
+export default function VolunteerConfirmScreen({ token, locale = 'fi' }: { token: string; locale?: AppLocale }) {
+  const c = volunteerConfirmCopyFor(locale);
+  const verdictCopy = locale === 'en' ? volunteerVerdictCopyEn : confirmationCopy;
   const [phase, setPhase] = useState<Phase>('idle');
-  const verdict = phase === 'success' || phase === 'invalid' || phase === 'expired' ? confirmationCopy[phase] : null;
+  const verdict = phase === 'success' || phase === 'invalid' || phase === 'expired' ? verdictCopy[phase] : null;
   const button = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   // Not on the first render or while working: only after an answer.
@@ -30,8 +33,8 @@ export default function VolunteerConfirmScreen({ token }: { token: string }) {
       <p>{verdict.description}</p>
       <p>{verdict.detail}</p>
       <div className="detail-actions">
-        <a className="detail-button detail-button--primary" href="/kampanja/">Palaa kampanjasivulle</a>
-        <a className="detail-button" href="/">Etusivulle</a>
+        <a className="detail-button detail-button--primary" href="/kampanja/">{c.backToCampaign}</a>
+        <a className="detail-button" href="/">{c.toFrontPage}</a>
       </div>
       {phase !== 'success' && <p><a href="mailto:tuki@mielenosoitukset.fi">tuki@mielenosoitukset.fi</a></p>}
     </section> : <section className="public-prose-card">

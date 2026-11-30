@@ -46,7 +46,8 @@ export function dateRangeLabel(start: string | null, end: string | null | undefi
   if (!Number.isFinite(from.getTime()) || !Number.isFinite(to.getTime())) return dateLabel(start, locale);
   return new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Helsinki' }).formatRange(from, to);
 }
-export function clockLabel(value: string | null | undefined): string {
+/** `14.00` in Finnish, `14:00` (24 h) in English. */
+export function clockLabel(value: string | null | undefined, locale: string = 'fi'): string {
   const clock = typeof value === 'string' ? value.trim() : '';
-  return /^\d{2}:\d{2}(?::\d{2})?$/.test(clock) ? clock.slice(0, 5).replace(':', '.') : '';
+  return /^\d{2}:\d{2}(?::\d{2})?$/.test(clock) ? (locale === 'en' ? clock.slice(0, 5) : clock.slice(0, 5).replace(':', '.')) : '';
 }

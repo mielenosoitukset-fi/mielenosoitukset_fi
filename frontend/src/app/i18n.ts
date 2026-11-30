@@ -133,9 +133,9 @@ const applyEn: ApplyCopy = {
   roleItems: [
     'Reviews new demonstration submissions for their own city and approves them or sends them back.',
     'Handles corrections and cancellations and answers questions from the people who submit demonstrations.',
-    "Works together with the city's other city admin and the national admin team.",
+    'Works together with the other city admin of the city and the national admin team.',
   ],
-  roleGoal: 'The goal is at least two city admins per city. We also accept applications from cities that already have admins, because we need backups and we rotate duties. Notices for Helsinki are handled by the national admin team.',
+  roleGoal: 'The goal is at least two city admins per city. We also accept applications for cities that already have admins, because we need backups and we rotate duties. Submissions for Helsinki are handled by the national admin team.',
   formTitle: 'Apply to be a city admin',
   accountNeeded: 'Applying requires a user account with a verified email address.',
   signIn: 'Sign in', or: 'or', createAccount: 'create an account',
@@ -320,7 +320,7 @@ const en: Catalog = {
     none: 'This city does not have its own city admin yet, so the national admin team reviews submissions from here. Would you like to help?',
     single: 'We are looking for a second city admin for this city. Interested?',
     action: 'Apply to be a city admin',
-    national: 'National team',
+    national: 'The national team',
     nationalNote: 'reviews submissions for this city.',
   },
 };

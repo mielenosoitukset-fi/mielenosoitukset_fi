@@ -33,6 +33,28 @@ export const stepUpCopy = {
   optionsFailed: 'Vahvistustapoja ei saatu haettua. Yritä salasanalla.',
 } as const;
 
+export const stepUpCopyEn: Record<keyof typeof stepUpCopy, string> = {
+  title: 'Confirm your identity',
+  lead: 'This action needs a fresh sign-in. Confirm below.',
+  passkey: 'Confirm with a passkey',
+  password: 'Password',
+  passwordPlaceholder: 'Enter your password',
+  totp: 'MFA code',
+  totpPlaceholder: '6-digit code',
+  withPassword: 'Confirm with password',
+  cancel: 'Cancel',
+  working: 'Confirming…',
+  passkeyFailed: 'Passkey confirmation failed',
+  passkeyFailedTryPassword: 'Passkey confirmation failed. Try your password.',
+  passwordFailed: 'Wrong password',
+  failed: 'Confirmation failed',
+  optionsFailed: 'The confirmation methods could not be loaded. Try your password.',
+};
+
+/** The dialog exists only in the browser, so the document language decides; Finnish unless it says `en`. */
+export const stepUpText = (): Record<keyof typeof stepUpCopy, string> =>
+  typeof document !== 'undefined' && document.documentElement.lang === 'en' ? stepUpCopyEn : stepUpCopy;
+
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** True for the one answer that asks for step-up: status 403 and `error: "step_up_required"`. */
@@ -148,8 +170,8 @@ export async function stepUpWithPassword(password: string, totp: string, fetcher
     const response = await postJson(stepUpApi.password, passwordStepUpPayload(password, totp), fetcher);
     const body = await readJson(response);
     if (response.ok && body.status === 'success') return { ok: true };
-    return { ok: false, message: serverMessage(body, stepUpCopy.passwordFailed) };
-  } catch { return { ok: false, message: stepUpCopy.failed }; }
+    return { ok: false, message: serverMessage(body, stepUpText().passwordFailed) };
+  } catch { return { ok: false, message: stepUpText().failed }; }
 }
 
 /** Step up with a passkey: options, `navigator.credentials.get`, verify. `getCredential` is injectable for tests. */
@@ -160,14 +182,14 @@ export async function stepUpWithPasskey(
   try {
     const optionsResponse = await postJson(stepUpApi.passkeyOptions, {}, fetcher);
     const optionsBody = await readJson(optionsResponse);
-    if (!optionsResponse.ok || optionsBody.status !== 'success') return { ok: false, message: serverMessage(optionsBody, stepUpCopy.passkeyFailed) };
+    if (!optionsResponse.ok || optionsBody.status !== 'success') return { ok: false, message: serverMessage(optionsBody, stepUpText().passkeyFailed) };
     const assertion = await getCredential({ publicKey: decodePublicKeyOptions(optionsBody.options) });
-    if (!assertion) return { ok: false, message: stepUpCopy.passkeyFailedTryPassword };
+    if (!assertion) return { ok: false, message: stepUpText().passkeyFailedTryPassword };
     const verifyResponse = await postJson(stepUpApi.passkeyVerify, { credential: formatAssertionCredential(assertion as PublicKeyCredential) }, fetcher);
     const verifyBody = await readJson(verifyResponse);
     if (verifyResponse.ok && verifyBody.status === 'success') return { ok: true };
-    return { ok: false, message: serverMessage(verifyBody, stepUpCopy.passkeyFailed) };
-  } catch { return { ok: false, message: stepUpCopy.passkeyFailedTryPassword }; }
+    return { ok: false, message: serverMessage(verifyBody, stepUpText().passkeyFailed) };
+  } catch { return { ok: false, message: stepUpText().passkeyFailedTryPassword }; }
 }
 
 type Focusable = { isConnected: boolean; disabled?: boolean; focus: (options?: FocusOptions) => void };

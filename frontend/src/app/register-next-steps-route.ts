@@ -1,3 +1,5 @@
+import type { AppLocale } from './config';
+
 // Page after registering, GET /users/auth/register/next_steps. Only the page moves to React.
 // Flask keeps the address this browser registered with in its session and answers
 // GET /users/auth/api/register/status from that session only; resending the link stays in
@@ -39,6 +41,38 @@ export const nextStepsCopy = {
   contact: 'Ota yhteyttä tukeen',
 };
 
+export const nextStepsCopyEn: Record<keyof typeof nextStepsCopy, string> = {
+  title: 'Thank you for registering!',
+  lead: 'Your account has been created. Confirm your email address so that you can sign in.',
+  leadVerified: 'Your account has been created and your email address confirmed.',
+  stepsLabel: 'Registration steps',
+  created: 'Account created',
+  createdText: 'Your account has been created.',
+  confirm: 'Confirm your email address',
+  confirmText: 'We sent you a confirmation message. Open it and follow the link inside.',
+  sentTo: 'The confirmation was sent to',
+  ready: 'Ready',
+  readyText: 'Once your email is confirmed, you can sign in and start using the service.',
+  readyTextVerified: 'You can now sign in and start using the service.',
+  profile: 'Finish your profile if you like',
+  profileText: 'You can add to your profile details later. It is not required.',
+  done: 'done',
+  current: 'current step',
+  todo: 'upcoming',
+  verified: 'Your email is confirmed. You can now sign in.',
+  login: 'Sign in',
+  helpTitle: 'Did the message not arrive?',
+  helpText: 'Check your spam folder. You can also request a new confirmation link.',
+  resendField: 'Email or username',
+  resend: 'Resend confirmation message',
+  resendFailed: 'Sending the confirmation message failed. Try again in a moment.',
+  network: 'Network error. Try again.',
+  support: 'Need help?',
+  contact: 'Contact support',
+};
+
+export const nextStepsCopyFor = (locale: AppLocale): Record<keyof typeof nextStepsCopy, string> => locale === 'en' ? nextStepsCopyEn : nextStepsCopy;
+
 export type RegistrationStatus = { email: string | null; verified: boolean } | null;
 
 /** Reads `{email, verified}`; anything else counts as unknown (null). */
@@ -50,9 +84,9 @@ export function readRegistrationStatus(status: number, body: unknown): Registrat
 }
 
 /** Reads the resend answer: {status: 'success', message}. Returns the message and whether it worked. */
-export function readResend(status: number, body: unknown): { ok: boolean; message: string } {
+export function readResend(status: number, body: unknown, locale: AppLocale = 'fi'): { ok: boolean; message: string } {
   const data = body && typeof body === 'object' ? body as { status?: unknown; message?: unknown } : {};
   const message = typeof data.message === 'string' && data.message ? data.message : '';
   const ok = status === 200 && data.status === 'success';
-  return { ok, message: message || (ok ? '' : nextStepsCopy.resendFailed) };
+  return { ok, message: message || (ok ? '' : nextStepsCopyFor(locale).resendFailed) };
 }

@@ -66,7 +66,7 @@ import { accountCopyFor } from './account-settings-route';
 import { notificationsCopy } from './notifications-route';
 import { loadProfile, profileTitle } from './profile-route';
 import type { ProfileInitial } from './profile-route';
-import { volunteerConfirmCopy } from './volunteer-confirm';
+import { volunteerConfirmCopyFor } from './volunteer-confirm';
 import { emailConfirmCopy } from './email-confirm';
 import { orgInviteCopy, orgInviteIdPattern } from './org-invite';
 import { orgRequestCopy } from './org-request-route';
@@ -576,9 +576,9 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     headers['X-Robots-Tag'] = 'noindex, nofollow';
     headers['Referrer-Policy'] = 'no-referrer';
     extraHead = (assets.volunteerConfirm ?? '') + `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
-    noscript = `<noscript><p class="container-main-content">${volunteerConfirmCopy.noscript}</p></noscript>`;
+    noscript = `<noscript><p class="container-main-content">${volunteerConfirmCopyFor(config.locale).noscript}</p></noscript>`;
     appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path}
-      serverPage={<VolunteerConfirmScreen token={route.token} />} />);
+      serverPage={<VolunteerConfirmScreen token={route.token} locale={config.locale} />} />);
   }
 
   if (route.name === 'email-confirm') {

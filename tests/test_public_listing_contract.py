@@ -84,8 +84,8 @@ def test_listing_secondary_actions_reuse_default_detail_buttons():
 def test_card_clocks_reuse_the_detail_formatter_without_changing_raw_times():
     source = Path('frontend/src/components/listings/DemonstrationCard.tsx').read_text()
     assert "import { clockLabel } from '../detail/content'" in source
-    assert 'clockLabel(event.start_time_display) || clockLabel(event.start_time)' in source
-    assert 'clockLabel(event.end_time_display) || clockLabel(event.end_time)' in source
+    assert 'clockLabel(event.start_time_display, props.locale) || clockLabel(event.start_time, props.locale)' in source
+    assert 'clockLabel(event.end_time_display, props.locale) || clockLabel(event.end_time, props.locale)' in source
     assert '`${start}–${end}`' in source
     assert '`${start} ${text.startingFrom}`' in source
     assert '`${text.endTime}: ${end}`' in source

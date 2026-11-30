@@ -8,6 +8,7 @@ import {
 } from './profile-route';
 import type { ProfileAction, ProfileInitial, ProfilePerson, ProfileRead } from './profile-route';
 import { useLocale } from './locale';
+import { formatIsoDate } from './format-date';
 import './profile/profile.css';
 
 type Dialog = 'followers' | 'following' | 'share' | null;
@@ -122,7 +123,7 @@ function OwnLists({ profile, config }: { profile: ProfileRead; config: AppConfig
             <span className="profile-item__mark" aria-hidden="true"><i className="fa-solid fa-bullhorn" /></span>
             <span className="profile-item__title">
               <span className="profile-item__name">{demo.title}</span>
-              {demo.date && <span className="profile-muted">{demo.date}</span>}
+              {demo.date && <span className="profile-muted">{locale === 'en' ? formatIsoDate(locale, demo.date) : demo.date}</span>}
             </span>
           </span>
           <span className="profile-item__text">{[demo.city, demo.address].filter(Boolean).join(' · ')}</span>

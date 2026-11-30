@@ -1537,12 +1537,14 @@ def settings_api():
 
         return jsonify({
             "status": "success",
+            "code": "settings_saved",
             "message": "Asetukset päivitetty ja ilmoitus lähetetty.",
             "changed_fields": changed_fields
         })
     else:
         return jsonify({
             "status": "success",
+            "code": "settings_no_changes",
             "message": "Ei muutoksia asetuksissa."
         })
 
@@ -1659,12 +1661,14 @@ def settings_api_v2():
 
         return jsonify({
             "status": "success",
+            "code": "settings_saved",
             "message": "Asetukset päivitetty ja ilmoitus lähetetty.",
             "changed_fields": changed_fields
         })
 
     return jsonify({
         "status": "success",
+        "code": "settings_no_changes",
         "message": "Ei muutoksia asetuksissa."
     })
 

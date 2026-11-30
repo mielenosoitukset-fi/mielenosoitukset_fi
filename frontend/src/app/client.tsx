@@ -92,7 +92,7 @@ if (container) {
     } else if (route?.name === 'volunteer-confirm') {
       const token = route.token;
       void import('./VolunteerConfirmScreen').then(({ default: VolunteerConfirmScreen }) => {
-        hydrateRoot(container, <Root {...props} serverPage={<VolunteerConfirmScreen token={token} />} />);
+        hydrateRoot(container, <Root {...props} serverPage={<VolunteerConfirmScreen token={token} locale={props.config.locale} />} />);
       }).catch(error => console.error('Could not start the volunteer confirmation page', error));
     } else if (route?.name === 'email-confirm') {
       const token = route.token;

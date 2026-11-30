@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { AppConfig } from './config';
 import {
-  caseAnswerCopy as copy, caseAnswerMaxLength, caseAnswerNewLinkApi, caseAnswerReplyApi, caseAnswerStatusApi, caseAnswerTokenPattern,
+  caseAnswerCopyFor, caseAnswerMaxLength, caseAnswerNewLinkApi, caseAnswerReplyApi, caseAnswerStatusApi, caseAnswerTokenPattern,
   formatDate, formatTime, newRequestId, readCaseAnswer,
 } from './case-answer-route';
 import type { CaseAnswerState } from './case-answer-route';
@@ -18,7 +18,9 @@ async function post(url: string, payload: unknown, signal?: AbortSignal) {
 }
 
 /** The submitter's private page: handler questions, the submitter's answers and a plain status. */
-export default function CaseAnswerScreen({ token: pathToken }: { config: AppConfig; token: string }) {
+export default function CaseAnswerScreen({ config, token: pathToken }: { config: AppConfig; token: string }) {
+  const copy = caseAnswerCopyFor(config.locale);
+  const locale = config.locale;
   // New links keep the token in the URL fragment, which no server, log or referrer ever sees.
   const [token, setToken] = useState(pathToken);
   const [tokenRead, setTokenRead] = useState(pathToken !== '');
@@ -107,16 +109,16 @@ export default function CaseAnswerScreen({ token: pathToken }: { config: AppConf
     {view && <>
       <section className="public-prose-card auth-card" aria-labelledby="case-answer-status">
         <h2 id="case-answer-status">{copy.statusLabel}</h2>
-        {view.demo.title && <p><strong>{view.demo.title}</strong>{[formatDate(view.demo.date), view.demo.city].filter(Boolean).length > 0 && ` · ${[formatDate(view.demo.date), view.demo.city].filter(Boolean).join(' · ')}`}</p>}
+        {view.demo.title && <p><strong>{view.demo.title}</strong>{[formatDate(view.demo.date, locale), view.demo.city].filter(Boolean).length > 0 && ` · ${[formatDate(view.demo.date, locale), view.demo.city].filter(Boolean).join(' · ')}`}</p>}
         <p role="status">{copy.statusPrefix} <strong>{copy.statuses[view.status] ?? copy.statuses.in_review}</strong></p>
         <p className="auth-hint">{copy.deadlineNote} {copy.private}</p>
-        {view.expires_at && <p className="auth-hint">{copy.validUntil} {formatTime(view.expires_at).split(' ')[0]} {copy.validUntilEnd}</p>}
+        {view.expires_at && <p className="auth-hint">{copy.validUntil} {locale === 'en' ? formatTime(view.expires_at, locale).split(',')[0] : formatTime(view.expires_at, locale).split(' ')[0]}{copy.validUntilEnd ? ` ${copy.validUntilEnd}` : '.'}</p>}
       </section>
       <section className="public-prose-card auth-card" aria-labelledby="case-answer-messages">
         <h2 id="case-answer-messages">{copy.messages}</h2>
         <ol className="case-answer-list">
           {view.messages.map((item, index) => <li key={index} className={`case-answer-message case-answer-message--${item.direction}`}>
-            <p className="auth-hint"><strong>{item.direction === 'out' ? copy.question : copy.answer}</strong> {formatTime(item.created_at)}</p>
+            <p className="auth-hint"><strong>{item.direction === 'out' ? copy.question : copy.answer}</strong> {formatTime(item.created_at, locale)}</p>
             <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{item.body}</p>
           </li>)}
         </ol>

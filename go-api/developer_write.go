@@ -301,17 +301,17 @@ func (d *developerWrites) createApp(ctx context.Context, w http.ResponseWriter, 
 	}
 	name, description := strings.TrimSpace(body.Name), strings.TrimSpace(body.Description)
 	if name == "" {
-		writeError(w, http.StatusBadRequest, "Nimi vaaditaan")
+		writeCodedError(w, http.StatusBadRequest, "developer_name_required", "Nimi vaaditaan")
 		return nil
 	}
 	if len([]rune(name)) > 100 || len([]rune(description)) > 1000 {
-		writeError(w, http.StatusBadRequest, "Teksti on liian pitkä")
+		writeCodedError(w, http.StatusBadRequest, "developer_text_too_long", "Teksti on liian pitkä")
 		return nil
 	}
 	if n, err := d.store.CountApps(ctx, owner); err != nil {
 		return err
 	} else if n >= developerMaxApps {
-		writeError(w, http.StatusConflict, "Sovellusten enimmäismäärä on saavutettu.")
+		writeCodedError(w, http.StatusConflict, "developer_app_limit", "Sovellusten enimmäismäärä on saavutettu.")
 		return nil
 	}
 	clientID, err1 := developerSecret(12)
@@ -367,7 +367,7 @@ func (d *developerWrites) createToken(ctx context.Context, w http.ResponseWriter
 	}
 	life, ok := developerTokenTypes[body.Type]
 	if !ok {
-		writeError(w, http.StatusBadRequest, "Tokenia ei voitu luoda annetuilla tiedoilla.")
+		writeCodedError(w, http.StatusBadRequest, "developer_token_invalid", "Tokenia ei voitu luoda annetuilla tiedoilla.")
 		return nil
 	}
 	if body.Scopes == nil {
@@ -377,12 +377,12 @@ func (d *developerWrites) createToken(ctx context.Context, w http.ResponseWriter
 	seen := map[string]bool{}
 	for _, s := range body.Scopes {
 		if !developerSupportedScopes[s] {
-			writeError(w, http.StatusBadRequest, "Tuntemattomat token-oikeudet")
+			writeCodedError(w, http.StatusBadRequest, "developer_token_scope_unknown", "Tuntemattomat token-oikeudet")
 			return nil
 		}
 		if developerPrivilegedScopes[s] {
 			// Flask requires a global admin plus a recent step-up; only Flask can check that.
-			writeError(w, http.StatusForbidden, "Etuoikeutetut avaimet luodaan vanhalla kehittäjäsivulla.")
+			writeCodedError(w, http.StatusForbidden, "developer_token_privileged", "Etuoikeutetut avaimet luodaan vanhalla kehittäjäsivulla.")
 			return nil
 		}
 		if !seen[s] {
@@ -403,20 +403,20 @@ func (d *developerWrites) createToken(ctx context.Context, w http.ResponseWriter
 		}
 		scopes = kept
 		if len(scopes) == 0 {
-			writeError(w, http.StatusForbidden, "Valitut käyttöoikeudet eivät ole sallittuja tälle sovellukselle.")
+			writeCodedError(w, http.StatusForbidden, "developer_token_scope_denied", "Valitut käyttöoikeudet eivät ole sallittuja tälle sovellukselle.")
 			return nil
 		}
 	}
 	if eligible, err := d.store.CanReceiveTokens(ctx, owner); err != nil {
 		return err
 	} else if !eligible {
-		writeError(w, http.StatusBadRequest, "Tokenia ei voitu luoda annetuilla tiedoilla.")
+		writeCodedError(w, http.StatusBadRequest, "developer_token_invalid", "Tokenia ei voitu luoda annetuilla tiedoilla.")
 		return nil
 	}
 	if n, err := d.store.CountTokens(ctx, owner, appID); err != nil {
 		return err
 	} else if n >= developerMaxTokens {
-		writeError(w, http.StatusConflict, "Tokenien enimmäismäärä on saavutettu.")
+		writeCodedError(w, http.StatusConflict, "developer_token_limit", "Tokenien enimmäismäärä on saavutettu.")
 		return nil
 	}
 	token, err := developerSecret(32)

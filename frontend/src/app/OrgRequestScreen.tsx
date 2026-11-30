@@ -8,6 +8,7 @@ import type { OrgRequestSummary } from './org-request-route';
 import { invitationToken, orgRequestBody, pickedLogo, requestPayload } from './org-request';
 import { cityCatalog } from './cities';
 import { useLocale } from './locale';
+import { answerMessage } from './server-messages';
 import './information/information.css';
 import './contact/contact.css';
 import './city-admin/city-admin.css';
@@ -233,7 +234,7 @@ export default function OrgRequestScreen({ session }: { session: SessionSummary 
           setResult({ kind: 'success', message: t.sentLink(body.applicant_email) });
         }
       } else {
-        setResult({ kind: 'error', message: typeof data.message === 'string' ? data.message : t.failed });
+        setResult({ kind: 'error', message: answerMessage(locale, data, t.failed) });
       }
     } catch {
       setResult({ kind: 'error', message: t.network });

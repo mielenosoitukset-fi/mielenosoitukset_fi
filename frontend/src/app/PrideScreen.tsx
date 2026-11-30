@@ -20,7 +20,7 @@ export const prideCopy = {
 
 const prideCopyEn: typeof prideCopy = {
   title: 'Make Pride visible',
-  lead: 'Find upcoming Pride demonstrations across Finland and add your own event too.',
+  lead: 'Find upcoming Pride demonstrations across Finland and add your own demonstration too.',
   empty: 'No upcoming Pride demonstrations have been submitted to us yet.',
 };
 
@@ -45,11 +45,11 @@ const pageCopy = {
 
 const pageCopyEn: typeof pageCopy = {
   aboutTitle: 'Why make Pride visible?',
-  about1: 'This page brings Pride demonstrations together in one place. Visibility helps participants find the events and supports equality.',
+  about1: 'This page brings Pride demonstrations together in one place. Visibility helps participants find the demonstrations and supports equality.',
   about2: 'Everyone has the right to be themselves and to take part without discrimination.',
   guideTitle: 'Submit a Pride demonstration',
   step1a: 'Open the submission form', step1b: '. Give the name, time, place and description of the event.',
-  step2: 'Add the tag “pride” so that the event shows up on this page.',
+  step2: 'Add the tag “pride” so that the demonstration shows up on this page.',
   step3: 'Check the details and send the submission. The moderators review submissions before they are published.',
   rules: 'A submission must not contain discrimination or hate speech. ', terms: 'Read the terms of use',
   watch: 'See the demonstrations', submit: 'Submit a demonstration',
@@ -82,8 +82,8 @@ const mapMessagesEn: typeof mapMessages = {
   error: 'Loading the Pride map failed. Try again.',
   retry: 'Try again',
   empty: 'There are no upcoming Pride demonstrations on the map yet.',
-  noCoordinates: 'These events have no map location. You can find them in the demonstration list.',
-  tileError: 'Loading the map tiles failed. The events are also in the list.',
+  noCoordinates: 'These demonstrations have no map location. You can find them in the demonstration list.',
+  tileError: 'Loading the map tiles failed. The demonstrations are also in the list.',
   popupDetails: 'Open demonstration',
   summary: 'Pride demonstrations: __EVENTS__. Cities: __CITIES__. On the map: __MAPPED__.',
   zoomIn: 'Zoom in', zoomOut: 'Zoom out',

@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import type { SessionSummary } from './session';
 import { orgRecoverySubmitPath, orgRequestText } from './org-request-route';
 import { useLocale } from './locale';
+import { answerMessage } from './server-messages';
 import { orgRecoveryBody } from './org-request';
 import './information/information.css';
 import './contact/contact.css';
@@ -146,7 +147,7 @@ export default function OrgRecoveryScreen({ session }: { session: SessionSummary
           ? t.received
           : t.checkEmail });
       } else {
-        setResult({ kind: 'error', message: typeof data.message === 'string' ? data.message : t.failed });
+        setResult({ kind: 'error', message: answerMessage(locale, data, t.failed) });
       }
     } catch {
       setResult({ kind: 'error', message: t.network });

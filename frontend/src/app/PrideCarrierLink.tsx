@@ -5,7 +5,8 @@ import { useLocale } from './locale';
 
 /** The page behind the links in the carrier mails: confirm the signup, or delete the data. One button, no action on load. */
 export function PrideCarrierLink() {
-  const c = carrierLinkCopyFor(useLocale());
+  const locale = useLocale();
+  const c = carrierLinkCopyFor(locale);
   const [link, setLink] = useState<{ mode: CarrierLinkMode; token: string } | null>(null);
   const [state, setState] = useState<'idle' | 'working' | 'done'>('idle');
   const [error, setError] = useState('');
@@ -19,7 +20,7 @@ export function PrideCarrierLink() {
   const act = async () => {
     setState('working');
     setError('');
-    const result = await (confirming ? confirmCarrier : removeCarrier)(link.token);
+    const result = await (confirming ? confirmCarrier : removeCarrier)(link.token, locale);
     if (result.ok) { setState('done'); return; }
     setState('idle');
     setError(result.status === 410 ? c.expired : c.error);

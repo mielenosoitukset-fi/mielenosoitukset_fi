@@ -346,7 +346,7 @@ msgstr "About the site"
 
 #: mielenosoitukset_fi/templates/base.html:235
 msgid "Tietosuojaseloste"
-msgstr "Privacy policy"
+msgstr "Privacy notice"
 
 #: mielenosoitukset_fi/templates/base.html:237 mielenosoitukset_fi/templates/contact.html:3
 #: mielenosoitukset_fi/templates/contact.html:148 mielenosoitukset_fi/templates/privacy.html:160

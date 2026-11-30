@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { formatIsoDate } from '../../app/format-date';
 import { eventHref, internalHref } from '../listings/DemonstrationCard';
 import type { Demonstration } from '../listings/types';
 
@@ -102,7 +103,7 @@ export function PrideMap(props: PrideMapProps) {
       const title = document.createElement('strong');
       title.textContent = publicText(event.title) || text.title;
       content.append(title);
-      const detail = [publicText(event.formatted_date) || publicText(event.date_display) || publicText(event.date),
+      const detail = [(props.locale === 'en' && event.date ? formatIsoDate('en', event.date) : '') || publicText(event.formatted_date) || publicText(event.date_display) || publicText(event.date),
         [publicText(event.address), publicText(event.city)].filter(Boolean).join(', ')].filter(Boolean);
       detail.forEach(value => {
         const paragraph = document.createElement('p'); paragraph.textContent = value; content.append(paragraph);

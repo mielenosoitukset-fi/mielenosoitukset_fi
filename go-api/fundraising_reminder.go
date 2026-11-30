@@ -123,7 +123,7 @@ type reminderError struct{ code, message string }
 func (e reminderError) Error() string { return e.message }
 
 func reminderFailure(w http.ResponseWriter, status int, code, message string) {
-	writeJSON(w, status, bson.M{"success": false, "error_code": code, "message": message})
+	writeJSON(w, status, bson.M{"success": false, "error_code": code, "code": strings.ToLower(code), "message": message})
 }
 
 // normalizeReminderEmail returns the lower-case address, or "" when it is not

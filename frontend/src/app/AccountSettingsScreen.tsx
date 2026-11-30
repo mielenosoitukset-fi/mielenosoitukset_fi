@@ -103,7 +103,7 @@ function GeneralPanel({ data, report, message, languages }: { data: AccountSetti
     const payload = generalPayload({ displayName, city, language, darkMode });
     // With the Go write route on (token present) the settings go to Go, which also queues the change mail.
     const result = data.csrf ? await postGeneralToGo(data.csrf, changedGeneralPayload(payload, saved.current), copy.saveFailed, undefined, locale)
-      : await postFlaskJson(accountGeneralWriteApi, payload, copy.saveFailed);
+      : await postFlaskJson(accountGeneralWriteApi, payload, copy.saveFailed, undefined, locale);
     if (result.ok) saved.current = { displayName, city };
     setBusy(false);
     report({ kind: result.ok ? 'info' : 'error', text: result.message || (result.ok ? '' : copy.saveFailed) });
@@ -311,7 +311,7 @@ function ProfilePanel({ data, report, message }: { data: AccountSettingsRead; re
     // A bio alone goes to Go when it has the write route on; a picture needs S3, so that stays in Flask.
     const viaGo = Boolean(data.csrf) && image === null;
     const result = viaGo ? await postBioToGo(data.csrf!, bio, copy.profileFailed, undefined, locale)
-      : await postFlaskJson(accountProfileWriteApi, profilePayload(bio, image), copy.profileFailed);
+      : await postFlaskJson(accountProfileWriteApi, profilePayload(bio, image), copy.profileFailed, undefined, locale);
     setBusy(false);
     if (!result.ok) { report({ kind: 'error', text: result.message }); return; }
     const returned = result.body.data as { profile_picture?: unknown } | undefined;
