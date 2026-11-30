@@ -188,6 +188,9 @@ type cachedDetailStore struct {
 	resolveGroup singleflight.Group
 	series       *seriesCache // nil if the source has no FindSeries
 
+	lastBatchKick atomic.Int64 // unix nanos of the last change-triggered detail refresh
+	batchRunning  atomic.Bool
+
 	hits, staleHits, negHits, misses, loads, loadErrors, oversize, unknownDropped atomic.Uint64
 }
 

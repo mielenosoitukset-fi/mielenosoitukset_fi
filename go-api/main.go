@@ -252,6 +252,21 @@ func main() {
 		shared = redisCache
 	}
 
+	// Any change to a demonstration, from any writer, refreshes the public caches within seconds.
+	var changeHooks []func()
+	if clearer, ok := shared.(namespaceClearer); ok {
+		changeHooks = append(changeHooks, func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+			defer cancel()
+			if err := clearer.clear(ctx); err != nil {
+				log.Print("Cache watch: shared cache clear failed")
+			}
+		})
+	}
+	if err := cache.StartChangeWatch(changeHooks...); err != nil {
+		log.Print("Cache watch disabled: ", err)
+	}
+
 	submissionConfig, err := submissionConfigFromEnv()
 	if err != nil {
 		log.Fatal("Public submission configuration is invalid")

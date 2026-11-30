@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sort"
 	"sync"
 	"time"
 
@@ -13,16 +14,26 @@ import (
 
 const (
 	listingFreshTTL = 30 * time.Second
-	listingHardTTL  = 120 * time.Second
+	// A stale list younger than this is answered at once while one background
+	// load replaces it, so a busy list never makes a visitor wait for the database.
+	listingServeStaleTTL = 2 * time.Minute
+	// Older copies are only used when the database fails.
+	listingHardTTL  = 10 * time.Minute
 	listingMaxBytes = 8 << 20
 	listingMaxItems = 128
+	// The most-read lists are reloaded on a timer, so they are never cold.
+	listingWarmTop      = 24
+	listingWarmInterval = 15 * time.Second
 )
 
 type listingEntry struct {
 	key        string
+	query      listingQuery
 	data       []byte
 	loaded     time.Time
 	retryAfter time.Time
+	gen        uint64
+	hits       int
 }
 
 type listingResult struct {
@@ -41,6 +52,8 @@ type listingCache struct {
 	group  singleflight.Group
 	sem    chan struct{}
 	queue  chan struct{}
+	// gen rises when any demonstration changes: older entries count as stale.
+	gen uint64
 }
 
 func newListingCache(source listingStore, base context.Context) *listingCache {
@@ -56,22 +69,42 @@ func (c *listingCache) remove(element *list.Element) {
 	c.order.Remove(element)
 }
 
-func (c *listingCache) read(key string) (listingResult, bool) {
+// read returns a stored list. ready is true when it may be served now; refresh
+// is true when it is stale and a background load should replace it.
+func (c *listingCache) read(key string) (result listingResult, ready, refresh bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	element := c.items[key]
 	if element == nil {
-		return listingResult{}, false
+		return listingResult{}, false, false
 	}
 	entry := element.Value.(*listingEntry)
 	now := c.now()
-	if !now.Before(entry.loaded.Add(listingHardTTL)) {
+	age := now.Sub(entry.loaded)
+	if age >= listingHardTTL {
 		c.remove(element)
-		return listingResult{}, false
+		return listingResult{}, false, false
 	}
 	c.order.MoveToFront(element)
-	stale := !now.Before(entry.loaded.Add(listingFreshTTL))
-	return listingResult{entry.data, stale}, !stale || now.Before(entry.retryAfter)
+	entry.hits++
+	if age < listingFreshTTL && entry.gen == c.gen {
+		return listingResult{entry.data, false}, true, false
+	}
+	if now.Before(entry.retryAfter) {
+		return listingResult{entry.data, true}, true, false
+	}
+	if age < listingServeStaleTTL {
+		return listingResult{entry.data, true}, true, true
+	}
+	return listingResult{entry.data, true}, false, false
+}
+
+// markStale makes every stored list stale at once. They keep being served while
+// the most-read ones reload, and the rest reload on their next request.
+func (c *listingCache) markStale() {
+	c.mu.Lock()
+	c.gen++
+	c.mu.Unlock()
 }
 
 func (c *listingCache) staleAfterFailure(key string) (listingResult, bool) {
@@ -88,7 +121,7 @@ func (c *listingCache) staleAfterFailure(key string) (listingResult, bool) {
 	return listingResult{}, false
 }
 
-func (c *listingCache) put(key string, data []byte) {
+func (c *listingCache) put(key string, query listingQuery, data []byte) {
 	// Large pages can be returned but cannot evict the whole useful working set.
 	if len(key)+len(data) > 256<<10 {
 		return
@@ -98,24 +131,24 @@ func (c *listingCache) put(key string, data []byte) {
 	if old := c.items[key]; old != nil {
 		c.remove(old)
 	}
-	c.items[key] = c.order.PushFront(&listingEntry{key: key, data: data, loaded: c.now()})
+	hits := 0
+	if old := c.items[key]; old != nil {
+		hits = old.Value.(*listingEntry).hits
+	}
+	c.items[key] = c.order.PushFront(&listingEntry{key: key, query: query, data: data, loaded: c.now(), gen: c.gen, hits: hits})
 	c.bytes += len(key) + len(data)
 	for len(c.items) > listingMaxItems || c.bytes > listingMaxBytes {
 		c.remove(c.order.Back())
 	}
 }
 
-func (c *listingCache) get(ctx context.Context, query listingQuery) ([]byte, bool, error) {
-	serialized, _ := json.Marshal(query)
-	key := string(serialized)
-	if result, ready := c.read(key); ready {
-		return result.data, result.stale, nil
-	}
-	result := c.group.DoChan(key, func() (any, error) {
-		if result, ready := c.read(key); ready {
+// load reads one list from the database, at most one load per key at a time.
+// Running reads and queued distinct loads are both bounded.
+func (c *listingCache) load(key string, query listingQuery) <-chan singleflight.Result {
+	return c.group.DoChan(key, func() (any, error) {
+		if result, ready, refresh := c.read(key); ready && !refresh {
 			return result, nil
 		}
-		// Bound both running DB reads and distinct queued loads under cache misses.
 		select {
 		case c.queue <- struct{}{}:
 			defer func() { <-c.queue }()
@@ -148,9 +181,35 @@ func (c *listingCache) get(ctx context.Context, query listingQuery) ([]byte, boo
 			return nil, err
 		}
 		data = append(data, '\n')
-		c.put(key, data)
+		c.put(key, query, data)
 		return listingResult{data: data}, nil
 	})
+}
+
+func jsonKey(query listingQuery) (string, error) {
+	serialized, err := json.Marshal(query)
+	return string(serialized), err
+}
+
+// markHot counts one read so the list is reloaded on the warm timer even if no
+// visitor has asked for it yet.
+func (c *listingCache) markHot(key string) {
+	c.mu.Lock()
+	if element := c.items[key]; element != nil {
+		element.Value.(*listingEntry).hits++
+	}
+	c.mu.Unlock()
+}
+
+func (c *listingCache) get(ctx context.Context, query listingQuery) ([]byte, bool, error) {
+	key, _ := jsonKey(query)
+	if result, ready, refresh := c.read(key); ready {
+		if refresh {
+			go func() { <-c.load(key, query) }()
+		}
+		return result.data, result.stale, nil
+	}
+	result := c.load(key, query)
 	select {
 	case loaded := <-result:
 		if loaded.Err != nil {
@@ -160,6 +219,54 @@ func (c *listingCache) get(ctx context.Context, query listingQuery) ([]byte, boo
 		return value.data, value.stale, nil
 	case <-ctx.Done():
 		return nil, false, ctx.Err()
+	}
+}
+
+// warm reloads the most-read lists that are not fresh. It runs every
+// listingWarmInterval, and at once after a demonstration changes, so popular
+// pages (all demonstrations, today, the big cities) never wait for the database.
+func (c *listingCache) warm() {
+	type hot struct {
+		key   string
+		query listingQuery
+		hits  int
+	}
+	c.mu.Lock()
+	var due []hot
+	now := c.now()
+	for _, element := range c.items {
+		entry := element.Value.(*listingEntry)
+		if entry.hits > 0 && (entry.gen != c.gen || now.Sub(entry.loaded) >= listingFreshTTL/2) {
+			due = append(due, hot{entry.key, entry.query, entry.hits})
+		}
+	}
+	// Reads count for a few rounds only, so a list nobody reads any more stops being reloaded.
+	for _, element := range c.items {
+		element.Value.(*listingEntry).hits /= 2
+	}
+	c.mu.Unlock()
+	sort.Slice(due, func(i, j int) bool { return due[i].hits > due[j].hits })
+	if len(due) > listingWarmTop {
+		due = due[:listingWarmTop]
+	}
+	for _, item := range due {
+		if c.base.Err() != nil {
+			return
+		}
+		<-c.load(item.key, item.query)
+	}
+}
+
+func (c *listingCache) warmLoop() {
+	ticker := time.NewTicker(listingWarmInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-c.base.Done():
+			return
+		case <-ticker.C:
+			c.warm()
+		}
 	}
 }
 

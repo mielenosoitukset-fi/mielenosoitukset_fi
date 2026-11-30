@@ -13,34 +13,70 @@ import (
 type calendarEntry struct {
 	data   []byte
 	loaded time.Time
+	gen    uint64
 }
 type calendarCache struct {
 	source calendarStore
 	base   context.Context
 	mu     sync.Mutex
 	items  map[calendarMonth]calendarEntry
+	gen    uint64 // rises when a demonstration changes
 	group  singleflight.Group
 	sem    chan struct{}
 }
 
-func (c *calendarCache) read(month calendarMonth) []byte {
+const (
+	calendarFreshTTL      = time.Minute
+	calendarServeStaleTTL = 5 * time.Minute
+)
+
+// read returns the stored month. fresh is false when a reload is due.
+func (c *calendarCache) read(month calendarMonth) (data []byte, fresh bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	entry := c.items[month]
-	if time.Since(entry.loaded) < time.Minute {
-		return entry.data
+	if entry.data == nil {
+		return nil, false
 	}
-	return nil
+	age := time.Since(entry.loaded)
+	if age >= calendarServeStaleTTL {
+		return nil, false
+	}
+	return entry.data, age < calendarFreshTTL && entry.gen == c.gen
 }
 
-func (c *calendarCache) get(ctx context.Context, month calendarMonth) ([]byte, error) {
-	if data := c.read(month); data != nil {
-		return data, nil
+func (c *calendarCache) markStale() {
+	c.mu.Lock()
+	c.gen++
+	c.mu.Unlock()
+}
+
+// warm reloads the months that were read recently, at most a few per call.
+func (c *calendarCache) warm() {
+	c.mu.Lock()
+	var due []calendarMonth
+	for month, entry := range c.items {
+		if time.Since(entry.loaded) < calendarServeStaleTTL && (entry.gen != c.gen || time.Since(entry.loaded) >= calendarFreshTTL/2) {
+			due = append(due, month)
+		}
 	}
-	result := c.group.DoChan(month.key(), func() (any, error) {
-		if data := c.read(month); data != nil {
+	c.mu.Unlock()
+	if len(due) > 8 {
+		due = due[:8]
+	}
+	for _, month := range due {
+		<-c.load(month)
+	}
+}
+
+func (c *calendarCache) load(month calendarMonth) <-chan singleflight.Result {
+	return c.group.DoChan(month.key(), func() (any, error) {
+		if data, fresh := c.read(month); data != nil && fresh {
 			return data, nil
 		}
+		c.mu.Lock()
+		gen := c.gen
+		c.mu.Unlock()
 		select {
 		case c.sem <- struct{}{}:
 			defer func() { <-c.sem }()
@@ -68,10 +104,20 @@ func (c *calendarCache) get(ctx context.Context, month calendarMonth) ([]byte, e
 			}
 			delete(c.items, oldest)
 		}
-		c.items[month] = calendarEntry{data: data, loaded: time.Now()}
+		c.items[month] = calendarEntry{data: data, loaded: time.Now(), gen: gen}
 		c.mu.Unlock()
 		return data, nil
 	})
+}
+
+func (c *calendarCache) get(ctx context.Context, month calendarMonth) ([]byte, error) {
+	if data, fresh := c.read(month); data != nil {
+		if !fresh {
+			go func() { <-c.load(month) }()
+		}
+		return data, nil
+	}
+	result := c.load(month)
 	select {
 	case loaded := <-result:
 		if loaded.Err != nil {

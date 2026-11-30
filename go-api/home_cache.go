@@ -126,6 +126,16 @@ func (h *homeCache) refreshAsync(idx int) {
 	}()
 }
 
+// markStale makes every language reload at once; the old copy is served meanwhile.
+func (h *homeCache) markStale() {
+	for idx := range h.slots {
+		h.slots[idx].refreshAfter.Store(0)
+		if h.slots[idx].cur.Load() != nil {
+			h.refreshAsync(idx)
+		}
+	}
+}
+
 // Warm loads all three languages so the first real requests are cache hits.
 func (h *homeCache) Warm(ctx context.Context) {
 	for _, lang := range homeLangs {
