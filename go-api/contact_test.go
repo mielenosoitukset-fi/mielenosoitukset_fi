@@ -838,3 +838,18 @@ func TestContactEndToEndAgainstMongo(t *testing.T) {
 		t.Fatalf("counted %d events", n)
 	}
 }
+
+func TestContactRateLimitedPageForBrowsers(t *testing.T) {
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", contactPath, nil)
+	req.Header.Set("Accept", "text/html,application/xhtml+xml")
+	writeContactRateLimited(rec, req)
+	if rec.Code != 429 || !strings.Contains(rec.Body.String(), "Liian monta yritystä") || strings.HasPrefix(rec.Body.String(), "{") {
+		t.Fatalf("browser got %d %q", rec.Code, rec.Body.String())
+	}
+	rec = httptest.NewRecorder()
+	writeContactRateLimited(rec, httptest.NewRequest("POST", contactPath, nil))
+	if rec.Code != 429 || !strings.Contains(rec.Body.String(), "too many requests") {
+		t.Fatalf("api got %d %q", rec.Code, rec.Body.String())
+	}
+}
