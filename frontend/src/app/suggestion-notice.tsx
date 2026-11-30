@@ -12,8 +12,6 @@ export type SuggestionNotice = { category: 'success' | 'error'; message: string 
 const notices: Record<string, SuggestionNotice> = {
   saved: { category: 'success', message: 'Ehdotuksesi on tallennettu. Tarkistamme sen pian. Kiitos.' },
   sent: { category: 'success', message: 'Ehdotuksesi on vastaanotettu. Kiitos.' },
-  cancelled: { category: 'success', message: 'Mielenosoitus on merkitty perutuksi.' },
-  cancel_requested: { category: 'success', message: 'Peruutuspyyntö on lähetetty ylläpidolle.' },
   empty: { category: 'error', message: 'Muuta vähintään yhden kentän tietoja tai kirjoita kommentti ennen lähettämistä.' },
   failed: { category: 'error', message: 'Ehdotuksen tallentaminen epäonnistui. Yritä uudelleen.' },
   too_long: { category: 'error', message: 'Kuvaus on liian pitkä. Lyhennä sitä ja yritä uudelleen.' },

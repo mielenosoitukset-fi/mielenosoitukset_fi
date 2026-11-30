@@ -1739,7 +1739,7 @@ def mfa_setup_api():
             user.save()
             return jsonify({"status": "success", "message": "MFA aktivoitu!"})
         else:
-            return jsonify({"status": "error", "message": "Väärä koodi"}), 400
+            return jsonify({"status": "error", "code": "wrong_code", "message": "Väärä koodi"}), 400
 
     elif step == "done":
         return jsonify({"status": "success", "message": "MFA flow complete"})

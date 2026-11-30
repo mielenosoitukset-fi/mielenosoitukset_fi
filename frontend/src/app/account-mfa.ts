@@ -6,6 +6,8 @@
  */
 import type { AppLocale } from './config';
 
+import { serverMessage } from './server-messages.ts';
+
 export const mfaApi = '/users/auth/api/v2/mfa';
 export const mfaRenameApi = '/users/auth/api/v2/mfa_device_rename';
 export const mfaRevokeApi = '/users/auth/api/v2/mfa_device_revoke';
@@ -133,6 +135,7 @@ export async function readMfaResult(response: Response | null, fallback: string)
   let body: unknown = null;
   try { body = await response.json(); } catch { /* HTML or empty answer */ }
   const raw = isObject(body) ? body : {};
-  const message = typeof raw.message === 'string' && raw.message ? raw.message.slice(0, 300) : fallback;
+  const text = typeof raw.message === 'string' && raw.message ? raw.message.slice(0, 300) : fallback;
+  const message = serverMessage(typeof document === 'undefined' ? 'fi' : document.documentElement.lang, raw.code, text);
   return { ok: response.ok && raw.status === 'success', message, body: raw };
 }

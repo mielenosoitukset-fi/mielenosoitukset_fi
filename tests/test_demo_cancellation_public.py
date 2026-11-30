@@ -9,8 +9,9 @@ def test_verified_official_contact_can_cancel_demo_immediately(client, db, seede
     )
 
     assert response.status_code == 302
-    # The confirmation travels in the query string for the React detail page.
-    assert "suggestion=cancel" in response.headers["Location"]
+    # The confirmation travels in the query string back to the token page.
+    assert f"/cancel_demonstration/{token}" in response.headers["Location"]
+    assert "done=cancelled" in response.headers["Location"]
 
     demo = db.demonstrations.find_one({"_id": demo_id})
     assert demo["cancelled"] is True

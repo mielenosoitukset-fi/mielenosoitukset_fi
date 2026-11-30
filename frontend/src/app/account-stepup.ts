@@ -5,6 +5,7 @@
  * with a passkey or the password (plus an MFA code when the account has one) and then retries
  * the original request once. Pure logic, no React: StepUpDialog.tsx is the interface.
  */
+import { serverMessage as byCode } from './server-messages.ts';
 
 const stepUpBase = '/users/auth/api/v2/step-up';
 export const stepUpApi = {
@@ -153,8 +154,10 @@ async function readJson(response: Response): Promise<Record<string, unknown>> {
   try { const body: unknown = await response.json(); return isObject(body) ? body : {}; } catch { return {}; }
 }
 
-const serverMessage = (body: Record<string, unknown>, fallback: string) =>
-  typeof body.message === 'string' && body.message ? body.message.slice(0, 300) : fallback;
+const serverMessage = (body: Record<string, unknown>, fallback: string) => {
+  const text = typeof body.message === 'string' && body.message ? body.message.slice(0, 300) : fallback;
+  return byCode(typeof document === 'undefined' ? 'fi' : document.documentElement.lang, body.code, text);
+};
 
 /** Asks which methods the account can step up with. */
 export async function fetchStepUpMethods(passkeySupported: boolean, fetcher: typeof fetch = fetch): Promise<StepUpMethods | null> {
