@@ -1,0 +1,1 @@
+- A demonstration cancelled or restored through the organizer link, a cancellation request or a restore now shows as cancelled (or going ahead again) on the public page without waiting for another edit. Before, the public read cache was not refreshed because the change did not update `updated_at`.
