@@ -3,10 +3,15 @@ package main
 import (
 	"context"
 	"errors"
+	"os"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
 func TestListingServesStaleAtOnceWhileOneLoadRefreshes(t *testing.T) {
@@ -151,5 +156,56 @@ func TestChangeLoopSurvivesFingerprintErrors(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 	if fired.Load() != 0 {
 		t.Fatal("a failed read counted as a change")
+	}
+}
+
+func TestMongoFingerprintChangesOnInsertEditAndDelete(t *testing.T) {
+	uri := os.Getenv("TEST_MONGODB_URI")
+	if uri == "" {
+		t.Skip("set TEST_MONGODB_URI for isolated MongoDB fingerprint integration")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	client, err := mongo.Connect(options.Client().ApplyURI(uri))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Disconnect(context.Background())
+	db := ciMongoDB(t, client, "moso_go_fingerprint_test_"+bson.NewObjectID().Hex(), "main")
+	defer db.Drop(context.Background())
+	collection := db.Collection("demonstrations")
+	store := mongoStore{collection, client}
+	read := func() string {
+		value, err := store.DemonstrationFingerprint(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return value
+	}
+	empty := read()
+	id := bson.NewObjectID()
+	base := time.Now().UTC()
+	if _, err := collection.InsertOne(ctx, bson.M{"_id": id, "title": "One", versionField: base}); err != nil {
+		t.Fatal(err)
+	}
+	inserted := read()
+	if inserted == empty {
+		t.Fatal("an insert did not change the fingerprint")
+	}
+	if _, err := collection.UpdateOne(ctx, bson.M{"_id": id}, bson.M{"$set": bson.M{"title": "Two", versionField: base.Add(time.Second)}}); err != nil {
+		t.Fatal(err)
+	}
+	edited := read()
+	if edited == inserted {
+		t.Fatal("an edit that bumps updated_at did not change the fingerprint")
+	}
+	if read() != edited {
+		t.Fatal("the fingerprint changed without a write")
+	}
+	if _, err := collection.DeleteOne(ctx, bson.M{"_id": id}); err != nil {
+		t.Fatal(err)
+	}
+	if read() == edited {
+		t.Fatal("a delete did not change the fingerprint")
 	}
 }
