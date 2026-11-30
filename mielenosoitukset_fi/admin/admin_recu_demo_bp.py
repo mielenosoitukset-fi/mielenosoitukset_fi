@@ -775,7 +775,7 @@ def handle_recu_demo_form(request, is_edit=False, demo_id=None):
     try:
         organizers = _collect_organizers(
             request.form,
-            existing_organizers=(existing_demo or {}).get("organizers", []),
+            existing_organizers=(existing_demo or {}).get("organizers") or [],
         )
     except ValueError as error:
         flash_message("Virhe: %(error)s", "error", error=str(error))

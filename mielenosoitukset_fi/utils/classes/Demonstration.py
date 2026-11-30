@@ -192,6 +192,9 @@ class Demonstration(BaseModel):
         facebook_import: dict = None,
         # Last day of a multi-day demonstration (YYYY-MM-DD); None for one day.
         end_date: str = None,
+        # Load a stored document that lacks required details (admin repair view):
+        # skip the required-field validation and keep missing values empty.
+        _allow_incomplete: bool = False,
     ):
         """
         Initialize a new demonstration event.
@@ -269,16 +272,16 @@ class Demonstration(BaseModel):
         self._dont_override = _dont_override
         
         # Convert date and time fields to ISO8601 format
-        self.date = self._to_iso8601_date(date)
+        self.date = "" if _allow_incomplete and not date else self._to_iso8601_date(date)
         
         if self.date != date:
             self.save_flag = True
             
-        self.start_time = self._to_iso8601_time(start_time)
+        self.start_time = "" if _allow_incomplete and not start_time else self._to_iso8601_time(start_time)
         if self.start_time != start_time:
             self.save_flag = True
             
-        self.end_time = self._to_iso8601_time(end_time)
+        self.end_time = "" if _allow_incomplete and not end_time else self._to_iso8601_time(end_time)
         if self.end_time != end_time:
             self.save_flag = True
 
@@ -446,9 +449,10 @@ class Demonstration(BaseModel):
         if self.save_flag and not self._dont_override:  # Save the demonstration if the save_flag is set
             self.save()  # Save the demonstration
 
-        self.validate_fields(
-            title, date, start_time, city, address
-        )  # Validate required fields
+        if not _allow_incomplete:
+            self.validate_fields(
+                title, date, start_time, city, address
+            )  # Validate required fields
 
     def _normalize_translation_value(self, field, value):
         if field == "tags":

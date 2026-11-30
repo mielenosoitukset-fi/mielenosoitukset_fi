@@ -18,7 +18,7 @@ def linkable_admin_organization_ids(
     """Return allowed linked organization ids, or ``None`` when unrestricted."""
     existing_ids = {
         ObjectId(str(organizer.get("organization_id")))
-        for organizer in (existing_demo or {}).get("organizers", [])
+        for organizer in ((existing_demo or {}).get("organizers") or [])
         if isinstance(organizer, dict)
         and organizer.get("organization_id")
         and ObjectId.is_valid(str(organizer.get("organization_id")))
