@@ -1,0 +1,1 @@
+- Demonstrations that were cancelled, or had a cancellation request or restore, before the cache fix now show their right state on the public page: a one-time job refreshes them and logs every change.
