@@ -3882,15 +3882,11 @@ def init_routes(app):
                             notice_flag = "cancel_requested"
 
                         mark_token_used(token_doc.get("_id"), reason or "submitted")
-                        # The React detail page cannot read Flask's flash, so the
-                        # outcome also travels in the query string it shows.
-                        return redirect(
-                            url_for(
-                                "demonstration_detail",
-                                demo_id=token_doc.get("demo_id"),
-                                suggestion=notice_flag,
-                            )
-                        )
+                        # The React page cannot read Flask's flash, so the outcome
+                        # travels in the query string. It goes back to the token
+                        # page, which only shows it for a link that was really used,
+                        # so an event URL cannot be made to claim a cancellation.
+                        return redirect(url_for("cancel_demo_with_token", token=token, done=notice_flag))
                     except Exception:
                         release_cancellation_token(token_doc.get("_id"))
                         logger.exception("Failed to handle cancellation from token")
