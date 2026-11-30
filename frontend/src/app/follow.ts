@@ -50,7 +50,7 @@ export const followCopy = {
   removeButton: 'Poista osoitteeni',
   removed: 'Osoitteesi on poistettu. Et saa enää viestejä tästä tilauksesta.',
   badLink: 'Linkki ei kelpaa. Avaa se uudelleen sähköpostiviestistä.',
-  removeBad: 'Linkki ei kelpaa. Avaa se uudelleen sähköpostiviestistä. Jos se ei toimi, kirjoita meille osoitteeseen tuki@mielenosoitukset.fi, niin poistamme osoitteesi.',
+  removeBad: 'Linkki ei kelpaa, joten osoitettasi ei ole poistettu. Avaa se uudelleen sähköpostiviestistä. Jos se ei toimi, kirjoita meille osoitteeseen tuki@mielenosoitukset.fi, niin poistamme osoitteesi.',
   working: 'Odota hetki…',
   error: 'Toiminto ei onnistunut. Yritä uudelleen hetken kuluttua.',
   noscript: 'Tilaus tarvitsee JavaScriptin. Ota JavaScript käyttöön tai kirjoita meille osoitteeseen tuki@mielenosoitukset.fi.',

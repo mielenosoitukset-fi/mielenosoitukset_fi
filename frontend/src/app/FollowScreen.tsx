@@ -69,7 +69,7 @@ function LinkPanel({ link, c }: { link: Link; c: FollowCopy }) {
         </button>
       </div>
     </>}
-    {dead ? <div className="follow-alert" role="alert" ref={status as never} tabIndex={-1}>{message?.text ?? c.badLink}</div>
+    {dead ? <div className="follow-alert" role="alert" ref={status as never} tabIndex={-1}>{message?.text ?? (confirming ? c.badLink : c.removeBad)}</div>
       : message && <p ref={status} tabIndex={-1} role="status" className={message.error ? 'follow-error' : undefined}>{message.text}</p>}
     {(state === 'done' || dead) && <div className="detail-actions follow-actions"><a className="detail-button" href="/">{c.home}</a></div>}
   </section>;
