@@ -148,7 +148,8 @@ def test_end_only_card_clock_is_localized(app, client, db, seeded_data, live_ser
     browser_page.goto(live_server + '/set_language/' + locale)
     browser_page.goto(live_server + '/tag/null-clock-test', wait_until='domcontentloaded')
     clock = browser_page.locator(f'[data-demo-id="{seeded_data["demo_id"]}"] .demo-card-time')
-    expect(clock).to_have_text(f'{label}: 14.00')
+    # English writes the clock with a colon, Finnish and Swedish with a full stop.
+    expect(clock).to_have_text(f'{label}: 14:00' if locale == 'en' else f'{label}: 14.00')
 
 
 def exercise_listing_scroll(page):
