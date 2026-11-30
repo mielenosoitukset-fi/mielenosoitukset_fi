@@ -112,6 +112,24 @@ func (c *redisResponseCache) put(ctx context.Context, key string, value cachedRe
 	}
 }
 
+// clear drops every stored response of this namespace: the members of the index and the index.
+// Other applications' keys are never touched.
+func (c *redisResponseCache) clear(ctx context.Context) error {
+	index := c.namespace + ":index"
+	keys, err := c.client.ZRange(ctx, index, 0, -1).Result()
+	if err != nil {
+		c.backoff()
+		return err
+	}
+	if len(keys) > 0 {
+		if err := c.client.Del(ctx, keys...).Err(); err != nil {
+			c.backoff()
+			return err
+		}
+	}
+	return c.client.Del(ctx, index).Err()
+}
+
 func (c *redisResponseCache) backoff() {
 	c.unavailableUntil.Store(time.Now().Add(30 * time.Second).UnixNano())
 }

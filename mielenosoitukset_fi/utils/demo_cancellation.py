@@ -19,6 +19,7 @@ from flask import url_for
 from mielenosoitukset_fi.database_manager import DatabaseManager
 from mielenosoitukset_fi.emailer.EmailSender import EmailSender
 from mielenosoitukset_fi.utils.logger import logger
+from mielenosoitukset_fi.utils.public_cache import invalidate_public_demo
 from mielenosoitukset_fi.utils.notifications import create_notification
 from mielenosoitukset_fi.utils.classes import Case
 
@@ -190,6 +191,7 @@ def request_cancellation_case(
         update_doc["cancellation_reason"] = reason
 
     mongo.demonstrations.update_one({"_id": demo_id}, {"$set": update_doc})
+    invalidate_public_demo(demo_id)
 
     case_id = demo_doc.get("cancellation_case_id")
     if case_id:
@@ -339,6 +341,7 @@ def cancel_demo(
         update_doc["cancellation_reason"] = reason
 
     mongo.demonstrations.update_one({"_id": demo_id}, {"$set": update_doc})
+    invalidate_public_demo(demo_id)
 
     case = None
     if create_case:
@@ -423,6 +426,7 @@ def restore_demo(
     )
     if result.modified_count != 1:
         return False
+    invalidate_public_demo(demo_id)
 
     case_id = current.get("cancellation_case_id")
     if case_id:

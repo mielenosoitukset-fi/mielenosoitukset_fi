@@ -294,6 +294,7 @@ func main() {
 		defer stopRecovery()
 		go runSubmissionRecovery(withAuditJob(recoveryContext, "submission-recovery"), client.Database(database))
 	}
+	handler = cacheInvalidateHandler(handler, cacheInvalidateTokenFromEnv(), cache, shared)
 	handler = auditRequestHandler(handler)
 	server := &http.Server{Addr: env("API_ADDR", "127.0.0.1:8080"), Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024}
 	shutdownDone := make(chan struct{})

@@ -1,0 +1,1 @@
+- A cancelled or restored demonstration now shows its new state on the public page right away instead of after up to 30 minutes: saving the change drops it from the Go and Redis caches (Cloudflare's edge copy can still last up to 15 minutes).

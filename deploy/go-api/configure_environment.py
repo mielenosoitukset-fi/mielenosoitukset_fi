@@ -159,6 +159,14 @@ def configure(source, target):
         national = _system_team_id(config, "NATIONAL_ADMIN_ORG_ID")
         if national:
             values["NATIONAL_ADMIN_ORG_ID"] = national
+    # Cache invalidation (docs/go-public-cache.md): Flask asks the local Go API to drop one
+    # demonstration from its caches when it is cancelled or restored. The token is a keyed hash
+    # of the secret with its own label; `GO_CACHE_INVALIDATE: false` opts out.
+    secret = config.get("SECRET_KEY")
+    if config.get("GO_CACHE_INVALIDATE", True) is True and isinstance(secret, str) and len(secret) >= 32:
+        values["PUBLIC_CACHE_INVALIDATE_TOKEN"] = hmac.new(
+            secret.encode(), b"moso-public-cache-invalidate-v1", hashlib.sha256,
+        ).hexdigest()
     # The fundraising details file (docs/go-fundraising-details.md) used to be
     # added to the environment by hand and was lost at the next deploy. Keep it
     # whenever the file exists; `FUNDRAISING_DETAILS_FILE` in config.yaml

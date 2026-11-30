@@ -48,6 +48,18 @@ long public caching. Urgent removal requires clearing the relevant Redis
 namespace **and** purging matching Cloudflare URLs, plus the existing origin
 caches; deleting just one tier is insufficient. A deployment does not purge CF.
 
+### Instant refresh for one demonstration
+
+A cancellation, a cancellation request and a restore must show at once. After saving them, Flask
+(`utils/public_cache.py`) posts the demonstration id to the local Go API
+(`POST 127.0.0.1:8091/internal/cache/demonstration`, header `X-Cache-Token`). Go
+(`cache_invalidate.go`) drops the in-process detail entry and clears this application's Redis
+response namespace (at most 256 short-lived responses, rebuilt on the next reads). The route is off
+without `PUBLIC_CACHE_INVALIDATE_TOKEN`, which the deploy derives from `SECRET_KEY` with its own
+label (`GO_CACHE_INVALIDATE: false` in config.yaml opts out). It is not reachable from outside:
+only `/api/` paths are proxied. It is best effort: a failure is logged and the caches expire as
+before. **Cloudflare is not purged by this**; a purge needs a zone token, see the decision log.
+
 Health, unknown/private routes, non-read methods, Authorization requests,
 errors, cookies set by responses, Vary/private/no-cache responses, malformed
 queries, oversized bodies and stale listing failure fallbacks are not shared.
