@@ -5,8 +5,8 @@ from typing import Any, Dict
 import yaml
 
 
-# English stays out until the React pages carry English copy (visual review, 29 Nov 2026).
-REVIEWED_PUBLIC_LOCALES = ()
+# English is published: separate visual review said SHIP on 30 Nov 2026 (round 9).
+REVIEWED_PUBLIC_LOCALES = ("en",)
 
 
 class Config:

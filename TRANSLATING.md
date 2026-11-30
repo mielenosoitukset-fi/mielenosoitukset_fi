@@ -1,6 +1,6 @@
 ## Translating
 
-Translation catalogs and published languages are configured separately. Locales that are complete in every surface (Flask catalog and React copy) are listed in `REVIEWED_PUBLIC_LOCALES` in `config.py` and are published by the code (English is not yet: the React pages still lack English copy, visual review 29 Nov 2026); `BABEL: HIDE_REVIEWED_LOCALES: true` in `config.yaml` hides them again. Keep
+Translation catalogs and published languages are configured separately. Locales that are complete in every surface (Flask catalog and React copy) are listed in `REVIEWED_PUBLIC_LOCALES` in `config.py` and are published by the code (English is published since the visual review of 30 Nov 2026); `BABEL: HIDE_REVIEWED_LOCALES: true` in `config.yaml` hides them again. Keep
 unfinished catalogs in `SUPPORTED_LOCALES`, but list only completed languages in
 `PUBLIC_LOCALES`. Production should keep English hidden until its catalog has
 been reviewed:
