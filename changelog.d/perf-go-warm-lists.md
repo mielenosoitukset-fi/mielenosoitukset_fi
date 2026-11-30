@@ -1,0 +1,1 @@
+- Mielenosoituslistat, kaupunkilista, kalenteri ja etusivu vastaavat nyt aina muistista: suosituimmat listat ladataan etukäteen, eikä kukaan joudu odottamaan tietokantaa. Kun mielenosoitusta muutetaan, muutos näkyy sivuston rajapinnassa noin 10–20 sekunnissa kaikista muokkauspoluista.

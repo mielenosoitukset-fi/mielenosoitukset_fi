@@ -60,6 +60,26 @@ label (`GO_CACHE_INVALIDATE: false` in config.yaml opts out). It is not reachabl
 only `/api/` paths are proxied. It is best effort: a failure is logged and the caches expire as
 before. **Cloudflare is not purged by this**; a purge needs a zone token, see the decision log.
 
+### Warm lists and the change watch
+
+Lists, the city directory, calendar months, the homepage and series pages are served stale-while-revalidate
+inside the Go API: a copy up to two minutes old (five for cities and calendar) is answered at once and one
+background load replaces it, so a busy page never makes a visitor wait for MongoDB. Older copies are used
+only when the database fails (up to ten minutes for lists). The most-read lists (top 24 by recent reads, with
+the count halved each round) are reloaded every 15 seconds, so they are never cold; a fresh process starts by
+loading the front list.
+
+Writers do not need to tell Go about edits. `cache_watch.go` reads a fingerprint of the `demonstrations`
+collection every ~10 seconds: the document count (metadata only) and the newest `updated_at` (one document).
+When it changes, every in-process list is marked stale, this application's Redis namespace is cleared, the
+detail entries are refreshed by the batch (at most once per 30 seconds), and the hot lists are reloaded at
+once. An edit therefore reaches the Go API's answers in about ten to twenty seconds, whichever writer made it
+(Flask admin, decisions, Go submissions, scripts). A writer that does not bump `updated_at` and does not
+change the count is not seen and falls back to the lifetimes above. The explicit invalidate call for
+cancel/restore/move stays and is still instant. Stale answers carry no `Cache-Control`, so Redis and
+Cloudflare never store them. **Cloudflare and browsers keep their own lifetimes** (five minutes and 60
+seconds): this change does not purge them.
+
 Health, unknown/private routes, non-read methods, Authorization requests,
 errors, cookies set by responses, Vary/private/no-cache responses, malformed
 queries, oversized bodies and stale listing failure fallbacks are not shared.

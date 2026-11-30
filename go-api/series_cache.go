@@ -106,3 +106,17 @@ func (c *seriesCache) store(parent bson.ObjectID, entry seriesCacheEntry) {
 	}
 	c.items[parent] = entry
 }
+
+// markStale makes every stored series list older than its fresh time, so the next
+// request answers with it at once while one background load replaces it.
+func (c *seriesCache) markStale() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	old := c.now().Add(-seriesFreshTTL - time.Second)
+	for parent, entry := range c.items {
+		if entry.savedAt.After(old) {
+			entry.savedAt = old
+			c.items[parent] = entry
+		}
+	}
+}

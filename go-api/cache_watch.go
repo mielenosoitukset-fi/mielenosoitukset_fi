@@ -1,0 +1,179 @@
+package main
+
+// Keeps the public caches current without asking every writer to tell us.
+//
+// Demonstrations change from many places: Flask admin pages, decisions, the
+// Go submission paths and scripts. Instead of hooking each one, this watches a
+// cheap fingerprint of the collection (document count and newest updated_at,
+// the same version field the detail batch uses). When it changes, every
+// in-process list is marked stale and the shared Redis namespace is cleared.
+// Stale lists keep being served for a moment while the most-read ones reload,
+// so a visitor never waits for the database and an edit shows within seconds.
+// A writer that does not bump updated_at is not seen here and falls back to
+// the normal cache lifetimes.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
+)
+
+const (
+	changeWatchInterval = 10 * time.Second
+	changeBatchSpacing  = 30 * time.Second
+)
+
+// changeSource is what the Store adds to enable the watch.
+type changeSource interface {
+	DemonstrationFingerprint(ctx context.Context) (string, error)
+}
+
+// DemonstrationFingerprint is two cheap reads: the collection's document count
+// (metadata only) and the newest version value (one document).
+func (s mongoStore) DemonstrationFingerprint(ctx context.Context) (string, error) {
+	count, err := s.collection.EstimatedDocumentCount(ctx)
+	if err != nil {
+		return "", err
+	}
+	var newest bson.M
+	err = s.collection.FindOne(ctx, bson.M{}, options.FindOne().
+		SetSort(bson.D{{Key: versionField, Value: -1}}).
+		SetProjection(bson.M{versionField: 1})).Decode(&newest)
+	if err != nil && !errors.Is(err, mongo.ErrNoDocuments) {
+		return "", err
+	}
+	return fmt.Sprintf("%d:%d", count, versionNumber(newest[versionField])), nil
+}
+
+// StartChangeWatch returns at once. onChange hooks run after each detected
+// change (for example clearing the shared Redis namespace).
+func (s *cachedDetailStore) StartChangeWatch(onChange ...func()) error {
+	source, ok := s.source.(changeSource)
+	if !ok {
+		return errors.New("change watch: source does not implement changeSource")
+	}
+	batch, _ := s.source.(batchSource)
+	go s.changeLoop(source, batch, onChange, changeWatchInterval)
+	go s.warmLoop()
+	return nil
+}
+
+func (s *cachedDetailStore) changeLoop(source changeSource, batch batchSource, hooks []func(), interval time.Duration) {
+	var last string
+	var seen bool
+	var failedAt time.Time
+	timer := time.NewTimer(0)
+	defer timer.Stop()
+	for {
+		select {
+		case <-s.base.Done():
+			return
+		case <-timer.C:
+		}
+		ctx, cancel := context.WithTimeout(s.base, 3*time.Second)
+		current, err := source.DemonstrationFingerprint(ctx)
+		cancel()
+		switch {
+		case err != nil:
+			if time.Since(failedAt) > 5*time.Minute {
+				failedAt = time.Now()
+				slog.Warn("cache watch: fingerprint read failed", "err", err)
+			}
+		case seen && current != last:
+			last = current
+			s.demonstrationsChanged(batch, hooks)
+		default:
+			last, seen = current, true
+		}
+		timer.Reset(jitter(interval))
+	}
+}
+
+// demonstrationsChanged marks every cached list stale, clears the shared tier
+// and reloads what visitors read most. It is safe to call concurrently.
+func (s *cachedDetailStore) demonstrationsChanged(batch batchSource, hooks []func()) {
+	for _, hook := range hooks {
+		hook()
+	}
+	if s.listing != nil {
+		s.listing.markStale()
+	}
+	if s.cities != nil {
+		s.cities.markStale()
+	}
+	if s.calendar != nil {
+		s.calendar.markStale()
+	}
+	if s.home != nil {
+		s.home.markStale()
+	}
+	if s.series != nil {
+		s.series.markStale()
+	}
+	if batch != nil {
+		s.kickBatch(batch)
+	}
+	go s.warmAll()
+}
+
+// kickBatch refreshes the detail entries that changed, at most once per
+// changeBatchSpacing and never two at a time.
+func (s *cachedDetailStore) kickBatch(batch batchSource) {
+	now := time.Now().UnixNano()
+	last := s.lastBatchKick.Load()
+	if now-last < int64(changeBatchSpacing) || !s.lastBatchKick.CompareAndSwap(last, now) {
+		return
+	}
+	if !s.batchRunning.CompareAndSwap(false, true) {
+		return
+	}
+	go func() {
+		defer s.batchRunning.Store(false)
+		ctx, cancel := context.WithTimeout(s.base, 2*time.Minute)
+		defer cancel()
+		if err := s.refreshBatch(ctx, batch); err != nil {
+			slog.Warn("cache watch: detail refresh failed", "err", err)
+		}
+	}()
+}
+
+func (s *cachedDetailStore) warmAll() {
+	if s.listing != nil {
+		s.listing.warm()
+	}
+	if s.cities != nil {
+		s.cities.warm()
+	}
+	if s.calendar != nil {
+		s.calendar.warm()
+	}
+}
+
+// warmLoop reloads the most-read lists before they go stale, so the pages that
+// matter most are always answered from memory.
+func (s *cachedDetailStore) warmLoop() {
+	if s.listing != nil {
+		// A fresh process starts with the front list, not an empty cache.
+		if query, err := parseListingQuery("", time.Now()); err == nil {
+			key, _ := jsonKey(query)
+			<-s.listing.load(key, query)
+			s.listing.markHot(key)
+		}
+	}
+	ticker := time.NewTicker(listingWarmInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-s.base.Done():
+			return
+		case <-ticker.C:
+			s.warmAll()
+		}
+	}
+}
