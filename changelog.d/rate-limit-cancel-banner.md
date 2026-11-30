@@ -1,0 +1,1 @@
+- A contact form sent too often now shows a readable page instead of raw JSON. After an organizer cancels a demonstration (or asks for cancellation) from the cancel link, the event page shows a confirmation. The notice banner on event and organization pages no longer runs to the screen edges.

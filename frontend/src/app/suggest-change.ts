@@ -34,6 +34,8 @@ export const suggestionCopyEn = {
   notices: {
     saved: 'Your suggestion has been saved. We will review it soon. Thank you.',
     sent: 'Your suggestion has been received. Thank you.',
+    cancelled: 'The demonstration has been marked as cancelled.',
+    cancel_requested: 'The cancellation request was sent to the administrators.',
     empty: 'Change at least one field or write a comment before submitting.',
     failed: 'Saving the suggestion failed. Please try again.',
     too_long: 'The description is too long. Shorten it and try again.',

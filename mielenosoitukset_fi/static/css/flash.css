@@ -67,6 +67,13 @@
   animation: none;
 }
 
+/* The notice after a suggestion or cancellation sits inside the page gutter, not edge to edge. */
+.flash-message--inline.suggestion-notice {
+  box-sizing: border-box;
+  width: min(calc(100% - 2rem), 70rem);
+  margin-inline: auto;
+}
+
 /* Inline notices are plain boxes: no accent stripe or floating shadow. */
 .flash-message.flash-message--inline::before {
   content: none;

@@ -557,6 +557,21 @@ func contactRedirect(w http.ResponseWriter, outcome, requestID string) {
 	w.WriteHeader(http.StatusFound)
 }
 
+const contactRateLimitedPage = `<!doctype html><html lang="fi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Liian monta yritystä</title></head><body><main style="max-width:36rem;margin:3rem auto;padding:0 1rem;font-family:system-ui,sans-serif;line-height:1.5"><h1>Liian monta yritystä</h1><p>Yhteydenottoja on lähetetty liian monta lyhyessä ajassa. Odota hetki ja yritä uudelleen.</p><p lang="en">Too many attempts. Wait a moment and try again.</p><p><a href="` + contactPath + `">Takaisin lomakkeelle / Back to the form</a></p></main></body></html>`
+
+// writeContactRateLimited answers a browser form post with a readable page and
+// keeps the JSON error for API callers; both carry status 429.
+func writeContactRateLimited(w http.ResponseWriter, r *http.Request) {
+	accept := r.Header.Get("Accept")
+	if strings.Contains(accept, "text/html") && !strings.Contains(accept, "application/json") {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = io.WriteString(w, contactRateLimitedPage)
+		return
+	}
+	writeError(w, http.StatusTooManyRequests, "too many requests")
+}
+
 type contactHandlerDeps struct {
 	store    contactStore
 	answer   func(ctx context.Context, r *http.Request, token string) (contactAnswer, error)
@@ -616,7 +631,7 @@ func contactHandler(next http.Handler, config contactConfig, deps contactHandler
 				return
 			}
 			if count > c.limit.Amount {
-				writeError(w, http.StatusTooManyRequests, "too many requests")
+				writeContactRateLimited(w, r)
 				return
 			}
 		}

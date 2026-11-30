@@ -3869,6 +3869,7 @@ def init_routes(app):
                                 reason=reason,
                             )
                             flash_message(_("Mielenosoitus on merkitty perutuksi."), "success")
+                            notice_flag = "cancelled"
                         else:
                             request_cancellation_case(
                                 demo,
@@ -3878,9 +3879,18 @@ def init_routes(app):
                                 source="organizer_link",
                             )
                             flash_message(_("Peruutuspyyntö on lähetetty ylläpidolle."), "info")
+                            notice_flag = "cancel_requested"
 
                         mark_token_used(token_doc.get("_id"), reason or "submitted")
-                        return redirect(url_for("demonstration_detail", demo_id=token_doc.get("demo_id")))
+                        # The React detail page cannot read Flask's flash, so the
+                        # outcome also travels in the query string it shows.
+                        return redirect(
+                            url_for(
+                                "demonstration_detail",
+                                demo_id=token_doc.get("demo_id"),
+                                suggestion=notice_flag,
+                            )
+                        )
                     except Exception:
                         release_cancellation_token(token_doc.get("_id"))
                         logger.exception("Failed to handle cancellation from token")
