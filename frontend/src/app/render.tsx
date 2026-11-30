@@ -484,7 +484,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     extraHead = (assets.cancelLink ?? '') + `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
     noscript = '';
     appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path}
-      serverPage={<CancelLinkScreen link={cancelLink} token={route.token} />} />);
+      serverPage={<CancelLinkScreen link={cancelLink} token={route.token} done={new URLSearchParams(input.search ?? '').get('done') ?? ''} />} />);
   }
   if (route.name === 'suggest-change') {
     const loaded = await loadSuggestion(readBase, route.id);

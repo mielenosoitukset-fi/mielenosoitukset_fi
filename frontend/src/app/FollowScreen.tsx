@@ -51,9 +51,12 @@ function LinkPanel({ link, c }: { link: Link; c: FollowCopy }) {
     } else {
       setState('idle');
       if (result.status === 410) setDead(true);
-      // A failed removal never claims the address was already handled: the person must know mail may continue.
-      const fallback = !confirming ? c.removeBad : result.status === 410 || !link.token ? c.badLink : c.error;
-      setMessage({ error: true, text: ownMessage(c, result, fallback) });
+      // A failed removal never claims the address was already handled, and never shows the server's
+      // "no need to do anything" text: the person must know mail may continue and what to do next.
+      const text = !confirming
+        ? (result.status === 410 || !link.token ? c.removeBad : c.error)
+        : ownMessage(c, result, result.status === 410 || !link.token ? c.badLink : c.error);
+      setMessage({ error: true, text });
     }
   };
   useEffect(() => { if (message) status.current?.focus(); }, [message]);

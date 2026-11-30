@@ -87,7 +87,7 @@ if (container) {
       const link = props.cancelLink;
       const token = route.token;
       void import('./CancelLinkScreen').then(({ default: CancelLinkScreen }) => {
-        hydrateRoot(container, <Root {...props} serverPage={<CancelLinkScreen link={link} token={token} />} />);
+        hydrateRoot(container, <Root {...props} serverPage={<CancelLinkScreen link={link} token={token} done={new URLSearchParams(window.location.search).get('done') ?? ''} />} />);
       }).catch(error => console.error('Could not start the cancellation page', error));
     } else if (route?.name === 'volunteer-confirm') {
       const token = route.token;

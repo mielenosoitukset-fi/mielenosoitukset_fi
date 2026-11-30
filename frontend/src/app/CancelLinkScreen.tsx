@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { cancelLinkText, type CancelLinkState } from './cancel-link';
 import { formatIsoDate } from './format-date';
 import { useLocale } from './locale';
@@ -29,12 +28,10 @@ const copy = {
   },
 };
 
-export default function CancelLinkScreen({ link, token }: { link: CancelLinkState; token: string }) {
+export default function CancelLinkScreen({ link, token, done = '' }: { link: CancelLinkState; token: string; done?: string }) {
   const locale = useLocale();
   const t = copy[locale === 'en' ? 'en' : 'fi'];
   // Flask sends the organizer back here with ?done=… after a real submit. It counts only for a link that is now used.
-  const [done, setDone] = useState('');
-  useEffect(() => setDone(new URLSearchParams(window.location.search).get('done') ?? ''), []);
   const doneText = link.state === 'used' ? ({ cancelled: t.doneCancelled, cancel_requested: t.doneRequested } as Record<string, string>)[done] : undefined;
   const { title: cancelLinkTitle, lead: cancelLinkLead, errors: cancelLinkErrors } = cancelLinkText(locale);
   return <article className="public-page-shell information-page suggest-change-page" aria-labelledby="cancel-link-title">
