@@ -452,3 +452,24 @@ def test_unconfirmed_org_requests_expire_through_a_ttl_index():
         create_index=lambda *args, **kwargs: calls.append((args, kwargs))))
     ensure_organization_request_indexes(db)
     assert calls == [(("expires_at",), {"expireAfterSeconds": 0, "name": "organization_requests_unconfirmed_ttl"})]
+
+
+def test_cache_invalidation_token_matches_the_flask_helper_and_can_be_switched_off(tmp_path):
+    from mielenosoitukset_fi.utils.public_cache import invalidation_token
+
+    path = Path(__file__).resolve().parents[1] / "deploy/go-api/configure_environment.py"
+    spec = importlib.util.spec_from_file_location("go_environment", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    secret = "test-secret-not-for-production-" * 2
+    for flag, expected in ((None, True), (True, True), (False, False)):
+        source, target = tmp_path / f"c{flag}.yaml", tmp_path / f"e{flag}"
+        config = {"MONGO_URI": "mongodb://127.0.0.1/isolated", "MONGO_DBNAME": "isolated", "SECRET_KEY": secret}
+        if flag is not None:
+            config["GO_CACHE_INVALIDATE"] = flag
+        source.write_text(yaml.safe_dump(config))
+        module.configure(source, target)
+        values = dict(line.split("=", 1) for line in target.read_text().splitlines())
+        assert ("PUBLIC_CACHE_INVALIDATE_TOKEN" in values) is expected
+        if expected:
+            assert values["PUBLIC_CACHE_INVALIDATE_TOKEN"] == invalidation_token(secret)
