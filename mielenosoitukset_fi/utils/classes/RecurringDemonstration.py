@@ -286,6 +286,7 @@ class RecurringDemonstration(Demonstration):
 
         return cls(
             **data,
+            _allow_incomplete=True,
             repeat_schedule=repeat_schedule,
             created_until=created_until,
             freezed_children=_freezed_children,
