@@ -77,6 +77,7 @@ const ROUTE_PLACEHOLDER = { minHeight: '100svh' } as const;
 function cardProps(config: AppConfig, session: SessionSummary, text: ReturnType<typeof catalog>): CardProps {
   return {
     authenticated: session.authenticated,
+    locale: config.locale,
     attendanceEndpoint: config.urls.attendance,
     detailUrl: config.urls.detail,
     seriesUrl: config.urls.series,

@@ -26,7 +26,7 @@ function inviteHref(href: string) {
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
-export type CardProps = Pick<ListingProps, 'seriesUrl' | 'detailUrl' | 'tagUrl' | 'authenticated' | 'attendanceEndpoint'> & {
+export type CardProps = Pick<ListingProps, 'seriesUrl' | 'detailUrl' | 'tagUrl' | 'authenticated' | 'attendanceEndpoint' | 'locale'> & {
   messages: Pick<ListingProps['messages'], 'startingFrom' | 'endTime' | 'cancelled' | 'today' | 'loginPrompt' | 'loadingFriends' | 'attendingSuffix' | 'invite'>;
 };
 
