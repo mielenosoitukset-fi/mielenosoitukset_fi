@@ -1,3 +1,5 @@
+import { serverMessage } from './server-messages.ts';
+
 /**
  * Following tags and cities by e-mail: copy, link reader and request helpers
  * (docs/follow-subscriptions.md). The consent text version must match
@@ -107,8 +109,9 @@ export const followCopyEn: FollowCopy = {
 
 export const followCopyFor = (locale: string = 'fi'): FollowCopy => locale === 'en' ? followCopyEn : followCopy;
 
-/** Server refusals are Finnish only: other locales show the page's own wording. */
-export const ownMessage = (copy: FollowCopy, message: string, fallback: string) => copy === followCopy ? message || fallback : fallback;
+/** Finnish shows the server's text; English words the answer's code itself and falls back to the page's own text. */
+export const ownMessage = (copy: FollowCopy, result: FollowResult, fallback: string) =>
+  copy === followCopy ? result.message || fallback : serverMessage('en', result.code, fallback);
 
 export type FollowMode = 'vahvista' | 'peru';
 
@@ -139,7 +142,7 @@ export function validateFollow(input: FollowInput, copy: FollowCopy = followCopy
   return errors;
 }
 
-export type FollowResult = { ok: boolean; status: number; message: string };
+export type FollowResult = { ok: boolean; status: number; message: string; code?: string };
 
 async function post(path: string, body: Record<string, unknown>): Promise<FollowResult> {
   try {
@@ -148,8 +151,11 @@ async function post(path: string, body: Record<string, unknown>): Promise<Follow
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(body),
     });
-    const data = await response.json().catch(() => ({})) as { message?: unknown };
-    return { ok: response.ok, status: response.status, message: typeof data.message === 'string' ? data.message : '' };
+    const data = await response.json().catch(() => ({})) as { message?: unknown; code?: unknown };
+    return {
+      ok: response.ok, status: response.status, message: typeof data.message === 'string' ? data.message : '',
+      code: typeof data.code === 'string' ? data.code : undefined,
+    };
   } catch {
     return { ok: false, status: 0, message: '' };
   }

@@ -113,7 +113,8 @@ export function VolunteerForm({ endpoint, messages }: VolunteerFormProps) {
       } else {
         setFeedback({
           kind: 'error',
-          message: typeof result?.error === 'string' && result.error ? result.error : messages.failed,
+          // The server's refusal text is Finnish only.
+          message: !en && typeof result?.error === 'string' && result.error ? result.error : messages.failed,
         });
       }
     } catch {

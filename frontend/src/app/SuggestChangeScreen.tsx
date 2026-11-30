@@ -35,7 +35,7 @@ export default function SuggestChangeScreen({ demo, locale = 'fi' }: { demo: Sug
   const displayDate = /^\d{4}-\d{2}-\d{2}$/.test(demo.fields.date)
     ? (en ? formatIsoDate('en', demo.fields.date) : demo.fields.date.split('-').reverse().map(Number).join('.')) : demo.fields.date;
   const displayTime = [demo.fields.start_time, demo.fields.end_time].filter(Boolean)
-    .map(time => time.replace(/^(\d{1,2}):(\d{2})(?::\d{2})?$/, '$1.$2')).join('–');
+    .map(time => time.replace(/^(\d{1,2}):(\d{2})(?::\d{2})?$/, en ? '$1:$2' : '$1.$2')).join('–');
   const format = (prefix: string, suffix = '', template = '') => {
     const field = textarea.current;
     if (!field) return;
