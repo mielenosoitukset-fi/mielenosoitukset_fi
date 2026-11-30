@@ -53,3 +53,17 @@ func TestDeveloperErrorCarriesCode(t *testing.T) {
 		t.Fatalf("%d %v", rec.Code, got)
 	}
 }
+
+func TestSettingsRefusalCodes(t *testing.T) {
+	cases := map[string]string{
+		"Näyttönimessä saa olla 1–40 merkkiä.": "settings_name_length",
+		"Valitse kaupunki luettelosta.":        "settings_city_unknown",
+		settingsReservedText:                   "settings_name_reserved",
+		"Virheellinen pyyntö.":                 "settings_bad_request",
+	}
+	for message, want := range cases {
+		if got := settingsRefusalCode(message); got != want {
+			t.Errorf("%q: got %q, want %q", message, got, want)
+		}
+	}
+}

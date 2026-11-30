@@ -61,7 +61,7 @@ export const nextStepsCopyEn: Record<keyof typeof nextStepsCopy, string> = {
   todo: 'upcoming',
   verified: 'Your email is confirmed. You can now sign in.',
   login: 'Sign in',
-  helpTitle: 'Did the message not arrive?',
+  helpTitle: 'Message not arrived?',
   helpText: 'Check your spam folder. You can also request a new confirmation link.',
   resendField: 'Email or username',
   resend: 'Resend confirmation message',

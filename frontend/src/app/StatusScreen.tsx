@@ -1,5 +1,12 @@
 import { statusTitle, statusLead, statusUnavailable, statusCopyEn, uncheckedServicesNote, type ServiceStatus } from './status';
+import { formatIsoDate } from './format-date';
 import './status.css';
+
+// '30.11.2026 07:00:00 UTC' → '30 November 2026, 07:00 UTC' (English).
+const updatedEn = (value: string) => {
+  const m = /^(\d{2})\.(\d{2})\.(\d{4}) (\d{2}:\d{2}):\d{2} UTC$/.exec(value);
+  return m ? `${formatIsoDate('en', `${m[3]}-${m[2]}-${m[1]}`)}, ${m[4]} UTC` : value;
+};
 
 export default function StatusScreen({ status, locale = 'fi' }: { status: ServiceStatus | null; locale?: string }) {
   const en = locale === 'en';
@@ -17,7 +24,7 @@ export default function StatusScreen({ status, locale = 'fi' }: { status: Servic
         <dt>{en ? copy.names[service.name] ?? service.name : service.name}</dt>
         <dd className={`service-status--${service.status}`}>{en ? copy.messages[service.message] ?? service.message : service.message}</dd>
       </div>)}</dl>
-      <p className="service-status-meta">{en ? `${copy.updated}: ${status.updated_at} · ${copy.latency} ${status.latency_ms} ms` : `Päivitetty: ${status.updated_at} · Viive ${status.latency_ms} ms`}</p>
+      <p className="service-status-meta">{en ? `${copy.updated}: ${updatedEn(status.updated_at)} · ${copy.latency} ${status.latency_ms} ms` : `Päivitetty: ${status.updated_at} · Viive ${status.latency_ms} ms`}</p>
     </>}
     {note && <p>{note}</p>}
     <a className="detail-button" href="/demonstrations">{en ? copy.all : 'Kaikki mielenosoitukset'}</a>

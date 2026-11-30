@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { formatIsoDate } from './format-date';
 import { suggestionCopyEn, suggestionLead, suggestionTitle, type SuggestionDemo } from './suggest-change';
 import ListEditor from './suggest-change/ListEditor';
 import MarkdownPreview from './suggest-change/MarkdownPreview';
@@ -32,7 +33,7 @@ export default function SuggestChangeScreen({ demo, locale = 'fi' }: { demo: Sug
   }, []);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const displayDate = /^\d{4}-\d{2}-\d{2}$/.test(demo.fields.date)
-    ? demo.fields.date.split('-').reverse().map(Number).join('.') : demo.fields.date;
+    ? (en ? formatIsoDate('en', demo.fields.date) : demo.fields.date.split('-').reverse().map(Number).join('.')) : demo.fields.date;
   const displayTime = [demo.fields.start_time, demo.fields.end_time].filter(Boolean)
     .map(time => time.replace(/^(\d{1,2}):(\d{2})(?::\d{2})?$/, '$1.$2')).join('–');
   const format = (prefix: string, suffix = '', template = '') => {

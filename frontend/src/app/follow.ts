@@ -107,6 +107,9 @@ export const followCopyEn: FollowCopy = {
 
 export const followCopyFor = (locale: string = 'fi'): FollowCopy => locale === 'en' ? followCopyEn : followCopy;
 
+/** Server refusals are Finnish only: other locales show the page's own wording. */
+export const ownMessage = (copy: FollowCopy, message: string, fallback: string) => copy === followCopy ? message || fallback : fallback;
+
 export type FollowMode = 'vahvista' | 'peru';
 
 /** The mode and one-time token from `?seuranta=…#t=…`. The token stays in the fragment, so it is never sent to a server or logged. */

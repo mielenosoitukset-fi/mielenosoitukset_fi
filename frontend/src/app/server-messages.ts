@@ -92,6 +92,11 @@ const english: Record<string, string> = {
   // Account settings (Go and Flask)
   settings_saved: 'Settings updated and notification sent.',
   settings_no_changes: 'No changes to the settings.',
+  settings_bad_request: 'The request was not valid.',
+  settings_name_reserved: 'Admin-style names are reserved for internal use.',
+  settings_name_length: 'The display name must be 1–40 characters.',
+  settings_name_chars: 'The display name contains characters that are not allowed.',
+  settings_city_unknown: 'Choose a city from the list.',
   // Developer panel
   developer_name_required: 'A name is required.',
   developer_text_too_long: 'The text is too long.',
