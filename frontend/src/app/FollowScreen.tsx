@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { cityCatalog } from './cities';
 import {
-  confirmFollow, followCopyFor, readFollowLink, readFollowPrefill, removeFollow, signUpFollow, validateFollow,
+  confirmFollow, followCopyFor, ownMessage, readFollowLink, readFollowPrefill, removeFollow, signUpFollow, validateFollow,
 } from './follow';
 import type { FollowCopy, FollowField, FollowInput, FollowMode, FollowResult } from './follow';
 import './information/information.css';
@@ -51,7 +51,7 @@ function LinkPanel({ link, c }: { link: Link; c: FollowCopy }) {
     } else {
       setState('idle');
       if (result.status === 410) setDead(true);
-      setMessage({ error: true, text: result.status === 410 || !link.token ? result.message || c.badLink : result.message || c.error });
+      setMessage({ error: true, text: result.status === 410 || !link.token ? ownMessage(c, result.message, c.badLink) : ownMessage(c, result.message, c.error) });
     }
   };
   useEffect(() => { if (message) status.current?.focus(); }, [message]);
@@ -104,7 +104,7 @@ function FollowForm({ c, privacyUrl, submit, prefill, onSent }: {
     const result = await submit(input);
     setSending(false);
     if (result.ok) { setSentTo(input.email); onSent(); }
-    else setFailure(result.message || c.failed);
+    else setFailure(ownMessage(c, result.message, c.failed));
   }
 
   const invalid = (field: FollowField) => errors[field] ? { 'aria-invalid': true as const, 'aria-describedby': `follow-${field}-err` } : {};

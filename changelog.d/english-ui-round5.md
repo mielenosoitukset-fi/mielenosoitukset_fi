@@ -1,0 +1,1 @@
+- English public pages: follow errors, settings refusals, the settings notice and numeric dates now read as English.

@@ -3668,7 +3668,7 @@ msgstr "Image"
 
 #: mielenosoitukset_fi/basic_routes.py:2220
 msgid "Virhe ilmoitettu onnistuneesti! Kiitos ilmoituksestasi."
-msgstr "Error reported successfully! Thank you for your report."
+msgstr "Thank you, your error report was sent."
 
 #: mielenosoitukset_fi/basic_routes.py:2915
 msgid "Kirjoita vähintään yksi kenttämuutos tai kommentti ennen lähettämistä."
@@ -12804,7 +12804,7 @@ msgid "Liian monta pyyntöä tunnin sisällä, yritä myöhemmin."
 msgstr "Too many requests within an hour. Please try again later."
 
 msgid "Muistutus tilattu onnistuneesti!"
-msgstr "Reminder subscribed successfully!"
+msgstr "Your reminder is set."
 
 #: mielenosoitukset_fi/templates/terms.html
 msgid "Käyttöehdot"

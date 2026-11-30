@@ -129,7 +129,7 @@ function GeneralPanel({ data, report, message, languages }: { data: AccountSetti
             {languages.map(code => <option key={code} value={code}>{code === 'en' ? copy.english : copy.finnish}</option>)}
           </select>
           : <select id={ids.language} value="fi" onChange={() => undefined}><option value="fi">{copy.finnish}</option></select>}
-        {notice('info', <><strong>{copy.translationsTitle}</strong> {copy.translationsBody} {copy.translationsFollow}{' '}
+        {notice('info', <><strong>{copy.translationsTitle}</strong><br />{copy.translationsBody} {copy.translationsFollow}{' '}
           <a href={accountTranslationsUrl} target="_blank" rel="noopener noreferrer">{copy.translationsLink}</a></>)}
       </div>
       <label className="account-check" htmlFor={ids.dark}>

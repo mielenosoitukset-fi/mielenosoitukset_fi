@@ -162,7 +162,7 @@ const accountCopyEn: Record<keyof typeof accountCopy, string> = {
   finnish: "Finnish",
   english: "English",
   translationsTitle: "Translations are still in progress",
-  translationsBody: "The site is fully available in Finnish and partly in English and Swedish. The translations are still being worked on.",
+  translationsBody: "The site is available in Finnish. The English translation is still being checked before it is switched on, and Swedish is still in progress.",
   translationsFollow: "You can follow the progress and, if you like, join the translation work on this page:",
   translationsLink: "See the translation project",
   darkMode: "Dark mode",

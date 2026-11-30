@@ -1,4 +1,5 @@
 import { cancelLinkText, type CancelLinkState } from './cancel-link';
+import { formatIsoDate } from './format-date';
 import { useLocale } from './locale';
 import './information/information.css';
 import './suggest-change/suggest-change.css';
@@ -39,7 +40,7 @@ export default function CancelLinkScreen({ link, token }: { link: CancelLinkStat
     </> : <>
       <section className="public-prose-card suggest-change-summary">
         <h2>{link.demo.title}</h2>
-        <p><strong>{t.date}</strong> {link.demo.date}</p>
+        <p><strong>{t.date}</strong> {locale === 'en' ? formatIsoDate('en', link.demo.date) : link.demo.date}</p>
         <p><strong>{t.city}</strong> {link.demo.city}</p>
         <p>{cancelLinkLead}</p>
       </section>

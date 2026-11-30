@@ -2,6 +2,7 @@ import { serverMessage } from '../app/server-messages';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { CitySelect } from '../components/submit/CitySelect';
+import { formatIsoDate } from '../app/format-date.ts';
 import { DateField, isoToDisplay } from '../components/submit/DateField';
 import { DescriptionEditor } from '../components/submit/DescriptionEditor';
 import type { DescriptionEditorHandle } from '../components/submit/DescriptionEditor';
@@ -1236,7 +1237,7 @@ export function SubmitPage(props: SubmitPageProps) {
               <ol id="submit-conflict-matches" className="user-conflict-list">
                 {(conflict?.demos ?? []).slice(0, 5).map((demo, index) => (
                   <li key={`${demo.title ?? ''}-${index}`}>
-                    {[demo.title, isoToDisplay(demo.date ?? '') || demo.date, demo.address].filter(Boolean).join(' | ')}
+                    {[demo.title, (props.locale === 'en' ? formatIsoDate('en', demo.date ?? '') : isoToDisplay(demo.date ?? '')) || demo.date, demo.address].filter(Boolean).join(' | ')}
                   </li>
                 ))}
               </ol>

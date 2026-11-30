@@ -44,7 +44,7 @@ const orgInviteCopyEn: Record<keyof typeof orgInviteCopy, string> = {
   logout: "Sign out",
   retry: "Try again",
   reload: "Reload the page",
-  protectedOrganization: "Membership of this organization is managed through administration approvals.",
+  protectedOrganization: "Membership of this organization is managed by the site administrators.",
   button: "Join the organization",
   working: "Joining…",
   joinedTitle: "You are now a member",
