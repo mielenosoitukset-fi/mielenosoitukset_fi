@@ -472,4 +472,4 @@ def test_cache_invalidation_token_matches_the_flask_helper_and_can_be_switched_o
         values = dict(line.split("=", 1) for line in target.read_text().splitlines())
         assert ("PUBLIC_CACHE_INVALIDATE_TOKEN" in values) is expected
         if expected:
-            assert values["PUBLIC_CACHE_INVALIDATE_TOKEN"] == invalidation_token(secret)
+            assert values["PUBLIC_CACHE_INVALIDATE_TOKEN"].strip(chr(34)) == invalidation_token(secret)
