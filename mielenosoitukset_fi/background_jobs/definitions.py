@@ -44,6 +44,7 @@ from mielenosoitukset_fi.utils.appeals import purge_job as purge_appeals
 from mielenosoitukset_fi.scripts.purge_erased_accounts import main as purge_erased_accounts
 from mielenosoitukset_fi.scripts.scrub_admin_log_secrets import main as scrub_admin_log_secrets
 from mielenosoitukset_fi.scripts.backfill_org_history import main as backfill_org_history
+from mielenosoitukset_fi.scripts.touch_cancelled_demos import main as touch_cancelled_demos
 from mielenosoitukset_fi.scripts.deliver_pride_banner_confirmations import main as deliver_pride_banner_confirmations
 from mielenosoitukset_fi.scripts.purge_pride_banner_volunteers import main as purge_pride_banner_volunteers
 from mielenosoitukset_fi.scripts.deliver_opening_interest_confirmations import main as deliver_opening_interest_confirmations
@@ -332,6 +333,14 @@ JOB_DEFINITIONS: List[JobDefinition] = [
         func=backfill_org_history,
         default_trigger=_interval(hours=1),
         first_run_delay_seconds=90,
+    ),
+    JobDefinition(
+        key="touch_cancelled_demos",
+        name="Cancelled demonstrations cache refresh",
+        description="One-time job: sets updated_at on demonstrations whose cancellation, cancellation request or restore was saved without it, so the public page shows the right state. Each change is audited. Does nothing after its first finished run.",
+        func=touch_cancelled_demos,
+        default_trigger=_interval(hours=1),
+        first_run_delay_seconds=120,
     ),
     JobDefinition(
         key="deliver_pride_banner_confirmations",
