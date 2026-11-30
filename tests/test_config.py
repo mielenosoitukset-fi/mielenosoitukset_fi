@@ -97,7 +97,7 @@ class ConfigReloadTests(unittest.TestCase):
             )
             self.assertEqual(
                 config_module.Config.BABEL_PUBLIC_LOCALES,
-                ["fi"],
+                ["fi", "en"],
             )
             self.assertEqual(
                 config_module.Config.BABEL_LANGUAGES,
