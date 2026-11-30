@@ -1,4 +1,4 @@
-import { serverMessage } from './server-messages';
+import { serverMessage } from './server-messages.ts';
 import type { AppLocale } from './config';
 
 // Account settings page, GET /users/auth/settings. The data comes from the Go read route

@@ -1,6 +1,6 @@
-import { copyFor, type Widen } from './locale';
+import { copyFor, type Widen } from './locale.ts';
 import type { AppLocale } from './config';
-import { serverMessage } from './server-messages';
+import { serverMessage } from './server-messages.ts';
 import data from '../../../mielenosoitukset_fi/utils/data/pride_banner.json';
 
 /** The call for banner carriers is shown only while this switch in pride_banner.json is on. */

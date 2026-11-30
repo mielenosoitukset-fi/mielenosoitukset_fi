@@ -1,6 +1,6 @@
 import type { AppLocale } from './config';
-import { serverMessage } from './server-messages';
-import { copyFor, type Widen } from './locale';
+import { serverMessage } from './server-messages.ts';
+import { copyFor, type Widen } from './locale.ts';
 /**
  * Client for the opening interest list (docs/campaign-opening-interest.md). The Go API stores
  * the signup and consumes the one-time links; the answer is the same for a new, a pending and an

@@ -1,5 +1,5 @@
 import type { AppLocale } from './config';
-import type { Widen } from './locale';
+import type { Widen } from './locale.ts';
 
 /**
  * Fundraising purpose copy, kept in one place so the fundraising page and

@@ -1,4 +1,4 @@
-import { formatClock, formatDateLocale } from './format-date';
+import { formatClock, formatDateLocale } from './format-date.ts';
 // Submitter's private answer page, GET /vastaa#<token> (issue #976; older mails use /vastaa/<token>). The page is only a shell:
 // the link check, the visible messages and the answer itself go through POST JSON calls to
 // Flask, so a GET by a link scanner or prefetcher never records or changes anything.

@@ -1,6 +1,6 @@
 import type { AppLocale } from './config';
-import { serverMessage } from './server-messages';
-import { copyFor, type Widen } from './locale';
+import { serverMessage } from './server-messages.ts';
+import { copyFor, type Widen } from './locale.ts';
 
 /**
  * Fundraising opening reminder: copy and request helpers. The consent text

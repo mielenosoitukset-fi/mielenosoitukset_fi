@@ -1,6 +1,6 @@
-import { serverMessage } from './server-messages';
+import { serverMessage } from './server-messages.ts';
 import type { AppLocale } from './config';
-import { formatDateTimeEn } from './format-date';
+import { formatDateTimeEn } from './format-date.ts';
 
 // Developer panel, GET /developer and GET /developer/apps/<id>. The data comes
 // from the Go read routes behind the auth bridge (go-api/developer.go); the

@@ -1,7 +1,7 @@
 // The "all notifications" page, GET /api/notifications/all (the URL the header menu links to).
 // The list and the mark-read action stay on the unchanged Flask JSON endpoints; Flask
 // decides which notices the signed-in account may see (case scope, assignments).
-import { formatDateTimeEn } from './format-date';
+import { formatDateTimeEn } from './format-date.ts';
 export const notificationsPath = '/api/notifications/all';
 /** How many notices the page asks for; the Flask list endpoint caps `limit` at the same value. */
 export const notificationsPageLimit = 50;
