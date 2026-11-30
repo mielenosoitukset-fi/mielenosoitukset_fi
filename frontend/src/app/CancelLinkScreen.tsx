@@ -40,7 +40,7 @@ export default function CancelLinkScreen({ link, token }: { link: CancelLinkStat
     </> : <>
       <section className="public-prose-card suggest-change-summary">
         <h2>{link.demo.title}</h2>
-        <p><strong>{t.date}</strong> {locale === 'en' ? formatIsoDate('en', link.demo.date) : link.demo.date}</p>
+        <p><strong>{t.date}</strong> {locale === 'en' ? formatIsoDate('en', link.demo.date.replace(/^(\d{2})\.(\d{2})\.(\d{4})$/, '$3-$2-$1')) : link.demo.date}</p>
         <p><strong>{t.city}</strong> {link.demo.city}</p>
         <p>{cancelLinkLead}</p>
       </section>

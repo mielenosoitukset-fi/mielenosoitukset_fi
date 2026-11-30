@@ -182,7 +182,7 @@ func serveFollowSignup(ctx context.Context, w http.ResponseWriter, r *http.Reque
 			return
 		}
 		if !exists {
-			reminderFailure(w, http.StatusBadRequest, "FOLLOW_FORMAT", "Aihetunnistetta ei löytynyt. Valitse jokin tunniste, jota tapahtumissa on käytetty.")
+			reminderFailure(w, http.StatusBadRequest, "FOLLOW_TAG_UNKNOWN", "Aihetunnistetta ei löytynyt. Valitse jokin tunniste, jota tapahtumissa on käytetty.")
 			return
 		}
 	}

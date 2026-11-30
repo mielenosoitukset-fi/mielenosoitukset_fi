@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useLocale } from './locale';
 import { suggestionCopyEn } from './suggest-change';
 
 /**
@@ -23,7 +24,10 @@ export function suggestionNoticeFromSearch(search: string, locale: string = 'fi'
 }
 
 /** Read after hydration so the server-rendered and first client render match. */
-export function SuggestionNoticeBanner({ locale = 'fi' }: { locale?: string }) {
+export function SuggestionNoticeBanner({ locale: given }: { locale?: string }) {
+  // The organization and event pages pass nothing: use the page's own language.
+  const page = useLocale();
+  const locale = given ?? page;
   const [notice, setNotice] = useState<SuggestionNotice | null>(null);
   useEffect(() => setNotice(suggestionNoticeFromSearch(window.location.search, locale)), [locale]);
   if (!notice) return null;

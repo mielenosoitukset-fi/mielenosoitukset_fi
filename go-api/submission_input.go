@@ -149,7 +149,7 @@ func validateSubmissionFields(r *http.Request) error {
 		}
 	}
 	if get("accept_terms") == "" {
-		return submissionError{"SUBMIT_MISSING_FIELDS", "Hyväksy käyttöehdot ennen lähettämistä."}
+		return submissionError{"SUBMIT_TERMS_NOT_ACCEPTED", "Hyväksy käyttöehdot ennen lähettämistä."}
 	}
 	date, err := time.Parse("2006-01-02", get("date"))
 	if err != nil || date.Format("2006-01-02") != get("date") {

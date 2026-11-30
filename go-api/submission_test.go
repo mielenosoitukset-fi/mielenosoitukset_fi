@@ -347,7 +347,7 @@ func TestSubmissionErrorsNameTheFailedCheck(t *testing.T) {
 	}{
 		{map[string]string{"address": " "}, "SUBMIT_MISSING_FIELDS", "osoite"},
 		{map[string]string{"type": ""}, "SUBMIT_MISSING_FIELDS", "tyyppi"},
-		{map[string]string{"accept_terms": ""}, "SUBMIT_MISSING_FIELDS", "käyttöehdot"},
+		{map[string]string{"accept_terms": ""}, "SUBMIT_TERMS_NOT_ACCEPTED", "käyttöehdot"},
 		{map[string]string{"city": "Atlantis"}, "SUBMIT_INVALID_FIELD", "Kaupunkia"},
 		{map[string]string{"submitter_email": "person@localhost"}, "SUBMIT_INVALID_FIELD", "Sähköpostiosoitteesi"},
 		{map[string]string{"organizer_name_1": "Ryhmä", "organizer_email_1": "not-an-email"}, "SUBMIT_INVALID_FIELD", "Järjestäjän 1"},
