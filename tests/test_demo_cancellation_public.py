@@ -9,9 +9,14 @@ def test_verified_official_contact_can_cancel_demo_immediately(client, db, seede
     )
 
     assert response.status_code == 302
+    # The confirmation travels in the query string for the React detail page.
+    assert "suggestion=cancel" in response.headers["Location"]
 
     demo = db.demonstrations.find_one({"_id": demo_id})
     assert demo["cancelled"] is True
+    # The Go public read cache is versioned on updated_at, so a cancel must move it.
+    assert demo.get("updated_at") is not None
+    assert demo["updated_at"] >= demo["cancelled_at"].replace(microsecond=0)
     assert demo["cancellation_requested"] is False
     assert demo["cancelled_by"]["official_contact"] is True
     assert demo["cancelled_by"]["source"] == "organizer_link"

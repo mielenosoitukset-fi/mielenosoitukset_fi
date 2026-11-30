@@ -178,6 +178,8 @@ def request_cancellation_case(
     update_doc = {
         "cancellation_requested": True,
         "cancellation_requested_at": utcnow(),
+        # The public read cache is versioned on updated_at.
+        "updated_at": utcnow(),
         "cancellation_request_source": source,
         "cancellation_requested_by": {
             "email": requester_email,
@@ -328,6 +330,8 @@ def cancel_demo(
     update_doc = {
         "cancelled": True,
         "cancelled_at": utcnow(),
+        # The public read cache is versioned on updated_at.
+        "updated_at": utcnow(),
         "cancelled_by": cancelled_by,
         "cancellation_requested": False,
     }
@@ -399,6 +403,7 @@ def restore_demo(
             "$set": {
                 "cancelled": False,
                 "cancellation_requested": False,
+                "updated_at": now,
                 "restored_at": now,
                 "restored_by": restored_by,
                 "restore_reason": reason,
