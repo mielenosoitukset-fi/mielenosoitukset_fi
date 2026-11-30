@@ -194,6 +194,17 @@ class RecurringDemonstration(Demonstration):
         # city_key is persisted for scoped queries but derived from city by Demonstration.
         data.pop("city_key", None)
 
+        # A series saved without required details (for example one that was
+        # opened as a case for missing information) must still load so an admin
+        # can open it and fill the gaps. Missing or null required fields become
+        # empty strings; null list fields become empty lists.
+        for required_field in ("title", "date", "start_time", "end_time", "city", "address"):
+            if data.get(required_field) is None:
+                data[required_field] = ""
+        for list_field in ("organizers", "freezed_children"):
+            if data.get(list_field) is None:
+                data[list_field] = []
+
         created_until = (
             datetime.fromisoformat(data["created_until"])
             if data.get("created_until")

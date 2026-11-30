@@ -1,0 +1,1 @@
+- Fixed the 500 error on the admin edit page of a recurring demonstration that is missing required details (for example city or address) or has empty organizer lists. The page now opens with the missing fields empty so an admin can fill them in.
