@@ -30,7 +30,14 @@ def capture_geocode_request(monkeypatch):
 
 
 class TestGeocodeAddressHelper:
-    def test_query_is_sent_through_params_not_raw_url(self, capture_geocode_request):
+    def test_query_is_sent_through_params_not_raw_url(
+        self, capture_geocode_request, monkeypatch
+    ):
+        monkeypatch.setattr(
+            "mielenosoitukset_fi.utils.geocode.Config.GEOCODE_API_KEY",
+            "test-geocode-key",
+            raising=False,
+        )
         result = geocode_address("Mikonkatu & Siltakatu 8", "Oulu")
 
         assert result is None
@@ -40,7 +47,19 @@ class TestGeocodeAddressHelper:
             capture_geocode_request["params"]["q"]
             == "Mikonkatu & Siltakatu 8, Oulu, Finland"
         )
-        assert capture_geocode_request["params"]["api_key"]
+        assert capture_geocode_request["params"]["api_key"] == "test-geocode-key"
+
+    def test_no_api_key_param_without_configured_key(
+        self, capture_geocode_request, monkeypatch
+    ):
+        monkeypatch.setattr(
+            "mielenosoitukset_fi.utils.geocode.Config.GEOCODE_API_KEY",
+            "",
+            raising=False,
+        )
+        geocode_address("Mikonkatu 8", "Oulu")
+
+        assert "api_key" not in capture_geocode_request["params"]
 
     def test_returns_coordinates_from_first_result(self, monkeypatch):
         monkeypatch.setattr(
