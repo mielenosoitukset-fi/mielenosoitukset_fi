@@ -1,4 +1,5 @@
 import type { AppConfig } from './config';
+import { applyCopy } from './i18n';
 import type { Catalog } from './i18n';
 import type { ListingRoute } from './listing';
 import { currentMonth } from './calendar';
@@ -10,18 +11,18 @@ import { campaignCopyFor, campaignPath } from './campaign-route';
 import { cityAdminCopy, cityAdminPath } from './city-admin-route';
 import { orgRecoveryPath, orgRequestPath, orgRequestStatusPath, orgRequestText } from './org-request-route';
 import { developerCopyFor, developerPath } from './developer-route';
-import { volunteerConfirmCopy } from './volunteer-confirm';
-import { emailConfirmCopy } from './email-confirm';
+import { volunteerConfirmCopyFor } from './volunteer-confirm';
+import { emailConfirmCopyFor } from './email-confirm';
 import { orgInviteCopyFor } from './org-invite';
-import { notificationsCopy, notificationsPath } from './notifications-route';
+import { notificationsCopyFor, notificationsPath } from './notifications-route';
 import type { InformationPage } from './information';
 import { passwordResetRequestCopyFor, passwordResetRequestPath } from './password-reset-route';
 import { loginCopyFor, loginPath } from './login-route';
 import { registerCopyFor, registerPath } from './register-route';
 import { passwordResetCopyFor, resetTokenFromPath } from './password-reset-token-route';
-import { caseAnswerCopy, tokenFromPath as caseAnswerTokenFromPath } from './case-answer-route';
-import { forcedIdentityCopy, forcedIdentityPath, forcedPasswordCopy, forcedPasswordPath } from './forced-route';
-import { nextStepsCopy, nextStepsPath } from './register-next-steps-route';
+import { caseAnswerCopyFor, tokenFromPath as caseAnswerTokenFromPath } from './case-answer-route';
+import { forcedIdentityCopyFor, forcedIdentityPath, forcedPasswordCopyFor, forcedPasswordPath } from './forced-route';
+import { nextStepsCopyFor, nextStepsPath } from './register-next-steps-route';
 import { logoutCopy, logoutPath } from './logout-route';
 
 /**
@@ -218,11 +219,11 @@ export function routeMeta(route: AppRoute, config: AppConfig, text: Catalog): Ro
       robots: 'noindex, nofollow', canonical: null };
   }
   if (route.name === 'volunteer-confirm') {
-    return { title: `${volunteerConfirmCopy.title} | Mielenosoitukset.fi`, description: volunteerConfirmCopy.title,
+    return { title: `${volunteerConfirmCopyFor(config.locale).title} | Mielenosoitukset.fi`, description: volunteerConfirmCopyFor(config.locale).title,
       robots: 'noindex, nofollow', canonical: null };
   }
   if (route.name === 'email-confirm') {
-    return { title: `${emailConfirmCopy.title} | Mielenosoitukset.fi`, description: emailConfirmCopy.title,
+    return { title: `${emailConfirmCopyFor(config.locale).title} | Mielenosoitukset.fi`, description: emailConfirmCopyFor(config.locale).title,
       robots: 'noindex, nofollow', canonical: null };
   }
   if (route.name === 'org-invite') {
@@ -234,26 +235,26 @@ export function routeMeta(route: AppRoute, config: AppConfig, text: Catalog): Ro
       robots: 'noindex, nofollow', canonical: null };
   }
   if (route.name === 'notifications') {
-    return { title: `${notificationsCopy.title} | Mielenosoitukset.fi`, description: notificationsCopy.lead,
+    return { title: `${notificationsCopyFor(config.locale).title} | Mielenosoitukset.fi`, description: notificationsCopyFor(config.locale).lead,
       robots: 'noindex, nofollow', canonical: null };
   }
   if (route.name === 'login') {
     return { title: `${loginCopy.title} | Mielenosoitukset.fi`, description: loginCopy.lead, robots: 'noindex, nofollow', canonical: null };
   }
   if (route.name === 'case-answer') {
-    return { title: `${caseAnswerCopy.title} | Mielenosoitukset.fi`, description: caseAnswerCopy.lead, robots: 'noindex, nofollow', canonical: null };
+    return { title: `${caseAnswerCopyFor(config.locale).title} | Mielenosoitukset.fi`, description: caseAnswerCopyFor(config.locale).lead, robots: 'noindex, nofollow', canonical: null };
   }
   if (route.name === 'password-reset') {
     return { title: `${passwordResetCopy.title} | Mielenosoitukset.fi`, description: passwordResetCopy.lead, robots: 'noindex, nofollow', canonical: null };
   }
   if (route.name === 'forced-password') {
-    return { title: `${forcedPasswordCopy.title} | Mielenosoitukset.fi`, description: forcedPasswordCopy.lead, robots: 'noindex, nofollow', canonical: null };
+    return { title: `${forcedPasswordCopyFor(config.locale).title} | Mielenosoitukset.fi`, description: forcedPasswordCopyFor(config.locale).lead, robots: 'noindex, nofollow', canonical: null };
   }
   if (route.name === 'forced-identity') {
-    return { title: `${forcedIdentityCopy.title} | Mielenosoitukset.fi`, description: forcedIdentityCopy.lead, robots: 'noindex, nofollow', canonical: null };
+    return { title: `${forcedIdentityCopyFor(config.locale).title} | Mielenosoitukset.fi`, description: forcedIdentityCopyFor(config.locale).lead, robots: 'noindex, nofollow', canonical: null };
   }
   if (route.name === 'register-next-steps') {
-    return { title: `${nextStepsCopy.title} | Mielenosoitukset.fi`, description: nextStepsCopy.lead, robots: 'noindex, nofollow', canonical: null };
+    return { title: `${nextStepsCopyFor(config.locale).title} | Mielenosoitukset.fi`, description: nextStepsCopyFor(config.locale).lead, robots: 'noindex, nofollow', canonical: null };
   }
   if (route.name === 'logout') {
     return { title: `${en ? 'Sign out' : 'Kirjaudu ulos'} | Mielenosoitukset.fi`, description: logoutCopy.lead, robots: 'noindex, nofollow', canonical: null };
@@ -284,7 +285,7 @@ export function routeMeta(route: AppRoute, config: AppConfig, text: Catalog): Ro
       robots: 'noindex, nofollow', canonical: null };
   }
   if (route.name === 'city-admin') {
-    return { title: `${cityAdminCopy.title} | Mielenosoitukset.fi`, description: cityAdminCopy.description,
+    return { title: `${en ? applyCopy('en').title : cityAdminCopy.title} | Mielenosoitukset.fi`, description: en ? applyCopy('en').description : cityAdminCopy.description,
       robots: 'index, follow', canonical: config.origin + cityAdminPath };
   }
   if (route.name === 'follow') {

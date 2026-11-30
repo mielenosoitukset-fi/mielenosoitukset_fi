@@ -1,4 +1,5 @@
 import type { AppLocale } from './config';
+import { serverMessage } from './server-messages';
 import { copyFor, type Widen } from './locale';
 /**
  * Client for the opening interest list (docs/campaign-opening-interest.md). The Go API stores
@@ -34,14 +35,14 @@ export const openingCopyFor = (locale: AppLocale) => copyFor(locale, openingCopy
 
 export const emailLooksValid = (value: string) => value.trim().length <= 254 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value.trim());
 
-async function post(path: string, body: Record<string, unknown>): Promise<{ ok: boolean; status: number; message: string }> {
+async function post(path: string, body: Record<string, unknown>, locale: AppLocale = 'fi'): Promise<{ ok: boolean; status: number; message: string }> {
   try {
     const response = await fetch(path, {
       method: 'POST', credentials: 'omit', cache: 'no-store',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body),
     });
-    const data = await response.json().catch(() => ({})) as { message?: unknown };
-    return { ok: response.ok, status: response.status, message: typeof data.message === 'string' ? data.message : '' };
+    const data = await response.json().catch(() => ({})) as { message?: unknown; code?: unknown };
+    return { ok: response.ok, status: response.status, message: typeof data.message === 'string' ? serverMessage(locale, data.code, data.message) : '' };
   } catch {
     return { ok: false, status: 0, message: '' };
   }
@@ -52,7 +53,7 @@ export async function submitOpeningInterest(interest: OpeningInterest, locale: A
   const result = await post(openingPath, {
     email: interest.email, city: interest.city, willing: interest.willingToPay, band: interest.priceBand,
     consent: true, locale, website: interest.website,
-  });
+  }, locale);
   if (result.ok) return { ok: true };
   if (result.status === 404) return { ok: false, message: openingCopy.notOpen };
   if (result.status === 429) return { ok: false, message: openingCopy.rateLimited };
@@ -69,8 +70,8 @@ export function readOpeningLink(search: string, hash: string): { mode: OpeningLi
   return { mode, token: new URLSearchParams(hash.replace(/^#/, '')).get('t') ?? '' };
 }
 
-export const confirmOpening = (token: string) => post(`${openingPath}/confirm`, { token });
-export const removeOpening = (token: string) => post(`${openingPath}/unsubscribe`, { token });
+export const confirmOpening = (token: string, locale: AppLocale = 'fi') => post(`${openingPath}/confirm`, { token }, locale);
+export const removeOpening = (token: string, locale: AppLocale = 'fi') => post(`${openingPath}/unsubscribe`, { token }, locale);
 
 export const openingLinkCopy = {
   confirmTitle: 'Vahvista ilmoittautumisesi',

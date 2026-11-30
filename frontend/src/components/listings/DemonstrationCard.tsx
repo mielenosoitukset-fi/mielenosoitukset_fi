@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { clockLabel } from '../detail/content';
+import { formatIsoDate } from '../../app/format-date';
 import type { Demonstration, Friend, ListingProps } from './types';
 import { imageCandidates } from '../../lib/event-image';
 
@@ -53,8 +54,8 @@ export function DemonstrationCard({ event, props, friends }: {
   const pride = tags.some(tag => tag.toLowerCase() === 'pride');
   const covers = imageCandidates(event);
   const href = eventHref(event, props);
-  const start = clockLabel(event.start_time_display) || clockLabel(event.start_time);
-  const end = clockLabel(event.end_time_display) || clockLabel(event.end_time);
+  const start = clockLabel(event.start_time_display, props.locale) || clockLabel(event.start_time, props.locale);
+  const end = clockLabel(event.end_time_display, props.locale) || clockLabel(event.end_time, props.locale);
   const clock = start ? (end ? `${start}–${end}` : `${start} ${text.startingFrom}`)
     : end ? `${text.endTime}: ${end}` : '';
   const today = new Date();
@@ -75,7 +76,7 @@ export function DemonstrationCard({ event, props, friends }: {
     <div className="demo-card-title"><a href={href}><span>{event.title}</span></a></div>
     <div className="demo-card-details">
       <div className="demo-card-date-time">
-        <span className="demo-card-date"><i className="fa-regular fa-calendar" aria-hidden="true" /> {event.formatted_date || event.date_display || event.date}</span>
+        <span className="demo-card-date"><i className="fa-regular fa-calendar" aria-hidden="true" /> {props.locale === 'en' && event.date ? formatIsoDate('en', event.date) : event.formatted_date || event.date_display || event.date}</span>
         {clock && <span className="demo-card-time"><i className="fa-regular fa-clock" aria-hidden="true" /> {clock}</span>}
       </div>
       <div className="demo-card-location-row">

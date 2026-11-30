@@ -9,7 +9,8 @@ import { useLocale } from '../app/locale';
  * the action needs a button press, and the token is in the fragment.
  */
 export function OpeningLink() {
-  const c = openingLinkCopyFor(useLocale());
+  const locale = useLocale();
+  const c = openingLinkCopyFor(locale);
   const [link, setLink] = useState<{ mode: OpeningLinkMode; token: string } | null>(null);
   const [state, setState] = useState<'idle' | 'working' | 'done' | 'expired'>('idle');
   const [message, setMessage] = useState('');
@@ -18,7 +19,7 @@ export function OpeningLink() {
   const confirming = link.mode === 'vahvista';
   const act = async () => {
     setState('working');
-    const result = await (confirming ? confirmOpening : removeOpening)(link.token);
+    const result = await (confirming ? confirmOpening : removeOpening)(link.token, locale);
     if (result.ok) {
       setState('done');
       setMessage(confirming ? c.confirmed : c.removed);

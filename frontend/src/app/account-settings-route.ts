@@ -1,3 +1,4 @@
+import { serverMessage } from './server-messages';
 import type { AppLocale } from './config';
 
 // Account settings page, GET /users/auth/settings. The data comes from the Go read route
@@ -351,14 +352,14 @@ export type FlaskResult = { ok: true; message: string; body: Record<string, unkn
  * JSON body. Success is `res.ok` and `status: "success"`. On failure Flask's own message is
  * shown when it sent one, otherwise `fallback`.
  */
-export async function postFlaskJson(url: string, payload: unknown, fallback: string, fetcher: typeof fetch = fetch): Promise<FlaskResult> {
+export async function postFlaskJson(url: string, payload: unknown, fallback: string, fetcher: typeof fetch = fetch, locale: AppLocale = 'fi'): Promise<FlaskResult> {
   try {
     const response = await fetcher(url, { method: 'POST', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(payload) });
     let body: unknown = null;
     try { body = await response.json(); } catch { /* HTML or empty answer: a failure below */ }
     const raw = isObject(body) ? body : {};
-    const message = typeof raw.message === 'string' ? raw.message.slice(0, 300) : '';
+    const message = typeof raw.message === 'string' ? serverMessage(locale, raw.code, raw.message.slice(0, 300)) : '';
     if (response.ok && raw.status === 'success') return { ok: true, message, body: raw };
     return { ok: false, message: message || fallback };
   } catch {
@@ -387,7 +388,7 @@ export function changedGeneralPayload(payload: ReturnType<typeof generalPayload>
 export function bioWriteFailure(status: number, body: unknown, fallback: string, locale: AppLocale = 'fi'): string {
   const accountCopy = accountCopyFor(locale);
   const raw = isObject(body) ? body : {};
-  const serverText = typeof raw.error === 'string' ? raw.error.slice(0, 200) : '';
+  const serverText = typeof raw.error === 'string' ? serverMessage(locale, raw.code, raw.error.slice(0, 200)) : '';
   if (status === 429) return accountCopy.rateLimited;
   if (status === 401 || (status === 403 && serverText === 'invalid csrf token')) return accountCopy.sessionExpired;
   if (status >= 400 && status < 500 && serverText && serverText !== 'forbidden') return serverText;
@@ -402,7 +403,7 @@ async function postToGo(url: string, csrf: string, payload: unknown, fallback: s
     let body: unknown = null;
     try { body = await response.json(); } catch { /* an empty or non-JSON body is a failure below */ }
     if (response.ok && isObject(body) && body.status === 'success') {
-      return { ok: true, message: typeof body.message === 'string' ? body.message.slice(0, 300) : '', body };
+      return { ok: true, message: typeof body.message === 'string' ? serverMessage(locale, body.code, body.message.slice(0, 300)) : '', body };
     }
     return { ok: false, message: bioWriteFailure(response.status, body, fallback, locale) };
   } catch {

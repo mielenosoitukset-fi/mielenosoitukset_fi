@@ -115,7 +115,11 @@ func windowedRate(ctx context.Context, db *mongo.Database, key string, minuteLim
 }
 
 func submissionFailure(w http.ResponseWriter, status int, code, message string) {
-	writeJSON(w, status, bson.M{"success": false, "error_code": code, "message": message})
+	slug := strings.ToLower(code)
+	if message == submissionSessionMessage {
+		slug = "form_session_expired"
+	}
+	writeJSON(w, status, bson.M{"success": false, "error_code": code, "code": slug, "message": message})
 }
 
 func submissionOriginAllowed(origin, configured string) bool {
@@ -233,7 +237,7 @@ func serveSubmission(ctx context.Context, w http.ResponseWriter, r *http.Request
 				http.Redirect(w, r, "/submit?conflict=1", http.StatusSeeOther)
 				return
 			}
-			writeJSON(w, 409, bson.M{"success": false, "conflict": true, "message": "Löytyi samankaltaisia ilmoituksia tälle päivälle.", "demos": matches})
+			writeJSON(w, 409, bson.M{"success": false, "conflict": true, "code": "submit_conflict", "message": "Löytyi samankaltaisia ilmoituksia tälle päivälle.", "demos": matches})
 			return
 		}
 	}

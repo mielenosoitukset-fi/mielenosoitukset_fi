@@ -1,3 +1,4 @@
+import { serverMessage } from '../app/server-messages';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { CitySelect } from '../components/submit/CitySelect';
@@ -498,15 +499,15 @@ export function SubmitPage(props: SubmitPageProps) {
     let message = response.status === 429 ? messages.errorRateLimited : (fallback || messages.errorGeneric);
     try {
       if ((response.headers.get('content-type') || '').includes('application/json')) {
-        const data = (await response.json()) as { message?: string; error_code?: string };
-        if (response.status !== 429 && data?.message) message = data.message;
+        const data = (await response.json()) as { message?: string; code?: string; error_code?: string };
+        if (response.status !== 429 && data?.message) message = serverMessage(props.locale, data.code, data.message);
         if (data?.error_code) message += ` (${messages.errorCodeLabel}: ${data.error_code})`;
       }
     } catch (error) {
       console.error('Error parsing server response', error);
     }
     setFeedback({ message, category: 'error' });
-  }, [messages]);
+  }, [messages, props.locale]);
 
   const askConflict = useCallback((data: ConflictData) => new Promise<boolean>((resolve) => {
     conflictResolve.current = resolve;
@@ -1229,7 +1230,7 @@ export function SubmitPage(props: SubmitPageProps) {
               <button type="button" className="btn-close" aria-label={messages.conflictCancel} onClick={() => closeConflict(false)} />
             </div>
             <div className="modal-body">
-              <p id="submit-conflict-message">{conflict?.message || messages.conflictLead}</p>
+              <p id="submit-conflict-message">{(conflict?.message && serverMessage(props.locale, conflict.code, conflict.message)) || messages.conflictLead}</p>
               {conflict?.message && <p>{messages.conflictLead}</p>}
               <h3 className="h6">{messages.conflictMatches}</h3>
               <ol id="submit-conflict-matches" className="user-conflict-list">

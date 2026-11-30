@@ -1,3 +1,4 @@
+import { formatClock, formatDateLocale } from './format-date';
 // Submitter's private answer page, GET /vastaa#<token> (issue #976; older mails use /vastaa/<token>). The page is only a shell:
 // the link check, the visible messages and the answer itself go through POST JSON calls to
 // Flask, so a GET by a link scanner or prefetcher never records or changes anything.
@@ -52,6 +53,51 @@ export const caseAnswerCopy = {
   } as Record<string, string>,
 };
 
+export const caseAnswerCopyEn: typeof caseAnswerCopy = {
+  title: 'Reply to the message',
+  lead: 'The person handling your submission has sent you a message. You can reply to it here.',
+  checking: 'Checking the link…',
+  checkFailed: 'The link could not be checked. Try again in a moment.',
+  refusedLead: 'This link does not work.',
+  refusedHint: 'Ask the person handling your submission for a new link.',
+  replaced: 'This link has been replaced by a newer one. Use the latest email or request a new link.',
+  closedLink: 'The handling of the submission has ended and this link can no longer be used to reply.',
+  resendHint: 'You can request a new link to the email address saved with the submission.',
+  resend: 'Send a new link to my email',
+  resending: 'Sending…',
+  resent: 'A new link has been sent to your email. Check your spam folder too.',
+  resendFailed: 'A new link could not be sent. Try again in a moment.',
+  statusPrefix: 'Status:',
+  invalid: 'The link was not recognised.',
+  revoked: 'The link has been cancelled. If needed, ask the administrators for a new link.',
+  expired: 'The link has expired. If needed, ask the administrators for a new link.',
+  private: 'This page is personal. Do not share the link with others.',
+  statusLabel: 'Submission status',
+  messages: 'Messages',
+  question: 'Message from the administrators',
+  answer: 'Your reply',
+  replyLabel: 'Your reply',
+  replyHelp: 'Write the reply as plain text. At most 2000 characters.',
+  submit: 'Send reply',
+  sending: 'Sending…',
+  sent: 'Reply sent. The handler is notified.',
+  sendFailed: 'The reply could not be sent. Check the text and try again.',
+  empty: 'Write a reply before sending.',
+  cannotReply: 'This submission can no longer be replied to.',
+  deadlineNote: 'Replying does not change the processing time of the submission.',
+  validUntil: 'The link is valid until',
+  validUntilEnd: '',
+  statuses: {
+    awaiting_answer: 'Waiting for your reply',
+    in_review: 'Under review',
+    approved: 'Approved and published',
+    rejected: 'Rejected',
+    cancelled: 'Cancelled',
+    closed: 'Handling ended',
+  },
+};
+export const caseAnswerCopyFor = (locale: string = 'fi'): typeof caseAnswerCopy => locale === 'en' ? caseAnswerCopyEn : caseAnswerCopy;
+
 export type CaseAnswerMessage = { direction: 'out' | 'in'; body: string; created_at: string | null };
 export type CaseAnswerView = {
   status: string;
@@ -101,13 +147,17 @@ export function newRequestId(): string {
   return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export function formatDate(value: string): string {
+export function formatDate(value: string, locale: string = 'fi'): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
-  return match ? `${Number(match[3])}.${Number(match[2])}.${match[1]}` : value;
+  if (!match) return value;
+  if (locale === 'en') return formatDateLocale('en', Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  return `${Number(match[3])}.${Number(match[2])}.${match[1]}`;
 }
 
-export function formatTime(value: string | null): string {
+export function formatTime(value: string | null, locale: string = 'fi'): string {
   if (!value) return '';
   const date = new Date(value.endsWith('Z') ? value : `${value}Z`);
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString('fi-FI', { timeZone: 'Europe/Helsinki', dateStyle: 'short', timeStyle: 'short' });
+  if (Number.isNaN(date.getTime())) return '';
+  if (locale === 'en') return `${formatDateLocale('en', date.getTime(), 'Europe/Helsinki')}, ${formatClock(date, 'Europe/Helsinki')}`;
+  return date.toLocaleString('fi-FI', { timeZone: 'Europe/Helsinki', dateStyle: 'short', timeStyle: 'short' });
 }

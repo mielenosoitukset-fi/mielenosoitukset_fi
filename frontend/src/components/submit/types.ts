@@ -217,6 +217,7 @@ export type ConflictMatch = { title?: string; date?: string; address?: string };
 
 export type ConflictData = {
   message?: string;
+  code?: string;
   demos?: ConflictMatch[];
 };
 

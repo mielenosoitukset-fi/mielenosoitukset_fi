@@ -348,6 +348,14 @@ h1 {
   overflow-wrap: break-word;
 }
 
+@media (max-width: 30rem) {
+  .public-page-header .public-page-header__title {
+    font-size: clamp(1.5rem, 7vw, 1.85rem);
+    overflow-wrap: break-word;
+    hyphens: manual;
+  }
+}
+
 .public-page-header__description {
   max-width: 42rem;
   margin: 0.75rem 0 0;

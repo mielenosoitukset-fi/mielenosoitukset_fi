@@ -1,4 +1,5 @@
 import type { AppLocale } from './config';
+import { serverMessage } from './server-messages';
 import { copyFor, type Widen } from './locale';
 
 /**
@@ -35,23 +36,23 @@ export function readReminderLink(search: string, hash: string): { mode: Reminder
 
 export type ReminderResult = { ok: boolean; status: number; message: string };
 
-async function post(path: string, body: Record<string, unknown>): Promise<ReminderResult> {
+async function post(path: string, body: Record<string, unknown>, locale: AppLocale = 'fi'): Promise<ReminderResult> {
   try {
     const response = await fetch(path, {
       method: 'POST', credentials: 'omit', cache: 'no-store',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(body),
     });
-    const data = await response.json().catch(() => ({})) as { message?: unknown };
-    return { ok: response.ok, status: response.status, message: typeof data.message === 'string' ? data.message : '' };
+    const data = await response.json().catch(() => ({})) as { message?: unknown; code?: unknown };
+    return { ok: response.ok, status: response.status, message: typeof data.message === 'string' ? serverMessage(locale, data.code, data.message) : '' };
   } catch {
     return { ok: false, status: 0, message: '' };
   }
 }
 
-export const confirmReminder = (token: string) => post(`${reminderPath}/confirm`, { token });
+export const confirmReminder = (token: string, locale: AppLocale = 'fi') => post(`${reminderPath}/confirm`, { token }, locale);
 
-export const removeReminder = (token: string) => post(`${reminderPath}/unsubscribe`, { token });
+export const removeReminder = (token: string, locale: AppLocale = 'fi') => post(`${reminderPath}/unsubscribe`, { token }, locale);
 
 const reminderCopyEn: Widen<typeof reminderCopy> = {
   error: 'The subscription could not be sent. Try again in a moment.',

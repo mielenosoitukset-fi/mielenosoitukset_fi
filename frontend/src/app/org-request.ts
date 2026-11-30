@@ -2,6 +2,7 @@
 import { orgRequestStatusReadPath } from './org-request-route.ts';
 import type { OrgRequestSummary } from './org-request-route.ts';
 import type { AppLocale } from './config.ts';
+import { answerMessage } from './server-messages.ts';
 
 /** The ?kutsu= token of an invitation mail, or '' when it does not look like one. */
 export function invitationToken(search: string): string {
@@ -62,7 +63,7 @@ export async function readStatus(token: string, fetcher: typeof fetch = fetch, l
     const data = await response.json().catch(() => ({}));
     if (response.ok && data.success && data.request) return { kind: 'ready', request: data.request as OrgRequestSummary };
     if (response.status === 404) return { kind: 'missing' };
-    return { kind: 'error', message: typeof data.message === 'string' ? data.message : en ? 'The application status could not be loaded. Try again.' : 'Hakemuksen tilaa ei voitu hakea. Yritä uudelleen.' };
+    return { kind: 'error', message: answerMessage(locale, data, en ? 'The application status could not be loaded. Try again.' : 'Hakemuksen tilaa ei voitu hakea. Yritä uudelleen.') };
   } catch {
     return { kind: 'error', message: en ? 'The application status could not be loaded. Check your connection and try again.' : 'Hakemuksen tilaa ei voitu hakea. Tarkista yhteys ja yritä uudelleen.' };
   }

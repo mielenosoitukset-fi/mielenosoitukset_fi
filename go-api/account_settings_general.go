@@ -189,7 +189,7 @@ func (a *accountWrites) updateGeneral(ctx context.Context, w http.ResponseWriter
 		fields = append(fields, field)
 	}
 	if len(changed) == 0 {
-		writeJSON(w, http.StatusOK, map[string]any{"status": "success", "message": "Ei muutoksia asetuksissa.", "changed_fields": map[string]any{}})
+		writeJSON(w, http.StatusOK, map[string]any{"status": "success", "code": "settings_no_changes", "message": "Ei muutoksia asetuksissa.", "changed_fields": map[string]any{}})
 		return nil
 	}
 	insert := bson.M{}
@@ -222,7 +222,7 @@ func (a *accountWrites) updateGeneral(ctx context.Context, w http.ResponseWriter
 	doc := bson.M{"user_id": owner, "action": "settings updated", "fields": fields, "ip_address": submissionClientAddress(r),
 		"timestamp": bson.NewDateTimeFromTime(a.guard.now().UTC()), "source": "go-api"}
 	_ = a.store.Audit(ctx, doc)
-	writeJSON(w, http.StatusOK, map[string]any{"status": "success", "message": "Asetukset päivitetty ja ilmoitus lähetetty.", "changed_fields": changed})
+	writeJSON(w, http.StatusOK, map[string]any{"status": "success", "code": "settings_saved", "message": "Asetukset päivitetty ja ilmoitus lähetetty.", "changed_fields": changed})
 	return nil
 }
 

@@ -39,7 +39,7 @@ const fi: ListingMessages = {
 };
 
 const en: ListingMessages = {
-  search: 'Search demonstrations', searchPlaceholder: 'Search demonstrations', city: 'City',
+  search: 'Search demonstrations', searchPlaceholder: 'Search demonstrations…', city: 'City',
   location: 'Location', startDate: 'Start (dd.mm.yyyy)', endDate: 'End (dd.mm.yyyy)',
   dateError: 'Choose a valid date range in the future', year: 'Year', month: 'Month',
   submitSearch: 'Search', removeFilter: 'Remove filter', loading: 'Loading demonstrations…',
@@ -70,11 +70,11 @@ const routeCopy = {
   },
   en: {
     todayIn: (place: string) => `Demonstrations ${place} today`, finland: 'in Finland',
-    tag: (tag: string) => `#${tag}: Demonstrations`, city: (city: string) => `Demonstrations in ${city}`,
+    tag: (tag: string) => `Demonstrations tagged #${tag}`, city: (city: string) => `Demonstrations in ${city}`,
     organization: 'Demonstrations', all: 'Upcoming demonstrations', coverAlt: 'Tag cover image',
     tagEmpty: 'There are no visible demonstrations with this tag.',
     todayEmptyTitle: 'No demonstrations today',
-    todayEmpty: 'No demonstrations have been announced for this day. See upcoming events too.',
+    todayEmpty: 'No demonstrations have been announced for this day. See upcoming demonstrations too.',
     orgEmptyTitle: 'No upcoming demonstrations', orgEmpty: 'This organizer has not announced any upcoming demonstrations yet.',
   },
 };

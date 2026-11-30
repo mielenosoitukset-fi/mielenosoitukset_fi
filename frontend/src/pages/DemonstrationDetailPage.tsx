@@ -108,7 +108,7 @@ function EventContent({ event, props }: { event: DetailEvent; props: DetailProps
   const [mapVisible, showMap] = useState(false);
   const [dialog, setDialog] = useState<DialogKind | null>(null);
   useEffect(() => { if (props.initialAction === 'invite') { setDialog('invite'); props.onIntentConsumed?.(); } }, [props.initialAction, props.onIntentConsumed]);
-  const time = [clockLabel(event.start_time), clockLabel(event.end_time)].filter(Boolean).join('–');
+  const time = [clockLabel(event.start_time, props.locale), clockLabel(event.end_time, props.locale)].filter(Boolean).join('–');
   const location = placeLabel(event.address, event.city);
   const source = (event.cover_source ?? '').toLowerCase();
   const manualCover = !['auto', 'automatic'].includes(source) && !isGeneratedPreview(event.cover_picture)
@@ -177,7 +177,7 @@ function SeriesNavigation({ props }: { props: DetailProps }) {
   const link = (item: typeof all[number]) => <a key={item.id}
     href={safeHref(item.url)} aria-current={item.id === props.id ? 'page' : undefined} className={item.cancelled ? 'is-cancelled' : ''}
     onClick={e => { if (!props.onSelect || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); startTransition(() => props.onSelect?.(item.id, item.url)); }}>
-    <span>{dateLabel(item.date, props.locale)}</span><small>{item.cancelled ? text.cancelled : clockLabel(item.start_time ?? null)}</small>
+    <span>{dateLabel(item.date, props.locale)}</span><small>{item.cancelled ? text.cancelled : clockLabel(item.start_time ?? null, props.locale)}</small>
   </a>;
   return <nav className="detail-series" aria-label={props.series.title} aria-busy={pending}>
     {next && <p className="detail-series__next"><strong>{text.nextOccurrence}</strong>{link(next)}</p>}

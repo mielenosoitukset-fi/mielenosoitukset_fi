@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactElement } from 'react';
-import { fetchStepUpMethods, pickFocusReturn, restoreFocusWhenEnabled, runWithStepUp, stepUpCopy as copy, stepUpWithPasskey, stepUpWithPassword } from './account-stepup';
+import { fetchStepUpMethods, pickFocusReturn, restoreFocusWhenEnabled, runWithStepUp, stepUpText, stepUpWithPasskey, stepUpWithPassword } from './account-stepup';
 import type { StepUpMethods, StepUpResult } from './account-stepup';
 import './account-settings/account-settings.css';
 
@@ -11,6 +11,7 @@ import './account-settings/account-settings.css';
  * session is elevated and the caller may retry its request.
  */
 export function StepUpDialog({ finish }: { finish: (ok: boolean) => void }) {
+  const copy = stepUpText();
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useId();
   const ids = { password: useId(), totp: useId() };

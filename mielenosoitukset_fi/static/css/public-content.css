@@ -209,7 +209,8 @@
   .fundraising-page { padding-bottom: 4.5rem; }
 }
 @media (prefers-reduced-motion: reduce) { .fundraising-sticky { transition: none; } }
-.fundraising-page .campaign-fundraising-intro h1 { font-size: clamp(1.5rem, 7vw, 2.6rem); overflow-wrap: anywhere; hyphens: auto; }
+.fundraising-page .campaign-fundraising-intro h1 { font-size: clamp(1.5rem, 7vw, 2.6rem); overflow-wrap: break-word; hyphens: manual; }
+@media (max-width: 30rem) { .fundraising-page .campaign-fundraising-intro h1 { font-size: clamp(1.35rem, 6.2vw, 1.75rem); } }
 @media (max-width: 480px) { .fundraising-page .public-content__card { padding: 1rem; } }
 .fundraising-why { margin: 0; padding-left: 1.25rem; }
 .fundraising-why li { margin-bottom: .5rem; }

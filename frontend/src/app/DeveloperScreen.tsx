@@ -9,6 +9,7 @@ import {
 } from './developer-route';
 import type { DeveloperRead, DeveloperToken } from './developer-route';
 import { useLocale } from './locale';
+import { answerMessage } from './server-messages';
 import './information/information.css';
 import './suggest-change/suggest-change.css';
 import './developer/developer.css';
@@ -220,8 +221,8 @@ function ScopeRequest({ appId, current }: { appId: string; current: string[] }) 
     try {
       const response = await fetch(developerScopeRequestPath(appId), { method: 'POST', credentials: 'same-origin',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ scopes: picked, reason: reason.trim() }) });
-      const body = await response.json().catch(() => null) as { status?: string; message?: string } | null;
-      const text = typeof body?.message === 'string' ? body.message.slice(0, 200) : copy.failed;
+      const body = await response.json().catch(() => null) as { status?: string; message?: string; code?: string } | null;
+      const text = answerMessage(locale, body, copy.failed).slice(0, 200);
       setResult({ kind: response.ok && body?.status === 'success' ? 'info' : 'error', text });
       if (response.ok && body?.status === 'success') { setPicked([]); setReason(''); }
     } catch { setResult({ kind: 'error', text: copy.failed }); }

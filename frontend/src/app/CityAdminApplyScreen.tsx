@@ -5,6 +5,7 @@ import { cityCatalog, findCity } from './cities';
 import { applyCopy } from './i18n';
 import type { ApplyCopy } from './i18n';
 import type { AppLocale } from './config';
+import { answerMessage } from './server-messages';
 import {
   cityAdminMinePath, cityAdminPath, cityAdminSubmitPath, nationallyManagedCities,
 } from './city-admin-route';
@@ -160,7 +161,7 @@ export default function CityAdminApplyScreen({ session, apiBase, locale = 'fi' }
         setApplications([{ id: data.id, city_keys: cities, status: 'received', created_at: new Date().toISOString() }, ...applications]);
         setResult({ kind: 'success', message: copy.received });
       } else {
-        setResult({ kind: 'error', message: typeof data.message === 'string' ? data.message : copy.sendFailed });
+        setResult({ kind: 'error', message: answerMessage(locale, data, copy.sendFailed) });
       }
     } catch {
       setResult({ kind: 'error', message: copy.sendFailedConnection });

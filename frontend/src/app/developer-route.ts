@@ -1,4 +1,6 @@
+import { serverMessage } from './server-messages';
 import type { AppLocale } from './config';
+import { formatDateTimeEn } from './format-date';
 
 // Developer panel, GET /developer and GET /developer/apps/<id>. The data comes
 // from the Go read routes behind the auth bridge (go-api/developer.go); the
@@ -200,10 +202,11 @@ export function writeFailure(status: number, body: unknown, locale: AppLocale = 
   const developerCopy = developerCopyFor(locale);
   const raw = body as Record<string, unknown> | null;
   const serverText = raw && typeof raw.error === 'string' ? raw.error.slice(0, 200) : '';
+  const worded = serverMessage(locale, raw?.code, serverText);
   if (status === 429) return developerCopy.rateLimited;
   if (status === 403 && serverText === 'invalid csrf token') return developerCopy.sessionExpired;
   if (status === 401) return developerCopy.sessionExpired;
-  if (status >= 400 && status < 500 && serverText && serverText !== 'forbidden') return serverText;
+  if (status >= 400 && status < 500 && serverText && serverText !== 'forbidden') return worded;
   return developerCopy.failed;
 }
 
@@ -227,7 +230,8 @@ export function formatDeveloperDate(iso?: string, locale: AppLocale = 'fi'): str
   if (!iso) return '–';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '–';
-  return new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fi-FI', { timeZone: 'Europe/Helsinki', day: 'numeric', month: 'numeric', year: 'numeric',
+  if (locale === 'en') return formatDateTimeEn(date);
+  return new Intl.DateTimeFormat('fi-FI', { timeZone: 'Europe/Helsinki', day: 'numeric', month: 'numeric', year: 'numeric',
     hour: '2-digit', minute: '2-digit' }).format(date);
 }
 

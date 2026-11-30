@@ -1,5 +1,6 @@
 import { copyFor, type Widen } from './locale';
 import type { AppLocale } from './config';
+import { serverMessage } from './server-messages';
 import data from '../../../mielenosoitukset_fi/utils/data/pride_banner.json';
 
 /** The call for banner carriers is shown only while this switch in pride_banner.json is on. */
@@ -108,15 +109,15 @@ export function validateVolunteer(input: Pick<VolunteerInput, 'name' | 'email' |
 
 export const carrierPath = '/api/pride-banner/volunteer';
 
-async function post(path: string, body: Record<string, unknown>): Promise<{ ok: boolean; status: number; message: string }> {
+async function post(path: string, body: Record<string, unknown>, locale: AppLocale = 'fi'): Promise<{ ok: boolean; status: number; message: string }> {
   try {
     const response = await fetch(path, {
       method: 'POST', credentials: 'omit', cache: 'no-store',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(body),
     });
-    const data = await response.json().catch(() => ({})) as { message?: unknown };
-    return { ok: response.ok, status: response.status, message: typeof data.message === 'string' ? data.message : '' };
+    const data = await response.json().catch(() => ({})) as { message?: unknown; code?: unknown };
+    return { ok: response.ok, status: response.status, message: typeof data.message === 'string' ? serverMessage(locale, data.code, data.message) : '' };
   } catch {
     return { ok: false, status: 0, message: '' };
   }
@@ -131,7 +132,7 @@ export async function signUpBannerCarrier(input: VolunteerInput, locale: AppLoca
   const result = await post(carrierPath, {
     name: input.name, email: input.email, city: input.city, pride: input.pride, unsure: input.unsure,
     note: input.note, consent: true, locale, website: input.website,
-  });
+  }, locale);
   if (result.ok) return { ok: true };
   if (result.status === 404) return { ok: false, message: c.unavailable };
   if (result.status === 429) return { ok: false, message: c.rateLimited };
@@ -148,8 +149,8 @@ export function readCarrierLink(search: string, hash: string): { mode: CarrierLi
   return { mode, token: new URLSearchParams(hash.replace(/^#/, '')).get('t') ?? '' };
 }
 
-export const confirmCarrier = (token: string) => post(`${carrierPath}/confirm`, { token });
-export const removeCarrier = (token: string) => post(`${carrierPath}/unsubscribe`, { token });
+export const confirmCarrier = (token: string, locale: AppLocale = 'fi') => post(`${carrierPath}/confirm`, { token }, locale);
+export const removeCarrier = (token: string, locale: AppLocale = 'fi') => post(`${carrierPath}/unsubscribe`, { token }, locale);
 
 export const carrierLinkCopy = {
   confirmTitle: 'Vahvista ilmoittautumisesi',

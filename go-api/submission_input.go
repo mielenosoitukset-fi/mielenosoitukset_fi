@@ -112,6 +112,9 @@ type submissionError struct{ Code, Message string }
 
 func (e submissionError) Error() string { return e.Message }
 
+// submissionSessionMessage is the refusal for a missing or stale form session token.
+const submissionSessionMessage = "Lomakkeen istunto puuttuu tai on vanhentunut. Päivitä sivu ja yritä uudelleen."
+
 func missingSubmissionField(label string) error {
 	return submissionError{"SUBMIT_MISSING_FIELDS", "Pakollinen kenttä puuttuu: " + label + "."}
 }
@@ -170,7 +173,7 @@ func validateSubmissionFields(r *http.Request) error {
 		return invalidSubmissionField("Sähköpostiosoitteesi ei kelpaa. Tarkista osoite.")
 	}
 	if !submissionTokenPattern.MatchString(get("submission_token")) {
-		return invalidSubmissionField("Lomakkeen istunto puuttuu tai on vanhentunut. Päivitä sivu ja yritä uudelleen.")
+		return invalidSubmissionField(submissionSessionMessage)
 	}
 	return nil
 }
