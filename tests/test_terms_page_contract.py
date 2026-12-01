@@ -31,7 +31,7 @@ def test_terms_uses_shared_semantic_page_contract_without_local_styles():
     assert 'class="public-page-header__content"' in source
     assert 'class="public-page-header__title" id="terms-title"' in source
     assert source.count('class="public-prose-card"') == 4
-    assert '<time datetime="2025-10-12">' in source
+    assert '<time datetime="2026-12-01">' in source
     assert 'href="mailto:hallinto@mielenosoitukset.fi"' in source
 
 

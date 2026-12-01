@@ -11,7 +11,7 @@ import './information/information.css';
 
 const documentDates = {
   privacy: { iso: '2026-11-26', label: '26.11.2026' },
-  terms: { iso: '2025-10-12', label: '12.10.2025' },
+  terms: { iso: '2026-12-01', label: '1.12.2026' },
 };
 
 export default function InformationScreen({ page, session, campaign = false }: {

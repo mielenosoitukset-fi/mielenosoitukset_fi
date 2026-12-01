@@ -414,7 +414,19 @@ export function TermsContentEn() {
         All demonstrations published on the site must comply with the laws and regulations of Finland. Demonstrations submitted to our site must not contain discrimination, hate speech, incitement to violence or other inappropriate content.
       </p>
       <p>
-        We reserve the right not to publish a demonstration submitted to our site without giving a separate reason if we consider that it does not meet the conditions above or the other principles of the site.
+        We reserve the right not to publish a demonstration submitted to our site if we consider that it does not meet the conditions above or the other principles of the site. We will tell the submitter the reason for a rejection.
+      </p>
+      <p>
+        We do not publish a demonstration if its content, aim, symbols, or the publicly known activity of its submitter or organizer show that it promotes any of the following:
+      </p>
+      <ul>
+        <li>racism, fascism, Nazism or another far-right or similar ideology that places groups of people in an unequal position because of origin, skin colour, nationality, religion, sex, sexual orientation or another similar reason;</li>
+        <li>ethnic, religious or other group hatred, or hate speech that demeans a group of people;</li>
+        <li>violence or its glorification, or the activity of an organization banned or dissolved by a court;</li>
+        <li>Nazi or other symbols, emblems or greetings that stand for hatred, violence or the subjugation of groups of people.</li>
+      </ul>
+      <p>
+        We assess each case separately and in proportion. The purpose is to protect people's fundamental rights and the safety of the service, not to restrict ordinary political debate. A single opinion, for example on immigration or asylum policy, is not in itself a reason not to publish. The assessment uses only publicly available information and information given by the submitter. We give reasons for a rejection, and the decision can be appealed as described below.
       </p>
       <p>
         The information and content of our site may not be used for commercial purposes without separate written permission.

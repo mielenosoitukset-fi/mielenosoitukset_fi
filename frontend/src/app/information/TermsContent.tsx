@@ -10,7 +10,19 @@ export function TermsContent() {
         Kaikkien sivustolla julkaistavien mielenosoitusten on oltava Suomen lakien ja asetusten mukaisia. Sivustollemme ilmoitetut mielenosoitukset eivät saa sisältää syrjintää, vihapuhetta, väkivaltaan yllyttämistä tai muuta epäasiallista sisältöä.
       </p>
       <p>
-        Pidätämme oikeuden olla julkaisematta sivustollemme ilmoitettua mielenosoitusta ilman erillistä perustelua, mikäli katsomme, että se ei täytä edellä mainittuja ehtoja tai muita sivuston periaatteita.
+        Pidätämme oikeuden olla julkaisematta sivustollemme ilmoitettua mielenosoitusta, jos katsomme, ettei se täytä edellä mainittuja ehtoja tai muita sivuston periaatteita. Kerromme hylkäyksen syyn ilmoittajalle.
+      </p>
+      <p>
+        Emme julkaise mielenosoitusta, jos sen sisällön, tavoitteen, tunnusten tai ilmoittajan ja järjestäjän julkisesti tiedossa olevan toiminnan perusteella mielenosoitus edistää jotakin seuraavista:
+      </p>
+      <ul>
+        <li>rasismia, fasismia, natsismia tai muuta äärioikeistolaista tai vastaavaa aatetta, joka asettaa ihmisryhmiä eriarvoiseen asemaan alkuperän, ihonvärin, kansalaisuuden, uskonnon, sukupuolen, seksuaalisen suuntautumisen tai muun vastaavan syyn perusteella;</li>
+        <li>etnistä, uskonnollista tai muuta ryhmävihaa taikka ihmisryhmää halventavaa vihapuhetta;</li>
+        <li>väkivaltaa tai sen ylistämistä taikka tuomioistuimen kieltämän tai lakkautetun yhteisön toimintaa;</li>
+        <li>natsistisia tai muita vihaa, väkivaltaa tai ihmisryhmien alistamista edustavia tunnuksia, symboleja tai tervehdyksiä.</li>
+      </ul>
+      <p>
+        Arvioimme jokaisen tapauksen erikseen ja suhteellisuusperiaatetta noudattaen. Tarkoitus on suojata ihmisten perusoikeuksia ja palvelun turvallisuutta, ei rajoittaa tavanomaista poliittista keskustelua. Pelkkä yksittäinen mielipide esimerkiksi maahanmuutto- tai turvapaikkapolitiikasta ei ole julkaisun este. Arvioinnissa käytetään vain julkisesti saatavilla olevia tietoja ja ilmoittajan antamia tietoja. Hylkäyksestä kerrotaan perustelut, ja päätöksestä voi valittaa alla kuvatulla tavalla.
       </p>
       <p>
         Sivustomme tietoja ja sisältöjä ei saa käyttää kaupallisiin tarkoituksiin ilman erillistä kirjallista lupaa.

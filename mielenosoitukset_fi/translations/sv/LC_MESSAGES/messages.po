@@ -13465,8 +13465,32 @@ msgid "Kaikkien sivustolla julkaistavien mielenosoitusten on oltava Suomen lakie
 msgstr "Alla demonstrationer som publiceras på webbplatsen måste följa Finlands lagar och förordningar. Demonstrationer som anmäls till webbplatsen får inte innehålla diskriminering, hatretorik, uppmaning till våld eller annat osakligt innehåll."
 
 #: mielenosoitukset_fi/templates/terms.html
-msgid "Pidätämme oikeuden olla julkaisematta sivustollemme ilmoitettua mielenosoitusta ilman erillistä perustelua, mikäli katsomme, että se ei täytä edellä mainittuja ehtoja tai muita sivuston periaatteita."
-msgstr "Vi förbehåller oss rätten att utan särskild motivering inte publicera en demonstration som anmälts till webbplatsen om vi bedömer att den inte uppfyller villkoren ovan eller webbplatsens övriga principer."
+msgid "Pidätämme oikeuden olla julkaisematta sivustollemme ilmoitettua mielenosoitusta, jos katsomme, ettei se täytä edellä mainittuja ehtoja tai muita sivuston periaatteita. Kerromme hylkäyksen syyn ilmoittajalle."
+msgstr "Vi förbehåller oss rätten att inte publicera en demonstration som anmälts till webbplatsen om vi bedömer att den inte uppfyller villkoren ovan eller webbplatsens övriga principer. Vi meddelar anmälaren skälet till avslaget."
+
+#: mielenosoitukset_fi/templates/terms.html
+msgid "Emme julkaise mielenosoitusta, jos sen sisällön, tavoitteen, tunnusten tai ilmoittajan ja järjestäjän julkisesti tiedossa olevan toiminnan perusteella mielenosoitus edistää jotakin seuraavista:"
+msgstr "Vi publicerar inte en demonstration om dess innehåll, mål, symboler eller anmälarens och arrangörens offentligt kända verksamhet visar att demonstrationen främjar något av följande:"
+
+#: mielenosoitukset_fi/templates/terms.html
+msgid "rasismia, fasismia, natsismia tai muuta äärioikeistolaista tai vastaavaa aatetta, joka asettaa ihmisryhmiä eriarvoiseen asemaan alkuperän, ihonvärin, kansalaisuuden, uskonnon, sukupuolen, seksuaalisen suuntautumisen tai muun vastaavan syyn perusteella;"
+msgstr "rasism, fascism, nazism eller någon annan högerextrem eller liknande ideologi som försätter grupper av människor i ojämlik ställning på grund av ursprung, hudfärg, medborgarskap, religion, kön, sexuell läggning eller någon annan liknande grund;"
+
+#: mielenosoitukset_fi/templates/terms.html
+msgid "etnistä, uskonnollista tai muuta ryhmävihaa taikka ihmisryhmää halventavaa vihapuhetta;"
+msgstr "etniskt, religiöst eller annat grupphat eller hatpropaganda som kränker en grupp människor;"
+
+#: mielenosoitukset_fi/templates/terms.html
+msgid "väkivaltaa tai sen ylistämistä taikka tuomioistuimen kieltämän tai lakkautetun yhteisön toimintaa;"
+msgstr "våld eller glorifiering av våld, eller verksamhet som bedrivs av en sammanslutning som förbjudits eller upplösts av domstol;"
+
+#: mielenosoitukset_fi/templates/terms.html
+msgid "natsistisia tai muita vihaa, väkivaltaa tai ihmisryhmien alistamista edustavia tunnuksia, symboleja tai tervehdyksiä."
+msgstr "nazistiska eller andra symboler, emblem eller hälsningar som står för hat, våld eller förtryck av grupper av människor."
+
+#: mielenosoitukset_fi/templates/terms.html
+msgid "Arvioimme jokaisen tapauksen erikseen ja suhteellisuusperiaatetta noudattaen. Tarkoitus on suojata ihmisten perusoikeuksia ja palvelun turvallisuutta, ei rajoittaa tavanomaista poliittista keskustelua. Pelkkä yksittäinen mielipide esimerkiksi maahanmuutto- tai turvapaikkapolitiikasta ei ole julkaisun este. Arvioinnissa käytetään vain julkisesti saatavilla olevia tietoja ja ilmoittajan antamia tietoja. Hylkäyksestä kerrotaan perustelut, ja päätöksestä voi valittaa alla kuvatulla tavalla."
+msgstr "Vi bedömer varje fall för sig och proportionerligt. Syftet är att skydda människors grundläggande rättigheter och tjänstens säkerhet, inte att begränsa vanlig politisk debatt. En enskild åsikt, till exempel om invandrings- eller asylpolitik, är i sig inget hinder för publicering. Bedömningen bygger endast på offentligt tillgängliga uppgifter och uppgifter som anmälaren lämnat. Vi motiverar avslag, och beslutet kan överklagas enligt beskrivningen nedan."
 
 #: mielenosoitukset_fi/templates/terms.html
 msgid "Sivustomme tietoja ja sisältöjä ei saa käyttää kaupallisiin tarkoituksiin ilman erillistä kirjallista lupaa."
