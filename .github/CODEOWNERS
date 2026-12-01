@@ -1,0 +1,74 @@
+# Human-only paths. These match the areas docs/development-workflow.md (Security and
+# deployment boundaries) still reserves for explicit maintainer approval: database index
+# and schema code, authentication and sessions, god/board/super-admin privileges, real
+# email to real people, plus CI config, deploy and personal-data retention.
+# Index or privilege checks inlined in feature files (for example basic_routes.py) are
+# not listed, so ordinary feature work keeps merging; reviewers still apply the rule.
+# Everything else merges after the required checks, as today.
+# Takes effect only with "Require review from Code Owners" in the ruleset for main.
+# Add trusted co-maintainers next to the owner so one person is never the bottleneck.
+
+# Repository rules, CI and agent config
+/.github/                                        @botsarefuture
+/.claude/                                        @botsarefuture
+/AGENTS.md                                       @botsarefuture
+/CLAUDE.md                                       @botsarefuture
+
+# Authentication, sessions, MFA, passkeys, tokens
+/mielenosoitukset_fi/users/BPs/auth.py           @botsarefuture
+/mielenosoitukset_fi/users/BPs/passkeys.py       @botsarefuture
+/mielenosoitukset_fi/users/god_auth.py           @botsarefuture
+/mielenosoitukset_fi/utils/auth.py               @botsarefuture
+/mielenosoitukset_fi/utils/wrappers.py           @botsarefuture
+/mielenosoitukset_fi/utils/mfa.py                @botsarefuture
+/mielenosoitukset_fi/utils/step_up.py            @botsarefuture
+/mielenosoitukset_fi/utils/webauthn_utils.py     @botsarefuture
+/mielenosoitukset_fi/utils/tokens.py             @botsarefuture
+/go-api/auth_bridge.go                           @botsarefuture
+/go-api/submission_session.go                    @botsarefuture
+/go-api/cloudflare_networks.json                 @botsarefuture
+/config.py                                       @botsarefuture
+/mielenosoitukset_fi/app.py                      @botsarefuture
+/.policies/                                      @botsarefuture
+
+# Privileges and governance
+/mielenosoitukset_fi/utils/case_access.py        @botsarefuture
+/mielenosoitukset_fi/utils/god_appointments.py   @botsarefuture
+/mielenosoitukset_fi/utils/god_emergency.py      @botsarefuture
+/mielenosoitukset_fi/utils/emergency_signatures.py @botsarefuture
+/mielenosoitukset_fi/utils/team_governance.py    @botsarefuture
+/mielenosoitukset_fi/utils/system_teams.py       @botsarefuture
+/mielenosoitukset_fi/admin/admin_governance_bp.py @botsarefuture
+/mielenosoitukset_fi/admin/admin_user_bp.py      @botsarefuture
+/mielenosoitukset_fi/admin/utils.py              @botsarefuture
+/mielenosoitukset_fi/admin/board_compliance.py   @botsarefuture
+/mielenosoitukset_fi/admin/board_audit.py        @botsarefuture
+/mielenosoitukset_fi/users/models.py             @botsarefuture
+/scripts/emergency/                              @botsarefuture
+/scripts/god_emergency_usb.py                    @botsarefuture
+
+# Database schema, migrations and indexes
+/mielenosoitukset_fi/utils/migrations/           @botsarefuture
+/mielenosoitukset_fi/utils/migration_runner.py   @botsarefuture
+/mielenosoitukset_fi/scripts/provision_public_indexes.py @botsarefuture
+/go-api/submission_store.go                      @botsarefuture
+
+# Real email to real people
+/mielenosoitukset_fi/emailer/                    @botsarefuture
+/mielenosoitukset_fi/utils/moderation_mail.py    @botsarefuture
+/mielenosoitukset_fi/scripts/process_email_queue.py @botsarefuture
+/mielenosoitukset_fi/scripts/newsletter.py       @botsarefuture
+/mielenosoitukset_fi/scripts/send_demo_reminders.py @botsarefuture
+/mielenosoitukset_fi/scripts/process_submission_notifications.py @botsarefuture
+/mielenosoitukset_fi/scripts/process_support_tickets.py @botsarefuture
+/mielenosoitukset_fi/scripts/escalate_city_assignments.py @botsarefuture
+
+# Personal-data retention and deletion
+/mielenosoitukset_fi/scripts/purge_city_admin_applications.py @botsarefuture
+
+# Deploy and infrastructure
+/deploy/                                         @botsarefuture
+/caddyconf/                                      @botsarefuture
+/Dockerfile                                      @botsarefuture
+/compose.dev.yml                                 @botsarefuture
+/compose.test.yml                                @botsarefuture
