@@ -14498,8 +14498,8 @@ msgid "Käyttäjäasetuksia muutettiin"
 msgstr "User settings were changed"
 
 #: mielenosoitukset_fi/templates/emails
-msgid "Kaikkien sivustolla julkaistavien mielenosoitusten on oltava Suomen lakien ja asetusten mukaisia. Sivustomme pidättää oikeuden olla julkaisematta ilmoitusta ilman erillistä perustelua."
-msgstr "All demonstrations published on the site must comply with Finnish laws and regulations. We reserve the right not to publish a submission without separate justification."
+msgid "Kaikkien sivustolla julkaistavien mielenosoitusten on oltava Suomen lakien ja asetusten mukaisia. Sivustomme pidättää oikeuden olla julkaisematta ilmoitusta. Kerromme hylkäyksen syyn."
+msgstr "All demonstrations published on the site must comply with Finnish laws and regulations. We reserve the right not to publish a submission. We will tell you the reason for a rejection."
 
 #: mielenosoitukset_fi/templates/emails
 msgid "Tämä on muistutus: mielenosoitus järjestetään viikon kuluttua."

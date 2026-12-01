@@ -14842,8 +14842,8 @@ msgid "Käyttäjäasetuksia muutettiin"
 msgstr "Användarinställningar har ändrats"
 
 #: mielenosoitukset_fi/templates/emails
-msgid "Kaikkien sivustolla julkaistavien mielenosoitusten on oltava Suomen lakien ja asetusten mukaisia. Sivustomme pidättää oikeuden olla julkaisematta ilmoitusta ilman erillistä perustelua."
-msgstr "Alla demonstrationer som publiceras på webbplatsen måste följa finsk lag och finska föreskrifter. Vi förbehåller oss rätten att inte publicera en anmälan utan särskild motivering."
+msgid "Kaikkien sivustolla julkaistavien mielenosoitusten on oltava Suomen lakien ja asetusten mukaisia. Sivustomme pidättää oikeuden olla julkaisematta ilmoitusta. Kerromme hylkäyksen syyn."
+msgstr "Alla demonstrationer som publiceras på webbplatsen måste följa finsk lag och finska föreskrifter. Vi förbehåller oss rätten att inte publicera en anmälan . Vi meddelar skälet till ett avslag."
 
 #: mielenosoitukset_fi/templates/emails
 msgid "Tämä on muistutus: mielenosoitus järjestetään viikon kuluttua."

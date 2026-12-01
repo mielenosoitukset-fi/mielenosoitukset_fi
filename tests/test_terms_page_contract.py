@@ -31,6 +31,11 @@ def test_terms_uses_shared_semantic_page_contract_without_local_styles():
     assert 'class="public-page-header__content"' in source
     assert 'class="public-page-header__title" id="terms-title"' in source
     assert source.count('class="public-prose-card"') == 4
+    assert "minkäänlaisia äärioikeistoyhteyksiä" in source
+    assert "Kerromme hylkäyksen syyn." in source
+    react = Path("frontend/src/app/information/TermsContent.tsx").read_text(encoding="utf-8")
+    assert "minkäänlaisia äärioikeistoyhteyksiä" in react
+    assert "far-right connections" in Path("frontend/src/app/information/en.tsx").read_text(encoding="utf-8")
     assert '<time datetime="2026-12-01">' in source
     assert 'href="mailto:hallinto@mielenosoitukset.fi"' in source
 
