@@ -241,3 +241,121 @@ def test_stale_requested_target_fails_before_effects(deployment):
     assert "stale deployment" in result.stderr
     assert deployment.read_events() == []
     assert not deployment.receipt.exists()
+
+
+def _rollback(deployment, *args, **updates):
+    env = dict(deployment.env, **{key: str(value) for key, value in updates.items()})
+    return subprocess.run(["bash", str(DEPLOY), "--rollback", *args], env=env,
+                          capture_output=True, text=True, timeout=30)
+
+
+def test_rollback_restores_predecessor_of_a_recorded_bad_release(deployment):
+    assert deployment.run(flags=("--routing",)).returncode == 0
+    bad = deployment.next_commit("bad")
+    assert deployment.run(bad, flags=("--routing",)).returncode == 0
+    deployment.events.write_text("")
+    result = _rollback(deployment, bad)
+    assert result.returncode == 0, result.stderr
+    assert f"rollback_sha={deployment.target}" in result.stdout
+    events = deployment.read_events()
+    assert "provision" not in events
+    assert events.index("systemctl reload") < events.index("public") < events.index("routing")
+    receipt = json.loads(deployment.receipt.read_text())
+    assert receipt["commit"] == deployment.target and receipt["routing"] is True
+    assert _git(deployment.repo, "rev-parse", "HEAD", env=deployment.env) == deployment.target
+    assert _git(deployment.repo, "rev-parse", "main", env=deployment.env) == bad
+    assert (deployment.repo / ".deploy-build-sha").read_text().strip() == deployment.target
+
+
+def test_rollback_after_unrecorded_failure_restores_last_success(deployment):
+    assert deployment.run(flags=("--routing",)).returncode == 0
+    bad = deployment.next_commit("bad")
+    assert deployment.run(bad, FAIL_PUBLIC=1).returncode != 0
+    result = _rollback(deployment, bad)
+    assert result.returncode == 0, result.stderr
+    assert f"rollback_sha={deployment.target}" in result.stdout
+    assert json.loads(deployment.receipt.read_text())["commit"] == deployment.target
+
+
+def test_next_release_fast_forwards_after_rollback(deployment):
+    assert deployment.run(flags=("--routing",)).returncode == 0
+    bad = deployment.next_commit("bad")
+    assert deployment.run(bad).returncode == 0
+    assert _rollback(deployment, bad).returncode == 0
+    fixed = deployment.next_commit("fixed")
+    result = deployment.run(fixed, flags=("--routing",))
+    assert result.returncode == 0, result.stderr
+    receipt = json.loads(deployment.receipt.read_text())
+    assert receipt["commit"] == fixed and receipt["previous"] == deployment.target
+
+
+def test_rollback_without_receipt_or_failed_sha_has_no_effects(deployment):
+    assert _rollback(deployment, deployment.target).returncode != 0
+    assert _rollback(deployment).returncode == 2
+    assert deployment.read_events() == []
+    assert not deployment.receipt.exists()
+
+
+def test_rollback_refuses_when_no_earlier_release_is_recorded(deployment):
+    assert deployment.run(flags=("--routing",)).returncode == 0
+    deployment.receipt.write_text(json.dumps({"schema": 1, "commit": deployment.target,
+                                              "previous": deployment.target}))
+    deployment.events.write_text("")
+    assert _rollback(deployment, deployment.target).returncode != 0
+    assert deployment.read_events() == []
+
+
+def test_rollback_honours_the_deployment_hold(deployment):
+    assert deployment.run(flags=("--routing",)).returncode == 0
+    bad = deployment.next_commit("bad")
+    assert deployment.run(bad).returncode == 0
+    (deployment.state / "hold").write_text("maintenance\n")
+    deployment.events.write_text("")
+    assert _rollback(deployment, bad).returncode != 0
+    assert deployment.read_events() == []
+
+
+def test_rollback_still_targets_the_failed_release_after_main_moves_on(deployment):
+    assert deployment.run(flags=("--routing",)).returncode == 0
+    bad = deployment.next_commit("bad")
+    assert deployment.run(bad, flags=("--routing",)).returncode == 0
+    deployment.next_commit("newer")
+    result = _rollback(deployment, bad)
+    assert result.returncode == 0, result.stderr
+    assert f"rollback_sha={deployment.target}" in result.stdout
+    assert json.loads(deployment.receipt.read_text())["commit"] == deployment.target
+
+
+def test_rollback_of_a_release_that_never_started_has_no_effects(deployment):
+    assert deployment.run(flags=("--routing",)).returncode == 0
+    stale = deployment.next_commit("stale")
+    deployment.next_commit("newer")
+    assert deployment.run(stale).returncode != 0
+    deployment.events.write_text("")
+    result = _rollback(deployment, stale)
+    assert result.returncode == 0, result.stderr
+    assert f"rollback_sha={deployment.target}" in result.stdout
+    assert "Nothing from" in result.stdout
+    assert deployment.read_events() == []
+
+
+def test_rollback_keeps_routing_off_when_the_receipt_had_none(deployment):
+    assert deployment.run().returncode == 0
+    bad = deployment.next_commit("bad")
+    assert deployment.run(bad).returncode == 0
+    deployment.events.write_text("")
+    result = _rollback(deployment, bad)
+    assert result.returncode == 0, result.stderr
+    assert "routing" not in deployment.read_events()
+    assert json.loads(deployment.receipt.read_text())["routing"] is False
+
+
+def test_rollback_refuses_a_failed_sha_older_than_the_recorded_release(deployment):
+    assert deployment.run(flags=("--routing",)).returncode == 0
+    newer = deployment.next_commit("newer")
+    assert deployment.run(newer, flags=("--routing",)).returncode == 0
+    deployment.events.write_text("")
+    result = _rollback(deployment, deployment.baseline)
+    assert result.returncode != 0
+    assert deployment.read_events() == []
+    assert json.loads(deployment.receipt.read_text())["commit"] == newer

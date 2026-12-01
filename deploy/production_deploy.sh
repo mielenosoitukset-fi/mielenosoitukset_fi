@@ -49,12 +49,14 @@ load_deploy_env() {
 
 routing=false
 skip_public=false
+rollback=false
 expected_sha=""
 
 for argument in "$@"; do
   case "$argument" in
     --routing) routing=true ;;
     --skip-public) skip_public=true ;;
+    --rollback) rollback=true ;;
     *)
       if [[ -n "$expected_sha" ]]; then
         echo "production_deploy.sh: unexpected argument: $argument" >&2
@@ -65,6 +67,10 @@ for argument in "$@"; do
   esac
 done
 
+if [[ "$rollback" == true && "$skip_public" == true ]]; then
+  echo "production_deploy.sh: --rollback cannot skip the public host" >&2
+  exit 2
+fi
 if [[ ! "$expected_sha" =~ ^[0-9a-f]{40}$ ]]; then
   echo "production_deploy.sh: expected a full 40-character commit SHA" >&2
   exit 2
@@ -95,22 +101,45 @@ fi
 
 git fetch --prune origin main
 main_sha="$(git rev-parse origin/main)"
-if [[ "$main_sha" != "$expected_sha" ]]; then
-  echo "production_deploy.sh: requested ${expected_sha}, but origin/main is ${main_sha}; refusing a stale deployment" >&2
-  exit 1
-fi
+if [[ "$rollback" == true ]]; then
+  # Automatic rollback of the failed release $expected_sha (maintainer decision
+  # 2026-12-01), only to the revision the receipt verified before it.
+  failed_sha=$expected_sha
+  read -r expected_sha rollback_mode rollback_routing < <("$production_python" <(git show "${main_sha}:deploy/release_state.py") \
+    --receipt "$receipt" --repo "$repo_dir" --rollback-target "$failed_sha") || true
+  [[ ${expected_sha:-} =~ ^[0-9a-f]{40}$ ]] || {
+    echo "production_deploy.sh: no verified revision before ${failed_sha}; refusing the rollback" >&2
+    exit 1
+  }
+  # A release refused before any effect (stale, held, locked) left production
+  # on the receipt's revision: nothing to undo.
+  if [[ $rollback_mode == unrecorded && $(git rev-parse HEAD) != "$failed_sha" &&
+        $(cat "$build_sha_file" 2>/dev/null) != "$failed_sha" ]]; then
+    echo "Nothing from ${failed_sha} reached production; it still serves ${expected_sha}."
+    echo "rollback_sha=${expected_sha}"
+    exit 0
+  fi
+  previous_sha=$expected_sha
+  if [[ ${rollback_routing:-} == routing ]]; then routing=true; fi
+  echo "production_deploy.sh: rolling back ${failed_sha} to ${expected_sha}" >&2
+else
+  if [[ "$main_sha" != "$expected_sha" ]]; then
+    echo "production_deploy.sh: requested ${expected_sha}, but origin/main is ${main_sha}; refusing a stale deployment" >&2
+    exit 1
+  fi
 
-# All admission checks precede tracked overlays, dependency changes or reloads.
-previous_sha=$("$production_python" <(git show "${expected_sha}:deploy/release_state.py") \
-  --receipt "$receipt" --fallback-file "$build_sha_file" --repo "$repo_dir" \
-  --check "$expected_sha") || exit 1
+  # All admission checks precede tracked overlays, dependency changes or reloads.
+  previous_sha=$("$production_python" <(git show "${expected_sha}:deploy/release_state.py") \
+    --receipt "$receipt" --fallback-file "$build_sha_file" --repo "$repo_dir" \
+    --check "$expected_sha") || exit 1
+fi
 [[ $previous_sha =~ ^[0-9a-f]{40}$ ]] || {
   echo "production_deploy.sh: missing verified serving baseline" >&2
   exit 1
 }
 
 # A duplicate successful revision verifies readiness without repeating reloads.
-if [[ -f $receipt && $previous_sha == "$expected_sha" &&
+if [[ $rollback == false && -f $receipt && $previous_sha == "$expected_sha" &&
       $(git rev-parse HEAD) == "$expected_sha" &&
       $(cat "$build_sha_file") == "$expected_sha" ]]; then
   if "$production_python" deploy/run_migrations.py --check --baseline "$previous_sha" &&
@@ -151,8 +180,14 @@ if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
   stash_ref="stash@{0}"
 fi
 
-git switch main
-git merge --ff-only "$expected_sha"
+if [[ "$rollback" == true ]]; then
+  # Detached, so local main keeps its position and the next deployment still
+  # fast-forwards from it.
+  git switch --detach "$expected_sha"
+else
+  git switch main
+  git merge --ff-only "$expected_sha"
+fi
 
 "$production_python" "$repo_dir/deploy/install_dependencies.py" \
   --repo "$repo_dir" --receipt "$dependency_receipt" --baseline-sha-file "$build_sha_file"
@@ -173,8 +208,11 @@ chown -R www-data:www-data "$repo_dir"
 "$production_python" deploy/run_migrations.py --check --baseline "$previous_sha"
 
 # Index builds are synchronous even with background=True. Finish the
-# idempotent provisioning step while old workers still serve traffic.
-"$production_python" -m mielenosoitukset_fi.scripts.provision_public_indexes
+# idempotent provisioning step while old workers still serve traffic. A
+# rollback skips it: index changes are never reverted automatically.
+if [[ "$rollback" == false ]]; then
+  "$production_python" -m mielenosoitukset_fi.scripts.provision_public_indexes
+fi
 
 # Backup timers and alerts (OPS-01) follow the repository. They never touch a
 # public service, so a failure here is reported loudly but does not block the
@@ -244,7 +282,10 @@ if [[ "$skip_public" == false ]]; then
   "$production_python" deploy/release_state.py "${routing_receipt[@]}"
 fi
 
-if [[ "$skip_public" == true ]]; then
+if [[ "$rollback" == true ]]; then
+  echo "Rolled back to ${expected_sha}: Flask, the React public host and the Go API (routing: ${routing})."
+  echo "rollback_sha=${expected_sha}"
+elif [[ "$skip_public" == true ]]; then
   echo "Deployed ${expected_sha} to Flask; the public host and API were skipped."
 else
   echo "Deployed ${expected_sha} to Flask, the React public host and the Go API."
