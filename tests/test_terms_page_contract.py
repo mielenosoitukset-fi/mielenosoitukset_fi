@@ -32,7 +32,7 @@ def test_terms_uses_shared_semantic_page_contract_without_local_styles():
     assert 'class="public-page-header__title" id="terms-title"' in source
     assert source.count('class="public-prose-card"') == 4
     assert "minkäänlaisia äärioikeistoyhteyksiä" in source
-    assert "Kerromme hylkäyksen syyn." in source
+    assert "Kerromme hylkäyksen syyn ilmoittajalle." in source
     react = Path("frontend/src/app/information/TermsContent.tsx").read_text(encoding="utf-8")
     assert "minkäänlaisia äärioikeistoyhteyksiä" in react
     assert "far-right connections" in Path("frontend/src/app/information/en.tsx").read_text(encoding="utf-8")
