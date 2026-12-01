@@ -43,7 +43,8 @@ jobs:
           build-mode: ${{ matrix.build-mode }}
           queries: security-extended
       - if: matrix.language == 'go'
-        run: go -C go-api build ./...
+        working-directory: go-api
+        run: go build ./...
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: /language:${{ matrix.language }}
