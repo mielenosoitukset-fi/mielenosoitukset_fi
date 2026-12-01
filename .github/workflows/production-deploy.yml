@@ -157,7 +157,7 @@ jobs:
     needs: release
     if: needs.release.outputs.eligible == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     environment: production
 
     env:

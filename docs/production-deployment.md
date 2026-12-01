@@ -314,7 +314,7 @@ Flask/dependency/database rollback.
 ### Automatic rollback (1 December 2026)
 
 When the deploy step or either public health check fails, the workflow sends
-`rollback` over the same forced command. `production_deploy.sh --rollback`
+`rollback <failed sha>` over the same forced command. `production_deploy.sh --rollback`
 takes the deploy lock, honours the hold file and asks `release_state.py
 --rollback-target` for the target: the receipt's commit, or its `previous` when
 the failed release already recorded `origin/main`. The target must be an older
@@ -410,7 +410,8 @@ on 65.109.65.236.
 `restrict,command="/usr/local/sbin/moso-github-deploy"`. That file is the
 wrapper installed on moso-prod from `deploy/production_ssh_entrypoint.sh` (same
 contract as the lc-main install above: `deploy <sha>`, `deploy-routing <sha>`
-and, since 1 December 2026, `rollback` with no argument).
+and, since 1 December 2026, `rollback <failed sha>`, which names the failed
+release, never a target).
 
 Re-install the wrapper once on moso-prod after the rollback change merges, as
 root, keeping the old copy:
