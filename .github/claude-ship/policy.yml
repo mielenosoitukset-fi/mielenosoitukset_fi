@@ -1,0 +1,62 @@
+# Claude Ship policy: decides which pull requests are "routine" and which need
+# a human. Read from the BASE branch by .github/workflows/ship-policy.yml, so a
+# pull request can never loosen its own rules.
+#
+# mode: observe  -> only posts a verdict comment. Nothing is approved or merged.
+#
+# The policy never merges anything. Merging stays with the merge queue, after
+# the visual UI review and security checks (AGENTS.md, docs/development-workflow.md).
+mode: observe
+
+# Authors whose pull requests may be called routine at all.
+trusted_authors:
+  - botsarefuture
+  - dependabot[bot]
+  - app/dependabot
+
+# A pull request with one of these labels is always handled by a human.
+human_labels:
+  - needs-human
+  - security
+  - do-not-merge
+
+limits:
+  max_files: 25
+  max_changed_lines: 400
+
+# Any match here makes the verdict "human", whatever else changed.
+sensitive_paths:
+  - ".github/**"
+  - "deploy/**"
+  - "scripts/emergency/**"
+  - "**/auth/**"
+  - "**/login*"
+  - "**/*password*"
+  - "**/*passkey*"
+  - "**/*totp*"
+  - "**/*session*"
+  - "**/*pseudonym*"
+  - "**/*retention*"
+  - "**/*purge*"
+  - "**/*permission*"
+  - "**/*role*"
+  - "**/admin/**"
+  - "**/*migration*"
+  - "requirements*.txt"
+  - "**/go.mod"
+  - "**/go.sum"
+  - "**/package.json"
+  - "**/package-lock.json"
+  - "config.py"
+  - "config.yaml"
+  - "AGENTS.md"
+  - "CLAUDE.md"
+
+# Everything changed must match one of these for a "routine" verdict.
+routine_paths:
+  - "docs/**"
+  - "changelog.d/**"
+  - "**/*.md"
+  - "tests/**"
+  - "**/*.po"
+  - "**/*.pot"
