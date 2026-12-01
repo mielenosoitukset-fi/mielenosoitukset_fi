@@ -57,7 +57,7 @@ export const informationPagesEn = {
 
 export const documentDatesEn = {
   privacy: { iso: '2026-11-26', label: '26 November 2026' },
-  terms: { iso: '2025-10-12', label: '12 October 2025' },
+  terms: { iso: '2026-12-01', label: '1 December 2026' },
 };
 
 export const informationUiEn = { updated: 'Updated' };

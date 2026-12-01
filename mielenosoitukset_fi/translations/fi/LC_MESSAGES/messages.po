@@ -13268,8 +13268,32 @@ msgid "Kaikkien sivustolla julkaistavien mielenosoitusten on oltava Suomen lakie
 msgstr "Kaikkien sivustolla julkaistavien mielenosoitusten on oltava Suomen lakien ja asetusten mukaisia. Sivustollemme ilmoitetut mielenosoitukset eivät saa sisältää syrjintää, vihapuhetta, väkivaltaan yllyttämistä tai muuta epäasiallista sisältöä."
 
 #: mielenosoitukset_fi/templates/terms.html
-msgid "Pidätämme oikeuden olla julkaisematta sivustollemme ilmoitettua mielenosoitusta ilman erillistä perustelua, mikäli katsomme, että se ei täytä edellä mainittuja ehtoja tai muita sivuston periaatteita."
-msgstr "Pidätämme oikeuden olla julkaisematta sivustollemme ilmoitettua mielenosoitusta ilman erillistä perustelua, mikäli katsomme, että se ei täytä edellä mainittuja ehtoja tai muita sivuston periaatteita."
+msgid "Pidätämme oikeuden olla julkaisematta sivustollemme ilmoitettua mielenosoitusta, jos katsomme, ettei se täytä edellä mainittuja ehtoja tai muita sivuston periaatteita. Kerromme hylkäyksen syyn ilmoittajalle."
+msgstr "Pidätämme oikeuden olla julkaisematta sivustollemme ilmoitettua mielenosoitusta, jos katsomme, ettei se täytä edellä mainittuja ehtoja tai muita sivuston periaatteita. Kerromme hylkäyksen syyn ilmoittajalle."
+
+#: mielenosoitukset_fi/templates/terms.html
+msgid "Emme julkaise äärioikeistolaisia mielenosoituksia emmekä mielenosoituksia, joilla on minkäänlaisia äärioikeistoyhteyksiä. Tällaisia ovat erityisesti mielenosoitukset, jotka sisällön, tavoitteen, tunnusten tai ilmoittajan ja järjestäjän julkisesti tiedossa olevan toiminnan perusteella edistävät jotakin seuraavista:"
+msgstr "Emme julkaise äärioikeistolaisia mielenosoituksia emmekä mielenosoituksia, joilla on minkäänlaisia äärioikeistoyhteyksiä. Tällaisia ovat erityisesti mielenosoitukset, jotka sisällön, tavoitteen, tunnusten tai ilmoittajan ja järjestäjän julkisesti tiedossa olevan toiminnan perusteella edistävät jotakin seuraavista:"
+
+#: mielenosoitukset_fi/templates/terms.html
+msgid "rasismia, fasismia, natsismia tai muuta äärioikeistolaista tai vastaavaa aatetta, joka asettaa ihmisryhmiä eriarvoiseen asemaan alkuperän, ihonvärin, kansalaisuuden, uskonnon, sukupuolen, seksuaalisen suuntautumisen tai muun vastaavan syyn perusteella;"
+msgstr "rasismia, fasismia, natsismia tai muuta äärioikeistolaista tai vastaavaa aatetta, joka asettaa ihmisryhmiä eriarvoiseen asemaan alkuperän, ihonvärin, kansalaisuuden, uskonnon, sukupuolen, seksuaalisen suuntautumisen tai muun vastaavan syyn perusteella;"
+
+#: mielenosoitukset_fi/templates/terms.html
+msgid "etnistä, uskonnollista tai muuta ryhmävihaa taikka ihmisryhmää halventavaa vihapuhetta;"
+msgstr "etnistä, uskonnollista tai muuta ryhmävihaa taikka ihmisryhmää halventavaa vihapuhetta;"
+
+#: mielenosoitukset_fi/templates/terms.html
+msgid "väkivaltaa tai sen ylistämistä taikka tuomioistuimen kieltämän tai lakkautetun yhteisön toimintaa;"
+msgstr "väkivaltaa tai sen ylistämistä taikka tuomioistuimen kieltämän tai lakkautetun yhteisön toimintaa;"
+
+#: mielenosoitukset_fi/templates/terms.html
+msgid "natsistisia tai muita vihaa, väkivaltaa tai ihmisryhmien alistamista edustavia tunnuksia, symboleja tai tervehdyksiä."
+msgstr "natsistisia tai muita vihaa, väkivaltaa tai ihmisryhmien alistamista edustavia tunnuksia, symboleja tai tervehdyksiä."
+
+#: mielenosoitukset_fi/templates/terms.html
+msgid "Arvioimme jokaisen tapauksen erikseen ja suhteellisuusperiaatetta noudattaen. Tarkoitus on suojata ihmisten perusoikeuksia ja palvelun turvallisuutta, ei rajoittaa tavanomaista poliittista keskustelua. Pelkkä yksittäinen mielipide esimerkiksi maahanmuutto- tai turvapaikkapolitiikasta ei ole julkaisun este. Arvioinnissa käytetään vain julkisesti saatavilla olevia tietoja ja ilmoittajan antamia tietoja. Hylkäyksestä kerrotaan perustelut, ja päätöksestä voi valittaa alla kuvatulla tavalla."
+msgstr "Arvioimme jokaisen tapauksen erikseen ja suhteellisuusperiaatetta noudattaen. Tarkoitus on suojata ihmisten perusoikeuksia ja palvelun turvallisuutta, ei rajoittaa tavanomaista poliittista keskustelua. Pelkkä yksittäinen mielipide esimerkiksi maahanmuutto- tai turvapaikkapolitiikasta ei ole julkaisun este. Arvioinnissa käytetään vain julkisesti saatavilla olevia tietoja ja ilmoittajan antamia tietoja. Hylkäyksestä kerrotaan perustelut, ja päätöksestä voi valittaa alla kuvatulla tavalla."
 
 #: mielenosoitukset_fi/templates/terms.html
 msgid "Sivustomme tietoja ja sisältöjä ei saa käyttää kaupallisiin tarkoituksiin ilman erillistä kirjallista lupaa."
