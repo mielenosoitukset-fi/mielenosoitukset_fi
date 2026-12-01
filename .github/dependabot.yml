@@ -1,29 +1,39 @@
-# To get started with Dependabot version updates, you'll need to specify which
-# package ecosystems to update and where the package manifests are located.
-# Please see the documentation for all configuration options:
-# https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
-
 version: 2
 updates:
-  - package-ecosystem: "pip" # See documentation for possible values
-    directory: "/" # Location of package manifests
+  - package-ecosystem: github-actions
+    directory: /
     schedule:
-      interval: "weekly"
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: pip
+    directories: ["/", "/mielenosoitukset_fi/scripts"]
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      pip-minor-and-patch:
+        update-types: ["minor", "patch"]
   # Go API modules. Minor and patch updates come as one weekly PR.
-  - package-ecosystem: "gomod"
-    directory: "/go-api"
+  - package-ecosystem: gomod
+    directory: /go-api
     schedule:
-      interval: "weekly"
+      interval: weekly
     open-pull-requests-limit: 5
     groups:
       go-minor-and-patch:
         update-types: ["minor", "patch"]
   # React host and frontend build (package.json and package-lock.json at the root).
-  - package-ecosystem: "npm"
-    directory: "/"
+  - package-ecosystem: npm
+    directory: /
     schedule:
-      interval: "weekly"
+      interval: weekly
     open-pull-requests-limit: 5
     groups:
       npm-minor-and-patch:
         update-types: ["minor", "patch"]
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
