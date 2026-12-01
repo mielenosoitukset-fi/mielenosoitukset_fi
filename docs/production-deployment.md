@@ -337,6 +337,11 @@ also breaks rollback; a rollback that fails half-way can leave Flask on the
 target and Go/React on the failed release, and re-running the deploy of `main`
 recovers. The CI key can trigger at most one step back, only from `main`'s
 `production` environment.
+Routing is restored only when the receipt records it as activated; a failed
+release that changed the Apache include without being recorded keeps that
+include, and `/health` does not show it, so check the routing warning in the
+log. The migration readiness check cannot see data changes the failed release
+already made.
 
 ## Explicit migration readiness
 

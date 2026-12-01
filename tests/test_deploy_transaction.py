@@ -348,3 +348,14 @@ def test_rollback_keeps_routing_off_when_the_receipt_had_none(deployment):
     assert result.returncode == 0, result.stderr
     assert "routing" not in deployment.read_events()
     assert json.loads(deployment.receipt.read_text())["routing"] is False
+
+
+def test_rollback_refuses_a_failed_sha_older_than_the_recorded_release(deployment):
+    assert deployment.run(flags=("--routing",)).returncode == 0
+    newer = deployment.next_commit("newer")
+    assert deployment.run(newer, flags=("--routing",)).returncode == 0
+    deployment.events.write_text("")
+    result = _rollback(deployment, deployment.baseline)
+    assert result.returncode != 0
+    assert deployment.read_events() == []
+    assert json.loads(deployment.receipt.read_text())["commit"] == newer

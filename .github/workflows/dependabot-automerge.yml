@@ -1,6 +1,9 @@
 # Auto-merge Dependabot patch/minor updates once required checks pass (DEV-STANDARD §2).
 # Needs "Allow auto-merge" on the repo and required checks on the target branch; otherwise this is a no-op.
 # Major updates are left for an agent session to handle.
+# Only application dependencies (pip, npm, Go modules) auto-merge. GitHub Actions
+# and Docker updates touch human-only paths (.github/, Dockerfile) and reach the
+# production deploy job's secrets, so they always wait for a human.
 name: dependabot-automerge
 on: pull_request
 permissions: {}
@@ -14,7 +17,9 @@ jobs:
     steps:
       - id: meta
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
-      - if: steps.meta.outputs.update-type != 'version-update:semver-major'
+      - if: >-
+          steps.meta.outputs.update-type != 'version-update:semver-major' &&
+          contains(fromJSON('["pip", "npm_and_yarn", "go_modules"]'), steps.meta.outputs.package-ecosystem)
         run: gh pr merge --auto --merge "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
