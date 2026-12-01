@@ -38,7 +38,7 @@ def check_target(repo, previous, target):
 
 
 def rollback_target(repo, receipt, failed):
-    """Return ``(target, mode)`` for rolling back the release ``failed``.
+    """Return ``(target, mode, routing)`` for rolling back the release ``failed``.
 
     ``recorded``: the failed release reached the receipt, so the target is its
     recorded predecessor. ``unrecorded``: the receipt still names the last good
@@ -54,7 +54,8 @@ def rollback_target(repo, receipt, failed):
     if target == failed:
         raise ValueError("No earlier verified revision to roll back to.")
     check_target(repo, target, failed)
-    return target, mode
+    # Restore routing only if the receipt shows routing was activated.
+    return target, mode, "routing" if data.get("routing") else "no-routing"
 
 
 def record(receipt, previous, target, routing):

@@ -223,6 +223,7 @@ jobs:
 
       - name: Deploy Flask, the React host and the Go API
         id: deploy_origin
+        timeout-minutes: 20
         env:
           TUNNEL_SERVICE_TOKEN_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           TUNNEL_SERVICE_TOKEN_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
@@ -238,6 +239,7 @@ jobs:
           echo "verified_sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Verify public health endpoint
+        timeout-minutes: 3
         env:
           ORIGIN_VERIFIED_SHA: ${{ steps.deploy_origin.outputs.verified_sha }}
         run: |
@@ -248,6 +250,7 @@ jobs:
             --attempts 15 --delay 2 --timeout 10
 
       - name: Verify public API endpoint
+        timeout-minutes: 3
         run: |
           set -euo pipefail
           python3 deploy/verify_health_sha.py \
@@ -261,6 +264,7 @@ jobs:
       # The run still fails, so the broken commit gets a forward fix.
       - name: Roll back to the previous verified release
         id: rollback
+        timeout-minutes: 15
         if: failure() && steps.trust_host.outcome == 'success'
         env:
           TUNNEL_SERVICE_TOKEN_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
@@ -268,10 +272,10 @@ jobs:
         run: |
           set -euo pipefail
           echo "::error::Release ${GITHUB_SHA} failed its checks; rolling production back."
-          output="$(ssh $SSH_OPTIONS -o StrictHostKeyChecking=yes -o ProxyCommand="cloudflared access ssh --hostname %h" \
-            "$PRODUCTION_SSH_USER@$PRODUCTION_SSH_HOST" "rollback $GITHUB_SHA")"
-          printf '%s\n' "$output"
-          rollback_sha="$(printf '%s\n' "$output" | sed -n 's/^rollback_sha=\([0-9a-f]\{40\}\)$/\1/p' | tail -n 1)"
+          log="$RUNNER_TEMP/rollback.log"
+          ssh $SSH_OPTIONS -o StrictHostKeyChecking=yes -o ProxyCommand="cloudflared access ssh --hostname %h" \
+            "$PRODUCTION_SSH_USER@$PRODUCTION_SSH_HOST" "rollback $GITHUB_SHA" | tee "$log"
+          rollback_sha="$(sed -n 's/^rollback_sha=\([0-9a-f]\{40\}\)$/\1/p' "$log" | tail -n 1)"
           test -n "$rollback_sha"
           if [[ "$rollback_sha" == "$GITHUB_SHA" ]]; then
             echo "::error::Rollback did not move production off ${GITHUB_SHA}." >&2
@@ -280,6 +284,7 @@ jobs:
           echo "sha=$rollback_sha" >> "$GITHUB_OUTPUT"
 
       - name: Verify the rollback on the public health endpoint
+        timeout-minutes: 3
         if: failure() && steps.rollback.outcome == 'success'
         env:
           ROLLBACK_SHA: ${{ steps.rollback.outputs.sha }}
@@ -291,6 +296,7 @@ jobs:
             --attempts 15 --delay 2 --timeout 10
 
       - name: Verify the rollback on the public API endpoint
+        timeout-minutes: 3
         if: failure() && steps.rollback.outcome == 'success'
         env:
           ROLLBACK_SHA: ${{ steps.rollback.outputs.sha }}

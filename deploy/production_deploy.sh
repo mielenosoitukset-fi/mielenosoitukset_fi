@@ -105,7 +105,7 @@ if [[ "$rollback" == true ]]; then
   # Automatic rollback of the failed release $expected_sha (maintainer decision
   # 2026-12-01), only to the revision the receipt verified before it.
   failed_sha=$expected_sha
-  read -r expected_sha rollback_mode < <("$production_python" <(git show "${main_sha}:deploy/release_state.py") \
+  read -r expected_sha rollback_mode rollback_routing < <("$production_python" <(git show "${main_sha}:deploy/release_state.py") \
     --receipt "$receipt" --repo "$repo_dir" --rollback-target "$failed_sha") || true
   [[ ${expected_sha:-} =~ ^[0-9a-f]{40}$ ]] || {
     echo "production_deploy.sh: no verified revision before ${failed_sha}; refusing the rollback" >&2
@@ -120,7 +120,7 @@ if [[ "$rollback" == true ]]; then
     exit 0
   fi
   previous_sha=$expected_sha
-  routing=true
+  if [[ ${rollback_routing:-} == routing ]]; then routing=true; fi
   echo "production_deploy.sh: rolling back ${failed_sha} to ${expected_sha}" >&2
 else
   if [[ "$main_sha" != "$expected_sha" ]]; then
@@ -283,7 +283,7 @@ if [[ "$skip_public" == false ]]; then
 fi
 
 if [[ "$rollback" == true ]]; then
-  echo "Rolled back to ${expected_sha}: Flask, the React public host, the Go API and routing."
+  echo "Rolled back to ${expected_sha}: Flask, the React public host and the Go API (routing: ${routing})."
   echo "rollback_sha=${expected_sha}"
 elif [[ "$skip_public" == true ]]; then
   echo "Deployed ${expected_sha} to Flask; the public host and API were skipped."

@@ -337,3 +337,14 @@ def test_rollback_of_a_release_that_never_started_has_no_effects(deployment):
     assert f"rollback_sha={deployment.target}" in result.stdout
     assert "Nothing from" in result.stdout
     assert deployment.read_events() == []
+
+
+def test_rollback_keeps_routing_off_when_the_receipt_had_none(deployment):
+    assert deployment.run().returncode == 0
+    bad = deployment.next_commit("bad")
+    assert deployment.run(bad).returncode == 0
+    deployment.events.write_text("")
+    result = _rollback(deployment, bad)
+    assert result.returncode == 0, result.stderr
+    assert "routing" not in deployment.read_events()
+    assert json.loads(deployment.receipt.read_text())["routing"] is False
