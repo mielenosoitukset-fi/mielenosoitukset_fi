@@ -67,15 +67,11 @@ for argument in "$@"; do
   esac
 done
 
-if [[ "$rollback" == true ]]; then
-  # The host picks the target; --rollback takes no SHA and always restores
-  # the target's routing with the full release.
-  if [[ -n "$expected_sha" || "$skip_public" == true ]]; then
-    echo "production_deploy.sh: --rollback takes no SHA and cannot skip the public host" >&2
-    exit 2
-  fi
-  routing=true
-elif [[ ! "$expected_sha" =~ ^[0-9a-f]{40}$ ]]; then
+if [[ "$rollback" == true && "$skip_public" == true ]]; then
+  echo "production_deploy.sh: --rollback cannot skip the public host" >&2
+  exit 2
+fi
+if [[ ! "$expected_sha" =~ ^[0-9a-f]{40}$ ]]; then
   echo "production_deploy.sh: expected a full 40-character commit SHA" >&2
   exit 2
 fi
@@ -106,13 +102,26 @@ fi
 git fetch --prune origin main
 main_sha="$(git rev-parse origin/main)"
 if [[ "$rollback" == true ]]; then
-  # Automatic rollback after a failed release (maintainer decision 2026-12-01):
-  # only to the last verified revision older than origin/main, from the receipt.
-  expected_sha=$("$production_python" <(git show "${main_sha}:deploy/release_state.py") \
-    --receipt "$receipt" --repo "$repo_dir" --rollback-target "$main_sha") || exit 1
-  [[ $expected_sha =~ ^[0-9a-f]{40}$ ]] || exit 1
+  # Automatic rollback of the failed release $expected_sha (maintainer decision
+  # 2026-12-01), only to the revision the receipt verified before it.
+  failed_sha=$expected_sha
+  read -r expected_sha rollback_mode < <("$production_python" <(git show "${main_sha}:deploy/release_state.py") \
+    --receipt "$receipt" --repo "$repo_dir" --rollback-target "$failed_sha") || true
+  [[ ${expected_sha:-} =~ ^[0-9a-f]{40}$ ]] || {
+    echo "production_deploy.sh: no verified revision before ${failed_sha}; refusing the rollback" >&2
+    exit 1
+  }
+  # A release refused before any effect (stale, held, locked) left production
+  # on the receipt's revision: nothing to undo.
+  if [[ $rollback_mode == unrecorded && $(git rev-parse HEAD) != "$failed_sha" &&
+        $(cat "$build_sha_file" 2>/dev/null) != "$failed_sha" ]]; then
+    echo "Nothing from ${failed_sha} reached production; it still serves ${expected_sha}."
+    echo "rollback_sha=${expected_sha}"
+    exit 0
+  fi
   previous_sha=$expected_sha
-  echo "production_deploy.sh: rolling back to ${expected_sha} (origin/main is ${main_sha})" >&2
+  routing=true
+  echo "production_deploy.sh: rolling back ${failed_sha} to ${expected_sha}" >&2
 else
   if [[ "$main_sha" != "$expected_sha" ]]; then
     echo "production_deploy.sh: requested ${expected_sha}, but origin/main is ${main_sha}; refusing a stale deployment" >&2

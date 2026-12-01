@@ -11,28 +11,23 @@ set -euo pipefail
 # before that script moves the checkout it was read from, so a deployment can
 # never execute a half-updated copy of itself.
 #
-# 'rollback' takes no argument: the key cannot choose the target. The deploy
-# script picks the last verified revision older than origin/main from the
-# host's own successful-release receipt.
+# 'rollback <sha>' names the release that failed, not a target: the deploy
+# script undoes it only if it reached production, back to the revision the
+# host's own receipt verified before it. The key cannot choose the target.
 read -r command commit_sha extra <<<"${SSH_ORIGINAL_COMMAND:-}"
-usage="Only 'deploy <40-character commit SHA>', 'deploy-routing <40-character commit SHA>' or 'rollback' is allowed."
+usage="Only 'deploy <40-character commit SHA>', 'deploy-routing <40-character commit SHA>' or 'rollback <40-character failed commit SHA>' is allowed."
 
 case "$command" in
   deploy) routing_argument="" ;;
   deploy-routing) routing_argument="--routing" ;;
-  rollback)
-    if [[ -n "${commit_sha:-}" || -n "${extra:-}" ]]; then
-      echo "$usage" >&2
-      exit 2
-    fi
-    ;;
+  rollback) ;;
   *)
     echo "$usage" >&2
     exit 2
     ;;
 esac
 
-if [[ "$command" != rollback ]] && [[ ! "$commit_sha" =~ ^[0-9a-f]{40}$ || -n "${extra:-}" ]]; then
+if [[ ! "$commit_sha" =~ ^[0-9a-f]{40}$ || -n "${extra:-}" ]]; then
   echo "$usage" >&2
   exit 2
 fi
@@ -42,14 +37,19 @@ git -C "$repo_dir" config --global --add safe.directory "$repo_dir" >/dev/null 2
 git -C "$repo_dir" fetch --prune --quiet origin main
 
 if [[ "$command" == rollback ]]; then
-  # The rollback logic comes from the reviewed origin/main; the target's own
-  # copy may predate it.
+  # The rollback logic comes from the current origin/main; the target's own
+  # copy may predate it. If main itself broke the deploy script, rollback
+  # fails too and the manual recovery in docs/production-deployment.md applies.
   main_sha="$(git -C "$repo_dir" rev-parse origin/main)"
+  if ! git -C "$repo_dir" merge-base --is-ancestor "$commit_sha" "$main_sha"; then
+    echo "Refusing rollback: ${commit_sha} was never on origin/main." >&2
+    exit 1
+  fi
   snapshot="$(mktemp /run/moso-deploy.XXXXXX.sh)"
   trap 'rm -f -- "$snapshot"' EXIT
   git -C "$repo_dir" show "${main_sha}:deploy/production_deploy.sh" >"$snapshot"
   chmod 0600 "$snapshot"
-  bash "$snapshot" --rollback
+  bash "$snapshot" --rollback "$commit_sha"
   exit $?
 fi
 

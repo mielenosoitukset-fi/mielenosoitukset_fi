@@ -327,6 +327,17 @@ verifies both public endpoints serve it and still fails, so the broken commit
 gets a forward fix on `main`; the next release of `main` moves production
 forward again.
 
+The workflow sends `rollback <failed sha>`. The host acts only if that release
+reached production: it is the receipt's commit (target: its `previous`), or the
+checkout or worker label already moved to it (target: the receipt's commit).
+A release refused before any effect (stale, held, lock timeout) is a no-op.
+Known limits: the rollback driver is `origin/main`'s `production_deploy.sh`,
+while helpers come from the target checkout, so a broken deploy script on main
+also breaks rollback; a rollback that fails half-way can leave Flask on the
+target and Go/React on the failed release, and re-running the deploy of `main`
+recovers. The CI key can trigger at most one step back, only from `main`'s
+`production` environment.
+
 ## Explicit migration readiness
 
 Normal deployment runs `deploy/run_migrations.py --check --baseline <previous-sha>`

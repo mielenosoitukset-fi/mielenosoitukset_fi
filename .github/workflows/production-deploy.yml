@@ -255,9 +255,9 @@ jobs:
             --attempts 15 --delay 2 --timeout 10
 
       # Automatic rollback (maintainer decision 2026-12-01): when the deploy or
-      # either public health check fails, the host redeploys the last revision
-      # it verified before origin/main, from its immutable release assets. The
-      # host picks the target from its receipt; this job cannot choose one.
+      # either public health check fails, the host undoes this release, if any
+      # of it went live, back to the revision its receipt verified before it,
+      # from immutable release assets. This job names only the failed SHA.
       # The run still fails, so the broken commit gets a forward fix.
       - name: Roll back to the previous verified release
         id: rollback
@@ -269,10 +269,14 @@ jobs:
           set -euo pipefail
           echo "::error::Release ${GITHUB_SHA} failed its checks; rolling production back."
           output="$(ssh $SSH_OPTIONS -o StrictHostKeyChecking=yes -o ProxyCommand="cloudflared access ssh --hostname %h" \
-            "$PRODUCTION_SSH_USER@$PRODUCTION_SSH_HOST" rollback)"
+            "$PRODUCTION_SSH_USER@$PRODUCTION_SSH_HOST" "rollback $GITHUB_SHA")"
           printf '%s\n' "$output"
           rollback_sha="$(printf '%s\n' "$output" | sed -n 's/^rollback_sha=\([0-9a-f]\{40\}\)$/\1/p' | tail -n 1)"
           test -n "$rollback_sha"
+          if [[ "$rollback_sha" == "$GITHUB_SHA" ]]; then
+            echo "::error::Rollback did not move production off ${GITHUB_SHA}." >&2
+            exit 1
+          fi
           echo "sha=$rollback_sha" >> "$GITHUB_OUTPUT"
 
       - name: Verify the rollback on the public health endpoint
@@ -295,4 +299,4 @@ jobs:
           python3 deploy/verify_health_sha.py \
             "$ROLLBACK_SHA" "https://api.mielenosoitukset.fi/health" \
             --attempts 15 --delay 2 --timeout 10
-          echo "::error::Production was rolled back to ${ROLLBACK_SHA}. ${GITHUB_SHA} is not live; fix forward on main."
+          echo "::error::Production serves ${ROLLBACK_SHA}. ${GITHUB_SHA} is not live; fix forward on main."
