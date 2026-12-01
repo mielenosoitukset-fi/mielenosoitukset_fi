@@ -37,6 +37,25 @@ def check_target(repo, previous, target):
         raise ValueError("Target would replace a newer or unrelated deployed revision.")
 
 
+def rollback_target(repo, receipt, main):
+    """Pick the last verified revision older than ``main`` from the receipt.
+
+    If the failed release already recorded ``main`` as successful, the target
+    is its predecessor; otherwise the receipt still names the last good one.
+    """
+    valid_sha(main)
+    data = json.loads(receipt.read_text())
+    if data.get("schema") != 1:
+        raise ValueError("Unsupported successful-deployment receipt.")
+    target = valid_sha(data["commit"])
+    if target == main:
+        target = valid_sha(data["previous"])
+    if target == main:
+        raise ValueError("No earlier verified revision to roll back to.")
+    check_target(repo, target, main)
+    return target
+
+
 def record(receipt, previous, target, routing):
     valid_sha(previous)
     valid_sha(target)
@@ -64,6 +83,7 @@ def main(argv=None):
     modes = parser.add_mutually_exclusive_group(required=True)
     modes.add_argument("--check", metavar="SHA")
     modes.add_argument("--record", metavar="SHA")
+    modes.add_argument("--rollback-target", metavar="MAIN_SHA")
     args = parser.parse_args(argv)
     try:
         if args.check:
@@ -72,6 +92,10 @@ def main(argv=None):
             previous = baseline(args.receipt, args.fallback_file)
             check_target(args.repo, previous, args.check)
             print(previous)
+        elif args.rollback_target:
+            if not args.repo:
+                parser.error("--rollback-target requires --repo")
+            print(rollback_target(args.repo, args.receipt, args.rollback_target))
         else:
             record(args.receipt, args.previous, args.record, args.routing)
     except (ValueError, KeyError, OSError):

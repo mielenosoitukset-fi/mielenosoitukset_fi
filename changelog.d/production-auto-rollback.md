@@ -1,0 +1,1 @@
+- Production deploys now roll back automatically to the last verified release when a deploy or health check fails. No change for site visitors when deploys succeed.

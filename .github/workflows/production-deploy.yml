@@ -32,7 +32,7 @@ jobs:
 
     steps:
       - name: Check out the merged commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
 
@@ -57,14 +57,14 @@ jobs:
 
       - name: Set up frontend build tools
         if: steps.target.outputs.eligible == 'true' && steps.existing.outputs.reusable != 'true'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
           cache: "npm"
 
       - name: Set up Go
         if: steps.target.outputs.eligible == 'true' && steps.existing.outputs.reusable != 'true'
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
           go-version-file: go-api/go.mod
           cache-dependency-path: go-api/go.sum
@@ -75,7 +75,7 @@ jobs:
 
       - name: Set up documentation build tools
         if: steps.target.outputs.eligible == 'true' && steps.existing.outputs.reusable != 'true'
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
 
@@ -157,7 +157,7 @@ jobs:
     needs: release
     if: needs.release.outputs.eligible == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     environment: production
 
     env:
@@ -172,7 +172,7 @@ jobs:
 
     steps:
       - name: Check out deployment verifier
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
 
@@ -212,6 +212,7 @@ jobs:
           ssh-private-key: ${{ secrets.PRODUCTION_SSH_PRIVATE_KEY }}
 
       - name: Trust production host
+        id: trust_host
         env:
           PRODUCTION_SSH_KNOWN_HOSTS: ${{ secrets.PRODUCTION_SSH_KNOWN_HOSTS }}
         run: |
@@ -252,3 +253,46 @@ jobs:
           python3 deploy/verify_health_sha.py \
             "$GITHUB_SHA" "https://api.mielenosoitukset.fi/health" \
             --attempts 15 --delay 2 --timeout 10
+
+      # Automatic rollback (maintainer decision 2026-12-01): when the deploy or
+      # either public health check fails, the host redeploys the last revision
+      # it verified before origin/main, from its immutable release assets. The
+      # host picks the target from its receipt; this job cannot choose one.
+      # The run still fails, so the broken commit gets a forward fix.
+      - name: Roll back to the previous verified release
+        id: rollback
+        if: failure() && steps.trust_host.outcome == 'success'
+        env:
+          TUNNEL_SERVICE_TOKEN_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          TUNNEL_SERVICE_TOKEN_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+          echo "::error::Release ${GITHUB_SHA} failed its checks; rolling production back."
+          output="$(ssh $SSH_OPTIONS -o StrictHostKeyChecking=yes -o ProxyCommand="cloudflared access ssh --hostname %h" \
+            "$PRODUCTION_SSH_USER@$PRODUCTION_SSH_HOST" rollback)"
+          printf '%s\n' "$output"
+          rollback_sha="$(printf '%s\n' "$output" | sed -n 's/^rollback_sha=\([0-9a-f]\{40\}\)$/\1/p' | tail -n 1)"
+          test -n "$rollback_sha"
+          echo "sha=$rollback_sha" >> "$GITHUB_OUTPUT"
+
+      - name: Verify the rollback on the public health endpoint
+        if: failure() && steps.rollback.outcome == 'success'
+        env:
+          ROLLBACK_SHA: ${{ steps.rollback.outputs.sha }}
+        run: |
+          set -euo pipefail
+          python3 deploy/verify_health_sha.py \
+            "$ROLLBACK_SHA" "https://mielenosoitukset.fi/health" \
+            --origin-verified-sha "$ROLLBACK_SHA" \
+            --attempts 15 --delay 2 --timeout 10
+
+      - name: Verify the rollback on the public API endpoint
+        if: failure() && steps.rollback.outcome == 'success'
+        env:
+          ROLLBACK_SHA: ${{ steps.rollback.outputs.sha }}
+        run: |
+          set -euo pipefail
+          python3 deploy/verify_health_sha.py \
+            "$ROLLBACK_SHA" "https://api.mielenosoitukset.fi/health" \
+            --attempts 15 --delay 2 --timeout 10
+          echo "::error::Production was rolled back to ${ROLLBACK_SHA}. ${GITHUB_SHA} is not live; fix forward on main."
