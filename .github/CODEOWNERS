@@ -29,6 +29,12 @@
 /go-api/cloudflare_networks.json                 @botsarefuture
 /config.py                                       @botsarefuture
 /mielenosoitukset_fi/app.py                      @botsarefuture
+/mielenosoitukset_fi/users/hallinto_sessions.py  @botsarefuture
+/mielenosoitukset_fi/utils/logout_token.py       @botsarefuture
+/mielenosoitukset_fi/utils/invite_tokens.py      @botsarefuture
+/mielenosoitukset_fi/utils/secret_urls.py        @botsarefuture
+/scripts/hash_admin_mcp_token.py                 @botsarefuture
+/frontend/src/app/session-server.ts              @botsarefuture
 /.policies/                                      @botsarefuture
 
 # Privileges and governance
@@ -44,6 +50,11 @@
 /mielenosoitukset_fi/admin/board_compliance.py   @botsarefuture
 /mielenosoitukset_fi/admin/board_audit.py        @botsarefuture
 /mielenosoitukset_fi/users/models.py             @botsarefuture
+/mielenosoitukset_fi/admin/role_bundles.py       @botsarefuture
+/mielenosoitukset_fi/admin/permission_copy.py    @botsarefuture
+/mielenosoitukset_fi/utils/org_admin_role.py     @botsarefuture
+/mielenosoitukset_fi/utils/role_bundle_expiry.py @botsarefuture
+/mielenosoitukset_fi/utils/data/permission_groups.json @botsarefuture
 /scripts/emergency/                              @botsarefuture
 /scripts/god_emergency_usb.py                    @botsarefuture
 
@@ -52,6 +63,9 @@
 /mielenosoitukset_fi/utils/migration_runner.py   @botsarefuture
 /mielenosoitukset_fi/scripts/provision_public_indexes.py @botsarefuture
 /go-api/submission_store.go                      @botsarefuture
+/mielenosoitukset_fi/scripts/ensure_*_indexes.py @botsarefuture
+/mielenosoitukset_fi/scripts/migrate_*.py        @botsarefuture
+/mielenosoitukset_fi/utils/classes/migrate.py    @botsarefuture
 
 # Real email to real people
 /mielenosoitukset_fi/emailer/                    @botsarefuture
@@ -62,9 +76,14 @@
 /mielenosoitukset_fi/scripts/process_submission_notifications.py @botsarefuture
 /mielenosoitukset_fi/scripts/process_support_tickets.py @botsarefuture
 /mielenosoitukset_fi/scripts/escalate_city_assignments.py @botsarefuture
+/go-api/email_confirm.go                         @botsarefuture
+/go-api/signup_mail_cap.go                       @botsarefuture
+/go-api/suggestion_email.go                      @botsarefuture
+/go-api/account_settings_mail_template.go        @botsarefuture
 
 # Personal-data retention and deletion
 /mielenosoitukset_fi/scripts/purge_city_admin_applications.py @botsarefuture
+/mielenosoitukset_fi/admin/user_erasure.py       @botsarefuture
 
 # Deploy and infrastructure
 /deploy/                                         @botsarefuture
