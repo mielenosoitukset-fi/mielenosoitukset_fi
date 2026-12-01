@@ -13,7 +13,7 @@ export function TermsContent() {
         Pidätämme oikeuden olla julkaisematta sivustollemme ilmoitettua mielenosoitusta, jos katsomme, ettei se täytä edellä mainittuja ehtoja tai muita sivuston periaatteita. Kerromme hylkäyksen syyn ilmoittajalle.
       </p>
       <p>
-        Emme julkaise mielenosoitusta, jos sen sisällön, tavoitteen, tunnusten tai ilmoittajan ja järjestäjän julkisesti tiedossa olevan toiminnan perusteella mielenosoitus edistää jotakin seuraavista:
+        Emme julkaise äärioikeistolaisia mielenosoituksia emmekä mielenosoituksia, joilla on minkäänlaisia äärioikeistoyhteyksiä. Tällaisia ovat erityisesti mielenosoitukset, jotka sisällön, tavoitteen, tunnusten tai ilmoittajan ja järjestäjän julkisesti tiedossa olevan toiminnan perusteella edistävät jotakin seuraavista:
       </p>
       <ul>
         <li>rasismia, fasismia, natsismia tai muuta äärioikeistolaista tai vastaavaa aatetta, joka asettaa ihmisryhmiä eriarvoiseen asemaan alkuperän, ihonvärin, kansalaisuuden, uskonnon, sukupuolen, seksuaalisen suuntautumisen tai muun vastaavan syyn perusteella;</li>

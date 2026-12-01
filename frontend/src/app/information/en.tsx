@@ -417,7 +417,7 @@ export function TermsContentEn() {
         We reserve the right not to publish a demonstration submitted to our site if we consider that it does not meet the conditions above or the other principles of the site. We will tell the submitter the reason for a rejection.
       </p>
       <p>
-        We do not publish a demonstration if its content, aim, symbols, or the publicly known activity of its submitter or organizer show that it promotes any of the following:
+        We do not publish far-right demonstrations or demonstrations that have any far-right connections. These include in particular demonstrations that, judging by their content, aim, symbols, or the publicly known activity of the submitter or organizer, promote any of the following:
       </p>
       <ul>
         <li>racism, fascism, Nazism or another far-right or similar ideology that places groups of people in an unequal position because of origin, skin colour, nationality, religion, sex, sexual orientation or another similar reason;</li>

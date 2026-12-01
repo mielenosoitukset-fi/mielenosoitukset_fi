@@ -12844,8 +12844,8 @@ msgid "Pidätämme oikeuden olla julkaisematta sivustollemme ilmoitettua mieleno
 msgstr "We reserve the right not to publish a demonstration submitted to our site if we consider that it does not meet the conditions above or the other principles of the site. We will tell the submitter the reason for a rejection."
 
 #: mielenosoitukset_fi/templates/terms.html
-msgid "Emme julkaise mielenosoitusta, jos sen sisällön, tavoitteen, tunnusten tai ilmoittajan ja järjestäjän julkisesti tiedossa olevan toiminnan perusteella mielenosoitus edistää jotakin seuraavista:"
-msgstr "We do not publish a demonstration if its content, aim, symbols, or the publicly known activity of its submitter or organizer show that it promotes any of the following:"
+msgid "Emme julkaise äärioikeistolaisia mielenosoituksia emmekä mielenosoituksia, joilla on minkäänlaisia äärioikeistoyhteyksiä. Tällaisia ovat erityisesti mielenosoitukset, jotka sisällön, tavoitteen, tunnusten tai ilmoittajan ja järjestäjän julkisesti tiedossa olevan toiminnan perusteella edistävät jotakin seuraavista:"
+msgstr "We do not publish far-right demonstrations or demonstrations that have any far-right connections. These include in particular demonstrations that, judging by their content, aim, symbols, or the publicly known activity of the submitter or organizer, promote any of the following:"
 
 #: mielenosoitukset_fi/templates/terms.html
 msgid "rasismia, fasismia, natsismia tai muuta äärioikeistolaista tai vastaavaa aatetta, joka asettaa ihmisryhmiä eriarvoiseen asemaan alkuperän, ihonvärin, kansalaisuuden, uskonnon, sukupuolen, seksuaalisen suuntautumisen tai muun vastaavan syyn perusteella;"
