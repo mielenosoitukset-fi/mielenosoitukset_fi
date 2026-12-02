@@ -1,8 +1,8 @@
 -r requirements.txt
-pytest==9.0.3
+pytest==9.2.0
 pytest-timeout==2.4.0
 pytest-xdist==3.8.0
 pytest-cov==6.2.1
-playwright==1.58.0
-pip-audit==2.6.3
+playwright==1.65.2
+pip-audit==2.10.1
 pipdeptree==2.33.0
