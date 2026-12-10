@@ -77,7 +77,12 @@ def token_required(required_scopes=None, auto_renew=True):
                               token_id=token_record.get("_id"))
 
             # Auto-renew short-lived tokens if needed
-            if auto_renew and token_record.get("type") == "short" and token_renewal_needed(token_record):
+            if (
+                auto_renew
+                and token_record.get("type") == "short"
+                and not set(token_record.get("scopes") or []) & PRIVILEGED_SCOPES
+                and token_renewal_needed(token_record)
+            ):
                 new_token, new_expiry = create_token(
                     user_id=token_record.get("user_id"),
                     token_type="short",

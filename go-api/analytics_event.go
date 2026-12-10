@@ -102,7 +102,7 @@ func analyticsEventHandler(next http.Handler, enabled bool, increment func(conte
 		// Beacons are a few hundred bytes. A larger body is not counted and is
 		// never held in memory; the answer stays the usual {"ok":true}.
 		r.Body = http.MaxBytesReader(w, r.Body, analyticsMaxBody)
-		if enabled && r.Header.Get("DNT") != "1" && limiter.allow(submissionClientAddress(r), clock()) {
+		if enabled && r.Header.Get("DNT") != "1" && limiter.allow(rateLimitAddress(submissionClientAddress(r)), clock()) {
 			if key := analyticsEventKey(r, clock()); key != nil {
 				ctx, cancel := context.WithTimeout(r.Context(), time.Second)
 				if err := increment(ctx, key); err != nil {

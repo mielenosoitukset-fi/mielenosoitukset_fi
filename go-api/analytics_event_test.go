@@ -265,3 +265,22 @@ func (c *countingReader) Read(p []byte) (int, error) {
 	*c.read += int64(n)
 	return n, err
 }
+
+func TestAnalyticsLimiterCapsEventsPerClientAndMinute(t *testing.T) {
+	limiter := &analyticsLimiter{counts: map[string]int{}}
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	for i := 0; i < analyticsEventsPerMinute; i++ {
+		if !limiter.allow("203.0.113.1", now) {
+			t.Fatalf("event %d was dropped before the cap", i)
+		}
+	}
+	if limiter.allow("203.0.113.1", now) {
+		t.Fatal("event over the cap was counted")
+	}
+	if !limiter.allow("203.0.113.2", now) {
+		t.Fatal("another client was limited")
+	}
+	if !limiter.allow("203.0.113.1", now.Add(time.Minute)) {
+		t.Fatal("cap did not reset in the next minute")
+	}
+}

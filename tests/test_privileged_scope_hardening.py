@@ -24,3 +24,29 @@ def test_app_scope_request_refuses_privileged_scopes(app, db, seeded_data):
         for coll in ("developer_scope_requests", "developer_requests")
         for doc in db[coll].find({})
     )
+
+
+def test_privileged_token_stops_working_without_full_permissions(app, db, seeded_data):
+    import pytest
+    from mielenosoitukset_fi.api.exceptions import ApiException
+    from mielenosoitukset_fi.utils.tokens import check_token, create_token
+
+    kept, _ = create_token(user_id=seeded_data["admin_id"], scopes=["admin"])
+    lost, _ = create_token(user_id=seeded_data["user_id"], scopes=["admin"])
+    plain, _ = create_token(user_id=seeded_data["user_id"], scopes=["read"])
+
+    assert check_token(kept)["scopes"] == ["admin"]
+    assert check_token(plain)["scopes"] == ["read"]
+    with pytest.raises(ApiException) as error:
+        check_token(lost)
+    assert error.value.status_code == 403
+
+
+def test_privileged_tokens_cannot_be_renewed_or_exchanged(app, seeded_data):
+    from mielenosoitukset_fi.utils.tokens import create_token
+
+    token, _ = create_token(user_id=seeded_data["admin_id"], scopes=["admin"], token_type="short")
+    client = app.test_client()
+    headers = {"Authorization": f"Bearer {token}"}
+    assert client.post("/api/token/renew", headers=headers).status_code == 403
+    assert client.post("/api/token/long_lived", headers=headers).status_code == 403
