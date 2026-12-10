@@ -164,7 +164,7 @@ def can_view_unpublished_demo(user, _id, collection="demonstrations"):
     """
     if user is None or not getattr(user, "is_authenticated", False):
         return False
-    if getattr(user, "global_admin", False):
+    if getattr(user, "global_admin", False) or user.has_full_permissions():
         return True
     if "VIEW_DEMO" in (getattr(user, "global_permissions", None) or []):
         return True

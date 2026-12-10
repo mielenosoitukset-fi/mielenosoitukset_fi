@@ -3232,8 +3232,8 @@ def init_routes(app):
         if not demo_obj:
             abort(404)
 
-        if (not demo_obj.approved and not can_view_unpublished_demo(current_user, demo_id)) or \
-            (demo_obj.hide and not can_view_unpublished_demo(current_user, demo_id)):
+        if (not demo_obj.approved and not can_view_unpublished_demo(current_user, demo_obj._id)) or \
+            (demo_obj.hide and not can_view_unpublished_demo(current_user, demo_obj._id)):
             abort(401)
 
         recurring_parent_id = getattr(demo_obj, "parent", None)
@@ -3649,8 +3649,8 @@ def init_routes(app):
             abort(404)
 
         # Respect visibility rules — unpublished demos only for admins
-        if (not demo_obj.approved and not can_view_unpublished_demo(current_user, demo_id)) or \
-           (demo_obj.hide and not can_view_unpublished_demo(current_user, demo_id)):
+        if (not demo_obj.approved and not can_view_unpublished_demo(current_user, demo_obj._id)) or \
+           (demo_obj.hide and not can_view_unpublished_demo(current_user, demo_obj._id)):
             abort(401)
 
         if not demo_obj.date or not demo_obj.start_time:
