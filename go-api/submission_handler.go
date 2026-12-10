@@ -316,7 +316,7 @@ func submissionMailAllowed(ctx context.Context, db *mongo.Database, secret strin
 	for _, check := range []struct {
 		key          string
 		minute, hour int64
-	}{{"email:" + hex.EncodeToString(mac.Sum(nil)), 2, 6}, {"site", 60, 400}} {
+	}{{"email:" + hex.EncodeToString(mac.Sum(nil)), 6, 10}, {"site", 60, 400}} {
 		allowed, err := windowedRate(ctx, db, check.key, check.minute, check.hour)
 		if err != nil || !allowed {
 			return false
