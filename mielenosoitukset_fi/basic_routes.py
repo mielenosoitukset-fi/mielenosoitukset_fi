@@ -88,6 +88,7 @@ from mielenosoitukset_fi.utils.site_analytics import (
     record_web_vital,
 )
 from mielenosoitukset_fi.utils.wrappers import (
+    can_view_unpublished_demo,
     has_demo_permission,
     permission_required,
 )
@@ -3231,8 +3232,8 @@ def init_routes(app):
         if not demo_obj:
             abort(404)
 
-        if (not demo_obj.approved and not current_user.has_permission("VIEW_DEMO")) or \
-            (demo_obj.hide and not current_user.has_permission("VIEW_DEMO")):
+        if (not demo_obj.approved and not can_view_unpublished_demo(current_user, demo_id)) or \
+            (demo_obj.hide and not can_view_unpublished_demo(current_user, demo_id)):
             abort(401)
 
         recurring_parent_id = getattr(demo_obj, "parent", None)
@@ -3250,7 +3251,9 @@ def init_routes(app):
                     and not recurring_parent.get("hide")
                     and not recurring_parent.get("rejected")
                 )
-                or current_user.has_permission("VIEW_DEMO")
+                or can_view_unpublished_demo(
+                    current_user, recurring_parent_id, collection="recu_demos"
+                )
             )
         )
         if (
@@ -3646,8 +3649,8 @@ def init_routes(app):
             abort(404)
 
         # Respect visibility rules — unpublished demos only for admins
-        if (not demo_obj.approved and not current_user.has_permission("VIEW_DEMO")) or \
-           (demo_obj.hide and not current_user.has_permission("VIEW_DEMO")):
+        if (not demo_obj.approved and not can_view_unpublished_demo(current_user, demo_id)) or \
+           (demo_obj.hide and not can_view_unpublished_demo(current_user, demo_id)):
             abort(401)
 
         if not demo_obj.date or not demo_obj.start_time:
@@ -3973,7 +3976,7 @@ def init_routes(app):
             not parent_doc.get("approved")
             or parent_doc.get("hide")
             or parent_doc.get("rejected")
-        ) and not current_user.has_permission("VIEW_DEMO"):
+        ) and not can_view_unpublished_demo(current_user, parent_id, collection="recu_demos"):
             abort(401)
 
         # Share visibility checks with explicit selection, but keep date/size

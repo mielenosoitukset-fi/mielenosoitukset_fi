@@ -128,6 +128,10 @@ def create_app(config_overrides=None) -> Flask:
 
         @limiter.request_filter
         def _exempt_uptimerobot():
+            # Monitors only read pages. Any UptimeRobot customer can send
+            # requests from these addresses, so never exempt writes.
+            if request.method not in ("GET", "HEAD"):
+                return False
             return is_uptimerobot_ip(get_client_ip())
 
         @limiter.request_filter

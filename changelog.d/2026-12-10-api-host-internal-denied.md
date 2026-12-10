@@ -1,0 +1,1 @@
+- The public API host now refuses `/internal/` paths; internal cache calls keep using loopback.

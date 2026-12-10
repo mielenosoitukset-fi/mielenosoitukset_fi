@@ -1,0 +1,1 @@
+- The public demonstration submission form now also limits submissions per submitter address and for the whole form, and the analytics event endpoint limits counted events per client.

@@ -187,6 +187,13 @@ func publicSubmissionHandler(next http.Handler, db *mongo.Database, config submi
 			submissionFailure(w, 400, reason.Code, reason.Message)
 			return
 		}
+		// The confirmation mail goes to an address the visitor typed, so also
+		// cap each address and the whole form, not only each client.
+		if !submissionMailAllowed(ctx, db, config.Secret, input.Submitter["submitter_email"]) {
+			w.Header().Set("Retry-After", "60")
+			submissionFailure(w, 429, "SUBMIT_RATE_LIMITED", "Lähetysyrityksiä on liian monta. Odota hetki ja yritä uudelleen.")
+			return
+		}
 		actor, err := submissionActor(ctx, r, config)
 		if forcedStepPath(err) != "" {
 			submissionFailure(w, 403, "SUBMIT_ACCOUNT_STEP", "Viimeistele tilisi pakollinen muutos ennen lähettämistä.")
@@ -298,4 +305,22 @@ func runSubmissionRecovery(ctx context.Context, db *mongo.Database) {
 			cancel()
 		}
 	}
+}
+
+// submissionMailAllowed limits submissions per submitter address and for the
+// whole form. A database error fails closed.
+func submissionMailAllowed(ctx context.Context, db *mongo.Database, secret string, email any) bool {
+	address, _ := email.(string)
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte("submission-email\x00" + strings.ToLower(strings.TrimSpace(address))))
+	for _, check := range []struct {
+		key          string
+		minute, hour int64
+	}{{"email:" + hex.EncodeToString(mac.Sum(nil)), 2, 6}, {"site", 60, 400}} {
+		allowed, err := windowedRate(ctx, db, check.key, check.minute, check.hour)
+		if err != nil || !allowed {
+			return false
+		}
+	}
+	return true
 }
