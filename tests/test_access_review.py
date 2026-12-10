@@ -12,6 +12,8 @@ from tests.test_flask_orders import _order, _roster, _send, orders  # noqa: F401
 from tests.test_hallinto_city_grant_api import api  # noqa: F401
 
 AFTER = access_review.DEADLINE + timedelta(minutes=1)
+# Stamping skips a round closer than MIN_NOTICE_DAYS, so tests must not depend on the real clock.
+STAMP_NOW = access_review.DEADLINE - timedelta(days=60)
 
 
 @pytest.fixture
@@ -50,7 +52,7 @@ def test_stamp_finds_every_source_of_admin_rights(app, db, clean_users):
 def test_unreviewed_account_lapses_after_deadline_only_when_enforced(app, db, clean_users):
     with app.app_context():
         uid = _add(db, "ylla", role="admin", global_permissions=["VIEW_LOGS"])
-        access_review.stamp(db, apply=True)
+        access_review.stamp(db, apply=True, now=STAMP_NOW)
         doc = db.users.find_one({"_id": uid})
         assert not access_review.lapsed_doc(doc, AFTER)  # switch off
         app.config["ACCESS_REVIEW_ENFORCE"] = True
@@ -65,7 +67,7 @@ def test_protected_and_confirmed_accounts_never_lapse(app, db, clean_users):
         olivia = _add(db, "olivia", role="global_admin")
         other = _add(db, "toinen", role="global_admin")
         reviewed = _add(db, "tarkistettu", role="admin", global_permissions=["VIEW_LOGS"])
-        access_review.stamp(db, apply=True)
+        access_review.stamp(db, apply=True, now=STAMP_NOW)
         app.config.update(ACCESS_REVIEW_ENFORCE=True, OVERRIDE_OLIVIA_USER_ID=str(olivia))
         access_review.confirm(db, [str(reviewed)], decision_id="d1", decision_revision=1, order_id="o1", actor_id=olivia)
         for uid, lapsed in ((olivia, False), (other, True), (reviewed, False)):
@@ -90,7 +92,7 @@ def test_rounds_are_1_1_and_1_7(app):
 def test_reminders_only_on_reminder_days(app, db, clean_users):
     with app.app_context():
         _add(db, "ylla", role="admin", global_permissions=["VIEW_LOGS"])
-        access_review.stamp(db, apply=True)
+        access_review.stamp(db, apply=True, now=STAMP_NOW)
         day = access_review.DEADLINE - timedelta(days=7, hours=1)
         assert access_review.send_reminders(db, day, dry_run=True)["queued"] == 0
         assert access_review.send_reminders(db, day, dry_run=False)["queued"] == 1
