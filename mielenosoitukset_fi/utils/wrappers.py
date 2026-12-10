@@ -169,7 +169,7 @@ def can_view_unpublished_demo(user, _id, collection="demonstrations"):
     if "VIEW_DEMO" in (getattr(user, "global_permissions", None) or []):
         return True
     try:
-        if user.has_site_wide_admin_reach():
+        if user.has_system_permission("VIEW_DEMO"):
             return True
     except AttributeError:
         pass

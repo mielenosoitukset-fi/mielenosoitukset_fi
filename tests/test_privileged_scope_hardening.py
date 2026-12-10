@@ -50,3 +50,16 @@ def test_privileged_tokens_cannot_be_renewed_or_exchanged(app, seeded_data):
     headers = {"Authorization": f"Bearer {token}"}
     assert client.post("/api/token/renew", headers=headers).status_code == 403
     assert client.post("/api/token/long_lived", headers=headers).status_code == 403
+
+
+def test_totp_accepts_only_adjacent_time_steps():
+    import time
+    import pyotp
+    from mielenosoitukset_fi.users.models import MFAToken
+
+    secret = pyotp.random_base32()
+    totp = pyotp.TOTP(secret)
+    now = time.time()
+    token = MFAToken(secret)
+    assert token.verify(totp.at(now))
+    assert not token.verify(totp.at(now - 150))

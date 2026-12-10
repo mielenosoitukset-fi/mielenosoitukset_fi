@@ -188,7 +188,7 @@ func publicSubmissionHandler(next http.Handler, db *mongo.Database, config submi
 			return
 		}
 		// The confirmation mail goes to an address the visitor typed, so also
-		// cap each address and the whole form, not only each client.
+		// cap each address, not only each client.
 		if !submissionMailAllowed(ctx, db, config.Secret, input.Submitter["submitter_email"]) {
 			w.Header().Set("Retry-After", "60")
 			submissionFailure(w, 429, "SUBMIT_RATE_LIMITED", "Lähetysyrityksiä on liian monta. Odota hetki ja yritä uudelleen.")
@@ -307,20 +307,13 @@ func runSubmissionRecovery(ctx context.Context, db *mongo.Database) {
 	}
 }
 
-// submissionMailAllowed limits submissions per submitter address and for the
-// whole form. A database error fails closed.
+// submissionMailAllowed limits submissions per submitter address. A database error fails closed.
 func submissionMailAllowed(ctx context.Context, db *mongo.Database, secret string, email any) bool {
 	address, _ := email.(string)
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write([]byte("submission-email\x00" + strings.ToLower(strings.TrimSpace(address))))
-	for _, check := range []struct {
-		key          string
-		minute, hour int64
-	}{{"email:" + hex.EncodeToString(mac.Sum(nil)), 6, 10}, {"site", 60, 400}} {
-		allowed, err := windowedRate(ctx, db, check.key, check.minute, check.hour)
-		if err != nil || !allowed {
-			return false
-		}
-	}
-	return true
+	// No site-wide bucket: a few clients could use it up and lock everyone out of
+	// the form. Each client is already capped by submissionRate.
+	allowed, err := windowedRate(ctx, db, "email:"+hex.EncodeToString(mac.Sum(nil)), 6, 10)
+	return err == nil && allowed
 }
