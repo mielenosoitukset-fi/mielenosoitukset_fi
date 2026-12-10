@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -91,6 +92,7 @@ func analyticsEnabledFromEnv() bool {
 }
 
 func analyticsEventHandler(next http.Handler, enabled bool, increment func(context.Context, bson.M) error) http.Handler {
+	limiter := &analyticsLimiter{counts: map[string]int{}}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/analytics/event" || r.Method != http.MethodPost {
 			next.ServeHTTP(w, r)
@@ -100,7 +102,7 @@ func analyticsEventHandler(next http.Handler, enabled bool, increment func(conte
 		// Beacons are a few hundred bytes. A larger body is not counted and is
 		// never held in memory; the answer stays the usual {"ok":true}.
 		r.Body = http.MaxBytesReader(w, r.Body, analyticsMaxBody)
-		if enabled && r.Header.Get("DNT") != "1" {
+		if enabled && r.Header.Get("DNT") != "1" && limiter.allow(rateLimitAddress(submissionClientAddress(r)), clock()) {
 			if key := analyticsEventKey(r, clock()); key != nil {
 				ctx, cancel := context.WithTimeout(r.Context(), time.Second)
 				if err := increment(ctx, key); err != nil {
@@ -357,4 +359,29 @@ func analyticsRequestHost(r *http.Request) (host, scheme string) {
 		host = strings.TrimSuffix(host, ":80")
 	}
 	return host, scheme
+}
+
+// analyticsLimiter caps counted events per client address and minute, so one
+// client cannot mint unlimited counter documents. Extra events are dropped
+// silently, like other ignored beacons.
+type analyticsLimiter struct {
+	mu     sync.Mutex
+	minute int64
+	counts map[string]int
+}
+
+const analyticsEventsPerMinute = 120
+
+func (l *analyticsLimiter) allow(client string, now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if minute := now.Unix() / 60; minute != l.minute {
+		l.minute = minute
+		l.counts = map[string]int{}
+	}
+	if len(l.counts) > 100000 {
+		return false
+	}
+	l.counts[client]++
+	return l.counts[client] <= analyticsEventsPerMinute
 }

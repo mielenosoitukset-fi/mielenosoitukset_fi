@@ -853,7 +853,7 @@ class MFAToken:
         self.secret = secret
         self.totp = pyotp.TOTP(secret)
 
-    def verify(self, token: str, window: int = 5) -> bool:
+    def verify(self, token: str, window: int = 1) -> bool:
         return self.totp.verify(token, valid_window=window)
 
 

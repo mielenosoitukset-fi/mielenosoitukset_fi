@@ -156,6 +156,26 @@ def _normalize_object_id(value):
     return None
 
 
+def can_view_unpublished_demo(user, _id, collection="demonstrations"):
+    """Whether ``user`` may see an unapproved, hidden or rejected record.
+
+    An organisation admin holds ``VIEW_DEMO`` in their own organisation only,
+    so the check is scoped to this record instead of matching any membership.
+    """
+    if user is None or not getattr(user, "is_authenticated", False):
+        return False
+    if getattr(user, "global_admin", False):
+        return True
+    if "VIEW_DEMO" in (getattr(user, "global_permissions", None) or []):
+        return True
+    try:
+        if user.has_system_permission("VIEW_DEMO"):
+            return True
+    except AttributeError:
+        pass
+    return has_demo_permission(user, _id, "VIEW_DEMO", collection=collection)
+
+
 def has_demo_permission(user, _id, permission_name, collection="demonstrations"):
     """
     Determine whether a user has permission for a specific demonstration.

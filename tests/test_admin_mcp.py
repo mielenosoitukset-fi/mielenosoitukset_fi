@@ -471,8 +471,15 @@ def test_admin_mcp_accepts_existing_api_tokens(app_factory, seeded_data):
     assert "list_cases" in tool_names
 
 
-@pytest.mark.parametrize("scopes", [["read", "write"], ["admin"]])
-def test_admin_mcp_rejects_api_token_without_mcp_scope(app_factory, seeded_data, scopes):
+@pytest.mark.parametrize(
+    "scopes,status,code",
+    [
+        (["read", "write"], 403, -32003),
+        # An owner without full permissions no longer holds a usable privileged token.
+        (["admin"], 401, None),
+    ],
+)
+def test_admin_mcp_rejects_api_token_without_mcp_scope(app_factory, seeded_data, scopes, status, code):
     token, _ = create_token(
         user_id=seeded_data["user_id"],
         token_type="short",
@@ -488,8 +495,9 @@ def test_admin_mcp_rejects_api_token_without_mcp_scope(app_factory, seeded_data,
         headers=_mcp_headers(token),
     )
 
-    assert response.status_code == 403
-    assert response.get_json()["error"]["code"] == -32003
+    assert response.status_code == status
+    if code is not None:
+        assert response.get_json()["error"]["code"] == code
 
 
 def test_admin_mcp_can_search_demos(app_factory, seeded_data):
