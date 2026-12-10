@@ -1,0 +1,1 @@
+- Staff with full permissions keep access to unapproved demonstrations, and the visibility check uses the loaded demonstration id.
