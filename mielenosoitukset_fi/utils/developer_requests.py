@@ -97,7 +97,9 @@ def decide(db, case_id, decision, reason, actor_name, actor_id):
             db.users.update_one({"_id": user_id}, {"$unset": {"api_token_request": ""}, "$set": {"api_tokens_enabled": False}})
             effects.append("API-avainten käyttö pidetty pois käytöstä")
     else:
-        scopes = req.get("scopes") or []
+        from mielenosoitukset_fi.utils.tokens import PRIVILEGED_SCOPES
+
+        scopes = [s for s in (req.get("scopes") or []) if s not in PRIVILEGED_SCOPES]
         if decision == "approve" and req.get("app_id") and scopes:
             db.developer_apps.update_one({"_id": req["app_id"]}, {"$addToSet": {"allowed_scopes": {"$each": scopes}}})
             effects.append("scopet lisätty sovellukselle: " + ", ".join(scopes))

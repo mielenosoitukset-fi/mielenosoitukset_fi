@@ -1126,6 +1126,9 @@ def login():
                 return redirect(url_for("users.auth.login", next=safe_next_page))
 
             username = user.username
+            if _login_throttled(username, user_ip):
+                flash_message("Liian monta epäonnistunutta yritystä. Yritä myöhemmin uudelleen.", "error")
+                return redirect(url_for("users.auth.login", next=safe_next_page))
             if not (UserMFA(user._id).verify_token(mfa_code)
                     or sms_gateway.verify_login_code(_get_mongo(), _get_mongo().users.find_one({"_id": user._id}), mfa_code)):
                 log_login_attempt(
@@ -1136,6 +1139,7 @@ def login():
                     reason="MFA failed",
                     user_id=user._id,
                 )
+                _record_login_failure(username, user_ip)
                 flash_message("Väärä MFA-koodi.", "error")
                 # mfa=1 only tells the page to show the code step again; the
                 # server-held proof decides whether a code is still accepted.
@@ -1198,6 +1202,7 @@ def login():
                 _set_pending_mfa_login(user)
                 return redirect(url_for("users.auth.login", next=safe_next_page, mfa=1))
             if user.mfa_enabled and not meow(user):
+                _record_login_failure(username, user_ip)
                 log_login_attempt(username, success=False, ip=user_ip, user_agent=user_agent, reason="MFA failed", user_id=user._id)
                 return redirect(url_for("users.auth.login", next=safe_next_page))
             if user.mfa_enabled:
@@ -2321,6 +2326,13 @@ def api_change_password():
 
     # actually change & log
     current_user._change_password(new)
+    # End every other session; keep this one signed in.
+    epoch_doc = mongo.users.find_one_and_update(
+        {"_id": current_user._id}, {"$inc": {"auth_epoch": 1}},
+        return_document=ReturnDocument.AFTER, projection={"auth_epoch": 1},
+    )
+    if epoch_doc:
+        session["auth_epoch"] = epoch_doc.get("auth_epoch", 0)
     mongo.password_changes.insert_one({
         "user_id": current_user._id,
         "datetime": utcnow(),

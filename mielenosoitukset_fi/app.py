@@ -363,7 +363,13 @@ def create_app(config_overrides=None) -> Flask:
         from flask_socketio import SocketIO, emit, join_room
         socketio = SocketIO(
             app,
-            cors_allowed_origins="*",
+            # Cookie-authenticated sockets must not accept any other origin.
+            cors_allowed_origins=(
+                "*"
+                if app.debug or app.testing
+                else app.config.get("SOCKETIO_ALLOWED_ORIGINS")
+                or ["https://mielenosoitukset.fi", "https://www.mielenosoitukset.fi"]
+            ),
             message_queue=app.config.get("SOCKETIO_MESSAGE_QUEUE") or None,
         )
         app.extensions["socketio"] = socketio

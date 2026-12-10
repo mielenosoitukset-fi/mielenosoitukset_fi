@@ -33,7 +33,8 @@ from mielenosoitukset_fi.utils.tokens import (
     token_expired,
     token_renewal_needed,
     create_token,
-    check_token
+    check_token,
+    PRIVILEGED_SCOPES,
 )
 from mielenosoitukset_fi.api.exceptions import ApiException, Message
 from mielenosoitukset_fi.utils.cache import cache, should_skip_cache
@@ -669,6 +670,8 @@ def admin_get_demo_info(demo_id):
 @token_required()
 def renew_token():
     token_record = request.token_record
+    if set(token_record.get("scopes") or []) & PRIVILEGED_SCOPES:
+        raise ApiException(Message("Privileged tokens cannot be renewed", "token_privileged_no_renew"), 403)
     if not token_renewal_needed(token_record):
         raise ApiException(Message("Token does not need renewal yet", "token_no_renew"), 400)
     
@@ -699,6 +702,8 @@ def create_long_lived_token():
     Only allows short-lived tokens to create long-lived ones.
     """
     token_record = request.token_record
+    if set(token_record.get("scopes") or []) & PRIVILEGED_SCOPES:
+        raise ApiException(Message("Privileged tokens cannot be exchanged", "token_privileged_no_exchange"), 403)
 
     # Only allow short-lived tokens to create long-lived ones
     if token_record.get("type") != "short":
