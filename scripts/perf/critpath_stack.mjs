@@ -10,6 +10,7 @@
 //
 // Usage:
 //   node scripts/perf/critpath_stack.mjs --store DIR --arm NAME=CHECKOUT:PORT [--arm ...]
+//     (DIR is a private directory of your own; it is created with mode 0700)
 //     [--replay-port 28099] [--internal-port 28090]
 //
 // Each CHECKOUT must have run `npm run app:build`. The front server uses a
@@ -18,16 +19,16 @@
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { readFile, realpath, stat } from 'node:fs/promises';
+import { open, realpath } from 'node:fs/promises';
 import { createServer as createHttp, request as httpRequest } from 'node:http';
 import { createSecureServer } from 'node:http2';
-import { tmpdir } from 'node:os';
 import { extname, join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 const args = process.argv.slice(2);
 const option = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
-const store = resolve(option('--store') ?? join(tmpdir(), 'critpath-replay'));
+if (!option('--store')) throw new Error('Give --store DIR: a private directory for the replay store');
+const store = resolve(option('--store'));
 const replayPort = Number(option('--replay-port') ?? 28099);
 // Each arm's React host listens on internalBase + arm index.
 const internalBase = Number(option('--internal-port') ?? 28090);
@@ -39,7 +40,7 @@ for (let i = 0; i < args.length; i += 1) {
   arms.push({ name: match[1], checkout: resolve(match[2]), port: Number(match[3]) });
 }
 if (!arms.length) throw new Error('Give at least one --arm NAME=CHECKOUT:PORT');
-mkdirSync(store, { recursive: true });
+mkdirSync(store, { recursive: true, mode: 0o700 });
 
 const UPSTREAMS = { goapi: 'https://api.mielenosoitukset.fi/api', site: 'https://mielenosoitukset.fi' };
 let lastUpstream = 0;
@@ -54,7 +55,11 @@ async function politeFetch(url) {
 async function replay(kind, pathAndQuery) {
   const upstream = `${UPSTREAMS[kind]}${pathAndQuery}`;
   const file = join(store, `${createHash('sha1').update(upstream).digest('hex')}.json`);
-  if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8'));
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'));
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
   const response = await politeFetch(upstream);
   let body = await response.text();
   if (kind === 'site' && pathAndQuery.startsWith('/api/session')) {
@@ -62,8 +67,9 @@ async function replay(kind, pathAndQuery) {
     try { body = JSON.stringify({ ...JSON.parse(body), matomo_enabled: false }); } catch { /* keep */ }
   }
   const entry = { url: upstream, status: response.status, type: response.headers.get('content-type') ?? 'application/json', location: response.headers.get('location'), body };
-  writeFileSync(file, JSON.stringify(entry));
-  console.log(`recorded ${response.status} ${upstream}`);
+  // 'wx': never overwrite a recording made by a concurrent request.
+  try { writeFileSync(file, JSON.stringify(entry), { flag: 'wx', mode: 0o600 }); } catch (error) { if (error.code !== 'EEXIST') throw error; }
+  console.log('recorded', response.status, JSON.stringify(upstream));
   return entry;
 }
 
@@ -79,7 +85,7 @@ const replayServer = createHttp(async (req, res) => {
       ...(entry.location ? { Location: entry.location } : {}) });
     res.end(entry.body);
   } catch (error) {
-    console.error('replay failed', url.pathname, error);
+    console.error('replay failed', JSON.stringify(url.pathname), error);
     res.writeHead(502); res.end();
   }
 });
@@ -87,7 +93,7 @@ replayServer.listen(replayPort, '127.0.0.1');
 
 const certDir = join(store, '.tls');
 if (!existsSync(join(certDir, 'key.pem'))) {
-  mkdirSync(certDir, { recursive: true });
+  mkdirSync(certDir, { recursive: true, mode: 0o700 });
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '30', '-subj', '/CN=127.0.0.1',
     '-keyout', join(certDir, 'key.pem'), '-out', join(certDir, 'cert.pem')], { stdio: 'ignore' });
 }
@@ -102,9 +108,18 @@ const gzipCache = new Map();
 async function sendFile(res, base, relative, cacheControl, acceptsGzip) {
   const root = await realpath(base);
   const file = await realpath(resolve(base, decodeURIComponent(relative))).catch(() => null);
-  if (!file || !file.startsWith(`${root}/`) || !(await stat(file)).isFile()) { res.writeHead(404); res.end(); return; }
+  if (!file || !file.startsWith(`${root}/`)) { res.writeHead(404); res.end(); return; }
+  // Check and read through one handle, so the file cannot change in between.
+  const handle = await open(file, 'r').catch(() => null);
+  if (!handle) { res.writeHead(404); res.end(); return; }
+  let body;
+  try {
+    if (!(await handle.stat()).isFile()) { res.writeHead(404); res.end(); return; }
+    body = await handle.readFile();
+  } finally {
+    await handle.close();
+  }
   const ext = extname(file);
-  let body = await readFile(file);
   const headers = { 'Content-Type': TYPES[ext] ?? 'application/octet-stream', 'Cache-Control': cacheControl };
   if (acceptsGzip && COMPRESSIBLE.has(ext)) {
     if (!gzipCache.has(file)) gzipCache.set(file, gzipSync(body, { level: 6 }));
