@@ -232,11 +232,19 @@ jobs:
           command=deploy
           if [[ "$ACTIVATE_ROUTING" == true ]]; then command=deploy-routing; fi
           log="$RUNNER_TEMP/deploy.log"
+          # Actions runs this step as `bash -e`, and `set -uo pipefail` leaves -e
+          # on. Turn errexit off on purpose around the pipeline, so a failing ssh
+          # reaches the status capture and the classifier instead of ending the
+          # step. Read PIPESTATUS before anything else runs.
+          set +e
           ssh $SSH_OPTIONS -o StrictHostKeyChecking=yes -o ProxyCommand="cloudflared access ssh --hostname %h" \
             "$PRODUCTION_SSH_USER@$PRODUCTION_SSH_HOST" \
             "$command $GITHUB_SHA" 2>&1 | tee "$log"
           status="${PIPESTATUS[0]}"
-          result="$(python3 deploy/classify_deploy_result.py --sha "$GITHUB_SHA" --exit-code "$status" --log "$log")"
+          # The classifier is advisory. If it crashes or prints anything but
+          # `stale`, fall through to the plain exit status check below.
+          result="$(python3 deploy/classify_deploy_result.py --sha "$GITHUB_SHA" --exit-code "$status" --log "$log")" || result=""
+          set -e
           if [[ "$result" == stale ]]; then
             # A newer main exists, so the host refused this release before any
             # effect. That is not a failure: skip every later step (no health

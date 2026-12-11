@@ -89,3 +89,89 @@ def test_workflow_skips_verify_and_rollback_for_a_stale_release():
     ):
         assert neutral in steps[name]["if"], name
     assert "failure()" in steps["Roll back to the previous verified release"]["if"]
+
+
+# --- run the deploy step's real shell body, the way Actions runs it (bash -e) ---
+
+import os
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+def _step_body():
+    workflow = yaml.load((REPO / ".github/workflows/production-deploy.yml").read_text(), Loader=yaml.BaseLoader)
+    steps = {step["name"]: step for step in workflow["jobs"]["deploy"]["steps"]}
+    step = steps["Deploy Flask, the React host and the Go API"]
+    assert "shell" not in step  # Actions then uses `bash -e {0}`
+    return step["run"]
+
+
+def _run_step(tmp_path, ssh_exit, ssh_output, cwd=None):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "ssh").write_text(f"#!/bin/bash\ncat <<'OUT'\n{ssh_output}OUT\nexit {ssh_exit}\n")
+    (bin_dir / "ssh").chmod(0o755)
+    (bin_dir / "cloudflared").write_text("#!/bin/bash\nexit 0\n")
+    (bin_dir / "cloudflared").chmod(0o755)
+    runner_temp = tmp_path / "runner"
+    runner_temp.mkdir()
+    output = tmp_path / "github_output"
+    output.write_text("")
+    env = {
+        "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+        "HOME": str(tmp_path),
+        "GITHUB_OUTPUT": str(output),
+        "RUNNER_TEMP": str(runner_temp),
+        "GITHUB_SHA": SHA,
+        "ACTIVATE_ROUTING": "false",
+        "SSH_OPTIONS": "-o BatchMode=yes",
+        "PRODUCTION_SSH_USER": "deploy-ci",
+        "PRODUCTION_SSH_HOST": "ssh.example.test",
+        "TUNNEL_SERVICE_TOKEN_ID": "x",
+        "TUNNEL_SERVICE_TOKEN_SECRET": "x",
+    }
+    result = subprocess.run(["bash", "-e", "-c", _step_body()], cwd=cwd or REPO, env=env,
+                            capture_output=True, text=True)
+    return result, output.read_text()
+
+
+def test_step_stale_refusal_is_a_neutral_skip_under_bash_e(tmp_path):
+    line = f"Refusing a stale deployment: {SHA} is not the current origin/main.\n"
+    result, out = _run_step(tmp_path, 1, line)
+    assert result.returncode == 0, result
+    assert "skipped=stale" in out and "verified_sha" not in out
+
+
+def test_step_normal_deploy_writes_verified_sha_under_bash_e(tmp_path):
+    result, out = _run_step(tmp_path, 0, "Deployed\n")
+    assert result.returncode == 0, result
+    assert f"verified_sha={SHA}" in out and "skipped" not in out
+
+
+def test_step_other_failure_still_fails_with_the_ssh_status_under_bash_e(tmp_path):
+    result, out = _run_step(tmp_path, 7, "production_deploy.sh: no replacement worker served x\n")
+    assert result.returncode == 7, result
+    assert out == ""
+
+
+def test_step_refusal_for_another_sha_still_fails(tmp_path):
+    line = f"Refusing a stale deployment: {OTHER} is not the current origin/main.\n"
+    result, out = _run_step(tmp_path, 1, line)
+    assert result.returncode == 1 and out == ""
+
+
+def test_step_broken_classifier_after_successful_deploy_still_succeeds(tmp_path):
+    fake = tmp_path / "cwd"
+    (fake / "deploy").mkdir(parents=True)
+    (fake / "deploy" / "classify_deploy_result.py").write_text("raise SystemExit('boom')\n")
+    result, out = _run_step(tmp_path, 0, "Deployed\n", cwd=fake)
+    assert result.returncode == 0, result
+    assert f"verified_sha={SHA}" in out and "skipped" not in out
+
+
+def test_step_missing_classifier_after_failed_deploy_still_fails(tmp_path):
+    empty = tmp_path / "cwd"
+    empty.mkdir()
+    line = f"Refusing a stale deployment: {SHA} is not the current origin/main.\n"
+    result, out = _run_step(tmp_path, 1, line, cwd=empty)
+    assert result.returncode == 1 and out == ""
