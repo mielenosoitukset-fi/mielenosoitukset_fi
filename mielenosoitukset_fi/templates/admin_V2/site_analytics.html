@@ -44,12 +44,18 @@
 {% endmacro %}
 
 {# Finnish number format: space as the thousands separator, decimal comma. #}
-{% macro vital_number(metric, value) -%}
+{% macro vital_number(metric, value, unit=true) -%}
   {%- if metric == 'CLS' -%}
     {{ '%.2f' | format(value) | replace('.', ',') }}
   {%- else -%}
-    {{ '{:,}'.format(value | round | int) | replace(',', ' ') }}&nbsp;ms
+    {{ '{:,}'.format(value | round | int) | replace(',', ' ') }}{% if unit %}&nbsp;ms{% endif %}
   {%- endif -%}
+{%- endmacro %}
+
+{# ISO date (YYYY-MM-DD) in the Finnish form 6.12.2026. #}
+{% macro fi_date(value) -%}
+  {%- set parts = (value or '').split('-') -%}
+  {%- if parts | length == 3 -%}{{ parts[2] | int }}.{{ parts[1] | int }}.{{ parts[0] }}{%- else -%}{{ value }}{%- endif -%}
 {%- endmacro %}
 
 {% macro vital_share(value) -%}
@@ -65,7 +71,7 @@
     <span title="{{ _('Liian vähän otoksia: vähintään %(count)s tarvitaan.', count=q.min_samples) }}" aria-label="{{ _('Liian vähän otoksia: vähintään %(count)s tarvitaan.', count=q.min_samples) }}">-</span>
   {%- else -%}
     {%- if q.overflow -%}&gt;&nbsp;{%- endif -%}{{ vital_number(metric, q.value) }}
-    <small class="admin-site-analytics__interval">{{ _('väli') }} {{ vital_number(metric, q.ci_low) }}–{% if q.ci_high is none %}{{ _('yli') }}{% else %}{{ vital_number(metric, q.ci_high) }}{% endif %}</small>
+    <small class="admin-site-analytics__interval">{% if q.ci_high is none %}{{ _('väli vähintään') }} {{ vital_number(metric, q.ci_low, false) }}{% else %}{{ _('väli') }} {{ vital_number(metric, q.ci_low, false) }}–{{ vital_number(metric, q.ci_high, false) }}{% endif %}</small>
   {%- endif -%}
 {% endmacro %}
 
@@ -215,7 +221,7 @@
         <i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i>
         <div>
           <h2 id="site-field-report-title">{{ _('Suorituskyky laitteittain') }}</h2>
-          <p>{{ _('Prosenttipisteet ja arvojen jakauma mobiilissa ja tietokoneella. Luku näytetään vasta, kun otoksia on tarpeeksi.') }}</p>
+          <p>{{ _('Prosenttipisteet ja arvojen jakauma erikseen mobiili- ja työpöytälaitteilla. Luku näytetään vasta, kun otoksia on tarpeeksi.') }}</p>
         </div>
       </div>
     </header>
@@ -240,10 +246,11 @@
       {% set scope_name = _(page_type_labels[vitals_page]) if vitals_page else _('Koko sivusto') %}
       <p class="admin-analytics__description">
         {{ scope_name }}.
-        {% if vitals_window == '24h' %}{{ _('Liukuva jakso päättyy tämän tunnin loppuun.') }}{% else %}{{ window.start }}–{{ window.end }}.{% endif %}
+        {% if vitals_window == '24h' %}{{ _('Liukuva jakso päättyy tämän tunnin loppuun.') }}{% else %}{{ fi_date(window.start) }}–{{ fi_date(window.end) }}.{% endif %}
         {% if not window.complete %}{{ _('Osalta jaksosta ei ole tuntikohtaisia tietoja, joten luvut kattavat vain osan otoksista.') }}{% endif %}
       </p>
-      {% for device, device_label in [('mobile', _('Mobiili')), ('desktop', _('Tietokone'))] %}
+      {% for device in ['mobile', 'desktop'] %}
+      {% set device_label = device_labels.get(device, device) %}
       <div class="admin-data-view__viewport" tabindex="0" role="region" aria-labelledby="field-report-{{ device }}-caption">
         <table class="admin-data-view__table admin-site-analytics__field-table">
           <caption id="field-report-{{ device }}-caption">{{ device_label }}</caption>
@@ -276,10 +283,10 @@
       {% endif %}
 
       {% if field_quality %}
-      <h3 id="field-annotations-title">{{ _('Julkaisut ja mittaustavan muutokset') }}</h3>
+      <h3 id="field-annotations-title" class="admin-site-analytics__subheading">{{ _('Julkaisut ja mittaustavan muutokset') }}</h3>
       <ul class="admin-site-analytics__annotations" aria-labelledby="field-annotations-title">
         {% for marker in field_quality.definition_markers if marker.definition == 2 %}
-        <li>{{ _('Mittaustapa 2 käytössä %(date)s alkaen. CLS- ja INP-luvut lasketaan vain sen jälkeen kerätyistä otoksista, eikä niitä voi verrata aiempiin lukuihin.', date=marker.first_date) }}</li>
+        <li>{{ _('Mittaustapa 2 käytössä %(date)s alkaen. CLS- ja INP-luvut lasketaan vain sen jälkeen kerätyistä otoksista, eikä niitä voi verrata aiempiin lukuihin.', date=fi_date(marker.first_date)) }}</li>
         {% endfor %}
         {% for release in field_quality.releases[-8:] | reverse %}
         <li>{{ _('Julkaisu %(release)s, ensimmäinen otos %(time)s', release=release.release, time=release.first_seen_local) }}</li>
@@ -288,12 +295,12 @@
         {% endfor %}
       </ul>
 
-      <h3 id="field-quality-title">{{ _('Mittausten kattavuus, 28 päivää') }}</h3>
+      <h3 id="field-quality-title" class="admin-site-analytics__subheading">{{ _('Mittausten kattavuus, 28 päivää') }}</h3>
       {% if field_quality.totals.dedupe_unavailable %}
       <p role="status">{{ _('Saman käynnin arvojen korvaus ei ollut käytettävissä %(count)s mittauksessa. Niissä on käytetty ensimmäistä arvoa.', count=field_quality.totals.dedupe_unavailable) }}</p>
       {% endif %}
       <div class="admin-data-view__viewport" tabindex="0" role="region" aria-labelledby="field-quality-title">
-        <table class="admin-data-view__table">
+        <table class="admin-data-view__table admin-site-analytics__field-table">
           <thead><tr>
             <th scope="col">{{ _('Sivu') }}</th><th scope="col">{{ _('Laite') }}</th>
             <th scope="col">{{ _('Sivunäytöt') }}</th><th scope="col">{{ _('TTFB-otokset') }}</th>

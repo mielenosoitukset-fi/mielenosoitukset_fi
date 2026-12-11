@@ -336,3 +336,10 @@ html.dark {
   margin: 0 0 1.25rem;
   padding-left: 1.25rem;
 }
+
+.admin-site-analytics__subheading {
+  margin: 1.75rem 0 .6rem;
+  color: var(--admin-workspace-text);
+  font-size: 1rem;
+  font-weight: 800;
+}
