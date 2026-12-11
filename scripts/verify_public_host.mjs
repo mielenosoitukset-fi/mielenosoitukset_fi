@@ -38,6 +38,28 @@ const input = { path: '/', origin: 'https://example.test', apiBase: `${base}/api
 const assets = { head: '', scripts: '' };
 const page = (changes = {}) => renderPage({ ...input, ...changes }, assets);
 const bootstrap = html => JSON.parse(html.match(/id="app-bootstrap">([\s\S]*?)<\/script>/)[1]);
+// Drops each <tag …>…</tag> element by string search, not a regular expression, so
+// a check of server-rendered markup never counts text that is only inside a script
+// or noscript. An element left open drops the rest of the page.
+const withoutElements = (html, tags) => {
+  let text = html;
+  for (let previous; previous !== text;) {
+    previous = text;
+    for (const tag of tags) {
+      let kept = '';
+      let from = 0;
+      for (let start = text.indexOf(`<${tag}`); start >= 0; start = text.indexOf(`<${tag}`, from)) {
+        kept += text.slice(from, start);
+        const close = text.indexOf(`</${tag}`, start);
+        from = close < 0 ? text.length : (text.indexOf('>', close) + 1 || text.length);
+      }
+      text = kept + text.slice(from);
+    }
+  }
+  return text;
+};
+assert.equal(withoutElements('a<script>b</script >c<noscript>d</noscript>e<scr<script></script>ipt>f</script>g<script>h',
+  ['script', 'noscript']), 'aceg');
 try {
   assert.equal((await page({ path: '/not-migrated' })).status, 404);
   assert.equal(reads, 0, 'Unknown routes must not fetch a session');
@@ -784,7 +806,7 @@ try {
   assert.match(month.html, /<link rel="canonical" href="https:\/\/example.test\/calendar\/2028\/2\/">/);
   assert.match(month.html, /"@type":"CollectionPage"/);
   // The month and the selected day's events are in the HTML, so the agenda does not push the page later.
-  const monthApp = month.html.replace(/<script[^]*?<\/script>/g, '').replace(/<noscript>[^]*?<\/noscript>/g, '');
+  const monthApp = withoutElements(month.html, ['script', 'noscript']);
   assert.match(monthApp, /helmikuu 2028/);
   assert.doesNotMatch(month.html, /<noscript>[^]*?(month-calendar|Selected calendar event)[^]*?<\/noscript>/, 'A server-rendered month carries no fallback copy of itself');
   assert.match(monthApp, /class="month-calendar"/, 'The month calendar is server-rendered');
@@ -797,7 +819,7 @@ try {
   assert.equal(bootstrap(leapSelection.html).calendar.page, 2);
   assert.equal(bootstrap(leapSelection.html).calendar.events.results[0].date, '2028-02-29');
   assert.doesNotMatch(leapSelection.html, /<noscript>[^]*?Selected calendar event[^]*?<\/noscript>/);
-  assert.match(leapSelection.html.replace(/<noscript>[^]*?<\/noscript>/g, ''), /id="calendar-agenda"[^]*Selected calendar event/, 'A day link renders its agenda on the server');
+  assert.match(withoutElements(leapSelection.html, ['noscript']), /id="calendar-agenda"[^]*Selected calendar event/, 'A day link renders its agenda on the server');
   assert.match(leapSelection.html, /href="\/calendar\/2028\/2\/\?day=29#calendar-agenda"/, 'The server-rendered agenda links back to its first page');
   assert.match(leapSelection.html, /noindex, follow/);
   assert.equal((await detailPage({ path: '/calendar/2028/2', search: '?day=29' })).redirect, '/calendar/2028/2/?day=29');
@@ -842,7 +864,7 @@ try {
   const cardBase = `http://127.0.0.1:${cardApi.address().port}`;
   const cardPage = (changes = {}, hostile = false) => detailPage({ apiBase: `${cardBase}/api`,
     apiReadBase: `${cardBase}${hostile ? '/hostile' : ''}/api`, ...changes });
-  const badges = html => (html.replace(/<script[^]*?<\/script>/g, '').match(/today-badge/g) ?? []).length;
+  const badges = html => (withoutElements(html, ['script']).match(/today-badge/g) ?? []).length;
   // Render at a fixed instant on a host whose zone is UTC: new Date() and Date.now()
   // both move, as they would on a production host.
   const RealDate = Date;
@@ -869,7 +891,7 @@ try {
       assert(!/^\s*(javascript|data|vbscript):/i.test(url), `${title}: no executable link: ${url}`);
       assert(!url.startsWith('//') && !/^https?:\/\/evil\.example/.test(url), `${title}: no off-site card link: ${url}`);
     }
-    const app = html.replace(/<script[^]*?<\/script>/g, '');
+    const app = withoutElements(html, ['script']);
     assert(!/<img[^>]*onerror|<b>x<\/b>/i.test(app), `${title}: card text is never markup`);
     assert(app.includes('Paha &lt;/script&gt;&lt;!-- '), `${title}: card text is escaped where it is shown`);
   };
