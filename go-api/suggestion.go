@@ -16,8 +16,11 @@ var markdownBlankLines = regexp.MustCompile(`\n{3,}`)
 func demonstrationPayload(doc bson.M, lang string) bson.M {
 	payload := publicPayload(doc, lang)
 	// The served description, already reduced to the detail page's vocabulary,
-	// so a server-rendered page needs no browser to sanitize it.
-	payload["description_html"] = descriptionHTML(payload["description"])
+	// so a server-rendered page needs no browser to sanitize it. Left out when it
+	// is over descriptionHTMLMaxBytes; the page then sanitizes in the browser.
+	if described := descriptionHTML(payload["description"]); len(described) <= descriptionHTMLMaxBytes {
+		payload["description_html"] = described
+	}
 	payload["suggestion"] = suggestionFields(doc, payload)
 	return payload
 }

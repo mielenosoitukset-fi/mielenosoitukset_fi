@@ -204,7 +204,16 @@ unwrapped. No attribute survives except a link's `href`, which must be an http(s
 URL or a site-relative path or fragment and gets `rel="noopener noreferrer"`. The
 rules mirror `sanitizeDescription` in `frontend/src/components/detail/content.ts`,
 so the React host can render the description on the server and the browser shows
-the same markup. It is an empty string when there is no description.
+the same markup. It is an empty string when there is no description. It is left
+out when it would be longer than 64 KiB, so a very long description cannot push
+the response past the shared cache's 256 KiB entry limit; the detail page then
+sanitizes the description in the browser, as it does for responses cached before
+the field existed. Treat the field as optional for that reason.
+
+The rules exist three times: this Go function, the browser's
+`sanitizeDescription`, and Flask's `sanitize_stored_html` (which also allows
+`mailto:` links and `h1`, `h5`, `h6`). There is no shared test fixture yet; a
+change to one needs the same change, or a stated difference, in the others.
 
 The public organizer DTO now contains nullable `name`, `website`, `logo`,
 `organization_id` and `email`, plus boolean `is_private`. This extends the

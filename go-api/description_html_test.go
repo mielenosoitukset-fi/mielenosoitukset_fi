@@ -17,7 +17,10 @@ func TestDescriptionHTMLKeepsEditorVocabulary(t *testing.T) {
 		"<ul><li>a</li></ul>":       "<ul><li>a</li></ul>",
 		"<ol><li>b</li></ol>":       "<ol><li>b</li></ol>",
 		"<pre><code>x</code></pre>": "<pre><code>x</code></pre>",
-		"<pre>\n\nkept</pre>":       "<pre>\n\nkept</pre>",
+		// The parser drops the newline right after <pre>; the output adds none back,
+		// like the browser sanitizer's innerHTML, so both re-parse to the same text.
+		"<pre>\n\nkept</pre>":   "<pre>\nkept</pre>",
+		"<pre>\n\n\nkept</pre>": "<pre>\n\nkept</pre>",
 		"<blockquote><em>q</em> <i>i</i> <b>b</b></blockquote>": "<blockquote><em>q</em> <i>i</i> <b>b</b></blockquote>",
 		// Unknown elements are unwrapped; their text stays.
 		`<div class="x"><span style="color:red">kept</span></div>`: "kept",
@@ -40,15 +43,19 @@ func TestDescriptionHTMLKeepsEditorVocabulary(t *testing.T) {
 
 func TestDescriptionHTMLDropsActiveContent(t *testing.T) {
 	cases := map[string]string{
-		"<script>alert(1)</script>ok":                                        "ok",
-		"<style>p{}</style>ok":                                               "ok",
-		`<img src=x onerror="alert(1)">ok`:                                   "ok",
-		`<p onclick="alert(1)">ok</p>`:                                       "<p>ok</p>",
-		"<iframe src=//evil></iframe>ok":                                     "ok",
-		"<svg><script>alert(1)</script><text>t</text></svg>ok":               "ok",
-		"<math><mi>x</mi></math>ok":                                          "ok",
-		"<form><input value=x><button>b</button></form>ok":                   "ok",
-		"<template><p>t</p></template>ok":                                    "ok",
+		"<script>alert(1)</script>ok":                          "ok",
+		"<style>p{}</style>ok":                                 "ok",
+		`<img src=x onerror="alert(1)">ok`:                     "ok",
+		`<p onclick="alert(1)">ok</p>`:                         "<p>ok</p>",
+		"<iframe src=//evil></iframe>ok":                       "ok",
+		"<svg><script>alert(1)</script><text>t</text></svg>ok": "ok",
+		"<math><mi>x</mi></math>ok":                            "ok",
+		"<form><input value=x><button>b</button></form>ok":     "ok",
+		"<template><p>t</p></template>ok":                      "ok",
+		// In the body, so the discard list (not the move to <head>) drops them.
+		"x<template><p>t</p></template>y":                                    "xy",
+		"x<style>p{color:red}</style>y":                                      "xy",
+		"x<script>alert(1)</script>y":                                        "xy",
 		"<object data=x>o</object><embed src=x>ok":                           "ok",
 		"<textarea><p>t</p></textarea><select><option>o</option></select>ok": "ok",
 		"<!-- comment -->ok":                                                 "ok",
@@ -77,12 +84,19 @@ func TestDescriptionHTMLLinks(t *testing.T) {
 		`<a href="jav&#x61;script:alert(1)">l</a>`:                                       `<a>l</a>`,
 		"<a href=\"java\tscript:alert(1)\">l</a>":                                        `<a>l</a>`,
 		`<a href="data:text/html,x">l</a>`:                                               `<a>l</a>`,
-		`<a href="mailto:a@example.test">l</a>`:                                          `<a>l</a>`,
-		`<a href="//evil.test/x">l</a>`:                                                  `<a>l</a>`,
-		`<a href="/\evil.test">l</a>`:                                                    `<a>l</a>`,
-		`<a href="www.example.test">l</a>`:                                               `<a>l</a>`,
-		`<a>l</a>`:                                                                       `<a>l</a>`,
-		`<a href="https://example.test/&quot;onmouseover=&quot;x">l</a>`:                 `<a href="https://example.test/%22onmouseover=%22x" rel="noopener noreferrer">l</a>`,
+		// A host but another scheme: only the scheme check refuses these.
+		`<a href="javascript://example.test/%0aalert(document.domain)">l</a>`: `<a>l</a>`,
+		`<a href="data://text/html,x">l</a>`:                                  `<a>l</a>`,
+		`<a href="ftp://example.test/x">l</a>`:                                `<a>l</a>`,
+		// An http(s) scheme without "//" has no host; the browser would resolve it
+		// against the page, so it is refused rather than guessed.
+		`<a href="https:example.test">l</a>`:                             `<a>l</a>`,
+		`<a href="mailto:a@example.test">l</a>`:                          `<a>l</a>`,
+		`<a href="//evil.test/x">l</a>`:                                  `<a>l</a>`,
+		`<a href="/\evil.test">l</a>`:                                    `<a>l</a>`,
+		`<a href="www.example.test">l</a>`:                               `<a>l</a>`,
+		`<a>l</a>`:                                                       `<a>l</a>`,
+		`<a href="https://example.test/&quot;onmouseover=&quot;x">l</a>`: `<a href="https://example.test/%22onmouseover=%22x" rel="noopener noreferrer">l</a>`,
 	}
 	for input, want := range cases {
 		if got := descriptionHTML(input); got != want {
@@ -125,5 +139,13 @@ func TestDetailPayloadCarriesDescriptionHTML(t *testing.T) {
 	}
 	if _, listed := publicPayload(doc, "fi")["description_html"]; listed {
 		t.Error("only the detail payload carries description_html")
+	}
+	long := strings.Repeat("<p>Pitkä kuvaus.</p>", descriptionHTMLMaxBytes/len("<p>Pitkä kuvaus.</p>")+1)
+	if _, present := demonstrationPayload(bson.M{"_id": bson.NewObjectID(), "title": "T", "description": long}, "fi")["description_html"]; present {
+		t.Error("a description_html over the size limit must be left out, so the page falls back to the browser sanitizer")
+	}
+	atLimit := strings.Repeat("a", descriptionHTMLMaxBytes)
+	if got := demonstrationPayload(bson.M{"_id": bson.NewObjectID(), "title": "T", "description": atLimit}, "fi")["description_html"]; got != atLimit {
+		t.Error("a description_html at the size limit is kept")
 	}
 }

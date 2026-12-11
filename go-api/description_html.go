@@ -25,6 +25,12 @@ var descriptionDiscarded = map[string]bool{
 
 var descriptionControl = regexp.MustCompile(`[\x00-\x1f\x7f]`)
 
+// descriptionHTMLMaxBytes bounds the field. A longer result is left out of the
+// payload, and the detail page sanitizes the description in the browser as it
+// did before, so the rare very long description cannot push a response past the
+// shared cache's entry limit (responseMaxBytes, 256 KiB).
+const descriptionHTMLMaxBytes = 64 << 10
+
 // descriptionHref mirrors safeHref in content.ts: site-relative paths and
 // fragments, or absolute http(s) URLs. Anything else gives no link target.
 func descriptionHref(value string) string {
@@ -87,11 +93,9 @@ func descriptionHTML(value any) string {
 					}
 				}
 			}
+			// No extra newline after <pre>: the browser sanitizer's innerHTML adds none
+			// either, so a leading newline is dropped when either string is parsed.
 			output.WriteString(">")
-			// The parser drops one newline after <pre>; keep a leading one in the text.
-			if node.Data == "pre" && node.FirstChild != nil && node.FirstChild.Type == html.TextNode && strings.HasPrefix(node.FirstChild.Data, "\n") {
-				output.WriteString("\n")
-			}
 		}
 		for child := node.FirstChild; child != nil; child = child.NextSibling {
 			walk(child)
