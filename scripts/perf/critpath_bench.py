@@ -249,6 +249,8 @@ def run(args) -> None:
     arms = dict(item.split("=", 1) for item in args.arm)
     out = Path(args.out)
     records = json.loads(out.read_text())["samples"] if out.exists() and args.resume else []
+    records = [s for s in records if "error" not in s]
+    done = {(s["arm"], s["route"], s["profile"], s["run"]) for s in records}
     meta = {"routes": args.routes, "profiles": args.profiles, "arms": arms, "runs": args.runs,
             "cache": "warm" if args.warm else "cold", "started": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
             "conditions": {name: {k: v for k, v in PROFILES[name].items() if k != "ua"} for name in args.profiles}}
@@ -263,6 +265,8 @@ def run(args) -> None:
                 for route in routes:
                     order = list(arms) if index % 2 == 0 else list(reversed(arms))
                     for arm in order:
+                        if (arm, route, profile, index) in done:
+                            continue  # measured before --resume
                         try:
                             sample = measure(browser, arms[arm], route, PROFILES[profile], args.warm)
                         except Exception as error:  # noqa: BLE001 - record and continue the run
