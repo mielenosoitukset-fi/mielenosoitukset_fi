@@ -98,10 +98,9 @@ Alternatives rejected:
   the aggregate, and out-of-order or cross-midnight beacons cannot be detected.
 - *A MongoDB collection with a TTL index for the dedupe state.* Works, but is
   a new collection and index (maintainer approval) and adds a durable write
-  per beacon. Redis is already running on the production host (listening on
-  127.0.0.1:6379, checked 11 December 2026) and the `redis` 7.2.1 client is
-  already importable in the production virtual environment; it is now pinned
-  in `requirements.txt` at that version.
+  per beacon. Redis already runs beside the application in production, and
+  the `redis` client it uses is now pinned in `requirements.txt` at the same
+  version (7.2.1).
 
 Failure mode: if Redis is unreachable the server counts each metric's first
 value once (definition-1 semantics), retries Redis after 60 seconds, and
@@ -203,7 +202,7 @@ and before/after claims for the segments named.
 
 ### 11 December 2026: desktop beacons from the maintainer's address
 
-The Apache access log on moso-prod (read-only, aggregate counts, through
+The production web server's access log (read-only, aggregate counts, through
 15:08 EET) shows 49 `POST /api/analytics/vitals` requests from the
 maintainer's own address that day:
 
