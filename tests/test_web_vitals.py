@@ -142,9 +142,33 @@ def test_vitals_summary_reports_bounded_histogram_percentiles(
         "p75": 1700,
         "p95": 1900,
         "p99": 1900,
+        "p50_overflow": False,
+        "p75_overflow": False,
+        "p95_overflow": False,
+        "p99_overflow": False,
     }
     assert summary["INP"]["count"] == 0
     assert summary["INP"]["p50"] is None
+
+
+def test_summary_and_explorer_flag_percentiles_above_the_top_bucket(
+    client, db, seeded_data
+):
+    for value in [1000] * 8 + [70000] * 4:
+        client.post(
+            "/api/analytics/vitals",
+            json={"metric": "TTFB", "value": value},
+            headers=_headers("/demonstrations"),
+        )
+
+    summary = {
+        row["metric"]: row for row in site_analytics.get_web_vitals_summary(days=7)
+    }["TTFB"]
+    assert summary["p50"] == 1000 and summary["p50_overflow"] is False
+    assert summary["p95"] == 60000 and summary["p95_overflow"] is True
+    explorer = site_analytics.get_web_vitals_explorer(days=7, metric="TTFB")
+    site = explorer["rows"][0]
+    assert site["p99"] == 60000 and site["p99_overflow"] is True
 
 
 def test_web_vitals_migration_is_registered_and_bounded(db, seeded_data):

@@ -1203,6 +1203,19 @@ def _histogram_percentile(histogram, count, boundaries, percentile):
     return boundaries[-1]
 
 
+def _percentile_in_overflow(histogram, count, boundaries, percentile):
+    """Whether a nearest-rank percentile lies above the top bucket bound.
+
+    ``_histogram_percentile`` then returns the top bound, which must be shown
+    as "above", never as the measured value.
+    """
+    if count <= 0:
+        return False
+    target = math.ceil(count * percentile)
+    seen = sum(int(histogram.get(f"b{index:03d}", 0) or 0) for index in range(len(boundaries)))
+    return seen < target
+
+
 def get_web_vitals_summary(days=30, minimum_samples=10, page_type=None):
     """Summarize browser histograms site-wide or for one known page family."""
     match, _start, _end = _match_window(days=days)
@@ -1246,6 +1259,9 @@ def get_web_vitals_summary(days=30, minimum_samples=10, page_type=None):
                 )
                 if sufficient
                 else None
+            )
+            row[f"{label}_overflow"] = sufficient and _percentile_in_overflow(
+                values["histogram"], count, boundaries, percentile
             )
         result.append(row)
     return result
@@ -1301,6 +1317,9 @@ def get_web_vitals_explorer(days=30, metric="TTFB", minimum_samples=10):
         for name, quantile in (("p50", 0.50), ("p95", 0.95), ("p99", 0.99)):
             row[name] = (_histogram_percentile(values["histogram"], count, boundaries, quantile)
                          if sufficient else None)
+            row[f"{name}_overflow"] = sufficient and _percentile_in_overflow(
+                values["histogram"], count, boundaries, quantile
+            )
         rows.append(row)
         series[key] = {
             "values": [round(values["days"][date_key]["sum"] / values["days"][date_key]["count"], 3)

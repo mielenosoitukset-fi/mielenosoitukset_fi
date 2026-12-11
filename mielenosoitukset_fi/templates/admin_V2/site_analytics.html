@@ -34,10 +34,38 @@
 {% macro web_vital_value(row, key) %}
   {%- if not row.sufficient -%}
     <span aria-label="{{ _('Ei riittävästi otoksia') }}">-</span>
+  {%- elif row.get(key ~ '_overflow') -%}
+    &gt;&nbsp;{{ vital_number(row.metric, row[key]) }}
   {%- elif row.metric == 'CLS' -%}
     {{ row[key] | round(2) }}
   {%- else -%}
     {{ row[key] | round | int }}&nbsp;ms
+  {%- endif -%}
+{% endmacro %}
+
+{# Finnish number format: space as the thousands separator, decimal comma. #}
+{% macro vital_number(metric, value) -%}
+  {%- if metric == 'CLS' -%}
+    {{ '%.2f' | format(value) | replace('.', ',') }}
+  {%- else -%}
+    {{ '{:,}'.format(value | round | int) | replace(',', ' ') }}&nbsp;ms
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro vital_share(value) -%}
+  {%- if value is none -%}-{%- else -%}{{ (value * 100) | round | int }}&nbsp;%{%- endif -%}
+{%- endmacro %}
+
+{# One percentile cell of the field report: the value with its 95 % interval,
+   or a dash with the reason when the sample is below the mission minimum. #}
+{% macro field_percentile(metric, q) %}
+  {%- if q is none -%}
+    <span aria-label="{{ _('Ei otoksia') }}">-</span>
+  {%- elif not q.claimable -%}
+    <span title="{{ _('Liian vähän otoksia: vähintään %(count)s tarvitaan.', count=q.min_samples) }}" aria-label="{{ _('Liian vähän otoksia: vähintään %(count)s tarvitaan.', count=q.min_samples) }}">-</span>
+  {%- else -%}
+    {%- if q.overflow -%}&gt;&nbsp;{%- endif -%}{{ vital_number(metric, q.value) }}
+    <small class="admin-site-analytics__interval">{{ _('väli') }} {{ vital_number(metric, q.ci_low) }}–{% if q.ci_high is none %}{{ _('yli') }}{% else %}{{ vital_number(metric, q.ci_high) }}{% endif %}</small>
   {%- endif -%}
 {% endmacro %}
 
@@ -178,6 +206,124 @@
       {% endif %}
       <p class="admin-analytics__description">{{ _('Sivujen yksittäiset tunnisteet on yhdistetty URI-ryhmiksi. Osa historiallisista reiteistä kuuluu samaan sivutyyppiin. Keskiarvo painotetaan otosmäärällä. Prosenttipisteet ovat histogrammirajojen ylärajoja, ja luvut näytetään vähintään kymmenestä otoksesta. CLS on yksikötön; muut arvot ovat millisekunteja.') }}</p>
 
+    </div>
+  </section>
+
+  <section class="admin-section-card" aria-labelledby="site-field-report-title">
+    <header class="admin-section-card__header">
+      <div class="admin-section-card__title">
+        <i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i>
+        <div>
+          <h2 id="site-field-report-title">{{ _('Suorituskyky laitteittain') }}</h2>
+          <p>{{ _('Prosenttipisteet ja arvojen jakauma mobiilissa ja tietokoneella. Luku näytetään vasta, kun otoksia on tarpeeksi.') }}</p>
+        </div>
+      </div>
+    </header>
+    <div class="admin-section-card__body">
+      <form method="get" action="{{ url_for('admin_site_analytics.site_overview') }}#site-field-report-title" class="admin-filter-bar" aria-label="{{ _('Jakson valinta') }}">
+        <input type="hidden" name="range" value="{{ range_days }}">
+        <input type="hidden" name="vitals_page" value="{{ vitals_page }}">
+        <input type="hidden" name="vitals_metric" value="{{ vitals_metric }}">
+        <div class="admin-field">
+          <label for="vitals-window">{{ _('Jakso') }}</label>
+          <select id="vitals-window" name="vitals_window" class="form-select">
+            {% for value, label in [('24h', _('Viimeiset 24 tuntia')), ('7d', _('Viimeiset 7 päivää')), ('28d', _('Viimeiset 28 päivää'))] %}
+            <option value="{{ value }}" {% if vitals_window == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button class="btn btn-primary" type="submit">{{ _('Näytä') }}</button>
+        <a class="btn btn-secondary" href="{{ url_for('admin_site_analytics.web_vitals_export') }}" download>{{ _('Lataa raportti (JSON)') }}</a>
+      </form>
+      {% if field_report %}
+      {% set window = field_report.windows[vitals_window] %}
+      {% set scope_name = _(page_type_labels[vitals_page]) if vitals_page else _('Koko sivusto') %}
+      <p class="admin-analytics__description">
+        {{ scope_name }}.
+        {% if vitals_window == '24h' %}{{ _('Liukuva jakso päättyy tämän tunnin loppuun.') }}{% else %}{{ window.start }}–{{ window.end }}.{% endif %}
+        {% if not window.complete %}{{ _('Osalta jaksosta ei ole tuntikohtaisia tietoja, joten luvut kattavat vain osan otoksista.') }}{% endif %}
+      </p>
+      {% for device, device_label in [('mobile', _('Mobiili')), ('desktop', _('Tietokone'))] %}
+      <div class="admin-data-view__viewport" tabindex="0" role="region" aria-labelledby="field-report-{{ device }}-caption">
+        <table class="admin-data-view__table admin-site-analytics__field-table">
+          <caption id="field-report-{{ device }}-caption">{{ device_label }}</caption>
+          <thead><tr>
+            <th scope="col">{{ _('Mittari') }}</th><th scope="col">{{ _('Otokset') }}</th>
+            <th scope="col">p50</th><th scope="col">p75</th><th scope="col">p90</th><th scope="col">p95</th><th scope="col">p99</th>
+            <th scope="col">{{ _('Hyvä') }}</th><th scope="col">{{ _('Kaipaa parannusta') }}</th><th scope="col">{{ _('Heikko') }}</th>
+          </tr></thead>
+          <tbody>
+            {% for metric in ['TTFB', 'LCP', 'INP', 'CLS'] %}
+            {% set row = window.segments[device][metric] %}
+            <tr>
+              <th scope="row">{{ metric }}</th>
+              <td>{{ '{:,}'.format(row.n) | replace(',', ' ') }}{% if row.get('mixed_definitions') %} <span title="{{ _('Jaksossa on myös vanhalla mittaustavalla kerättyjä otoksia.') }}">*</span>{% endif %}</td>
+              {% for label in ['p50', 'p75', 'p90', 'p95', 'p99'] %}
+              <td>{{ field_percentile(metric, row[label]) }}</td>
+              {% endfor %}
+              <td>{{ vital_share(row.shares.good if row.shares else none) }}</td>
+              <td>{{ vital_share(row.shares.needs_improvement if row.shares else none) }}</td>
+              <td>{{ vital_share(row.shares.poor if row.shares else none) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endfor %}
+      <p class="admin-analytics__description">{{ _('Prosenttipiste on histogrammin luokan yläraja. Väli on 95 %%:n luottamusväli. Luku näytetään, kun otoksia on vähintään 100 (p50 ja p75), 400 (p90 ja p95) tai 2 000 (p99). Yli 60 000 ms:n arvot ja yli 5:n CLS-arvot näytetään muodossa ”> raja”. CLS on yksikötön, eikä Safari mittaa sitä. INP saadaan vain käynneistä, joilla sivua on käytetty.') }}</p>
+      {% else %}
+      <p role="alert">{{ _('Laiteraporttia ei voitu ladata. Yritä uudelleen.') }}</p>
+      {% endif %}
+
+      {% if field_quality %}
+      <h3 id="field-annotations-title">{{ _('Julkaisut ja mittaustavan muutokset') }}</h3>
+      <ul class="admin-site-analytics__annotations" aria-labelledby="field-annotations-title">
+        {% for marker in field_quality.definition_markers if marker.definition == 2 %}
+        <li>{{ _('Mittaustapa 2 käytössä %(date)s alkaen. CLS- ja INP-luvut lasketaan vain sen jälkeen kerätyistä otoksista, eikä niitä voi verrata aiempiin lukuihin.', date=marker.first_date) }}</li>
+        {% endfor %}
+        {% for release in field_quality.releases[-8:] | reverse %}
+        <li>{{ _('Julkaisu %(release)s, ensimmäinen otos %(time)s', release=release.release, time=release.first_seen_local) }}</li>
+        {% else %}
+        <li>{{ _('Julkaisuista ei ole vielä tietoja.') }}</li>
+        {% endfor %}
+      </ul>
+
+      <h3 id="field-quality-title">{{ _('Mittausten kattavuus, 28 päivää') }}</h3>
+      {% if field_quality.totals.dedupe_unavailable %}
+      <p role="status">{{ _('Saman käynnin arvojen korvaus ei ollut käytettävissä %(count)s mittauksessa. Niissä on käytetty ensimmäistä arvoa.', count=field_quality.totals.dedupe_unavailable) }}</p>
+      {% endif %}
+      <div class="admin-data-view__viewport" tabindex="0" role="region" aria-labelledby="field-quality-title">
+        <table class="admin-data-view__table">
+          <thead><tr>
+            <th scope="col">{{ _('Sivu') }}</th><th scope="col">{{ _('Laite') }}</th>
+            <th scope="col">{{ _('Sivunäytöt') }}</th><th scope="col">{{ _('TTFB-otokset') }}</th>
+            <th scope="col">{{ _('Otoksia sivunäyttöä kohden') }}</th>
+            <th scope="col">{{ _('CLS / TTFB') }}</th><th scope="col">{{ _('INP / TTFB') }}</th>
+            <th scope="col">{{ _('Ylärajan ylittäneet') }}</th><th scope="col">{{ _('Korvatut arvot') }}</th><th scope="col">{{ _('Hylätyt') }}</th>
+          </tr></thead>
+          <tbody>
+            {% for row in field_quality.rows if row.device in ['mobile', 'desktop', 'tablet'] and (row.pageviews or row.samples.TTFB) %}
+            {% set rejected = row.quality.over_ceiling + row.quality.replacement_stale + row.quality.replacement_orphaned + row.quality.replacement_unmatched %}
+            <tr>
+              <th scope="row">{{ _(page_type_labels[row.page_type]) if row.page_type in page_type_labels else row.page_type }}</th>
+              <td>{{ device_labels.get(row.device, row.device) }}</td>
+              <td>{{ '{:,}'.format(row.pageviews) | replace(',', ' ') }}</td>
+              <td>{{ '{:,}'.format(row.samples.TTFB) | replace(',', ' ') }}</td>
+              <td>{{ '-' if row.ttfb_per_pageview is none else ('%.2f' | format(row.ttfb_per_pageview) | replace('.', ',')) }}</td>
+              <td>{{ '-' if row.cls_per_ttfb is none else ('%.2f' | format(row.cls_per_ttfb) | replace('.', ',')) }}</td>
+              <td>{{ '-' if row.inp_per_ttfb is none else ('%.2f' | format(row.inp_per_ttfb) | replace('.', ',')) }}</td>
+              <td>{{ row.quality.overflow }}</td>
+              <td>{{ row.quality.replaced }}</td>
+              <td>{{ rejected }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="10">{{ _('Ei vielä tietoja.') }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="admin-analytics__description">{{ _('Sivunäytöt lasketaan palvelimella, joten Cloudflaren välimuistista tarjoillut sivut puuttuvat niistä ja suhdeluku voi olla yli 1. Kun sivu suljetaan ennen kuin mittauskirjasto ehtii latautua, otosta ei synny. Hylätyt ovat liian suuria arvoja sekä vanhentuneita tai järjestyksestä poikenneita korvauksia.') }}</p>
+      {% endif %}
     </div>
   </section>
 

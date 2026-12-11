@@ -56,6 +56,19 @@ def _parse_range():
     return int(raw)
 
 
+def _helsinki_label(value):
+    """Format a stored UTC ISO time as Helsinki "11.12.2026 klo 14.05"."""
+    from datetime import datetime, timezone
+
+    import pytz
+
+    moment = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    local = moment.astimezone(pytz.timezone("Europe/Helsinki"))
+    return f"{local.day}.{local.month}.{local.year} klo {local:%H.%M}"
+
+
 def _parse_days(requested):
     return max(1, min(int(requested or 30), 365))
 
@@ -165,6 +178,21 @@ def site_overview():
     except Exception:
         logger.exception("Failed to read Web Vitals page trends")
 
+    from mielenosoitukset_fi.utils import web_vitals_report
+
+    vitals_window = request.args.get("vitals_window", "28d")
+    if vitals_window not in web_vitals_report.WINDOWS:
+        vitals_window = "28d"
+    field_report = field_quality = None
+    try:
+        field_report = web_vitals_report.field_report(page_type=vitals_page or None)
+        field_quality = web_vitals_report.data_quality(days=28)
+        for release in field_quality["releases"]:
+            release["first_seen_local"] = _helsinki_label(release["first_seen"])
+    except Exception:
+        logger.exception("Failed to read the Web Vitals field report")
+        field_report = field_quality = None
+
     campaign_error = False
     try:
         campaigns = get_campaign_report(days=days)
@@ -216,6 +244,9 @@ def site_overview():
         vitals_page=vitals_page,
         vitals_metric=vitals_metric,
         vitals_explorer=vitals_explorer,
+        vitals_window=vitals_window,
+        field_report=field_report,
+        field_quality=field_quality,
         campaigns=campaigns,
         campaign_error=campaign_error,
         recovered_pages=recovered_pages,
