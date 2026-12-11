@@ -171,8 +171,7 @@ p95 400, p99 2000; p90 is not a target and uses the p95 minimum).
 
 Chosen: `GET /admin/analytics/vitals/export.json` behind a global
 `VIEW_ANALYTICS` grant (`global_permission_required`), at most 90 days per
-request. The export is site-wide, so an organization membership's analytics
-right does not reach it. No new token system (that would be an
+request, because the export covers the whole site. No new token system (that would be an
 authentication change). Daily documents with fewer than five samples
 (`small_cell: true`) leave out `min`, `max`, `parts`, `release_seen` and the
 hour and release marginals, which could single out one visit. The `vitals` list keeps the

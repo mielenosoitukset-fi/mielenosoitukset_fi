@@ -212,6 +212,33 @@ def test_replacement_into_and_out_of_overflow_keeps_the_counter_exact(
     assert document["quality"] == {"overflow": 0, "replaced": 1}
 
 
+def test_replacement_out_of_overflow_never_drives_the_counter_negative(
+    app, db, seeded_data, store
+):
+    assert _record(app, _beacon("INP", 70000))
+    db[site_analytics.WEB_VITALS_COLLECTION].update_one(
+        {"metric": "INP"}, {"$set": {"quality.overflow": 0}}
+    )
+
+    assert not _record(app, _beacon("INP", 300, seq=2))
+    document = _doc(db, "INP")
+    assert document["histogram"] == {"b123": 1}
+    assert document["quality"] == {"overflow": 0, "replacement_unmatched": 1}
+
+
+def test_replacement_within_one_bucket_changes_only_the_sum(app, db, seeded_data, store):
+    assert _record(app, _beacon("CLS", 0.052, nav="navigate", ect="4g"))
+    assert _record(app, _beacon("CLS", 0.058, seq=2, nav="navigate", ect="4g"))
+
+    document = _doc(db, "CLS")
+    assert document["count"] == 1
+    assert document["sum"] == pytest.approx(0.058)
+    assert document["histogram"] == {"b005": 1}
+    assert document["by"]["nav"] == {"navigate": {"b005": 1}}
+    assert document["by"]["def"] == {"v2": {"b005": 1}}
+    assert document["quality"] == {"replaced": 1}
+
+
 def test_untrusted_dimension_values_cannot_inject_field_paths(app, db, seeded_data, store):
     app.config["BUILD_SHA"] = "not-a-sha$.evil"
     assert _record(app, _beacon(
