@@ -84,8 +84,8 @@ parallel overloaded the lab workstation.
     `state=running` once it holds the lock.
   - Each chunk takes a new ticket and declares 15 minutes, a short job, so a
     job that queued during a chunk goes before the next one.
-  - The lab's job wrapper (`velocity-lab-run`) uses the same queue and the
-    same order, so wrapped jobs and harness chunks share one order.
+  - The lab's job wrapper (`velocity-lab-run`) and `lab-queue.mjs` use the same
+    queue and the same order, so wrapped jobs and harness chunks share one order.
   - The lock is `lockf` on macOS and `flock` on Linux.
   - One hold is capped at 15 minutes, counted from the moment it holds the
     lock: past it, the overrun is logged next to the
@@ -115,6 +115,82 @@ runs there.
 Results from the runner and from the workstation are never mixed in one baseline or
 comparison. How to reach the runner is in the maintainer's infrastructure map,
 not in this repository.
+
+### Running an A/B on the dedicated runner
+
+`remote-lab.mjs` runs a fixture A/B on the dedicated runner from another
+machine and brings the result files back:
+
+```sh
+VELOCITY_LAB_REMOTE='<command from the infrastructure map>' \
+node scripts/perf/remote-lab.mjs --harness <ref> \
+  --target base=main --target candidate=claude/my-change \
+  --out-dir docs/performance/velocity/benchmark-results -- --routes fixture --runs 15
+```
+
+- `VELOCITY_LAB_REMOTE` (or `--remote`) is a shell command that starts `bash -s`
+  as the runner's unprivileged user; the script arrives on its stdin.
+- A ref is a branch, a tag or a full commit id of the public repository. The
+  runner builds a commit only when one of the repository's own origin
+  branches holds it, and pull request refs are refused: a fork's commits
+  would otherwise run on the runner's network through `npm ci` and the build.
+- `--harness <ref>` is the commit whose `bench.mjs` runs, so both arms are
+  measured by the same harness. The runner refuses a harness that lacks the
+  last change to the fixture safety nets, or one without `lab-queue.mjs`. The
+  harness gets its own worktree; before the builds and again before timing,
+  that worktree must be exactly its commit (nothing changed, nothing added
+  except its `node_modules`), and its modules are installed afresh with
+  install scripts off before each run.
+- Each target commit is unpacked (`git archive`, no history) and built once
+  by a separate build user that may not write the harness, so a target's
+  install scripts cannot change it. The runner's user runs commands as the
+  build user only (a sudo rule for that user alone).
+- The runner must resolve no name of the live site. Before the builds and
+  again right before timing, the runner script checks the site's names, a
+  name made up for the run under the site's domain and the canary
+  `example.com`: none may resolve, while `github.com` must. A direct query to
+  a public resolver (`1.1.1.1`) must be refused. Otherwise the run is refused.
+  The runner provides this itself (its own resolver answers nothing for the
+  site or the canary, and only that resolver may send queries out); the
+  canary lets anyone check the block without contacting the site. The
+  harness's safety nets (mirror, resolver rules, Fetch net) still apply on
+  top.
+- Builds and harness copies unused for three days are removed, and the build
+  cache stays under 5 GB with room for one more build as large as the largest
+  it holds: past that, the least recently used builds go first, never one
+  used in the last hour. No build starts while less than 20 % of the runner's
+  disk is free or the cache has no room for it; builds run one at a time
+  through the lab queue and check again when their turn comes. After each
+  pruning the runner appends its cache size and free share to
+  `~/lab/disk.log` and reports them on stderr.
+- The options after `--` go to `bench.mjs`. `--target`, `--lock`, `--lane`,
+  `--out-dir` and the live-site options are set by `remote-lab.mjs` or refused:
+  the runner never loads the live site.
+- Builds and the harness install go through `lab-queue.mjs` and timing chunks
+  through `bench.mjs --lock`, all on the runner's own lab queue, so neither
+  runs during a timing chunk on the runner's cores. The fetches and the
+  harness worktree are set up outside the queue (a few seconds of disk and
+  network).
+- Progress goes to stderr. The result files arrive as a tar stream on stdout.
+  They are unpacked into a fresh directory first and moved into `--out-dir`
+  only when every member is a regular file or a directory; anything else (a
+  link, a device) refuses the whole archive and the exit code is 2.
+  Otherwise the exit code is the runner's.
+- Results unpacked into a checkout (such as `docs/performance/velocity/benchmark-results`)
+  are rewritten without host detail before they land there, as `bench.mjs`
+  writes any copy inside a git work tree; if that fails, nothing lands.
+- Stopping `remote-lab.mjs` does not stop a run that has started on the runner;
+  the run ends at its own caps.
+
+`lab-queue.mjs <lane> <max-minutes> -- <command>` runs any command under the
+same queue and lock, on macOS or Linux. `lab-queue.mjs --list` shows the queue.
+Every job that goes through `lib/lock.mjs` (both of these) is logged as
+queued, running and done, with the queue length and its wait. The default
+queue's log is `~/.local/state/moso-velocity/queue-lengths.log`, as a reboot
+empties `/tmp`; a private queue's log is `moso-velocity-queue-lengths.log`
+next to it, and `VELOCITY_LAB_QUEUE_LOG` overrides both;
+`lab-queue.mjs --stats [hours]` sums it up per hour, which is how a second
+runner slot is judged.
 
 ### What a sample holds
 
