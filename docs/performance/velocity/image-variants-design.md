@@ -82,11 +82,20 @@ No code makes thumbnails, uses `srcset` or rewrites CDN URLs today.
   not wait for encoding, a failure to queue is only logged and never retried
   (the upload itself keeps its storage retries), and the original stays in
   use until the copies are done.
-- Each build first claims the record (`status: "building"`, `attempts` + 1).
-  The job claims queued records, failed ones with attempts left and claims
-  older than 30 minutes (a crashed build), at most three attempts in all. A
-  document becomes `done` only after every object is stored, and only while
-  the claim is still held, so a takedown during a build wins.
+- Each build first claims the record (`status: "building"`, `attempts` + 1,
+  and a unique `claim_id`). The job claims queued records, failed ones with
+  attempts left and claims older than 30 minutes (a crashed build), at most
+  three attempts in all. The build checks that it still holds its claim
+  before it stores each object and when it marks the record `done`; if a
+  takedown or a newer claim has replaced it, it stops and writes nothing
+  more (a put already under way can still land once). A document becomes
+  `done` only after every object is stored, so a takedown during a build
+  wins.
+- The job, the backfill and the takedown use their own storage client
+  (`s3_variants_client()`): 5 s to connect, 20 s between reads, 3 attempts.
+  A build is at most 6 requests (read the original, store 5 copies), so even
+  when every request uses all its attempts it ends within about 8 minutes,
+  well inside the 30 minute claim window; a test pins that bound.
 - Encoding: JPEG originals are decoded at the smallest 1/2, 1/4 or 1/8
   scale that still covers the widest copy. The pixel count to be decoded is
   checked before decoding; over 40 megapixels (the public submission cap)
@@ -228,15 +237,19 @@ pointing at the original.
      neither the job nor the backfill rebuilds them. If a build of this
      picture holds the record (a claim younger than 30 minutes) it changes
      and deletes nothing and exits with code 5: wait a minute and run it
-     again. A build stores its copies before it marks the record done, so the
-     record is never flipped under a running build;
+     again. A build stores its copies before it marks the record done, so a
+     fresh claim is never flipped under a running build;
    - only then lists the copies, so none stored by a finished build is
      missed, and deletes each one (each checked again to be a copy of this
      picture, never the original);
-   - lists again. Copies still present (exit code 6, possible only after a
-     crashed claim was taken over while its build was still running) mean:
-     run it again;
+   - lists again. This second listing catches only copies stored between
+     the two listings: if it finds any, the script exits with code 6; run it
+     again and purge those too;
    - prints the copy addresses to purge from the CDN.
+   A claim older than 30 minutes is taken over, because a build that old has
+   probably crashed. If that build is in fact still running (slow storage),
+   it stops at its next check, but a copy it was storing at that moment can
+   land after both listings. The script says so and exits with code 7.
 3. Purge those addresses from the CDN.
 4. Wait about 30 minutes for the API's caches to stop linking the copies: in
    the Go process up to 2 minutes for lists and the home page (10 and 15
@@ -244,14 +257,21 @@ pointing at the original.
    Cloudflare, then 60 seconds in browsers. The `media_variants` change does
    not clear these caches early. Meanwhile a card that still links a
    deleted copy falls back to the original.
-5. Run the dry run again: it should show the record as `removed` and no
-   copies.
+5. Run the dry run again. It should show the record as `removed` and no
+   copies. If it still lists copies, run step 2 again and purge those too.
+   After exit code 7, repeat this step once more later, after the old build
+   could have ended (30 minutes).
 
 The copies are deleted right away rather than after the wait, so a takedown
 does not keep them served for half an hour; the card fallback covers the
 pages still cached. A new upload under the same key resets the record and
 builds new copies; purge the picture's `DEM/v1/<type>-<N>/` addresses again
 after that.
+
+To undo a takedown (bring the copies back), re-queue the picture:
+`image_variants.queue(db, "DEM/<type>-<N>.jpg")` resets the `removed` record
+to `pending`, and the job rebuilds the copies within a few minutes. The
+backfill never does this by itself.
 
 ## Found while reading, not part of this design
 

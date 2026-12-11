@@ -12,9 +12,16 @@ name to be typed, then:
    build of this picture is running it changes and deletes nothing and exits
    with code 5: retry in a minute;
 2. only then lists and deletes the copies, each checked to be a copy of this
-   picture, and lists again: copies still present (exit code 6) mean run it
-   again;
+   picture, and lists again. The second listing catches only copies stored
+   between the two listings (exit code 6: run it again and purge those too);
 3. prints the copy addresses to purge from the CDN.
+
+A claim older than 30 minutes is taken over, because a build that old has
+probably crashed. If it is in fact still running (a slow storage endpoint),
+it notices at its next check that its claim is gone and stops, but a copy it
+was storing at that moment can still land after both listings. The script
+then exits with code 7: run the dry run again after 30 minutes and, if it
+lists copies, run ``--apply`` again and purge those too.
 
 It never touches the original (``DEM/<type>-<N>.jpg``); removing that is a
 separate decision. If the picture itself is the problem, take it off the
@@ -34,7 +41,8 @@ from typing import Callable, Iterable
 from config import Config
 
 EXIT_BUILD_RUNNING = 5  # a build holds the record: nothing was changed
-EXIT_COPIES_LEFT = 6  # copies were still in storage after the delete: run again
+EXIT_COPIES_LEFT = 6  # copies were found by the second listing: run again and purge them too
+EXIT_TOOK_OVER = 7  # an old claim was taken over: its build may still store copies; check again later
 
 
 def resolve_key(value: str) -> str | None:
@@ -75,9 +83,11 @@ def run(key: str, db, client, bucket: str, cdn_base_url: str, apply: bool, out=s
         return {"code": 0, "copies": copies, "deleted": [], "record": status}
     # The record is flipped first, and only when no build holds it: a running build stores its copies
     # before it marks the record done, so they would otherwise appear after the listing below.
-    if not iv.remove(db, key):
+    outcome = iv.remove(db, key)
+    if outcome == iv.BUSY:
         print("a build of this picture is running: nothing changed, nothing deleted; retry in a minute", file=out)
         return {"code": EXIT_BUILD_RUNNING, "copies": [], "deleted": [], "record": "building"}
+    took_over = outcome == iv.TOOK_OVER
     copies, other = stored_copies(client, bucket, key)
     print_copies(copies, other, out)
     deleted = []
@@ -90,13 +100,17 @@ def run(key: str, db, client, bucket: str, cdn_base_url: str, apply: bool, out=s
     print("purge these addresses from the CDN:", file=out)
     for copy in deleted:
         print(f"  {cdn_base_url.rstrip('/')}/{copy}", file=out)
-    left, _ = stored_copies(client, bucket, key)  # a crashed-claim build may still have been running
+    left, _ = stored_copies(client, bucket, key)  # only catches copies stored between the two listings
     if left:
-        print(f"copies are still in storage ({len(left)}); run this again in a minute and purge these too:", file=out)
+        print(f"copies were stored while this ran ({len(left)}); run this again and purge these too:", file=out)
         for copy in left:
             print(f"  {cdn_base_url.rstrip('/')}/{copy}", file=out)
-        return {"code": EXIT_COPIES_LEFT, "copies": copies, "deleted": deleted, "record": "removed", "left": left}
-    return {"code": 0, "copies": copies, "deleted": deleted, "record": "removed"}
+    if took_over:
+        print("took over a claim older than 30 minutes: that build may still be running and may store more "
+              "copies; run the dry run again after 30 minutes, and if it lists copies run --apply again and "
+              "purge those too", file=out)
+    code = EXIT_COPIES_LEFT if left else EXIT_TOOK_OVER if took_over else 0
+    return {"code": code, "copies": copies, "deleted": deleted, "record": "removed", "left": left, "took_over": took_over}
 
 
 def print_copies(copies: list[str], other: list[str], out) -> None:
@@ -126,7 +140,7 @@ def main(argv: Iterable[str] | None = None, ask: Callable[[str], str] = input, o
     from mielenosoitukset_fi.database_manager import DatabaseManager
     from mielenosoitukset_fi.utils import s3
 
-    client = s3._s3_client
+    client = s3.s3_variants_client()
     if client is None:
         print("no storage client", file=sys.stderr)
         return 2

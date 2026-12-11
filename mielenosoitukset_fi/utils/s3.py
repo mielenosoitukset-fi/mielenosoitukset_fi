@@ -97,6 +97,35 @@ def s3_probe_client():
     return _s3_probe_client
 
 
+# The job, the backfill and the takedown that handle picture copies use their own client too: one build is
+# at most 6 requests (read the original, store 5 copies), each at most 3 attempts of 5 s to connect and 20 s
+# between reads, so a build ends well inside the 30 minute claim window even when storage is slow.
+S3_VARIANTS_CONNECT_TIMEOUT = 5
+S3_VARIANTS_READ_TIMEOUT = 20
+S3_VARIANTS_ATTEMPTS = 3
+_s3_variants_client = None
+
+
+def s3_variants_client():
+    """Return a cached S3 client with short timeouts for picture copies, or None without credentials."""
+    global _s3_variants_client
+    if _s3_variants_client is None and _s3_client is not None:
+        from botocore.config import Config as BotoConfig
+
+        _s3_variants_client = boto3.client(
+            "s3",
+            aws_access_key_id=Config.ACCESS_KEY,
+            aws_secret_access_key=Config.S3_SECRET_KEY,
+            endpoint_url=Config.ENDPOINT_URL,
+            config=BotoConfig(
+                connect_timeout=S3_VARIANTS_CONNECT_TIMEOUT,
+                read_timeout=S3_VARIANTS_READ_TIMEOUT,
+                retries={"total_max_attempts": S3_VARIANTS_ATTEMPTS, "mode": "standard"},
+            ),
+        )
+    return _s3_variants_client
+
+
 def retry_with_graze(max_retries=_max_retries, delay=_retry_delay):
     """
     Decorator to retry a function with exponential backoff and a graze handler.

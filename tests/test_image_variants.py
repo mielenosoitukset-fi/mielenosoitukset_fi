@@ -277,8 +277,14 @@ def test_queue_ignores_other_keys_and_resets_a_reused_key(variants_db):
     assert variants_db[iv.COLLECTION].count_documents({}) == 1
 
 
-def _patch_upload(monkeypatch, db, storage):
+def _use_storage(monkeypatch, storage):
+    """Uploads use _s3_client; the job, the backfill and the takedown use the short-timeout copy client."""
     monkeypatch.setattr(s3_module, "_s3_client", storage)
+    monkeypatch.setattr(s3_module, "s3_variants_client", lambda: storage)
+
+
+def _patch_upload(monkeypatch, db, storage):
+    _use_storage(monkeypatch, storage)
     monkeypatch.setattr(s3_module, "mongo", db)
     monkeypatch.setattr(s3_module, "generate_next_id", lambda image_type: 41)
 
@@ -434,7 +440,7 @@ def _keep_config(monkeypatch):
 def test_backfill_apply_needs_the_database_name_typed(variants_db, monkeypatch):
     storage = _seed_backfill(variants_db)
     _keep_config(monkeypatch)
-    monkeypatch.setattr(s3_module, "_s3_client", storage)
+    _use_storage(monkeypatch, storage)
     out = io.StringIO()
     assert backfill.main(["--apply"], now=NIGHT, ask=lambda prompt: "production", out=out) == 4
     assert storage.puts == [] and variants_db[iv.COLLECTION].count_documents({}) == 0
@@ -452,7 +458,7 @@ def test_backfill_process_starts_no_app_or_email_worker_and_exits_by_itself():
         from config import Config
         from scripts import backfill_image_variants as backfill
         from mielenosoitukset_fi.utils import s3
-        s3._s3_client = object()
+        s3.s3_variants_client = lambda: object()
         backfill.run = lambda *args, **kwargs: {"failed": 0}
         Config.ENABLE_EMAIL_WORKER = True  # the application's defaults, whatever the test config says
         Config.ENFORCE_RATELIMIT = True
@@ -510,7 +516,7 @@ def test_takedown_removes_the_copies_and_blocks_every_rebuild(variants_db):
 def test_takedown_apply_needs_the_database_name_typed(variants_db, monkeypatch):
     storage = _takedown_storage()
     _keep_config(monkeypatch)
-    monkeypatch.setattr(s3_module, "_s3_client", storage)
+    _use_storage(monkeypatch, storage)
     out = io.StringIO()
     assert takedown.main(["DEM/demo_pics-1.jpg", "--apply"], ask=lambda prompt: "production", out=out) == 4
     assert storage.deletes == [] and variants_db[iv.COLLECTION].count_documents({}) == 0
@@ -580,7 +586,7 @@ def test_a_takedown_takes_over_a_claim_older_than_the_stale_window(variants_db):
     iv.queue(variants_db, key)
     assert iv.claim(variants_db, key, now=datetime.now(timezone.utc) - iv.STALE_CLAIM - timedelta(minutes=1))
     result = takedown.run(key, variants_db, storage, "bucket", CDN, apply=True, out=io.StringIO())
-    assert result["code"] == 0 and len(result["deleted"]) == 2
+    assert result["code"] == takedown.EXIT_TOOK_OVER and len(result["deleted"]) == 2
     assert variants_db[iv.COLLECTION].find_one({"_id": key})["status"] == "removed"
 
 
@@ -595,11 +601,160 @@ def test_a_takedown_that_finds_copies_after_deleting_says_to_run_it_again(varian
 def test_takedown_main_exits_with_the_busy_code(variants_db, monkeypatch):
     storage = _takedown_storage()
     _keep_config(monkeypatch)
-    monkeypatch.setattr(s3_module, "_s3_client", storage)
+    _use_storage(monkeypatch, storage)
     iv.queue(variants_db, "DEM/demo_pics-1.jpg")
     assert iv.claim(variants_db, "DEM/demo_pics-1.jpg")
     code = takedown.main(["DEM/demo_pics-1.jpg", "--apply"], ask=lambda prompt: variants_db.name, out=io.StringIO())
     assert code == takedown.EXIT_BUILD_RUNNING and storage.deletes == []
+
+
+class _TakeoverDuringBuild(FakeStorage):
+    """Runs a takedown while the ``at``-th put of a build is in flight: after the build's own claim check, before the object lands."""
+
+    def __init__(self, objects, at, takedown_call):
+        super().__init__(objects)
+        self.at, self.calls, self.takedown_call, self.during = at, 0, takedown_call, None
+
+    def put_object(self, **kwargs):
+        self.calls += 1
+        if self.calls == self.at:
+            self.during = self.takedown_call()
+        super().put_object(**kwargs)
+
+
+def _stale_claim(db, key):
+    """A build that claimed the picture more than 30 minutes ago and is still running."""
+    iv.queue(db, key)
+    return iv.claim(db, key, now=datetime.now(timezone.utc) - iv.STALE_CLAIM - timedelta(minutes=1))
+
+
+def _run_takedown(db, storage, key):
+    return takedown.run(key, db, storage, "bucket", CDN, apply=True, out=io.StringIO())
+
+
+def test_a_build_whose_stale_claim_was_taken_over_stops_writing(variants_db):
+    key = "DEM/demo_pics-15.jpg"
+    storage = _TakeoverDuringBuild({key: _jpeg()}, 1, lambda: _run_takedown(variants_db, storage, key))
+    claim_id = _stale_claim(variants_db, key)
+    with pytest.raises(iv.ClaimLost):
+        iv.build(variants_db, storage, "bucket", key, claim_id)
+    assert storage.during["took_over"] and storage.during["code"] == takedown.EXIT_TOOK_OVER
+    assert storage.calls == 1  # the put in flight lands, and no further one is made
+    assert _stored_copies(storage) == ["DEM/v1/demo_pics-15/w400.webp"]
+    assert variants_db[iv.COLLECTION].find_one({"_id": key})["status"] == "removed"
+    again = _run_takedown(variants_db, storage, key)  # runbook: run it again and purge the leftover too
+    assert again["code"] == 0 and again["deleted"] == ["DEM/v1/demo_pics-15/w400.webp"]
+    assert _stored_copies(storage) == [] and key in storage.objects
+
+
+def test_a_build_that_ends_after_a_takedown_does_not_bring_the_record_back(variants_db):
+    key = "DEM/demo_pics-16.jpg"
+    storage = _TakeoverDuringBuild({key: _jpeg()}, 5, lambda: _run_takedown(variants_db, storage, key))  # the last put
+    claim_id = _stale_claim(variants_db, key)
+    with pytest.raises(iv.ClaimLost):
+        iv.build(variants_db, storage, "bucket", key, claim_id)
+    assert storage.calls == 5 and len(storage.during["deleted"]) == 4
+    record = variants_db[iv.COLLECTION].find_one({"_id": key})
+    assert record["status"] == "removed" and "variants" not in record and "claim_id" not in record
+    assert _stored_copies(storage) == ["DEM/v1/demo_pics-16/w800.jpg"]
+    assert not iv.is_done(record, set(storage.objects))
+    again = _run_takedown(variants_db, storage, key)
+    assert again["code"] == 0 and _stored_copies(storage) == []
+
+
+def test_a_build_with_an_old_claim_stops_when_the_job_has_taken_the_claim_over(variants_db):
+    key = "DEM/demo_pics-17.jpg"
+    storage = FakeStorage({key: _jpeg()})
+    old_claim = _stale_claim(variants_db, key)
+    assert iv.build_one_safely(variants_db, storage, "bucket", key) is True  # the job finds the claim stale
+    written = len(storage.puts)
+    with pytest.raises(iv.ClaimLost):
+        iv.build(variants_db, storage, "bucket", key, old_claim)  # the old build wakes up
+    assert len(storage.puts) == written
+    assert iv.is_done(variants_db[iv.COLLECTION].find_one({"_id": key}), set(storage.objects))
+
+
+def test_a_build_that_lost_its_claim_is_not_recorded_as_a_failure(variants_db, monkeypatch):
+    key = "DEM/demo_pics-18.jpg"
+    iv.queue(variants_db, key)
+    storage = FakeStorage({key: _jpeg()})
+    claim = iv.claim
+
+    def claim_then_take_down(db, k, manual=False, now=None):
+        claim_id = claim(db, k, manual=manual, now=now)
+        iv.remove(db, k, now=datetime.now(timezone.utc) + iv.STALE_CLAIM + timedelta(minutes=1))  # 31 minutes later
+        return claim_id
+
+    monkeypatch.setattr(iv, "claim", claim_then_take_down)
+    assert iv.build_one_safely(variants_db, storage, "bucket", key) is None
+    record = variants_db[iv.COLLECTION].find_one({"_id": key})
+    assert record["status"] == "removed" and "error" not in record and storage.puts == []
+
+
+class _RecordsStatusAtListing(FakeStorage):
+    def __init__(self, objects, db, key):
+        super().__init__(objects)
+        self.db, self.key, self.seen = db, key, []
+
+    def get_paginator(self, name):
+        record = self.db[iv.COLLECTION].find_one({"_id": self.key})
+        self.seen.append(record["status"] if record else None)
+        return super().get_paginator(name)
+
+
+def test_takedown_lists_the_copies_only_after_the_record_is_flipped(variants_db):
+    key = "DEM/demo_pics-1.jpg"
+    storage = _RecordsStatusAtListing(_takedown_storage().objects, variants_db, key)
+    iv.queue(variants_db, key)
+    takedown.run(key, variants_db, storage, "bucket", CDN, apply=False, out=io.StringIO())
+    assert storage.seen == ["pending"]  # a dry run lists without changing anything
+    storage.seen.clear()
+    _run_takedown(variants_db, storage, key)
+    assert storage.seen == ["removed", "removed"]  # the listing, and the check after the deletes
+
+
+def test_takedown_of_a_picture_without_a_record_still_blocks_a_rebuild(variants_db):
+    storage = _takedown_storage()
+    key = "DEM/demo_pics-1.jpg"
+    assert variants_db[iv.COLLECTION].find_one({"_id": key}) is None
+    result = _run_takedown(variants_db, storage, key)
+    assert result["code"] == 0 and len(result["deleted"]) == 2 and not result["took_over"]
+    assert variants_db[iv.COLLECTION].find_one({"_id": key})["status"] == "removed"
+    assert not iv.claim(variants_db, key, manual=True)
+    assert backfill.plan({key: True}, {key: 1}, {key: variants_db[iv.COLLECTION].find_one({"_id": key})}, iv.is_done)["taken_down"] == 1
+
+
+def test_a_takedown_that_takes_over_a_stale_claim_says_so_with_its_own_exit_code(variants_db):
+    storage = _takedown_storage()
+    key = "DEM/demo_pics-1.jpg"
+    _stale_claim(variants_db, key)
+    out = io.StringIO()
+    result = takedown.run(key, variants_db, storage, "bucket", CDN, apply=True, out=out)
+    assert result["code"] == takedown.EXIT_TOOK_OVER == 7 and result["took_over"] and len(result["deleted"]) == 2
+    assert "took over a claim older than 30 minutes" in out.getvalue() and "after 30 minutes" in out.getvalue()
+
+
+def test_a_requeued_picture_is_built_again_after_a_takedown(variants_db):
+    key = "DEM/demo_pics-19.jpg"
+    storage = FakeStorage({key: _jpeg()})
+    iv.queue(variants_db, key)
+    assert iv.build_one_safely(variants_db, storage, "bucket", key) is True
+    _run_takedown(variants_db, storage, key)
+    assert iv.build_one_safely(variants_db, storage, "bucket", key) is None  # removed: never rebuilt by itself
+    assert iv.queue(variants_db, key)  # the undo in the runbook
+    assert iv.build_one_safely(variants_db, storage, "bucket", key) is True
+
+
+def test_the_copy_client_has_short_timeouts_and_a_build_cannot_outlive_its_claim(monkeypatch):
+    monkeypatch.setattr(s3_module, "_s3_client", object())
+    monkeypatch.setattr(s3_module, "_s3_variants_client", None)
+    client = s3_module.s3_variants_client()
+    config = client.meta.config
+    assert (config.connect_timeout, config.read_timeout) == (s3_module.S3_VARIANTS_CONNECT_TIMEOUT, s3_module.S3_VARIANTS_READ_TIMEOUT)
+    assert config.retries["total_max_attempts"] == s3_module.S3_VARIANTS_ATTEMPTS
+    requests = 1 + len(iv.WEBP_WIDTHS) + 1  # read the original, store each copy
+    worst = requests * s3_module.S3_VARIANTS_ATTEMPTS * (s3_module.S3_VARIANTS_CONNECT_TIMEOUT + s3_module.S3_VARIANTS_READ_TIMEOUT)
+    assert worst < iv.STALE_CLAIM.total_seconds() / 2
 
 
 def test_takedown_accepts_a_cdn_address_and_refuses_anything_else():

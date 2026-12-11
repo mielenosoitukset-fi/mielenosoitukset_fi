@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import io
 import re
+import uuid
 from datetime import timedelta
 from typing import Any
 from urllib.parse import urlsplit
@@ -60,6 +61,14 @@ _VARIANT_KEY = re.compile(rf"DEM/v{VERSION}/([a-z_]+-[0-9]+)/w([0-9]+)\.(webp|jp
 
 class TooLarge(ValueError):
     """The original has more pixels than ``MAX_PIXELS``; it is never retried."""
+
+
+class ClaimLost(RuntimeError):
+    """The build no longer holds its claim (taken down or taken over); it stops without writing."""
+
+
+# What remove() reports.
+REMOVED, TOOK_OVER, BUSY = "removed", "took_over", "busy"
 
 
 def is_original_key(key: Any) -> bool:
@@ -191,7 +200,7 @@ def put_variant(client, bucket: str, key: str, body: bytes, fmt: str) -> None:
 
 
 _BUILT_FIELDS = {"variants": "", "url": "", "width": "", "height": "", "bytes": "", "built_at": "",
-                 "error": "", "claimed_at": "", "removed_at": ""}
+                 "error": "", "claimed_at": "", "claim_id": "", "removed_at": ""}
 
 
 def queue(db, key: str) -> bool:
@@ -228,8 +237,12 @@ def is_done(doc: dict | None, stored_keys: set[str] | None = None) -> bool:
     return True
 
 
-def claim(db, key: str, manual: bool = False, now=None) -> bool:
+def claim(db, key: str, manual: bool = False, now=None) -> str | None:
     """Mark ``key`` as being built and count the attempt before any work starts.
+
+    Returns the claim's id, or None when the record cannot be claimed. The
+    build keeps checking that id (see ``build``), so a build whose claim was
+    taken over or whose record was taken down stops writing.
 
     Counting at claim time bounds the retries even when a build crashes the
     process. The job claims only queued records, failed ones with attempts
@@ -237,6 +250,7 @@ def claim(db, key: str, manual: bool = False, now=None) -> bool:
     or incomplete record. A ``removed`` record and a fresh claim are never taken.
     """
     now = now or utcnow()
+    claim_id = uuid.uuid4().hex
     stale = {"status": "building", "claimed_at": {"$lt": now - STALE_CLAIM}}
     if manual:
         condition = {"$or": [{"status": {"$nin": ["removed", "building"]}}, stale]}
@@ -246,43 +260,57 @@ def claim(db, key: str, manual: bool = False, now=None) -> bool:
     try:
         doc = db[COLLECTION].find_one_and_update(
             {"_id": key, **condition},
-            {"$set": {"status": "building", "version": VERSION, "claimed_at": now}, "$inc": {"attempts": 1}},
+            {"$set": {"status": "building", "version": VERSION, "claimed_at": now, "claim_id": claim_id},
+             "$inc": {"attempts": 1}},
             upsert=manual,
             return_document=ReturnDocument.AFTER,
         )
     except DuplicateKeyError:  # the record exists but may not be claimed
-        return False
-    return doc is not None
+        return None
+    return claim_id if doc is not None else None
 
 
-def remove(db, key: str, now=None) -> bool:
+def remove(db, key: str, now=None) -> str:
     """Mark ``key`` as taken down (``removed``), unless a build holds a fresh claim on it.
 
     A running build stores its objects before it marks the record done, so a
     takedown that flipped the record under it would leave copies in storage
-    that nobody lists. Returns False when a build is running (nothing is
-    changed; try again in a minute). A claim older than ``STALE_CLAIM`` is
-    taken to be a crashed build.
+    that nobody lists. Returns ``BUSY`` when a build holds a claim younger than
+    ``STALE_CLAIM`` (nothing is changed; try again in a minute), ``TOOK_OVER``
+    when it replaced an older claim (that build may still be running; it stops
+    at its next check, but copies it stores in between are not known to the
+    caller, so the caller must look again later) and ``REMOVED`` otherwise.
     """
     now = now or utcnow()
     unclaimed = {"$or": [{"status": {"$ne": "building"}}, {"claimed_at": {"$lt": now - STALE_CLAIM}}]}
     try:
-        db[COLLECTION].update_one(
+        before = db[COLLECTION].find_one_and_update(
             {"_id": key, **unclaimed},
-            {"$set": {"status": "removed", "version": VERSION, "removed_at": now}, "$unset": {"claimed_at": ""}},
+            {"$set": {"status": "removed", "version": VERSION, "removed_at": now},
+             "$unset": {"claimed_at": "", "claim_id": ""}},
             upsert=True,
+            return_document=ReturnDocument.BEFORE,
         )
     except DuplicateKeyError:  # the record exists and the filter did not match: a build holds it
-        return False
-    return True
+        return BUSY
+    return TOOK_OVER if before and before.get("status") == "building" else REMOVED
 
 
-def build(db, client, bucket: str, key: str, cdn_base_url: str | None = None) -> dict:
-    """Encode and store the variants of one claimed original, then record them as done.
+def holds_claim(db, key: str, claim_id: str) -> bool:
+    return db[COLLECTION].count_documents({"_id": key, "status": "building", "claim_id": claim_id}, limit=1) == 1
+
+
+def build(db, client, bucket: str, key: str, claim_id: str, cdn_base_url: str | None = None) -> dict:
+    """Encode and store the variants of one original claimed as ``claim_id``, then record them as done.
 
     The document is marked done only after every object is stored, so a
     reader never offers a copy that is not there yet. ``url`` is the original's
     public address: readers offer the copies only for that exact URL.
+
+    Before each object is stored, and when the record is marked done, the
+    build checks that it still holds its claim: a takedown or a newer claim
+    replaces the claim, and the build then raises ``ClaimLost`` without writing
+    more. A put already under way when that happens can still land, once.
     """
     if cdn_base_url is None:
         from config import Config
@@ -292,6 +320,8 @@ def build(db, client, bucket: str, key: str, cdn_base_url: str | None = None) ->
     width, height, encoded = encode_variants(data)
     variants = []
     for target, fmt, body in encoded:
+        if not holds_claim(db, key, claim_id):
+            raise ClaimLost(key)
         target_key = variant_key(key, target, fmt)
         put_variant(client, bucket, target_key, body, fmt)
         variants.append({"w": target, "format": fmt, "key": target_key, "bytes": len(body)})
@@ -305,29 +335,33 @@ def build(db, client, bucket: str, key: str, cdn_base_url: str | None = None) ->
         "variants": variants,
         "built_at": utcnow(),
     }
-    # Only a claim still held becomes done: a takedown during the build wins.
-    result = db[COLLECTION].update_one({"_id": key, "status": "building"},
-                                       {"$set": doc, "$unset": {"error": "", "claimed_at": ""}})
+    result = db[COLLECTION].update_one({"_id": key, "status": "building", "claim_id": claim_id},
+                                       {"$set": doc, "$unset": {"error": "", "claimed_at": "", "claim_id": ""}})
     if result.matched_count == 0:
-        logger.warning("Image variants for %s were built but the record is no longer claimed", key)
+        raise ClaimLost(key)
     return doc
 
 
 def build_one_safely(db, client, bucket: str, key: str, manual: bool = False) -> bool | None:
     """Claim and build one original. True when built, False when it failed,
-    None when it could not be claimed (taken down, being built, or out of attempts)."""
-    if not claim(db, key, manual=manual):
+    None when it could not be claimed (taken down, being built, or out of attempts)
+    or when the claim was lost while building (taken down or taken over)."""
+    claim_id = claim(db, key, manual=manual)
+    if claim_id is None:
         return None
     try:
-        build(db, client, bucket, key)
+        build(db, client, bucket, key, claim_id)
         return True
+    except ClaimLost:
+        logger.warning("Image variants for %s stopped: the claim was taken over or the picture was taken down", key)
+        return None
     except Exception as exc:  # one bad file must not stop the batch
         logger.warning("Image variants failed for %s: %s", key, exc)
         update: dict[str, Any] = {"$set": {"status": "failed", "error": str(exc)[:300]},
-                                  "$unset": {"claimed_at": ""}}
+                                  "$unset": {"claimed_at": "", "claim_id": ""}}
         if isinstance(exc, TooLarge):
             update["$max"] = {"attempts": MAX_ATTEMPTS}  # retrying cannot help
-        db[COLLECTION].update_one({"_id": key, "status": "building"}, update)
+        db[COLLECTION].update_one({"_id": key, "status": "building", "claim_id": claim_id}, update)
         return False
 
 
@@ -349,7 +383,7 @@ def run_job() -> dict:
     from mielenosoitukset_fi.database_manager import DatabaseManager
     from mielenosoitukset_fi.utils import s3
 
-    client = s3._s3_client
+    client = s3.s3_variants_client()
     if client is None:
         logger.warning("Image variants: no storage client")
         return {"built": 0, "failed": 0}

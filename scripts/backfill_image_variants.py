@@ -213,7 +213,7 @@ def main(argv: Iterable[str] | None = None, now: Callable[[], datetime] | None =
     from mielenosoitukset_fi.database_manager import DatabaseManager
     from mielenosoitukset_fi.utils import s3
 
-    client = s3._s3_client
+    client = s3.s3_variants_client()
     if client is None:
         print("no storage client", file=sys.stderr)
         return 2
