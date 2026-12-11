@@ -33,9 +33,15 @@ a later hide:
   is never stored in the browser and never reaches MongoDB.
 - `seq` counts the beacons of that metric in the visit.
 - A TTFB beacon also carries `parts` with the numeric `waiting`, `cache`,
-  `dns`, `connection` and `request` durations when the web-vitals attribution
-  build is loaded. No other attribution field (URLs, entries, elements,
-  selectors) is read.
+  `dns`, `connection` and `request` durations. The page computes them from
+  the navigation timing entry the standard web-vitals build reports with
+  TTFB, using the attribution build's formulas (web-vitals 6.2.2,
+  `src/attribution/onTTFB.ts`): times are measured from `activationStart`
+  for a prerendered page, the waiting part ends at `workerStart` or
+  `fetchStart`, and the request part runs from `connectEnd` to the TTFB
+  value. Every part is clamped at zero. A bfcache restore has no navigation
+  entry and sends no parts. Only the five numbers leave the page, never the
+  entry, its URL or any other timing field.
 
 It does not send the library's metric ID, the page URL, a DOM selector, a
 user or session identifier, or any browser fingerprint. Without
@@ -110,9 +116,14 @@ Stale, duplicate and orphaned beacons are dropped and counted.
 
 The server remembers the visit's current bucket in Redis for six hours after
 its latest beacon, under a key derived by SHA-256 from the nonce and metric.
-If Redis is unavailable the server counts first values once (definition 1
-behaviour) and counts the fallback in `quality.dedupe_unavailable`. The client
-never tells the server what to decrement. See
+If Redis is unavailable the server counts first values once, as definition 1
+(`defs.v1`), and counts the fallback in `quality.dedupe_unavailable`; above
+10 000 new records an hour it does the same and counts `quality.dedupe_full`.
+A failed write or an unmatched replacement releases the visit's Redis record,
+so its later beacons are counted as orphaned rather than applied to another
+visit's sample. Only CLS and INP use Redis; LCP and TTFB are final when first
+sent. A beacon with a nonce and an invalid sequence is rejected and counted in
+`quality.bad_sequence`. The client never tells the server what to decrement. See
 `docs/performance/velocity/rum-integrity.md` for the alternatives and why
 this one was chosen.
 
@@ -121,8 +132,12 @@ this one was chosen.
 Values above the top bucket (60 000 ms, CLS 5.0) are kept in an explicit
 overflow bucket (`b123` for millisecond metrics, `b140` for CLS) and counted
 in `quality.overflow`. A percentile that lands there is reported as an
-overflow (`> 60 000 ms`), never as a clipped number. Only values above the
-sanity ceiling are rejected, and those are counted in `quality.over_ceiling`.
+overflow (`> 60 000 ms`), never as a clipped number, in the field report and
+in the admin dashboard and explorer alike. Only values above the sanity
+ceiling are rejected, and those are counted in `quality.over_ceiling`. Before
+definition 2 values above 60 000 ms were rejected, so a TTFB or LCP window
+that spans the first definition-2 day is flagged
+(`crosses_definition_marker`).
 
 ### Automated browsers (field population 2)
 
@@ -131,14 +146,22 @@ announces automation:
 
 - `navigator.webdriver` is set (client code `wd`);
 - the browser's own client hints name a HeadlessChrome brand (`hb`);
-- the `Sec-CH-UA` request header names one (`hh`, checked by the server).
+- the `Sec-CH-UA` request header names one (`hh`, checked by the server);
+- the user agent carries a VELOCITY lab marker: `moso-velocity-lab`,
+  `VelocityLab` or `velocity-critpath` (`lu`, checked by the server).
+
+User agents that name themselves a bot, crawler, spider or headless browser
+were already dropped by the device classification before any counter, and
+still are. The server stores only the codes' counters, never the user agent
+or the `Sec-CH-UA` value.
 
 The page computes the codes once per page load and sends only the codes in
 `auto`, never the user agent or the hints themselves. Two weaker signals are
 counted but never exclude a sample, because people with user-agent switchers
 trip them too: `nd` (the user agent claims Chrome 90 or later but the browser
-has no client hints) and `pm` (the user agent names a different platform than
-the client hints). A plain user-agent string never decides on its own: the
+has no client hints, or hints without brands) and `pm` (the user agent names a
+different platform than the client hints; "Chromium OS" counts as
+"Chrome OS"). A plain user-agent string never decides on its own: the
 crawler found in December 2026 sends the same string as real Linux desktops.
 
 Counters, per page family, device and metric, only on a visit's first beacon
@@ -154,9 +177,11 @@ a dedupe key. Every new sample of the filtered population adds `pop.v2`; the
 report and export derive a dated `population_markers` entry from the first day
 it appears. Older documents are not rewritten.
 
-`WEB_VITALS_EXCLUDE_AUTOMATED: false` in `config.yaml` switches to observe-only
-mode: the counters keep running, samples are recorded as before and do not add
-`pop.v2`. Pageviews are not filtered, so samples per pageview on families that
+`WEB_VITALS_EXCLUDE_AUTOMATED: false` in `config.yaml` (a quoted `"false"`,
+`"0"`, `"no"` or `"off"` too) switches to observe-only mode: the counters keep
+running, samples are recorded as before and add `pop.v1` instead of `pop.v2`,
+and the export's `population` is 1. An excluded visit is counted as
+`automated` even when its value is above the sanity ceiling. Pageviews are not filtered, so samples per pageview on families that
 crawlers visit drop after the change; that drop is not survivorship loss.
 
 ## Percentiles and interpretation

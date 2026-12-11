@@ -151,20 +151,32 @@ def test_unavailable_dedupe_store_counts_first_values_once(app, db, seeded_data)
     assert document["count"] == 1
     assert document["histogram"] == {"b004": 1}
     assert document["quality"] == {"dedupe_unavailable": 2}
+    # Without a record only the first value counts: that is definition 1.
+    assert document["defs"] == {"v1": 1}
+    assert document["by"]["def"] == {"v1": {"b004": 1}}
 
 
 def test_a_failing_redis_store_falls_back_and_is_retried_later(app, db, seeded_data):
+    released = []
+
     class _Broken:
         def claim(self, *args):
             raise web_vitals_dedupe.DedupeUnavailable("ConnectionError")
 
+        def release(self, key, seq):
+            released.append(seq)
+            return False
+
     web_vitals_dedupe.set_store_for_tests(_Broken())
     try:
-        assert _record(app, _beacon("TTFB", 300))
+        assert _record(app, _beacon("CLS", 0.05))
         assert web_vitals_dedupe.get_store() is None
     finally:
         web_vitals_dedupe.set_store_for_tests(None)
-    assert _doc(db, "TTFB")["count"] == 1
+    assert _doc(db, "CLS")["count"] == 1
+    assert _doc(db, "CLS")["defs"] == {"v1": 1}
+    # The claim may have run before the error: it is released, best effort.
+    assert released == [1]
 
 
 def test_values_above_the_top_bucket_use_an_explicit_overflow_bucket(
@@ -218,11 +230,25 @@ def test_untrusted_dimension_values_cannot_inject_field_paths(app, db, seeded_da
     assert "release_seen" in document
 
 
-@pytest.mark.parametrize("bad", ["ABCDEF0123456789ABCDEF0123456789", "short", 12, None])
-def test_invalid_nonces_fall_back_to_single_counting(app, db, seeded_data, store, bad):
-    assert _record(app, {"metric": "LCP", "value": 900, "nonce": bad, "seq": 1})
-    assert _record(app, {"metric": "LCP", "value": 950, "nonce": bad, "seq": 2})
-    assert _doc(db, "LCP")["defs"] == {"v1": 2}
+@pytest.mark.parametrize("payload", [
+    {"nonce": "ABCDEF0123456789ABCDEF0123456789", "seq": 1},
+    {"nonce": "short", "seq": 1},
+    {"nonce": 12, "seq": 1},
+    {"nonce": None, "seq": 1},
+    {"seq": 2},
+    {"nonce": NONCE},
+    {"nonce": NONCE, "seq": 0},
+    {"nonce": NONCE, "seq": 1001},
+    {"nonce": NONCE, "seq": True},
+    {"nonce": NONCE, "seq": "1"},
+])
+def test_invalid_nonce_or_sequence_is_rejected_and_counted(app, db, seeded_data, store, payload):
+    """A broken sequence is not counted as a new sample next to the visit's
+    valid beacons (a double count); it is rejected and counted."""
+    assert not _record(app, {"metric": "CLS", "value": 0.1, **payload})
+    document = _doc(db, "CLS")
+    assert document["quality"] == {"bad_sequence": 1}
+    assert not document.get("count")
 
 
 def test_quantile_interval_shares_and_minimum_flags():
@@ -324,6 +350,21 @@ def test_export_requires_analytics_permission(client, user_client):
     assert user_client.get("/admin/analytics/vitals/export.json").status_code in {302, 401, 403}
 
 
+def test_export_refuses_an_admin_without_the_analytics_permission(app, db, seeded_data):
+    from tests.conftest import ALL_PERMISSIONS, _client_for_user
+
+    db.users.update_one(
+        {"_id": seeded_data["admin_id"]},
+        {"$set": {"global_admin": False,
+                  "global_permissions": [name for name in ALL_PERMISSIONS
+                                         if name != "VIEW_ANALYTICS"]}},
+    )
+    response = _client_for_user(app, seeded_data["admin_id"]).get(
+        "/admin/analytics/vitals/export.json"
+    )
+    assert response.status_code == 403
+
+
 def test_export_returns_aggregates_and_bucket_definitions(
     app, admin_client, db, seeded_data, store
 ):
@@ -390,6 +431,8 @@ def test_redis_store_decodes_script_results():
 
     class _Client:
         def register_script(self, source):
+            if "redis.call('DEL'" in source:
+                return _Script([1])
             assert "redis.call('SET'" in source
             return _Script([
                 [b"new", b"", b"", b""],
@@ -403,17 +446,33 @@ def test_redis_store_decodes_script_results():
         "replace", {"d": "2026-12-11", "n": "navigate", "b": "b004", "x": 0.05},
     )
     assert redis_store.claim("k", 2, "b030", 0.31, {}) == ("stale", None)
-    assert calls[0][1] == [1, "b004", "0.05", '{"d":"2026-12-11"}', 60]
+    assert calls[0][0] == ["k", web_vitals_dedupe.counter_key()]
+    assert calls[0][1] == [
+        1, "b004", "0.05", '{"d":"2026-12-11"}', 60,
+        web_vitals_dedupe.MAX_NEW_PER_HOUR, web_vitals_dedupe.DEDUPE_TTL_SECONDS + 3600,
+    ]
+
+
+def _test_redis_url():
+    """A disposable Redis: MOSO_TEST_REDIS_URL, else CI's test service (DB 15)."""
+    import os
+
+    if os.environ.get("MOSO_TEST_REDIS_URL"):
+        return os.environ["MOSO_TEST_REDIS_URL"]
+    host = os.environ.get("TEST_REDIS_HOST")
+    if host:
+        return f"redis://{host}:{os.environ.get('TEST_REDIS_PORT', '6379')}/15"
+    return None
 
 
 def test_redis_claim_script_against_a_real_server_when_configured():
     """Runs only when MOSO_TEST_REDIS_URL points at a disposable Redis."""
     import os
 
-    url = os.environ.get("MOSO_TEST_REDIS_URL")
+    url = _test_redis_url()
     redis = pytest.importorskip("redis") if url else None
     if not url:
-        pytest.skip("MOSO_TEST_REDIS_URL is not set")
+        pytest.skip("no disposable Redis (MOSO_TEST_REDIS_URL or TEST_REDIS_HOST)")
     client = redis.Redis.from_url(url)
     redis_store = web_vitals_dedupe.RedisVitalDedupeStore(client, ttl=5)
     key = web_vitals_dedupe.dedupe_key(NONCE, "CLS")
@@ -429,6 +488,10 @@ def test_redis_claim_script_against_a_real_server_when_configured():
         orphan = web_vitals_dedupe.dedupe_key(OTHER_NONCE, "INP")
         assert redis_store.claim(orphan, 2, "b001", 60.0, {}) == ("orphan", None)
         assert not client.exists(orphan)
+        # Release deletes only while the record still holds the claimed seq.
+        assert redis_store.release(key, 2) is False and client.exists(key)
+        assert redis_store.release(key, 3) is True and not client.exists(key)
+        assert redis_store.claim(key, 4, "b010", 0.1, {}) == ("orphan", None)
     finally:
         client.delete(key)
 
@@ -481,13 +544,13 @@ def test_definition_1_beacons_from_automation_are_excluded_and_counted(app, db, 
 
 
 def test_weak_signals_are_counted_but_the_sample_is_kept(app, db, seeded_data, store):
-    assert _record(app, _beacon("TTFB", 250, auto="nd,pm"))
-    doc = _doc(db, "TTFB")
+    assert _record(app, _beacon("CLS", 0.05, auto="nd,pm"))
+    doc = _doc(db, "CLS")
     assert doc["count"] == 1
     assert doc["quality"] == {"automation_nd": 1, "automation_pm": 1}
     # A replacement of the same visit does not count the signals again.
-    assert _record(app, _beacon("TTFB", 260, seq=2, auto="nd,pm"))
-    assert _doc(db, "TTFB")["quality"] == {"automation_nd": 1, "automation_pm": 1, "replaced": 1}
+    assert _record(app, _beacon("CLS", 0.06, seq=2, auto="nd,pm"))
+    assert _doc(db, "CLS")["quality"] == {"automation_nd": 1, "automation_pm": 1, "replaced": 1}
 
 
 def test_observe_only_mode_records_automation_and_still_counts_it(app, db, seeded_data, store):
@@ -496,8 +559,8 @@ def test_observe_only_mode_records_automation_and_still_counts_it(app, db, seede
     doc = _doc(db, "TTFB")
     assert doc["count"] == 1
     assert doc["quality"] == {"automated": 1, "automation_wd": 1}
-    # Without the filter the sample belongs to the older field population.
-    assert "pop" not in doc
+    # Without the filter the sample belongs to field population 1.
+    assert doc["pop"] == {"v1": 1}
 
 
 @pytest.mark.parametrize("auto", ["hh", "wd;hb", "x" * 40, 7, ["wd"], "WD"])
@@ -506,6 +569,78 @@ def test_unknown_or_malformed_signal_codes_are_ignored(app, db, seeded_data, sto
     doc = _doc(db, "TTFB")
     assert doc["count"] == 1
     assert "quality" not in doc
+
+
+@pytest.mark.parametrize("user_agent", [
+    LINUX_CHROME_UA + " moso-velocity-lab/velocity-rum",
+    LINUX_CHROME_UA + " VelocityLab/1.0",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/145.0.0.0 Safari/537.36 velocity-critpath",
+])
+def test_our_lab_user_agents_are_a_strong_signal(app, db, seeded_data, store, user_agent):
+    assert not _record(app, _beacon("LCP", 1800), user_agent=user_agent)
+    doc = _doc(db, "LCP", device="desktop")
+    assert doc.get("count", 0) == 0
+    assert doc["quality"] == {"automated": 1, "automation_lu": 1}
+
+
+@pytest.mark.parametrize("user_agent", [
+    LINUX_CHROME_UA.replace("Chrome/", "HeadlessChrome/"),
+    "Mozilla/5.0 (compatible; ShapBot/0.1.0; +https://example.invalid/bot)",
+    "Mozilla/5.0 (compatible; ExampleCrawler/2.0)",
+])
+def test_self_declared_bots_and_headless_user_agents_never_reach_the_collection(
+    app, db, seeded_data, store, user_agent
+):
+    assert not _record(app, _beacon("LCP", 1800), user_agent=user_agent)
+    assert db[site_analytics.WEB_VITALS_COLLECTION].count_documents({}) == 0
+
+
+def test_only_codes_are_stored_never_the_user_agent_or_client_hints(app, db, seeded_data, store):
+    user_agent = LINUX_CHROME_UA + " Distinctive/9.8.7 moso-velocity-lab/velocity-rum"
+    hint = '"Chromium";v="145", "HeadlessChrome";v="145", "Distinct.Brand";v="42"'
+    _record(app, _beacon("CLS", 0.1), user_agent=user_agent, sec_ch_ua=hint)
+    _record(app, _beacon("CLS", 0.1, nonce=OTHER_NONCE, auto="nd,pm"),
+            user_agent=LINUX_CHROME_UA + " Distinctive/9.8.7")
+    stored = repr(list(db[site_analytics.WEB_VITALS_COLLECTION].find({}, {"_id": 0})))
+    for fragment in ("Distinctive", "9.8.7", "Distinct.Brand", "HeadlessChrome", "velocity-lab",
+                     "X11", "Linux", "Chrome/145", "Chromium"):
+        assert fragment not in stored
+    quality = {}
+    for document in db[site_analytics.WEB_VITALS_COLLECTION].find():
+        for name, number in (document.get("quality") or {}).items():
+            assert isinstance(number, int)
+            quality[name] = quality.get(name, 0) + number
+    assert set(quality) <= set(web_vitals_report.QUALITY_COUNTERS)
+    assert quality == {"automated": 1, "automation_hh": 1, "automation_lu": 1,
+                       "automation_nd": 1, "automation_pm": 1}
+
+
+def test_an_excluded_visit_is_counted_as_automated_not_over_the_ceiling(
+    app, db, seeded_data, store
+):
+    assert not _record(app, _beacon("LCP", 700_000, auto="wd"))
+    assert _quality(db, "LCP") == {"automated": 1, "automation_wd": 1}
+
+
+@pytest.mark.parametrize("setting,expected", [
+    ("false", False), ("0", False), (" Off ", False), ("no", False),
+    ("true", True), ("yes", True), (False, False), (True, True),
+])
+def test_the_exclude_setting_accepts_quoted_values(app, setting, expected):
+    app.config["WEB_VITALS_EXCLUDE_AUTOMATED"] = setting
+    with app.app_context():
+        assert site_analytics._web_vitals_exclude_automated() is expected
+        assert site_analytics.web_vitals_population() == (2 if expected else 1)
+
+
+def test_observe_only_export_names_population_1(app, db, seeded_data, store, monkeypatch):
+    monkeypatch.setattr(site_analytics, "_helsinki_today", lambda: datetime(2026, 12, 11, 12, 30))
+    app.config["WEB_VITALS_EXCLUDE_AUTOMATED"] = "false"
+    _record(app, _beacon("TTFB", 300, auto="wd"))
+    with app.app_context():
+        payload = web_vitals_report.export(days=7, now=datetime(2026, 12, 11, 12, 30))
+    assert payload["population"] == 1
+    assert payload["population_markers"] == [{"population": 1, "first_date": "2026-12-11"}]
 
 
 def test_report_and_export_carry_automation_counts_and_the_population_marker(
@@ -527,3 +662,166 @@ def test_report_and_export_carry_automation_counts_and_the_population_marker(
     assert payload["population_markers"] == [{"population": 2, "first_date": "2026-12-11"}]
     mobile = next(row for row in payload["vitals"] if row["device"] == "mobile")
     assert mobile["pop"] == {"v2": 1}
+
+
+def test_redis_claim_script_caps_new_records_per_hour_when_configured():
+    url = _test_redis_url()
+    redis = pytest.importorskip("redis") if url else None
+    if not url:
+        pytest.skip("no disposable Redis (MOSO_TEST_REDIS_URL or TEST_REDIS_HOST)")
+    client = redis.Redis.from_url(url)
+    redis_store = web_vitals_dedupe.RedisVitalDedupeStore(client, ttl=5, max_new_per_hour=1)
+    keys = [web_vitals_dedupe.dedupe_key(nonce, "CLS") for nonce in (NONCE, OTHER_NONCE)]
+    counter = web_vitals_dedupe.counter_key()
+    client.delete(*keys, counter)
+    try:
+        assert redis_store.claim(keys[0], 1, "b004", 0.05, {}) == ("new", None)
+        assert redis_store.claim(keys[1], 1, "b004", 0.05, {}) == ("full", None)
+        assert not client.exists(keys[1])
+        assert 0 < client.ttl(counter) <= web_vitals_dedupe.DEDUPE_TTL_SECONDS + 3600
+    finally:
+        client.delete(*keys, counter)
+
+
+# --- Review fixes: Redis/MongoDB consistency ---------------------------------
+
+
+def test_lcp_and_ttfb_are_counted_without_a_dedupe_record(app, db, seeded_data, store):
+    assert _record(app, _beacon("LCP", 1800))
+    assert _record(app, _beacon("TTFB", 300))
+    for metric in ("LCP", "TTFB"):
+        assert store.claim(web_vitals_dedupe.dedupe_key(NONCE, metric), 1, "b000", 0, {})[0] == "new"
+        assert _doc(db, metric)["defs"] == {"v2": 1}
+    # A later beacon of a final metric is not expected: counted, not sampled.
+    assert not _record(app, _beacon("LCP", 2500, seq=2))
+    assert _doc(db, "LCP")["quality"] == {"replacement_unexpected": 1}
+    assert _doc(db, "LCP")["count"] == 1
+
+
+def test_a_failed_mongodb_write_releases_the_claim(app, db, seeded_data, store, monkeypatch):
+    original = site_analytics._record_new_web_vital
+
+    def failing(*args, **kwargs):
+        raise RuntimeError("write failed")
+
+    monkeypatch.setattr(site_analytics, "_record_new_web_vital", failing)
+    assert not _record(app, _beacon("CLS", 0.05))
+    monkeypatch.setattr(site_analytics, "_record_new_web_vital", original)
+    # Another visit's sample sits in the same bucket.
+    assert _record(app, _beacon("CLS", 0.05, nonce=OTHER_NONCE))
+    # The failed visit's replacement must not move that sample.
+    assert not _record(app, _beacon("CLS", 0.5, seq=2))
+    document = _doc(db, "CLS")
+    assert document["histogram"] == {"b004": 1}
+    assert document["quality"] == {"replacement_orphaned": 1}
+
+
+def test_a_failed_replacement_write_releases_the_claim(app, db, seeded_data, store, monkeypatch):
+    assert _record(app, _beacon("CLS", 0.05))
+
+    def failing(*args, **kwargs):
+        raise RuntimeError("write failed")
+
+    monkeypatch.setattr(site_analytics, "_replace_web_vital", failing)
+    assert not _record(app, _beacon("CLS", 0.3, seq=2))
+    assert store.claim(web_vitals_dedupe.dedupe_key(NONCE, "CLS"), 3, "b029", 0.3, {})[0] == "orphan"
+
+
+def test_an_unmatched_replacement_releases_the_claim_and_guards_every_marginal(
+    app, db, seeded_data, store
+):
+    assert _record(app, _beacon("CLS", 0.05, nav="navigate", ect="4g"))
+    # The histogram still holds the sample, but a marginal lost it.
+    db[site_analytics.WEB_VITALS_COLLECTION].update_one(
+        {"metric": "CLS"}, {"$set": {"by.nav.navigate.b004": 0}}
+    )
+    assert not _record(app, _beacon("CLS", 0.5, seq=2))
+    document = _doc(db, "CLS")
+    assert document["histogram"] == {"b004": 1}
+    assert document["by"]["nav"]["navigate"] == {"b004": 0}
+    assert document["by"]["ect"]["4g"] == {"b004": 1}
+    assert document["quality"] == {"replacement_unmatched": 1}
+    # Later beacons of that visit are orphaned, not applied on top.
+    assert not _record(app, _beacon("CLS", 0.6, seq=3))
+    assert _doc(db, "CLS")["quality"] == {"replacement_unmatched": 1, "replacement_orphaned": 1}
+
+
+def test_a_full_dedupe_store_falls_back_to_definition_1(app, db, seeded_data, store):
+    web_vitals_dedupe.set_store_for_tests(
+        web_vitals_dedupe.InMemoryVitalDedupeStore(max_new_per_hour=1)
+    )
+    assert _record(app, _beacon("CLS", 0.05))
+    assert _record(app, _beacon("CLS", 0.05, nonce=OTHER_NONCE))
+    document = _doc(db, "CLS")
+    assert document["count"] == 2
+    assert document["defs"] == {"v2": 1, "v1": 1}
+    assert document["quality"] == {"dedupe_full": 1}
+
+
+def test_release_seen_is_kept_to_the_hour(app, db, seeded_data, store):
+    _record(app, _beacon("TTFB", 300))
+    seen = _doc(db, "TTFB")["release_seen"][BUILD_SHA[:12]]
+    assert (seen.minute, seen.second, seen.microsecond) == (0, 0, 0)
+
+
+def test_admin_readers_use_definition_2_for_cls_and_flag_overflow(app, db, seeded_data, store, monkeypatch):
+    monkeypatch.setattr(site_analytics, "_helsinki_today", lambda: datetime(2026, 12, 11, 12, 30))
+    for index in range(12):
+        _record(app, {"metric": "CLS", "value": 0.02})  # definition 1
+    for index in range(10):
+        _record(app, _beacon("CLS", 0.3, nonce=f"{index:032x}"))
+    for index in range(10):
+        _record(app, {"metric": "LCP", "value": 120000})  # above the top bucket
+    with app.app_context():
+        summary = {row["metric"]: row for row in site_analytics.get_web_vitals_summary(days=7)}
+        explorer = site_analytics.get_web_vitals_explorer(days=7, metric="CLS")
+    cls = summary["CLS"]
+    assert (cls["count"], cls["excluded"], cls["p50"], cls["average"]) == (10, 12, 0.3, None)
+    lcp = summary["LCP"]
+    assert lcp["p50"] == 60000 and lcp["p50_overflow"] is True and lcp["p99_overflow"] is True
+    site = explorer["rows"][0]
+    assert (site["count"], site["excluded"], site["p50"], site["average"]) == (10, 12, 0.3, None)
+    # Days that mix definitions show no daily CLS mean.
+    assert explorer["series"][""]["values"][-1] is None
+
+
+def test_negative_cells_are_counted_not_hidden(app, db, seeded_data, store, monkeypatch):
+    monkeypatch.setattr(site_analytics, "_helsinki_today", lambda: datetime(2026, 12, 11, 12, 30))
+    _record(app, _beacon("CLS", 0.05, nav="navigate"))
+    db[site_analytics.WEB_VITALS_COLLECTION].update_one(
+        {"metric": "CLS"}, {"$set": {"by.nav.navigate.b004": -1, "histogram.b009": -2}}
+    )
+    quality = web_vitals_report.data_quality(days=7)
+    assert quality["totals"]["negative_buckets"] == 2
+    assert web_vitals_report.summarize("CLS", {"b004": 1, "b009": -2})["negative_buckets"] == 1
+
+
+def test_ttfb_windows_spanning_the_definition_marker_are_flagged(
+    app, db, seeded_data, store, monkeypatch
+):
+    monkeypatch.setattr(site_analytics, "_helsinki_today", lambda: datetime(2026, 12, 11, 12, 30))
+    _record(app, {"metric": "TTFB", "value": 300}, when=NOON - timedelta(days=3))  # definition 1
+    _record(app, _beacon("TTFB", 320))
+    with app.app_context():
+        report = web_vitals_report.field_report(now=datetime(2026, 12, 11, 12, 30))
+    assert report["windows"]["7d"]["segments"]["mobile"]["TTFB"]["crosses_definition_marker"] is True
+    assert report["windows"]["24h"]["segments"]["mobile"]["TTFB"]["crosses_definition_marker"] is False
+    assert "crosses_definition_marker" not in report["windows"]["7d"]["segments"]["mobile"]["CLS"]
+
+
+def test_export_leaves_out_fields_that_could_single_out_a_visit(
+    app, db, seeded_data, store, monkeypatch
+):
+    monkeypatch.setattr(site_analytics, "_helsinki_today", lambda: datetime(2026, 12, 11, 12, 30))
+    _record(app, _beacon("TTFB", 300, parts={"dns": 12}))
+    for index in range(5):
+        _record(app, _beacon("LCP", 1800, nonce=f"{index:032x}"))
+    with app.app_context():
+        rows = {row["metric"]: row for row in web_vitals_report.export(
+            days=7, now=datetime(2026, 12, 11, 12, 30))["vitals"]}
+    small = rows["TTFB"]
+    assert small["small_cell"] is True
+    assert not {"min", "max", "parts", "release_seen"} & set(small)
+    assert set(small["by"]) == {"def", "nav", "ect"}
+    assert small["histogram"] == {"b005": 1}
+    assert "small_cell" not in rows["LCP"] and "hour" in rows["LCP"]["by"]

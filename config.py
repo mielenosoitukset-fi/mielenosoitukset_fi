@@ -414,9 +414,11 @@ class Config:
         # headless client hint) are kept out of the field histograms and only
         # counted. Set to false to observe without excluding: the counters keep
         # running and the samples are recorded as before (field population 1).
-        cls.WEB_VITALS_EXCLUDE_AUTOMATED = bool(
-            config.get("WEB_VITALS_EXCLUDE_AUTOMATED", True)
-        )
+        # A quoted "false" (or "0", "no", "off") also switches it off.
+        exclude_automated = config.get("WEB_VITALS_EXCLUDE_AUTOMATED", True)
+        if isinstance(exclude_automated, str):
+            exclude_automated = exclude_automated.strip().lower() not in {"0", "false", "no", "off"}
+        cls.WEB_VITALS_EXCLUDE_AUTOMATED = bool(exclude_automated)
 
         # ---- Matomo (optional, client-side) ----------------------------------
         # The legacy client-side Matomo tracker in base.html can be turned off

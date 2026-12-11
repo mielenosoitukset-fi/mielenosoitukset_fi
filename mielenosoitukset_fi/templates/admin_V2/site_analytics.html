@@ -34,6 +34,10 @@
 {% macro web_vital_value(row, key) %}
   {%- if not row.sufficient -%}
     <span aria-label="{{ _('Ei riittävästi otoksia') }}">-</span>
+  {%- elif row[key] is none -%}
+    <span title="{{ _('Keskiarvoa ei näytetä, koska jaksossa on myös vanhalla mittaustavalla kerättyjä otoksia.') }}">-</span>
+  {%- elif row.get(key ~ '_overflow') -%}
+    &gt;&nbsp;{% if row.metric == 'CLS' %}{{ row[key] | round(2) }}{% else %}{{ row[key] | round | int }}&nbsp;ms{% endif %}
   {%- elif row.metric == 'CLS' -%}
     {{ row[key] | round(2) }}
   {%- else -%}
@@ -166,7 +170,7 @@
                 {% if row.uri %}<div><code class="text-lowercase">{{ row.uri }}</code></div>{% endif %}
               </th>
               <td>{{ web_vital_value(row, 'average') }}</td><td>{{ web_vital_value(row, 'p50') }}</td>
-              <td>{{ web_vital_value(row, 'p95') }}</td><td>{{ web_vital_value(row, 'p99') }}</td><td>{{ row.count }}</td>
+              <td>{{ web_vital_value(row, 'p95') }}</td><td>{{ web_vital_value(row, 'p99') }}</td><td>{{ row.count }}{% if row.excluded %}<br><span class="admin-analytics__description">{{ _('Vanhoja otoksia jätetty pois: %(count)s', count=row.excluded) }}</span>{% endif %}</td>
             </tr>
             {% endfor %}
           </tbody>
