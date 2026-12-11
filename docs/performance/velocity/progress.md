@@ -1,6 +1,6 @@
 # Progress
 
-Lead: the VELOCITY coordinator session (Claude Code on the maintainer's Mac).
+Lead: the VELOCITY coordinator session (a Claude Code session).
 
 ## Workstreams
 
