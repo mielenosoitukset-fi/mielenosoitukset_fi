@@ -39,6 +39,7 @@ from mielenosoitukset_fi.utils.tokens import (
 from mielenosoitukset_fi.api.exceptions import ApiException, Message
 from mielenosoitukset_fi.utils.cache import cache, should_skip_cache
 from mielenosoitukset_fi.utils.request_ip import get_client_ip
+from mielenosoitukset_fi.utils.public_links import public_demo_path
 from mielenosoitukset_fi.utils.site_analytics import record_event_for_request
 
 mongo = DatabaseManager().get_instance().get_db()
@@ -877,7 +878,7 @@ def invite_friends(demo_id):
                     "demo_title": demo_title,
                     "inviter_name": inviter_name,
                 },
-                link=f"/demonstration/{demo_id}"
+                link=public_demo_path({**demo_doc, "_id": demo_obj_id}, mongo),
             )
 
             # (3) Chat message – unchanged

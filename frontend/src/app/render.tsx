@@ -78,6 +78,8 @@ import { helsinkiToday, loadFundraisingData, fundraisingExtras, withoutAccount }
 import { fundraisingData as fundraisingBundled } from './FundraisingScreen';
 export { fundraisingDetails, fundraisingExtras, activeMobilepayUrl } from './fundraising';
 export { readReminderLink } from './fundraising-reminder';
+// Re-exported for scripts/verify_public_host.mjs: the related list parses in the browser only.
+export { parseRelated } from '../components/detail/useRelatedDemos';
 import { BAR_STYLESHEET, barMilestone, dismissScript } from './fundraising-bar';
 export { barPhase, barMilestone, isDismissed, normalizeBar, dismissScript, shortDate } from './fundraising-bar';
 import { campaignPath, loadCampaignPublication } from './campaign-route';

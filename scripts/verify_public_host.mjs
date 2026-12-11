@@ -764,6 +764,20 @@ try {
   assert.equal(oldLink.status, 301);
   assert.equal(oldLink.redirect, `/demonstration/${seriesParent}/children?occurrence=occurrence-a`);
   console.log(`PASS: ${eventLinks.size} rendered event links answer 200 with no redirect; old occurrence links keep the 301`);
+  {
+    // The related list loads in the browser, so check its parser directly: a
+    // series link from the Go API is kept, anything else falls back to the
+    // occurrence's own path (which still answers through the 301).
+    const { parseRelated } = await import(pathToFileURL(`${root}/frontend/dist/server/render.js`));
+    const row = { id: 'a'.repeat(24), title: 'Viikko', slug: 'viikko-1' };
+    const good = `/demonstration/${'b'.repeat(24)}/children?occurrence=viikko-1`;
+    assert.equal(parseRelated({ related: [{ ...row, detail_url: good }] })[0].detail_url, good);
+    for (const bad of ['//evil.example/x', `/DEMONSTRATION/${'b'.repeat(24)}/children?occurrence=x`,
+      `/demonstration/${'b'.repeat(24)}/children?occurrence=x&preview=1`, 'https://evil.example/', `${good}#x`, '/demonstration/viikko-1']) {
+      assert.equal(parseRelated({ related: [{ ...row, detail_url: bad }] })[0].detail_url, undefined, bad);
+    }
+    console.log('PASS: related list keeps only series links shaped like the Go API\'s');
+  }
   const beforeCities = localReads.filter(read => read === '/api/cities').length;
   const cityDocuments = await Promise.all(Array.from({ length: 8 }, () => detailPage({ path: '/cities' })));
   assert.equal(localReads.filter(read => read === '/api/cities').length, beforeCities + 1);

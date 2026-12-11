@@ -14,6 +14,7 @@ module's ``mongo`` keep working.
 from __future__ import annotations
 
 import re
+from urllib.parse import quote
 
 from bson import ObjectId
 from flask import g, has_app_context, url_for
@@ -45,15 +46,30 @@ def parent_series_publicly_visible(parent_id, db) -> bool:
     return visible
 
 
+def _occurrence_key(demo: dict) -> str:
+    slug = demo.get("slug")
+    return slug if isinstance(slug, str) and _IDENTIFIER.fullmatch(slug) else str(demo.get("_id"))
+
+
 def occurrence_page_url(demo: dict, db, *, external: bool = False) -> str | None:
     """The series page with this occurrence selected, or None.
 
     None means the demonstration is not an occurrence of a public series, and
-    its own detail page is the right link.
+    its own detail page is the right link. Needs an app context (``url_for``).
     """
     parent_id = demo.get("parent")
     if not parent_id or not parent_series_publicly_visible(parent_id, db):
         return None
-    slug = demo.get("slug")
-    occurrence = slug if isinstance(slug, str) and _IDENTIFIER.fullmatch(slug) else str(demo.get("_id"))
-    return url_for("siblings_meeting", parent=str(parent_id), occurrence=occurrence, _external=external)
+    return url_for("siblings_meeting", parent=str(parent_id), occurrence=_occurrence_key(demo), _external=external)
+
+
+def public_demo_path(demo: dict, db) -> str:
+    """Site-relative link to a demonstration's public page, without a redirect.
+
+    Works outside a request (scheduled jobs build absolute links from it): the
+    series page for an occurrence of a public series, else ``/demonstration/<id>``.
+    """
+    parent_id = demo.get("parent")
+    if parent_id and parent_series_publicly_visible(parent_id, db):
+        return f"/demonstration/{quote(str(parent_id), safe='')}/children?occurrence={quote(_occurrence_key(demo), safe='')}"
+    return f"/demonstration/{quote(str(demo.get('_id')), safe='')}"

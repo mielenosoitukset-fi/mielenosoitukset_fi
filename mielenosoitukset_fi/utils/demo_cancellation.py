@@ -249,12 +249,16 @@ def trigger_cancellation_notifications(demo_doc: dict, kind: str = "cancelled") 
     demo_id = _object_id(demo.get("_id"))
     recipients = set()
 
+    # An occurrence of a public series links to its series page directly; the
+    # occurrence path would only redirect there. A failed lookup keeps the
+    # demonstration's own absolute link.
     try:
-        # An occurrence of a public series links to its series page directly;
-        # the occurrence path would only redirect there.
-        detail_link = occurrence_page_url(demo, mongo, external=True) or url_for(
-            "demonstration_detail", demo_id=str(demo_id), _external=True
-        )
+        series_link = occurrence_page_url(demo, mongo, external=True)
+    except Exception:
+        logger.warning("Series link lookup failed for demonstration %s", demo_id)
+        series_link = None
+    try:
+        detail_link = series_link or url_for("demonstration_detail", demo_id=str(demo_id), _external=True)
     except Exception:
         detail_link = f"/demonstration/{demo_id}"
 

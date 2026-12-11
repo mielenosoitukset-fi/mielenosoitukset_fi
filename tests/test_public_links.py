@@ -56,3 +56,47 @@ def test_series_follower_notification_links_to_series_page(app, db, monkeypatch)
         demo_cancellation.trigger_cancellation_notifications({"_id": demo_id}, "cancelled")
     assert (follower_id, "recurring_demo_update",
             f"http://localhost/demonstration/{parent_id}/children?occurrence=viikko-3") in links
+
+
+def test_public_demo_path_works_outside_a_request(db):
+    from mielenosoitukset_fi.utils.public_links import public_demo_path
+
+    parent_id = _series(db)
+    hidden = _series(db, hide=True)
+    demo_id = ObjectId()
+    assert public_demo_path({"_id": demo_id, "slug": "weekly-2", "parent": parent_id}, db) == (
+        f"/demonstration/{parent_id}/children?occurrence=weekly-2")
+    assert public_demo_path({"_id": demo_id, "slug": "ääni ja kuva", "parent": parent_id}, db) == (
+        f"/demonstration/{parent_id}/children?occurrence={demo_id}")
+    assert public_demo_path({"_id": demo_id, "slug": "a", "parent": hidden}, db) == f"/demonstration/{demo_id}"
+    assert public_demo_path({"_id": demo_id, "slug": "standalone"}, db) == f"/demonstration/{demo_id}"
+
+
+def test_reminder_email_links_to_the_series_page(app):
+    parent_id, demo_id = ObjectId(), ObjectId()
+    with app.test_request_context():
+        template = app.jinja_env.get_template("emails/demo_reminder.html")
+        series = template.render(title="T", date="2026-12-20", stage="day_of", demo_id=str(demo_id),
+                                 demo_path=f"/demonstration/{parent_id}/children?occurrence=viikko-3")
+        queued_before = template.render(title="T", date="2026-12-20", stage="day_of", demo_id=str(demo_id))
+    assert f'href="https://mielenosoitukset.fi/demonstration/{parent_id}/children?occurrence=viikko-3"' in series
+    assert f'href="https://mielenosoitukset.fi/demonstration/{demo_id}"' in queued_before
+
+
+def test_failed_series_lookup_keeps_an_absolute_link(app, db, monkeypatch):
+    demo_id = ObjectId()
+    db.demonstrations.insert_one({"_id": demo_id, "title": "Viikkomielenosoitus", "slug": "viikko-4",
+                                  "parent": _series(db), "approved": True, "date": "2026-12-20", "city": "Helsinki"})
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("database unavailable")
+
+    links = []
+    monkeypatch.setattr(demo_cancellation, "occurrence_page_url", broken)
+    monkeypatch.setattr(demo_cancellation, "create_notification",
+                        lambda user_id, kind, payload, link: links.append(link))
+    follower_id = ObjectId()
+    db.users.insert_one({"_id": follower_id, "followed_recurring_demos": [str(db.demonstrations.find_one({"_id": demo_id})["parent"])]})
+    with app.test_request_context():
+        demo_cancellation.trigger_cancellation_notifications({"_id": demo_id}, "cancelled")
+    assert links and all(link.startswith("http://localhost/") and str(demo_id) in link for link in links)
