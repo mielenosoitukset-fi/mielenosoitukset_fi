@@ -38,6 +38,28 @@ const input = { path: '/', origin: 'https://example.test', apiBase: `${base}/api
 const assets = { head: '', scripts: '' };
 const page = (changes = {}) => renderPage({ ...input, ...changes }, assets);
 const bootstrap = html => JSON.parse(html.match(/id="app-bootstrap">([\s\S]*?)<\/script>/)[1]);
+// Drops each <tag …>…</tag> element by string search, not a regular expression, so
+// a check of server-rendered markup never counts text that is only inside a script
+// or noscript. An element left open drops the rest of the page.
+const withoutElements = (html, tags) => {
+  let text = html;
+  for (let previous; previous !== text;) {
+    previous = text;
+    for (const tag of tags) {
+      let kept = '';
+      let from = 0;
+      for (let start = text.indexOf(`<${tag}`); start >= 0; start = text.indexOf(`<${tag}`, from)) {
+        kept += text.slice(from, start);
+        const close = text.indexOf(`</${tag}`, start);
+        from = close < 0 ? text.length : (text.indexOf('>', close) + 1 || text.length);
+      }
+      text = kept + text.slice(from);
+    }
+  }
+  return text;
+};
+assert.equal(withoutElements('a<script>b</script >c<noscript>d</noscript>e<scr<script></script>ipt>f</script>g<script>h',
+  ['script', 'noscript']), 'aceg');
 try {
   assert.equal((await page({ path: '/not-migrated' })).status, 404);
   assert.equal(reads, 0, 'Unknown routes must not fetch a session');
@@ -590,8 +612,11 @@ try {
   assert.deepEqual(detailIds, { id: detailId, identifier: 'may-day-2026',
     canonicalUrl: 'https://example.test/demonstration/may-day-2026' });
   // The essential facts are in the first response, outside scripts and the noscript fallback.
-  const appText = html => html.match(/<div id="app">([\s\S]*?)<\/div>\n<noscript>/)?.[1]
-    .replace(/<script[\s\S]*?<\/script>/g, '').replace(/<noscript>[\s\S]*?<\/noscript>/g, '') ?? '';
+  const appText = html => {
+    const start = html.indexOf('<div id="app">');
+    const end = start < 0 ? -1 : html.indexOf('</div>\n<noscript>', start);
+    return end < 0 ? '' : withoutElements(html.slice(start + '<div id="app">'.length, end), ['script', 'noscript']);
+  };
   const body = appText(event.html);
   for (const text of ['<h1>Test event</h1>', '1. joulukuuta 2026', '14.00–15.00', 'Mannerheimintie 1, Helsinki', 'Rauhanliike',
     'Palvelimen kuvaus', 'Linked event', 'rauha</a>']) assert(body.includes(text), `Server-rendered detail contains ${text}`);
