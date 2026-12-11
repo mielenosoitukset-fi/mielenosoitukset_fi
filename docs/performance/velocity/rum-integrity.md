@@ -281,9 +281,8 @@ body a revalidation (a 304 carries headers only). A rule based on
 the body was compressed, and says nothing about a cache. Images, most LCP
 resources, are rarely compressed, so the rule would miss almost every cache
 hit, and it would mark a compressed SVG fetched over the network as cached.
-Cross-origin
-resources without `Timing-Allow-Origin` hide their sizes and request start
-(`opaque`); cdn2 sends the header since 11 December 2026 12:39:15 UTC, but
+Cross-origin resources without `Timing-Allow-Origin` hide their sizes and
+request start (`opaque`); cdn2 sends the header since 11 December 2026 12:39:15 UTC, but
 browser-cached copies from before then stay `opaque` until they expire, so
 expect the cdn2 `opaque` share to fall over the first weeks; compare cdn2
 cache states only once it has.
