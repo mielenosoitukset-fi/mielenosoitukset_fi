@@ -40,7 +40,8 @@ a later hide:
   for a prerendered page, the waiting part ends at `workerStart` or
   `fetchStart`, and the request part runs from `connectEnd` to the TTFB
   value. Every part is clamped at zero. A bfcache restore has no navigation
-  entry and sends no parts. Only the five numbers leave the page, never the
+  entry and sends no parts; its TTFB (always 0) is counted, not stored as a
+  sample (see `quality.bfcache_restore`). Only the five numbers leave the page, never the
   entry, its URL or any other timing field.
 
 It does not send the library's metric ID, the page URL, a DOM selector, a
@@ -96,6 +97,11 @@ maximum and fixed-bucket histogram, plus (since definition 2):
 - `quality.*`: data-quality counters (overflow, over_ceiling, replaced,
   replacement_stale, replacement_orphaned, replacement_unmatched,
   dedupe_unavailable).
+- `quality.bfcache_restore` on TTFB documents: bfcache restores. web-vitals
+  reports a restore's TTFB as 0, so restores are counted here and kept out of
+  `count`, `sum`, the histogram and every marginal: TTFB figures describe
+  page loads that reached the network or the HTTP cache. For a CrUX-style
+  TTFB that includes restores, add this many 0 ms samples.
 - `release_seen.<release>`: when the release first reported a sample, used
   as the deployment annotation.
 
