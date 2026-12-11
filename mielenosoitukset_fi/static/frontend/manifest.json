@@ -35,9 +35,9 @@
     "file": "assets/mount-island-Bd8CA551.js",
     "name": "mount-island"
   },
-  "_public-detail-2EpPWJ5y.css": {
-    "file": "assets/public-detail-2EpPWJ5y.css",
-    "src": "_public-detail-2EpPWJ5y.css"
+  "_public-detail-D5Y99e23.css": {
+    "file": "assets/public-detail-D5Y99e23.css",
+    "src": "_public-detail-D5Y99e23.css"
   },
   "_server-messages-CT-WJgBn.js": {
     "file": "assets/server-messages-CT-WJgBn.js",
@@ -74,7 +74,7 @@
     ]
   },
   "src/entries/detail.tsx": {
-    "file": "assets/detail-BnZDlxF3.js",
+    "file": "assets/detail-CgGWwbmO.js",
     "name": "detail",
     "src": "src/entries/detail.tsx",
     "isEntry": true,
@@ -98,7 +98,7 @@
     ]
   },
   "src/entries/home.tsx": {
-    "file": "assets/home-CxiU6BT3.js",
+    "file": "assets/home-DqjebJNy.js",
     "name": "home",
     "src": "src/entries/home.tsx",
     "isEntry": true,
@@ -107,11 +107,11 @@
       "_DemonstrationCard-gBaCnLJC.js"
     ],
     "css": [
-      "assets/public-detail-2EpPWJ5y.css"
+      "assets/public-detail-D5Y99e23.css"
     ]
   },
   "src/entries/listing.tsx": {
-    "file": "assets/listing-CGA4u7Cu.js",
+    "file": "assets/listing-DyHcn5ep.js",
     "name": "listing",
     "src": "src/entries/listing.tsx",
     "isEntry": true,
@@ -120,7 +120,7 @@
       "_DemonstrationCard-gBaCnLJC.js"
     ],
     "css": [
-      "assets/public-detail-2EpPWJ5y.css"
+      "assets/public-detail-D5Y99e23.css"
     ]
   },
   "src/entries/pride.tsx": {

@@ -436,6 +436,43 @@
 .detail-series {
   margin:1rem 0 1.5rem
 }
+.detail-related {
+  margin:1rem 0 .5rem;
+  padding:.75rem 1rem;
+  border:1px solid var(--product-border);
+  border-left:4px solid var(--product-primary);
+  border-radius:8px;
+  background:var(--product-surface);
+  color:var(--product-text)
+}
+.detail-related ul {
+  display:flex;
+  flex-direction:column;
+  gap:.4rem;
+  margin:.4rem 0 0;
+  padding:0;
+  list-style:none
+}
+.detail-related li {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:baseline;
+  gap:.15rem .75rem
+}
+.detail-related a {
+  display:inline-block;
+  min-height:44px;
+  padding:.65rem 0;
+  font-weight:650;
+  overflow-wrap:anywhere
+}
+.detail-related a.is-cancelled {
+  text-decoration:line-through
+}
+.detail-related small {
+  color:var(--product-text-muted);
+  opacity:.85
+}
 .detail-series__next {
   display:flex;
   flex-wrap:wrap;

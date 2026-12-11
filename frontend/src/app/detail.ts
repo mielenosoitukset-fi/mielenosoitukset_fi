@@ -31,6 +31,7 @@ const ROUTES = {
   unfollowRecurring: '/api/unfollow/recurring/__EVENT_ID__',
   organizationPrefix: '/organization/',
   tagPrefix: '/tag/',
+  detailPrefix: '/demonstration/',
 } as const;
 
 const fi: DetailMessages = {
@@ -46,7 +47,7 @@ const fi: DetailMessages = {
   route: 'Reitti', map: 'Kartta', showMap: 'Näytä kartta', mapLoading: 'Ladataan karttaa...',
   mapError: 'Karttaa ei voitu ladata.',
   directions: 'Avaa reittiohjeet', series: 'Kaikki tapahtuman ajankohdat',
-  nextOccurrence: 'Seuraava kerta', otherDates: 'Muut ajankohdat', pastDates: 'Menneet ajankohdat',
+  relatedTo: 'Liittyy mielenosoitukseen', nextOccurrence: 'Seuraava kerta', otherDates: 'Muut ajankohdat', pastDates: 'Menneet ajankohdat',
   gallery: 'Tapahtuman kuvat', openImage: 'Avaa kuva', close: 'Sulje',
   previous: 'Edellinen kuva', next: 'Seuraava kuva', imageUnavailable: 'Kuvaa ei voitu ladata.',
   calendar: 'Lisää kalenteriin (.ics)', reminder: 'Tilaa muistutus',
@@ -89,7 +90,7 @@ const en: DetailMessages = {
   route: 'Route', map: 'Map', showMap: 'Show map', mapLoading: 'Loading map...',
   mapError: 'Could not load the map.',
   directions: 'Open directions', series: 'All dates of this demonstration',
-  nextOccurrence: 'Next date', otherDates: 'Other dates', pastDates: 'Past dates',
+  relatedTo: 'Related demonstration', nextOccurrence: 'Next date', otherDates: 'Other dates', pastDates: 'Past dates',
   gallery: 'Demonstration images', openImage: 'Open image', close: 'Close',
   previous: 'Previous image', next: 'Next image', imageUnavailable: 'Could not load the image.',
   calendar: 'Add to calendar (.ics)', reminder: 'Get a reminder',

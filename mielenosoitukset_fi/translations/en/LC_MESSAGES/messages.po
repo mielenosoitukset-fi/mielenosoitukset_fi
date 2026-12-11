@@ -18702,6 +18702,10 @@ msgid "Ilmoittaja vastasi tapauksessa"
 msgstr "The submitter replied in the case"
 
 #: mielenosoitukset_fi/utils/react_detail.py
+msgid "Liittyy mielenosoitukseen"
+msgstr "Related demonstration"
+
+#: mielenosoitukset_fi/utils/react_detail.py
 msgid "Seuraava kerta"
 msgstr "Next time"
 

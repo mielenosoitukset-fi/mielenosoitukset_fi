@@ -17,10 +17,14 @@ export type DetailMessages = {
   date: string; location: string; startingFrom: string; cancelled: string; description: string;
   organizers: string; noOrganizers: string; organizerProfile: string; website: string; sendEmail?: string;
   route: string; map: string; showMap: string; mapLoading: string; mapError?: string; directions: string;
-  series: string; nextOccurrence: string; otherDates: string; pastDates: string;
+  series: string; relatedTo: string; nextOccurrence: string; otherDates: string; pastDates: string;
   gallery: string; openImage: string; close: string; previous: string; next: string; imageUnavailable: string;
   calendar: string; reminder: string; report: string; invite: string; attend: string;
   loginRequired: string; share: string; copyLink: string; shareCopied: string; copyFailed: string;	login: string; email: string; emailOptional: string; reportDescription: string; markCancelled: string; sendReport: string; sendInvites: string; chooseFriends: string; noFriends: string; friendsError: string; inviteSent: string; actionError: string; sending: string; saved: string; cancelAttendance: string; anonymousOrganizer: string; noDescription: string; participants: string; participantsSingular?: string; countdown: string; participationClosed: string; facebook: string; shareFacebook: string; shareMastodon: string; shareX: string; shareLinkedIn: string; unknownTime: string;
+};
+/** A demonstration an admin linked as practically the same event. */
+export type RelatedDemo = {
+  id: string; title: string; slug?: string; date?: string; start_time?: string; city?: string; cancelled?: boolean;
 };
 export type Occurrence = {
   id: string; url: string; date: string; start_time?: string | null; end_time?: string | null;
@@ -31,7 +35,7 @@ export type DetailProps = {
   initialAction?: 'attend' | 'invite' | null; onIntentConsumed?: () => void;
   coverSource?: string | null;
   urls: { trackView: string; listing: string; login: string; loginInvite?: string; calendar: string; reminder: string; report: string;
-    invite: string; friends: string; like: string; unlike: string; attendance: string; suggestChange: string; followOrganization?: string; unfollowOrganization?: string; followRecurring?: string; unfollowRecurring?: string; organizationPrefix: string; tagPrefix: string };
+    invite: string; friends: string; like: string; unlike: string; attendance: string; suggestChange: string; followOrganization?: string; unfollowOrganization?: string; followRecurring?: string; unfollowRecurring?: string; organizationPrefix: string; tagPrefix: string; detailPrefix: string };
   messages: DetailMessages;
   series?: { title: string; occurrences: Occurrence[] };
   onSelect?: (id: string, url: string) => void;

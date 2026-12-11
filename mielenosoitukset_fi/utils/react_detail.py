@@ -101,6 +101,7 @@ def detail_messages():
         "description": _("Kuvaus"), "organizers": _("Järjestäjät"),
         "route": _("Reitti"), "cancelled": _("Tämä mielenosoitus on peruttu."),
         "series": _("Kaikki tapahtuman ajankohdat"),
+        "relatedTo": _("Liittyy mielenosoitukseen"),
         "nextOccurrence": _("Seuraava kerta"), "otherDates": _("Muut ajankohdat"),
         "pastDates": _("Menneet ajankohdat"),
         "calendar": _("Lisää kalenteriin (.ics)"), "reminder": _("Tilaa muistutus"),
@@ -171,6 +172,7 @@ def detail_urls():
         "followRecurring": url_for("api_follow_recurring", demo_id="__EVENT_ID__"),
         "unfollowRecurring": url_for("api_unfollow_recurring", demo_id="__EVENT_ID__"),
         "organizationPrefix": url_for("org", org_id="__ORGANIZATION_ID__").replace("__ORGANIZATION_ID__", ""), "tagPrefix": "/tag/",
+        "detailPrefix": url_for("demonstration_detail", demo_id="__DEMONSTRATION_ID__").replace("__DEMONSTRATION_ID__", ""),
     }
 
 

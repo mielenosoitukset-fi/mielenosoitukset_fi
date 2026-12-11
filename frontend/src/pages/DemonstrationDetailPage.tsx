@@ -6,6 +6,7 @@ import { FollowButton } from '../components/detail/FollowButton';
 import { DetailGallery } from '../components/detail/DetailGallery';
 import { clockLabel, dateLabel, dateRangeLabel, safeHref, sanitizeDescription } from '../components/detail/content';
 import { useDemonstration } from '../components/detail/useDemonstration';
+import { useRelatedDemos } from '../components/detail/useRelatedDemos';
 import type { DetailEvent, DetailProps } from '../components/detail/types';
 import { isGeneratedPreview } from '../lib/event-image';
 export type { DetailProps, DetailMessages } from '../components/detail/types';
@@ -131,6 +132,7 @@ function EventContent({ event, props }: { event: DetailEvent; props: DetailProps
       </div>
       {props.authenticated && props.recurringTargetId && !event.cancelled && <FollowButton props={props} />}
     </header>
+    <RelatedDemonstrations props={props} id={event._id} />
     <SeriesNavigation props={props} />
     {!event.cancelled && <Countdown event={event} label={text.countdown} locale={props.locale} />}
     <div className="detail-layout"><div className="detail-main">
@@ -163,6 +165,20 @@ function EventContent({ event, props }: { event: DetailEvent; props: DetailProps
     </div></div>
     {dialog && <DetailActionDialog key={dialog} kind={dialog} event={event} props={props} close={() => setDialog(null)} />}
   </>;
+}
+
+function RelatedDemonstrations({ props, id }: { props: DetailProps; id: string }) {
+  const rows = useRelatedDemos(props.endpoint, id, props.locale, !props.preview);
+  if (rows.length === 0) return null;
+  return <nav className="detail-related" aria-label={props.messages.relatedTo}>
+    <strong>{props.messages.relatedTo}</strong>
+    <ul>{rows.map(row => {
+      const href = safeHref(`${props.urls.detailPrefix}${encodeURIComponent(row.slug || row.id)}`);
+      const meta = [dateLabel(row.date ?? null, props.locale), row.city].filter(Boolean).join(', ');
+      return <li key={row.id}>{href ? <a href={href} className={row.cancelled ? 'is-cancelled' : ''}>{row.title}</a> : row.title}
+        {meta && <small>{meta}</small>}{row.cancelled && <small>{props.messages.cancelled}</small>}</li>;
+    })}</ul>
+  </nav>;
 }
 
 function SeriesNavigation({ props }: { props: DetailProps }) {
