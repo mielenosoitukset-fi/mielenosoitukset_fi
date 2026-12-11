@@ -285,8 +285,12 @@ _BOT_PATTERN = re.compile(
     r"headless|lighthouse|pingdom|uptimerobot|monitor",
     re.IGNORECASE,
 )
+# Android phones say both "Android" and "Mobile" (tablets leave out
+# "Mobile"). That is checked with two substring tests in classify_device: the
+# equivalent "android.*mobile|mobile.*android" regex takes quadratic time on a
+# user agent that repeats "android".
 _MOBILE_PATTERN = re.compile(
-    r"iphone|ipod|android.*mobile|mobile.*android|windows phone|"
+    r"iphone|ipod|windows phone|"
     r"blackberry|bb10|opera mini|opera mobi|iemobile|webos|palm",
     re.IGNORECASE,
 )
@@ -511,7 +515,8 @@ def classify_device(user_agent):
         return OTHER
     if _BOT_PATTERN.search(ua):
         return BOT
-    if _MOBILE_PATTERN.search(ua):
+    lowered = ua.lower()
+    if _MOBILE_PATTERN.search(ua) or ("android" in lowered and "mobile" in lowered):
         return MOBILE
     if _TABLET_PATTERN.search(ua):
         return TABLET
