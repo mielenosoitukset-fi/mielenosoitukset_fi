@@ -32,6 +32,7 @@ import secrets
 import shutil
 import signal
 import socket
+import stat
 import subprocess
 import sys
 import time
@@ -116,20 +117,103 @@ def outside_repo(path: Path, what: str) -> Path:
     return path
 
 
+_audited_client = None
+
+
+def audited_mongo_client(uri: str, workdir: Path, **kwargs):
+    """Open a client through the app's audited factory
+    (mielenosoitukset_fi.utils.audit_trail.mongo_client), so the kit's writes
+    are audited as the app's are. The app's config module reads a config file
+    when it is first imported, so the import happens here, on first use, with
+    its path pointed at the stack's own generated config in workdir: the kit
+    never reads the operator's config file."""
+    global _audited_client
+    if _audited_client is None:
+        saved = os.environ.get("CONFIG_YAML_PATH")
+        os.environ["CONFIG_YAML_PATH"] = str(paths(workdir)["config"])
+        try:
+            if str(REPO) not in sys.path:
+                sys.path.insert(1, str(REPO))
+            from mielenosoitukset_fi.utils.audit_trail import mongo_client
+        finally:
+            if saved is None:
+                os.environ.pop("CONFIG_YAML_PATH", None)
+            else:
+                os.environ["CONFIG_YAML_PATH"] = saved
+        _audited_client = mongo_client
+    return _audited_client(uri, **kwargs)
+
+
+def check_trusted_dir(path: Path) -> None:
+    """Refuse a stack work directory that another user could change: the
+    stop commands act on what the state file in it says, so it must belong to
+    the current user and not be writable by group or others. A directory that
+    does not exist yet passes (the caller creates it with mode 0700)."""
+    try:
+        info = os.lstat(path)
+    except FileNotFoundError:
+        return
+    if not stat.S_ISDIR(info.st_mode):
+        raise SystemExit(f"{path} is not a directory: refusing")
+    if info.st_uid != os.geteuid():
+        raise SystemExit(f"{path} is not owned by the current user: refusing")
+    if info.st_mode & 0o022:
+        raise SystemExit(f"{path} can be written by other users: remove that access (chmod go-w) "
+                         f"or use another directory")
+
+
+def open_private(path: Path, mode: str) -> int:
+    """Open a file the stack keeps in its work directory ("r", "w" or "a"),
+    without following a symbolic link. The file must be a regular file owned by
+    the current user that no one else can write; a file that is created or
+    rewritten is set to mode 0600. A written file is emptied only after these
+    checks, never on the way in."""
+    flags = {"r": os.O_RDONLY, "w": os.O_WRONLY | os.O_CREAT, "a": os.O_WRONLY | os.O_CREAT | os.O_APPEND}[mode]
+    try:
+        fd = os.open(path, flags | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    except OSError as exc:
+        raise SystemExit(f"cannot open {path} ({exc.strerror}): refusing") from exc
+    info = os.fstat(fd)
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o022:
+        os.close(fd)
+        raise SystemExit(f"{path} is not a regular file owned by the current user and closed to other writers: refusing")
+    if mode != "r":
+        os.fchmod(fd, 0o600)
+    if mode == "w":
+        os.ftruncate(fd, 0)
+    return fd
+
+
+def write_private(path: Path, text: str) -> None:
+    """Write a file of the stack's work directory (see open_private)."""
+    with os.fdopen(open_private(path, "w"), "w") as handle:
+        handle.write(text)
+
+
 def load_state(workdir: Path) -> dict:
+    check_trusted_dir(workdir)
     p = paths(workdir)["state"]
-    state = json.loads(p.read_text()) if p.exists() else {}
+    if os.path.lexists(p):
+        with os.fdopen(open_private(p, "r"), "r") as handle:
+            try:
+                state = json.loads(handle.read())
+            except ValueError as exc:
+                raise SystemExit(f"{p} is not valid JSON: refusing") from exc
+        if not isinstance(state, dict):
+            raise SystemExit(f"{p} does not hold a state object: refusing")
+    else:
+        state = {}
     state.setdefault("procs", {})
     state.setdefault("args", {})
     state.setdefault("started", {})
+    state.setdefault("argv", {})
+    state.setdefault("command", {})
     return state
 
 
 def save_state(workdir: Path, state: dict) -> None:
     # The state holds the fault proxies' control token: owner-only.
-    fd = os.open(paths(workdir)["state"], os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as handle:
-        handle.write(json.dumps(state, indent=1))
+    write_private(paths(workdir)["state"], json.dumps(state, indent=1))
 
 
 def fault(state: dict, which: str, **params) -> dict:
@@ -145,6 +229,8 @@ def fault(state: dict, which: str, **params) -> dict:
 
 
 def alive(pid: int) -> bool:
+    if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 1:
+        return False
     try:
         os.kill(pid, 0)
         return True
@@ -284,20 +370,33 @@ def check_redis_identity(workdir: Path, port: int | None = None) -> None:
         raise SystemExit(f"the Redis server on port {port} is not this stack's: its directory is not {expected}; refusing")
 
 
+# The command line of each process spawn() started, by process ID, until record() saves it.
+SPAWNED: dict[int, list[str]] = {}
+
+
 def spawn(workdir: Path, name: str, cmd: list[str], env: dict | None = None, cwd: Path | None = None) -> int:
     logs = paths(workdir)["logs"]
-    logs.mkdir(parents=True, exist_ok=True)
-    log = open(logs / f"{name}.log", "ab")
-    proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, env=child_env(env), cwd=str(cwd or REPO),
-                            start_new_session=True)
+    logs.mkdir(mode=0o700, parents=True, exist_ok=True)
+    log = open_private(logs / f"{name}.log", "a")
+    try:
+        proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, env=child_env(env), cwd=str(cwd or REPO),
+                                start_new_session=True)
+    finally:
+        os.close(log)
+    SPAWNED[proc.pid] = [str(part) for part in cmd]
     return proc.pid
 
 
 def record(workdir: Path, state: dict, name: str, pid: int) -> None:
     """Note a spawned process and save the state at once, so `down` can stop it
-    even when a later step of its start (a readiness wait) fails."""
+    even when a later step of its start (a readiness wait) fails. Besides the
+    process ID and start time, the state keeps the command line the process was
+    started with (`argv`, for a person reading the state) and the command lines
+    ps reports for it (`command`), which stop compares before it signals."""
     state["procs"][name] = pid
     state["started"][name] = process_start(pid)
+    state.setdefault("argv", {})[name] = SPAWNED.pop(pid, None)
+    state.setdefault("command", {})[name] = [c for c in [live_args(pid)] if c]
     save_state(workdir, state)
 
 
@@ -307,18 +406,51 @@ def process_start(pid: int) -> str | None:
     return out.stdout.strip() or None
 
 
-def stop_pid(pid: int, started: str | None, grace: float = 10) -> None:
-    """Stop a process group the stack started. A recorded start time that no
-    longer matches means the ID now belongs to another process: leave it."""
-    if not alive(pid):
+def live_args(pid: int) -> str | None:
+    """The command line ps reports for the process, or None if it is gone. A
+    program may retitle itself while it starts, so start() records this again
+    once the component is ready."""
+    out = subprocess.run(["ps", "-ww", "-o", "args=", "-p", str(pid)], capture_output=True, text=True)
+    return out.stdout.strip() or None
+
+
+def stop_problem(pid: object, started: object, commands: object) -> str | None:
+    """Why a recorded process must not be signalled, or None if it may be. The
+    state is trusted only as far as it can be checked: the process must still
+    be the one the stack started (same start time), report one of the command
+    lines recorded for it, and lead its own process group (the stack starts
+    each component in a new session)."""
+    if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 1:
+        return "the recorded process ID is not a valid one"
+    if not isinstance(started, str) or process_start(pid) != started:
+        return "it is not the process this stack started (its start time differs)"
+    if not isinstance(commands, list) or not commands:
+        return "no command line is recorded for it (state from another version of the kit, or it was not up yet)"
+    if live_args(pid) not in commands:
+        return "its command line is not one the stack recorded"
+    try:
+        if os.getpgid(pid) != pid:
+            return "it does not lead its own process group"
+    except OSError:
+        return "its process group cannot be read"
+    return None
+
+
+def stop_pid(pid: int, started: str | None, commands: list[str] | None = None, grace: float = 10) -> None:
+    """Stop a process group the stack started, unless stop_problem says the
+    recorded process cannot be vouched for: then it is left running and the
+    reason is printed, so a person can look at it with ps."""
+    if isinstance(pid, int) and not isinstance(pid, bool) and pid > 1 and not alive(pid):
         return
-    if started is None or process_start(pid) != started:
-        print(f"not stopping pid {pid}: it is not the process this stack started (stale state)", file=sys.stderr)
+    problem = stop_problem(pid, started, commands)
+    if problem:
+        print(f"not stopping pid {pid}: {problem}; if it is a stack process, check it with ps and stop it by hand",
+              file=sys.stderr)
         return
     try:
         os.killpg(pid, signal.SIGTERM)
-    except OSError:
-        os.kill(pid, signal.SIGTERM)
+    except ProcessLookupError:
+        return
     deadline = time.time() + grace
     while time.time() < deadline and alive(pid):
         time.sleep(0.1)
@@ -496,7 +628,7 @@ def apache_config(workdir: Path, variant: str, httpd_root: str, apache: dict) ->
     routing = (REPO / "deploy/apache/react-ssr-routing.conf").read_text()
     routing = routing.replace("127.0.0.1:8090", f"127.0.0.1:{PORTS['node']}").replace(
         "127.0.0.1:8091", f"127.0.0.1:{PORTS['go']}")
-    (workdir / "apache-routing.conf").write_text(routing)
+    write_private(workdir / "apache-routing.conf", routing)
     variants = apache.get("variants", {})
     if variant not in variants:
         raise SystemExit(f"unknown Apache variant {variant!r}; the profile has {sorted(variants)}")
@@ -537,7 +669,7 @@ def start(component: str, workdir: Path, state: dict) -> None:
     require_free_ports(component)
     if component == "mongo":
         dbpath = p["mongo_data"]
-        dbpath.mkdir(parents=True, exist_ok=True)
+        dbpath.mkdir(mode=0o700, parents=True, exist_ok=True)
         # The dataset is far smaller than any realistic cache, so it stays in memory either way.
         pid = spawn(workdir, "mongo", [a["mongod"], "--dbpath", str(dbpath), "--port", str(PORTS["mongo"]),
                                        "--bind_ip", "127.0.0.1", "--wiredTigerCacheSizeGB", str(a["profile"]["mongo_cache_gb"]),
@@ -552,14 +684,14 @@ def start(component: str, workdir: Path, state: dict) -> None:
         wait_http(f"http://127.0.0.1:{PORTS['mongo_control']}/fault", 10)
     elif component == "redis":
         # Its working directory identifies it before run.py flushes it.
-        p["redis_data"].mkdir(parents=True, exist_ok=True)
+        p["redis_data"].mkdir(mode=0o700, parents=True, exist_ok=True)
         pid = spawn(workdir, "redis", [a["redis_server"], "--port", str(PORTS["redis"]), "--bind", "127.0.0.1",
                                        "--save", "", "--appendonly", "no", "--dir", str(p["redis_data"])])
         record(workdir, state, "redis", pid)
         wait_port(PORTS["redis"], pid, 15)
         check_redis_identity(workdir)
     elif component == "flask":
-        p["config"].write_text(flask_config(workdir))
+        write_private(p["config"], flask_config(workdir))
         if p["flask_sock"].exists():
             p["flask_sock"].unlink()
         # Migrations run once before the workers start; several workers racing on
@@ -600,12 +732,18 @@ def start(component: str, workdir: Path, state: dict) -> None:
         wait_http(f"http://127.0.0.1:{PORTS['node']}/health", 30, any_status=True)
     elif component == "apache":
         conf = workdir / "httpd.conf"
-        conf.write_text(apache_config(workdir, a.get("apache_variant") or "default", a.get("httpd_modules", "/usr/libexec/apache2"),
+        write_private(conf, apache_config(workdir, a.get("apache_variant") or "default", a.get("httpd_modules", "/usr/libexec/apache2"),
                                       a["profile"]["apache"]))
         record(workdir, state, "apache", spawn(workdir, "apache", [a.get("httpd", "/usr/sbin/httpd"), "-f", str(conf), "-DFOREGROUND"]))
         wait_http(f"http://127.0.0.1:{PORTS['apache_status']}/server-status?auto", 15)
     else:
         raise SystemExit(f"unknown component {component}")
+    # The component is ready: it may have retitled itself while it started.
+    pid = state["procs"].get(component)
+    live = live_args(pid) if pid else None
+    known = state.setdefault("command", {}).setdefault(component, [])
+    if live and live not in known:
+        known.append(live)
     save_state(workdir, state)
 
 
@@ -615,8 +753,10 @@ ORDER = ["mongo", "mongo_proxy", "redis", "flask", "flask_proxy", "go", "node"]
 def stop(component: str, workdir: Path, state: dict) -> None:
     pid = state["procs"].pop(component, None)
     started = state["started"].pop(component, None)
+    commands = state.setdefault("command", {}).pop(component, None)
+    state.setdefault("argv", {}).pop(component, None)
     if pid:
-        stop_pid(pid, started)
+        stop_pid(pid, started, commands)
     save_state(workdir, state)
 
 
@@ -650,7 +790,7 @@ def main() -> None:
             return
     else:
         workdir = outside_repo(args.workdir, "--workdir")
-        workdir.mkdir(parents=True, exist_ok=True)
+        workdir.mkdir(mode=0o700, parents=True, exist_ok=True)
     state = load_state(workdir)
     if args.command == "up":
         state["args"] = {"profile": load_profile(args.profile), "loadgen": args.loadgen, "go_api": args.go_api or "api", "python": args.python, "node": args.node,

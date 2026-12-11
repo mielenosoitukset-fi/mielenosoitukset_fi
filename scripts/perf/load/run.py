@@ -42,8 +42,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import stack  # noqa: E402
 
 from bson import ObjectId  # noqa: E402
-sys.path.insert(1, str(stack.REPO))  # the repository root, after this folder
-from mielenosoitukset_fi.utils.audit_trail import mongo_client  # noqa: E402  (audited client factory)
 
 HERE = Path(__file__).resolve().parent
 ESSENTIAL_P95_BUDGET_MS = 1000   # a page read slower than this at p95 counts as degraded
@@ -79,7 +77,7 @@ def write_result(path: Path, out: Path, text: str) -> None:
     """Write a result file without following a symbolic link at its name."""
     check_result_path(path, out)
     try:
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o644)
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
     except OSError as exc:
         raise SystemExit(f"cannot write {path} ({exc.strerror}): refusing") from exc
     with os.fdopen(fd, "w") as handle:
@@ -136,13 +134,19 @@ def process_groups() -> dict[int, tuple[float, int]]:
     return {k: (v[0], v[1]) for k, v in out.items()}
 
 
+def mongo_client(uri: str, workdir: Path, **kwargs):
+    """The app's audited MongoDB client, opened for the stack in workdir."""
+    return stack.audited_mongo_client(uri, workdir, **kwargs)
+
+
 class Sampler(threading.Thread):
     def __init__(self, workdir: Path, t0: float):
         super().__init__(daemon=True)
         self.workdir, self.t0 = workdir, t0
         self.samples: list[dict] = []
         self.stop_event = threading.Event()
-        self.mongo = mongo_client(f"mongodb://127.0.0.1:{stack.PORTS['mongo']}/?directConnection=true", serverSelectionTimeoutMS=500)
+        self.mongo = mongo_client(f"mongodb://127.0.0.1:{stack.PORTS['mongo']}/?directConnection=true", workdir,
+                                  serverSelectionTimeoutMS=500)
 
     def run(self) -> None:
         prev_cpu: dict[str, float] = {}
@@ -245,8 +249,8 @@ def do_action(action: dict, workdir: Path, args, t0: float, log: list) -> None:
     elif kind == "writes":
         # The identity check runs here, in the main thread: a refusal inside the
         # writer's thread would end only that thread and the run would go on.
-        client = mongo_client(f"mongodb://127.0.0.1:{stack.PORTS['mongo']}/?directConnection=true",
-                             serverSelectionTimeoutMS=3000)
+        client = mongo_client(f"mongodb://127.0.0.1:{stack.PORTS['mongo']}/?directConnection=true", workdir,
+                              serverSelectionTimeoutMS=3000)
         stack.check_mongo_identity(client, workdir)
         threading.Thread(target=writer, args=(action, client[stack.DB], t0, log), daemon=True).start()
     elif kind == "invalidate":
@@ -468,7 +472,7 @@ def main() -> None:
     home = get(f"http://127.0.0.1:{stack.PORTS['node']}/")
     data["app_asset"] = sorted(set(re.findall(r"/app-assets/([^\"']+\.(?:js|css))", home))) or ["missing.js"]
     run_data = args.workdir / "run-data.json"
-    run_data.write_text(json.dumps(data))
+    stack.write_private(run_data, json.dumps(data))
     for name in args.scenario:
         sc = cfg["scenarios"][name]
         # Give waiting timing runs their turn: flock is not fair, so taking the

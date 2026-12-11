@@ -506,9 +506,15 @@ func run(args []string) error {
 	printSummary(result)
 	if *outPath != "" {
 		data, _ := json.MarshalIndent(result, "", " ")
-		return os.WriteFile(*outPath, append(data, '\n'), 0o644)
+		return writeResultFile(*outPath, append(data, '\n'))
 	}
 	return nil
+}
+
+// writeResultFile writes the raw result file readable by its owner only: results
+// stay private to the person who ran the load.
+func writeResultFile(path string, data []byte) error {
+	return os.WriteFile(path, data, 0o600)
 }
 
 func buildResult(rec *recorder, cfg *Config, sc Scenario, name, label string, raw []byte, elapsed time.Duration, overflow, maxInflight, planned int64, scale, cookieOverride float64) map[string]any {

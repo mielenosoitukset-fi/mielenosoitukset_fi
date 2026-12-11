@@ -150,3 +150,17 @@ func TestProxyDialerRefusesOffMachineUpstream(t *testing.T) {
 	}
 	uc.Close()
 }
+
+func TestResultFileIsReadableByItsOwnerOnly(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "busy.loadgen.json")
+	if err := writeResultFile(path, []byte("{}\n")); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mode := info.Mode().Perm(); mode != 0o600 {
+		t.Fatalf("result file mode = %o, want 600", mode)
+	}
+}

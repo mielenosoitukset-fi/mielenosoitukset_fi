@@ -36,8 +36,6 @@ from pymongo.uri_parser import parse_uri
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import stack  # noqa: E402
-sys.path.insert(1, str(stack.REPO))  # the repository root, after this folder
-from mielenosoitukset_fi.utils.audit_trail import mongo_client  # noqa: E402  (audited client factory)
 
 CITIES = [("Helsinki", 40), ("Tampere", 12), ("Turku", 10), ("Oulu", 6), ("Jyväskylä", 5), ("Espoo", 5),
           ("Vantaa", 4), ("Kuopio", 3), ("Lahti", 3), ("Joensuu", 3), ("Rovaniemi", 2), ("Vaasa", 2),
@@ -52,6 +50,11 @@ LOAD_DB = re.compile(r"moso_load(_[A-Za-z0-9]+)*")
 # service host, TLS settings or compressors, could make the driver reach or
 # negotiate with something off this machine.
 URI_OPTIONS = {"directconnection", "serverselectiontimeoutms", "connecttimeoutms"}
+
+
+def mongo_client(uri: str, workdir: Path, **kwargs):
+    """The app's audited MongoDB client, opened for the stack in workdir."""
+    return stack.audited_mongo_client(uri, workdir, **kwargs)
 
 
 def check_local_uri(uri: str) -> None:
@@ -156,7 +159,7 @@ def main() -> None:
     check_load_db(args.db)
     today = date.fromisoformat(args.today) if args.today else datetime.now(timezone(timedelta(hours=2))).date()
     orgs, demos, recommended = build(args.seed, today, args.demonstrations, args.organizations)
-    client = mongo_client(args.uri, serverSelectionTimeoutMS=3000, directConnection=True)
+    client = mongo_client(args.uri, args.workdir, serverSelectionTimeoutMS=3000, directConnection=True)
     stack.check_mongo_identity(client, args.workdir)
     db = client[args.db]
     for name in ("demonstrations", "organizations", "recommended_demos", "panic"):
@@ -185,8 +188,7 @@ def main() -> None:
         "crawl_year": [str(y) for y in range(2013, 2039)], "crawl_month": [str(m) for m in range(1, 13)],
     }
     digest = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()[:16]
-    with open(args.data_out, "w", encoding="utf-8") as handle:
-        json.dump(data, handle, indent=1)
+    stack.write_private(Path(args.data_out), json.dumps(data, indent=1))
     print(json.dumps({"demonstrations": len(demos), "upcoming": len(upcoming), "organizations": len(orgs),
                       "recommended": len(recommended), "hot": hot["slug"], "today": today.isoformat(), "data_sha": digest}))
 

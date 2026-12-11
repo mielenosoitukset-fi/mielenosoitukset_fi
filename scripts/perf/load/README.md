@@ -47,10 +47,20 @@ python scripts/perf/load/run.py --workdir "$L/stack" --out "$L/results" --scenar
 python scripts/perf/load/stack.py down --workdir "$L/stack"
 ```
 
+The work directory must belong to the current user and must not be writable by
+group or others (a directory from `mktemp -d` qualifies). The state file and the
+files the kit generates in it are opened without following symbolic links and
+must be regular files owned by the current user. `down`, `stop` and `restart`
+signal a process only when its start time, its process group and its command
+line, as `ps` reports it, match what the state recorded when the process was
+started and again when it was ready (a program may retitle itself while it
+starts). Otherwise the process is left running and its ID is printed.
+
 Work directories made by an earlier version of `stack.py` have no recorded
-start times, so `down` stops nothing there: stop those processes by the PIDs
-recorded in their `state.json`. Their Redis also runs without the `redis-data`
-directory, so `run.py` refuses to flush it until Redis is restarted.
+command lines, so `down` and `stop` stop nothing there: check each process in
+its `state.json` with `ps`, and stop it by hand. Their Redis also runs without
+the `redis-data` directory, so `run.py` refuses to flush it until Redis is
+restarted.
 
 `stack.py restart go --go-api <binary>` and `stack.py restart node
 --node-gate-wait-ms <ms>` switch one component for an A/B comparison.
