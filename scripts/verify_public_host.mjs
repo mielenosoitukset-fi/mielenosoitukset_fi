@@ -53,6 +53,21 @@ try {
   assert(!dnt.html.includes('web-vitals.iife.js'));
   assert.equal(bootstrap((await page()).html).session.siteAnalyticsEnabled, true,
     'DNT must not mutate the shared public configuration');
+  // Only Flask's session cookie can change the answer: analytics, Cloudflare and
+  // layout cookies, or a cleared session cookie, read the shared summary.
+  for (const cookie of ['_pk_id.1.abc=1; cf_clearance=x', 'detail_layout=classic', 'session=', 'sessionid=1; xsession=2']) {
+    const timed = [];
+    const other = await page({ cookie, timing: (name, ms, description) => timed.push([name, description]) });
+    assert.equal(reads, 1, `A request with only "${cookie}" must not read the session from Flask`);
+    assert.equal(bootstrap(other.html).session.authenticated, false);
+    assert.equal(bootstrap(other.html).session.unverified, undefined, 'A non-session cookie is anonymous, not unverified');
+    assert.deepEqual(timed, [['session', 'shared']]);
+  }
+  const timedSignedIn = [];
+  await page({ cookie: '_pk_id=1; session=alice', timing: (name, ms, description) => timedSignedIn.push([name, description, ms >= 0]) });
+  assert.equal(reads, 2, 'A session cookie among other cookies reads the session');
+  assert.deepEqual(timedSignedIn, [['session', 'private', true]]);
+  reads = 1;
   const [alice, bob] = await Promise.all([page({ cookie: 'session=alice' }), page({ cookie: 'session=bob' })]);
   assert.equal(reads, 3, 'Cookie-bearing requests must not share reads');
   assert.equal(bootstrap(alice.html).session.name, 'Alice');
@@ -1294,6 +1309,19 @@ try {
   assert.match(head.headers['cache-control'], /immutable/);
   const detail = await get('/demonstration/may-day-2026');
   assert.equal(detail.status, 200);
+  // Server-Timing names come from a fixed list and carry durations only.
+  const serverTiming = detail.headers['server-timing'];
+  assert.match(serverTiming, /(^|, )session;dur=\d+\.\d;desc=shared(,|$)/);
+  assert.match(serverTiming, /(^|, )api-detail;dur=\d+\.\d(,|$)/);
+  assert.match(serverTiming, /(^|, )render;dur=\d+\.\d, app;dur=\d+\.\d, total;dur=\d+\.\d$/);
+  for (const part of serverTiming.split(', ')) {
+    assert.match(part, /^(gate|session|api-[a-z]+|fetch-other|render|app|total);dur=\d+\.\d(;desc=(shared|private|"\d+ reads"))?$/, part);
+  }
+  assert.doesNotMatch(serverTiming, /may-day|127\.0\.0\.1|api\//, 'No identifiers or addresses in Server-Timing');
+  assert.match((await get('/demonstration/may-day-2026', 'GET', { Cookie: 'session=alice' })).headers['server-timing'],
+    /session;dur=\d+\.\d;desc=private/);
+  assert.match((await get('/demonstration/nonpublic', 'GET', { Cookie: 'session=alice' })).headers['server-timing'],
+    /total;dur=/, 'Redirects carry Server-Timing too');
   assert.match(detail.body, /<link rel="canonical" href="http:\/\/127\.0\.0\.1:\d+\/demonstration\/may-day-2026">/);
   assert.equal(detail.headers['x-robots-tag'], undefined);
   const farFuture = await get('/demonstration/far-future');
@@ -1349,6 +1377,35 @@ try {
     reply = 'open';
     assert.equal(await read(), false, 'Answers are reused for one second');
   }
+  {
+    const { metricForUrl, createTiming, timedFetch, timingStore } = await import(pathToFileURL(`${root}/frontend/server-timing.mjs`));
+    const api = 'http://127.0.0.1:8091/api';
+    for (const [url, name] of [[`${api}/home?lang=fi`, 'api-home'], [`${api}/demonstrations?city=Turku`, 'api-list'],
+      [`${api}/demonstrations/abc?lang=fi`, 'api-detail'], [`${api}/series/0123?lang=fi`, 'api-series'],
+      [`${api}/calendar/2026/12`, 'api-calendar'], [`${api}/cities`, 'api-cities'], [`${api}/organizations/x`, 'api-organization'],
+      [`${api}/public-status`, 'gate'], [`${api}/demonstrations/abc/related`, 'api-other'], ['https://elsewhere.test/api/home', 'fetch-other'],
+      [new URL(`${api}/home`), 'api-home']]) {
+      assert.equal(metricForUrl(url, api), name, String(url));
+    }
+    let clock = 0;
+    const timing = createTiming(() => clock);
+    timing.add('session', 3, 'private'); clock = 9;
+    timing.add('api-list', 2); timing.add('api-list', 4);
+    // Unknown names and invalid durations are dropped and do not move the last read.
+    clock = 10; timing.add('secret-name', 1); timing.add('total', Number.NaN); timing.add('api-home', -1);
+    clock = 12; timing.finishRender(1);
+    assert.equal(timing.header(), 'session;dur=3.0;desc=private, api-list;dur=6.0;desc="2 reads", render;dur=3.0, app;dur=11.0, total;dur=12.0');
+    const store = timingStore();
+    const recorded = createTiming();
+    const wrapped = timedFetch(async () => new Response('{}'), store, api);
+    await store.run(recorded, () => wrapped(`${api}/cities`));
+    await wrapped(`${api}/cities`);
+    assert.match(recorded.header(), /^api-cities;dur=\d+\.\d, total;dur=/, 'Only reads inside the request are recorded, once');
+    const failing = timedFetch(async () => { throw new Error('down'); }, store, api);
+    await assert.rejects(store.run(recorded, () => failing(`${api}/home`)));
+    assert.match(recorded.header(), /api-home;dur=/, 'A failed read is timed and still rejects');
+  }
+  console.log('PASS: Server-Timing uses fixed names and durations only, times session and API reads, and keeps failures');
   console.log('PASS: availability reads ride out failures for 15 minutes but apply a lockdown at once; a fresh host without an answer stays open');
   console.log('PASS: malformed URL, directory and traversal requests return 404 without crashing; real asset GET/HEAD and immutable caching');
   console.log('PASS: the HTTP server sends detail metadata, the robots header and the preview redirect');

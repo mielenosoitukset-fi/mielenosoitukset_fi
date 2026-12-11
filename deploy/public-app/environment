@@ -7,3 +7,5 @@ APP_ADDR=127.0.0.1
 APP_PORT=8090
 SESSION_URL=http://mielenosoitukset.fi/api/session
 FLASK_SOCKET_PATH=/var/www/mielenosoitukset_fi/mielenosoitus.sock
+# Only these cookies make a page read the session from Flask (Flask's SESSION_COOKIE_NAME).
+SESSION_COOKIE_NAMES=session
