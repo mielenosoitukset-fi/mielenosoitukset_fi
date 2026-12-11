@@ -220,8 +220,9 @@ jobs:
           SHARD: ${{ matrix.shard }}
           SHARDS: "3"
           # Browser shards list each skipped test's reason, so a shard whose
-          # browser cannot start is visible in the log.
-          SKIP_REPORT: ${{ inputs.browser && '-rs' || '' }}
+          # browser cannot start is visible in the log. PYTEST_ADDOPTS keeps the
+          # pytest command itself unchanged (tests/test_ci_runtime_contract.py).
+          PYTEST_ADDOPTS: ${{ inputs.browser && '-rs' || '' }}
         # Override pytest.ini's quiet flag so stalled runs retain each test ID.
         # Keep every test and the 30-minute job limit. Bound each test including
         # fixture setup/teardown; thread mode also exits on an uninterruptible
@@ -232,7 +233,7 @@ jobs:
           set -o pipefail
           mapfile -t files < <(python3 scripts/ci_test_shard.py "$SHARD" "$SHARDS")
           echo "shard $SHARD/$SHARDS: ${#files[@]} files"
-          python -u -m pytest -o addopts='' -v $SKIP_REPORT --tb=short --durations=25 --timeout=180 --timeout-method=thread -o faulthandler_timeout=120 -n 2 --dist loadfile --junitxml=junit-shard.xml "${files[@]}" 2>&1 | tee pytest-shard.log
+          python -u -m pytest -o addopts='' -v --tb=short --durations=25 --timeout=180 --timeout-method=thread -o faulthandler_timeout=120 -n 2 --dist loadfile --junitxml=junit-shard.xml "${files[@]}" 2>&1 | tee pytest-shard.log
 
       - name: Keep this shard's JUnit timings
         if: always()
