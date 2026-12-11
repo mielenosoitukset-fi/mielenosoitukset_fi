@@ -35,7 +35,9 @@ Other changes fail unless docs/performance/velocity/decision-log.md gains a new
 dated entry ("- **YYYY-MM-DD: ...") that is not in the base; rewording or
 replacing an entry adds none. They are:
 - a definition change that loosens nothing (a route's page_type, a
-  non-numeric change to the measurement block, other keys);
+  non-numeric change to the measurement block, other keys, an added key or
+  route; a new target number inside a target mapping or route is stricter
+  and passes);
 - any change to a protected harness file (added, edited, deleted, renamed or
   its mode changed): everything under scripts/perf/ except its README.md, the
   benchmark protocol and the workflow, so the guard, its tests, the harness,
@@ -201,13 +203,18 @@ def check_acceptance(old: dict, new: dict, findings: list[Finding]) -> None:
                 findings.append((CHANGED, "acceptance.measurement: definition changed"))
         elif value != new[key]:
             findings.append((CHANGED, f"acceptance.{key}: changed {value!r} -> {new[key]!r}"))
+    for key in sorted(new.keys() - old.keys() - {"status", "routes_file"}, key=str):
+        findings.append((CHANGED, f"acceptance.{key}: added"))
 
 
 def check_routes(old: dict, new: dict, findings: list[Finding]) -> None:
-    for key, value in old.items():
-        if key != "routes" and new.get(key) != value:
+    for key in sorted((old.keys() | new.keys()) - {"routes"}, key=str):
+        if new.get(key) != old.get(key):
             findings.append((CHANGED, f"route-budgets.{key}: changed"))
     current = {route.get("route"): route for route in new.get("routes") or []}
+    known = {route.get("route") for route in old.get("routes") or []}
+    for name in sorted(current.keys() - known, key=str):
+        findings.append((CHANGED, f"route {name}: added"))
     for route in old.get("routes") or []:
         name = route.get("route")
         head = current.get(name)
@@ -225,6 +232,9 @@ def check_routes(old: dict, new: dict, findings: list[Finding]) -> None:
                     findings.append((LOOSENED, f"{label}: changed {value!r} -> {head[metric]!r}"))
             elif head[metric] != value:
                 findings.append((CHANGED, f"{label}: changed {value!r} -> {head[metric]!r}"))
+        # A new metric is a new target (stricter); any other new key changes the definition.
+        for key in sorted(head.keys() - route.keys() - set(ROUTE_METRICS), key=str):
+            findings.append((CHANGED, f"route {name} {key}: added"))
 
 
 def routes_path(acceptance: str | None) -> str:

@@ -43,6 +43,7 @@ const refused = {
   sexagesimal: [ACCEPTANCE, 'initial_total_transfer_kib: 300', 'initial_total_transfer_kib: 5:00', /"5:00" reads differently/],
   nan: [ROUTES, home, '{route: "/", page_type: index, TTFB: .nan,', /".nan" reads differently/],
   inf: [ACCEPTANCE, budget, 'initial_js_compressed_kib: .inf', /".inf" reads differently/],
+  exponent: [ACCEPTANCE, budget, 'initial_js_compressed_kib: 1e2', /"1e2" reads differently/],
   'merge key': [ACCEPTANCE, budget, '<<: {initial_js_compressed_kib: 100}', /a merge key \(<<\)/],
   'anchor and alias': [ROUTES, home, '{route: "/", page_type: index, TTFB: &home 300, LCP: *home,', /an anchor \(&home\).*an alias \(\*home\)/],
   tag: [ACCEPTANCE, budget, 'initial_js_compressed_kib: !!int 100', /a tag \(tag:yaml.org,2002:int\)/],

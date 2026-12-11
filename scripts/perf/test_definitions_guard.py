@@ -21,6 +21,9 @@ VELOCITY = "docs/performance/velocity"
 ACCEPTANCE = f"{VELOCITY}/acceptance-criteria.yaml"
 ROUTES = f"{VELOCITY}/route-budgets.yaml"
 LOG = f"{VELOCITY}/decision-log.md"
+PROTOCOL = f"{VELOCITY}/benchmark-protocol.md"
+HOME = '{route: "/", page_type: index, TTFB: 300, LCP: 1500, INP: 100, CLS: 0.05, ssr: false}'
+CITIES = '{route: "/cities", page_type: cities, TTFB: 350, LCP: 1200, INP: 100, CLS: 0.10, ssr: true}'
 ENTRY = "- **2030-01-01: A new decision.** Why it was taken.\n"
 # Only the test's own settings: no global or system git config (signing, hooks).
 GIT_ENV = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
@@ -39,6 +42,8 @@ class GuardTest(unittest.TestCase):
         self.write("scripts/perf/budgets.config.json", '{"a": 1}\n')
         self.write("scripts/perf/package.json", '{"dependencies": {}}\n')
         self.write("scripts/perf/README.md", "Harness notes.\n")
+        self.write("scripts/perf/fixtures/stack.mjs", "export const stack = 1;\n")
+        self.write(PROTOCOL, "# Benchmark protocol\n")
         self.git("init", "-q")
         self.commit()
         self.base = self.git("rev-parse", "HEAD").strip()
@@ -107,6 +112,14 @@ class GuardTest(unittest.TestCase):
         code, output = self.guard(commit=False)
         self.assertEqual(code, 1, output)
         self.assertIn("acceptance.site_wide.TTFB.p95: loosened 350 -> 9000", output)
+        # The same for a committed harness change hidden on disk.
+        self.reset()
+        self.edit("scripts/perf/budgets.config.json", '"a": 1', '"a": 2')
+        self.commit()
+        self.git("checkout", "-q", self.base, "--", ".")
+        code, output = self.guard(commit=False)
+        self.assertEqual(code, 1, output)
+        self.assertIn("scripts/perf/budgets.config.json: protected harness file changed", output)
         # Nor does an uncommitted loosening on disk: it is not part of the change.
         self.reset()
         self.edit(ACCEPTANCE, "p95: 350", "p95: 9000")
@@ -126,6 +139,8 @@ class GuardTest(unittest.TestCase):
             # No comparison with NaN can fail.
             "nan": (ROUTES, home, '{route: "/", page_type: index, TTFB: .nan,', "'.nan' reads differently"),
             "inf": (ACCEPTANCE, budget, "initial_js_compressed_kib: .inf", "'.inf' reads differently"),
+            # A string for PyYAML, 100 for the harness.
+            "exponent": (ACCEPTANCE, budget, "initial_js_compressed_kib: 1e2", "'1e2' reads differently"),
             # PyYAML merges the budget in; the harness sees a "<<" key and no budget.
             "merge key": (ACCEPTANCE, budget, "<<: {initial_js_compressed_kib: 100}", "a merge key (<<)"),
             "anchor": (ROUTES, home, '{route: "/", page_type: index, TTFB: &home 300,', "an anchor (&home)"),
@@ -229,6 +244,70 @@ class GuardTest(unittest.TestCase):
                 self.assertFails(f"loosened: {path}: deleted")
                 self.reset()
 
+    def test_a_definition_file_that_does_not_parse_fails_even_with_a_decision_entry(self) -> None:
+        for path, old, new in ((ACCEPTANCE, "routes_file: route-budgets.yaml", "routes_file: [route-budgets.yaml"),
+                               (ROUTES, HOME, HOME.replace("}", ""))):
+            with self.subTest(path):
+                self.edit(path, old, new)
+                self.add_entry()
+                self.assertFails(f"loosened: {path}: does not parse")
+                self.reset()
+
+    def test_a_definition_file_of_the_wrong_shape_fails_even_with_a_decision_entry(self) -> None:
+        for path, text, needle in ((ACCEPTANCE, "- a list\n", "not a mapping"),
+                                   (ROUTES, "routes: [5]\n", "unexpected structure")):
+            with self.subTest(needle):
+                self.write(path, text)
+                self.add_entry()
+                self.assertFails(f"loosened: {path}: {needle}")
+                self.reset()
+
+    def test_a_number_changed_to_a_string_fails_even_with_a_decision_entry(self) -> None:
+        # Both YAML versions read these as strings, so only the number comparison catches them.
+        for path, old, new, needle in (
+                (ACCEPTANCE, "p95: 350", 'p95: "350"', "acceptance.site_wide.TTFB.p95: changed 350 -> '350'"),
+                (ROUTES, HOME, HOME.replace("TTFB: 300", "TTFB: fast"), "route / TTFB: changed 300 -> 'fast'")):
+            with self.subTest(needle):
+                self.edit(path, old, new)
+                self.add_entry()
+                self.assertFails(f"loosened: {needle}")
+                self.reset()
+
+    def test_status_changes_need_no_decision_entry(self) -> None:
+        self.edit(ACCEPTANCE, "    TTFB: NOT_YET_ACHIEVED", "    TTFB: VERIFIED_ACHIEVED")
+        self.edit(ACCEPTANCE, "    CLS: NOT_YET_ACHIEVED\n", "")
+        self.assertPasses()
+
+    def test_moving_a_route_to_ssr_needs_no_decision_entry(self) -> None:
+        self.edit(ROUTES, HOME, HOME.replace("ssr: false", "ssr: true"))
+        self.assertPasses()
+
+    def test_the_protocol_and_fixtures_are_protected(self) -> None:
+        for path in (PROTOCOL, "scripts/perf/fixtures/stack.mjs"):
+            with self.subTest(path):
+                self.write(path, "changed\n")
+                self.assertFails(f"harness: {path}: protected harness file changed")
+                self.add_entry()
+                self.assertPasses()
+                self.reset()
+
+    def test_other_route_and_definition_changes_need_a_decision_entry(self) -> None:
+        cases = (
+            (ROUTES, CITIES, CITIES.replace("page_type: cities", "page_type: towns"),
+             "route /cities page_type: changed 'cities' -> 'towns'"),
+            (ROUTES, CITIES, CITIES.replace("ssr: true}", "ssr: true, owner: lane}"), "route /cities owner: added"),
+            (ROUTES, CITIES, f"{CITIES}\n  - {CITIES.replace('/cities', '/new')}", "route /new: added"),
+            (ROUTES, "routes:", "owner: lane\nroutes:", "route-budgets.owner: changed"),
+            (ACCEPTANCE, "routes_file:", "owner: lane\nroutes_file:", "acceptance.owner: added"),
+        )
+        for path, old, new, needle in cases:
+            with self.subTest(needle):
+                self.edit(path, old, new)
+                self.assertFails(f"changed: {needle}")
+                self.add_entry()
+                self.assertPasses()
+                self.reset()
+
     def test_a_removed_route_or_route_target_fails_even_with_a_decision_entry(self) -> None:
         self.edit(ROUTES, '  - {route: "/submit"', '  # - {route: "/submit"')
         self.add_entry()
@@ -273,7 +352,8 @@ class GuardTest(unittest.TestCase):
 
     def test_every_file_under_the_harness_folder_is_protected(self) -> None:
         for path in ("scripts/perf/.npmrc", "scripts/perf/lib/x.cjs", "scripts/perf/x.ts", "scripts/perf/x.sh",
-                     "scripts/perf/checks/notes.txt", "scripts/perf/fixtures/data.yaml", "scripts/perf/ä.sh"):
+                     "scripts/perf/checks/notes.txt", "scripts/perf/fixtures/data.yaml", "scripts/perf/ä.sh",
+                     "scripts/perf/checks/NOTES.md"):
             with self.subTest(path=path):
                 self.write(path, "changed\n")
                 self.assertFails(f"{path}: protected harness file changed")
@@ -315,6 +395,13 @@ class GuardTest(unittest.TestCase):
             os.symlink("../tools/perf", self.root / "scripts/perf")
             self.add_entry()
             self.assertFails("refused: scripts/perf: a symlink")
+            self.reset()
+        with self.subTest("a submodule"):
+            # As in a checkout without submodules: a gitlink over an empty folder.
+            (self.root / "scripts/perf/checks").mkdir()
+            self.git("update-index", "--add", "--cacheinfo", f"160000,{self.base},scripts/perf/checks")
+            self.add_entry()
+            self.assertFails("refused: scripts/perf/checks: a submodule")
             self.reset()
         with self.subTest("a folder above the definitions"):
             shutil.copytree(self.root / VELOCITY, self.root / "docs/v2")

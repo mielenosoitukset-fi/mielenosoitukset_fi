@@ -122,7 +122,8 @@ commit a change before checking it.
   submodule at, under or above `scripts/perf/` or a definition file.
 - **Fails unless `docs/performance/velocity/decision-log.md` gains a new dated
   entry** (`- **YYYY-MM-DD: ...**`): any other change to the definitions (the
-  measurement block, a route's `page_type`), or any change to a protected
+  measurement block, a route's `page_type`, an added key or route; a new
+  target number is stricter and passes), or any change to a protected
   harness file. That means every file under `scripts/perf/` except this
   README, whatever its name or type (scripts, plug-ins, tests, configs,
   dependency files, `.npmrc`), the protocol and the workflow. Added, edited,
