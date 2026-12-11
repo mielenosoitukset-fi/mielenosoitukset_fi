@@ -532,3 +532,61 @@ def test_backtest_reports_false_approvals_and_writes_nothing(db, seeded_data):
 def test_backtest_stops_at_its_own_cap(db, seeded_data):
     _demo(db, approved=True)
     assert mod.backtest(db, limit=10, kinds=("new_demo",), client=_Client(), cap_usd=0.0)["capped"] is True
+
+
+def test_organiser_emails_never_reach_the_model(db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    demo = _demo(db, approved=True)
+    sug_id = ObjectId()
+    db.demo_suggestions.insert_one({
+        "_id": sug_id, "demo_id": str(demo["_id"]),
+        "suggested_fields": {"organizers": [{"name": "Uusi ry", "email": "uusi@example.org", "website": "https://x.fi"}], "description": "Kysy: info@example.org"},
+        "original_values": {"organizers": [{"name": "Vanha ry", "email": "vanha@example.org"}, "Matti <matti@example.org>"]},
+    })
+    _case(db, "demo_edit_suggestion", meta={"suggestion_id": str(sug_id)})
+    client = _Client()
+
+    mod.run_once(db, now=NOW, email_sender=_Mail(), client=client)
+
+    sent = client.last["messages"][0]["content"]
+    assert "@" not in sent and "Uusi ry" in sent and "Vanha ry" in sent
+
+
+def test_cases_without_data_do_not_starve_real_ones(db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    for _ in range(35):
+        _case(db, "demo_error_report", meta={})  # recurring-parent reports carry no text
+    demo = _demo(db, approved=True)
+    real = _case(db, "demo_error_report", demo_id=demo["_id"], meta={"error": "Aika väärin"}, created_at=NOW - timedelta(minutes=5))
+    client = _Client()
+
+    first = mod.run_once(db, now=NOW, email_sender=_Mail(), client=client)
+    second = mod.run_once(db, now=NOW, email_sender=_Mail(), client=client)
+
+    assert first.get("no_data") == 30 and second.get("no_data") == 5
+    assert second.get("note_only", 0) + first.get("note_only", 0) == 1
+    assert db.cases.find_one({"_id": real})["case_history"]
+
+
+def test_lost_claim_gives_the_reserved_call_back(db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    demo = _demo(db)
+    db.ai_precheck_runs.insert_one({"_id": demo["_id"], "status": "done", "attempts": 1})
+    case = db.cases.find_one({"demo_id": demo["_id"]})
+
+    assert mod.process_demo(db, demo, case, now=NOW, email_sender=_Mail(), client=_Client()) == "claimed"
+    assert db.ai_precheck_usage.find_one({"_id": "day:2026-12-11"})["calls"] == 0
+
+
+def test_banner_hides_once_the_case_is_closed(admin_client, db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    demo = _demo(db)
+    mod.run_once(db, now=NOW, email_sender=_Mail(), client=_Client({"verdict": "reject", "confidence": "high", "flags": ["misleading"], "summary_fi": "x"}))
+    case = db.cases.find_one({"demo_id": demo["_id"]})
+    db.cases.update_one({"_id": case["_id"]}, {"$set": {
+        "running_num": 100902, "created_at": NOW, "updated_at": NOW, "organization_id": None, "submitter": None,
+        "error_report": {}, "suggestion": {}, "meta": {"urgency": "high"},
+    }})
+    assert 'id="ai-precheck"' in admin_client.get(f"/admin/case/{case['_id']}/").get_data(as_text=True)
+    db.cases.update_one({"_id": case["_id"]}, {"$set": {"meta.closed": True}})
+    assert 'id="ai-precheck"' not in admin_client.get(f"/admin/case/{case['_id']}/").get_data(as_text=True)

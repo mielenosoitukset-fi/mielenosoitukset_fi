@@ -212,6 +212,8 @@ def _latest_ai_precheck(case_obj):
     """The newest AI precheck note of a case, shaped for the banner, or None."""
     from mielenosoitukset_fi.utils import demo_ai_precheck as precheck
 
+    if (case_obj.meta or {}).get("closed"):
+        return None  # a decided or closed case no longer needs the suggestion on top
     for event in reversed(case_obj.case_history or []):
         if event.get("mech_action") != "ai_precheck":
             continue
