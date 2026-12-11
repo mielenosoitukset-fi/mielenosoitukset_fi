@@ -39,6 +39,8 @@ func descriptionHref(value string) string {
 	if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Host == "" {
 		return ""
 	}
+	// Serialize like the browser's URL: lower-case host, at least a "/" path.
+	parsed.Host = strings.ToLower(parsed.Host)
 	if parsed.Path == "" {
 		parsed.Path = "/"
 	}
@@ -86,6 +88,10 @@ func descriptionHTML(value any) string {
 				}
 			}
 			output.WriteString(">")
+			// The parser drops one newline after <pre>; keep a leading one in the text.
+			if node.Data == "pre" && node.FirstChild != nil && node.FirstChild.Type == html.TextNode && strings.HasPrefix(node.FirstChild.Data, "\n") {
+				output.WriteString("\n")
+			}
 		}
 		for child := node.FirstChild; child != nil; child = child.NextSibling {
 			walk(child)

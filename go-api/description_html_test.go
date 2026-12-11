@@ -17,6 +17,7 @@ func TestDescriptionHTMLKeepsEditorVocabulary(t *testing.T) {
 		"<ul><li>a</li></ul>":       "<ul><li>a</li></ul>",
 		"<ol><li>b</li></ol>":       "<ol><li>b</li></ol>",
 		"<pre><code>x</code></pre>": "<pre><code>x</code></pre>",
+		"<pre>\n\nkept</pre>":       "<pre>\n\nkept</pre>",
 		"<blockquote><em>q</em> <i>i</i> <b>b</b></blockquote>": "<blockquote><em>q</em> <i>i</i> <b>b</b></blockquote>",
 		// Unknown elements are unwrapped; their text stays.
 		`<div class="x"><span style="color:red">kept</span></div>`: "kept",
