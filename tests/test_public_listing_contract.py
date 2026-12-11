@@ -83,7 +83,11 @@ def test_listing_secondary_actions_reuse_default_detail_buttons():
 
 def test_card_clocks_reuse_the_detail_formatter_without_changing_raw_times():
     source = Path('frontend/src/components/listings/DemonstrationCard.tsx').read_text()
-    assert "import { clockLabel } from '../detail/content'" in source
+    # Cards and the detail page share one formatter; cards import it from its own module so
+    # listing pages do not load the detail page's description sanitizer.
+    assert "import { clockLabel } from '../../lib/clock-label'" in source
+    detail_content = Path('frontend/src/components/detail/content.ts').read_text()
+    assert "export { clockLabel } from '../../lib/clock-label'" in detail_content
     assert 'clockLabel(event.start_time_display, props.locale) || clockLabel(event.start_time, props.locale)' in source
     assert 'clockLabel(event.end_time_display, props.locale) || clockLabel(event.end_time, props.locale)' in source
     assert '`${start}–${end}`' in source

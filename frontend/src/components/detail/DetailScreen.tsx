@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DemonstrationDetailPage } from '../../pages/DemonstrationDetailPage';
 import { trackDemoView } from '../../lib/track-demo-view';
-import { SuggestionNoticeBanner } from '../../app/suggestion-notice';
+import { SuggestionNoticeBanner } from '../../app/suggestion-notice-lazy';
 import type { DetailEvent, DetailProps } from './types';
 
 /**

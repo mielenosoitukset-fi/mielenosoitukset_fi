@@ -62,8 +62,7 @@ const ESSENTIAL = [
 // when a route shrinks, and delete the entry once the route passes. Raising one
 // is a deliberate decision: say why in the pull request.
 const KNOWN_OVER = {
-  today: 100.4,
-  organization: 107.6,
+  organization: 105.2,
   submit: 110.7,
 };
 
