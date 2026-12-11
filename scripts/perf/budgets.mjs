@@ -14,6 +14,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
+import { constants } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -50,6 +51,20 @@ if (args['needs-browser']) {
   process.exit((await loadPlugins()).some(plugin => plugin.module.needsBrowser) ? 0 : 1);
 }
 
+// A SIGTERM, SIGINT or SIGHUP sent to the harness alone must not leave the
+// fixture host running: 'exit' handlers do not run when a signal ends Node. A
+// listener replaces Node's default exit on these signals, so this one stops
+// the stack and then exits itself, with the usual 128 + signal number.
+let activeStack = null;
+let stopping = false;
+for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
+  process.on(signal, () => {
+    if (stopping) return;
+    stopping = true;
+    Promise.resolve(activeStack?.stop()).catch(() => {}).finally(() => process.exit(128 + constants.signals[signal]));
+  });
+}
+
 /** sha256 per CDN vendor file, as pinned in scripts/upload_vendor_assets.py. */
 function vendorHashes() {
   const hashes = new Map();
@@ -76,6 +91,7 @@ async function measure(appRoot) {
   const imports = manifestImports(manifest);
   const external = existsSync(externalPath) ? JSON.parse(readFileSync(externalPath, 'utf8')).assets : {};
   const stack = await startStack({ appRoot, repoRoot });
+  activeStack = stack;
   const local = new Map();
   const localUrl = url => `${stack.baseUrl}${new URL(url).pathname}${new URL(url).search}`;
   async function localBody(url) {
@@ -213,6 +229,7 @@ async function measure(appRoot) {
     }
   } finally {
     await stack.stop();
+    activeStack = null;
   }
   return {
     schema: 'moso-perf-budgets/1',

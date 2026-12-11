@@ -1,6 +1,6 @@
 // node --test 'scripts/perf/test/*.test.mjs' (needs `npm run app:build` first; CI runs it after the build)
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { connect } from 'node:net';
 import { join } from 'node:path';
@@ -34,6 +34,28 @@ test('stop ends the host even while a request is still open', { skip, timeout: 6
     assert.ok(Date.now() - started < 8000, `stop() took ${Date.now() - started} ms`);
   } finally {
     socket.destroy();
+  }
+});
+
+test('the host does not outlive a signal sent to budgets.mjs alone', { skip, timeout: 120000 }, async () => {
+  const children = pid => {
+    try { return execFileSync('pgrep', ['-P', String(pid)], { encoding: 'utf8' }).split('\n').filter(Boolean).map(Number); }
+    catch { return []; }
+  };
+  for (const [signal, code] of [['SIGTERM', 143], ['SIGINT', 130], ['SIGHUP', 129]]) {
+    const harness = spawn(process.execPath, [join(repoRoot, 'scripts/perf/budgets.mjs'), '--out', '/dev/null'],
+      { stdio: ['ignore', 'ignore', 'inherit'] });
+    const exited = new Promise(resolve => harness.on('exit', resolve));
+    // The fixture host is the harness's only child process.
+    let host;
+    for (let i = 0; i < 200 && !host; i++) {
+      await new Promise(done => setTimeout(done, 100));
+      host = children(harness.pid)[0];
+    }
+    assert.ok(host, `${signal}: no fixture host started`);
+    harness.kill(signal);
+    assert.equal(await exited, code, `${signal}: harness exit code`);
+    assert.ok(await gone(host, 2000), `${signal}: host ${host} outlived its harness`);
   }
 });
 
