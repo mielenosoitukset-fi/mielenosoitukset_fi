@@ -44,10 +44,9 @@ const printable = s => String(s).replace(/[^\x20-\x7e]/g, '?').slice(0, 300);
 function handle(req, res) {
   const host = String(req.headers[':authority'] || req.headers.host || '').replace(/:\d+$/, '');
   if (!HOSTS.has(host)) { res.writeHead(404, { 'content-type': 'text/plain' }); res.end('not in mirror'); return; }
-  const url = new URL(req.url, 'https://' + host);
-  let rel;
-  try { rel = decodeURIComponent(url.pathname); } catch {
-    res.writeHead(400, { 'content-type': 'text/plain' }); res.end('bad path'); return; // a malformed % escape
+  let url, rel;
+  try { url = new URL(req.url, 'https://' + host); rel = decodeURIComponent(url.pathname); } catch {
+    res.writeHead(400, { 'content-type': 'text/plain' }); res.end('bad path'); return; // an unparsable URL or % escape
   }
   if (host === 'fonts.googleapis.com') rel = '/' + (fontMap[url.pathname + url.search] || '__missing__');
   const file = path.join(MIRROR, host, path.normalize(rel).replace(/^(\.\.[/\\])+/, ''));
