@@ -182,7 +182,7 @@ def test_public_pages_load_pinned_first_party_vitals_without_identifiers():
     assert 'document.addEventListener("visibilitychange"' in script
     assert 'document.visibilityState === "hidden"' in script
     assert 'window.addEventListener("pageshow"' in script
-    assert "if (!event.persisted) return;" in script
+    assert "if (event.persisted) visit = newVisit();" in script
     assert "visit = newVisit();" in script
     # The per-visit nonce lives only in memory and comes from the crypto API.
     assert "window.crypto.getRandomValues(bytes)" in script
@@ -455,3 +455,30 @@ def test_ttfb_without_a_navigation_entry_sends_no_parts(browser_page, metric):
     _hide(browser_page)
     (beacon,) = [b["payload"] for b in _beacons(browser_page)]
     assert "parts" not in beacon
+
+
+@pytest.mark.e2e
+def test_bfcache_restore_ttfb_belongs_to_the_new_visit(browser_page):
+    """web-vitals reports a restored page's TTFB from a capture-phase pageshow
+    listener added after load; the new visit must already exist by then."""
+    _install_vitals_harness(browser_page)
+    browser_page.evaluate(
+        """() => {
+            window.vitalCallbacks.TTFB({ name: "TTFB", value: 300, navigationType: "navigate", entries: [] });
+            window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+            // Like web-vitals' onBFCacheRestore: capture phase, registered later.
+            window.addEventListener("pageshow", event => {
+                if (event.persisted) window.vitalCallbacks.TTFB({
+                    name: "TTFB", value: 0, navigationType: "back-forward-cache", entries: [],
+                });
+            }, true);
+            window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+        }"""
+    )
+    _hide(browser_page)
+    first, restored = [b["payload"] for b in _beacons(browser_page)]
+    assert first["value"] == 300 and first["seq"] == 1
+    assert restored["nonce"] != first["nonce"]
+    assert (restored["metric"], restored["value"], restored["nav"], restored["seq"]) == (
+        "TTFB", 0, "back-forward-cache", 1)
+    assert "parts" not in restored

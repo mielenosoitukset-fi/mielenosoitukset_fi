@@ -150,6 +150,15 @@
     });
   }
 
+  // A restored bfcache page is a new visit. web-vitals reports the restored
+  // page's TTFB from its own capture-phase pageshow listener, added after the
+  // load event, so this listener is a capture listener added first: the new
+  // visit exists before that report arrives. The previous visit was flushed
+  // by pagehide before the page entered the cache.
+  window.addEventListener("pageshow", function (event) {
+    if (event.persisted) visit = newVisit();
+  }, true);
+
   // The pinned, self-hosted web-vitals library is deferred before this file.
   // Unsupported browsers or a failed optional library download simply omit
   // these metrics without affecting the page or the other analytics beacons.
@@ -167,13 +176,6 @@
 
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "hidden") flushVitals();
-  });
-
-  window.addEventListener("pageshow", function (event) {
-    if (!event.persisted) return;
-    // web-vitals starts fresh metric instances for a restored bfcache visit.
-    // The previous visit was flushed by pagehide before entering the cache.
-    visit = newVisit();
   });
 
   // Map interaction — at most one event per page load.

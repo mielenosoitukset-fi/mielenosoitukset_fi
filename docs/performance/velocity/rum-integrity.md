@@ -124,10 +124,15 @@ critical-path lane.
   inconsistent timings).
 - **One difference.** The library can return a negative part when a browser
   reports timings out of order; the page clamps every part at zero, so the
-  parts can add up to slightly more than the TTFB value in that case.
+  parts can then add up to more than the TTFB value (the library's always
+  add up to it exactly).
 - **bfcache restores** report TTFB 0 with no navigation entry of their own and
-  send no parts; their TTFB value is still recorded under the
-  `back-forward-cache` navigation type.
+  send no parts; their TTFB value is recorded under the `back-forward-cache`
+  navigation type. Before this change that value was lost: web-vitals
+  reports it from a capture-phase `pageshow` listener, which ran before the
+  page's own non-capture listener started the new visit, so the value went
+  into the discarded previous visit. The page's listener is now a capture
+  listener registered before the web-vitals callbacks.
 
 ### Rolling 24 hours from hour marginals
 
