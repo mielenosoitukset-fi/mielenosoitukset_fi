@@ -226,3 +226,52 @@ def test_text_output_marks_overflow(tmp_path):
     output = subprocess.run([sys.executable, str(_SCRIPT), str(path), "7"],
                             capture_output=True, text=True, check=True).stdout
     assert "p50=>60000" in output.replace(" ", "")
+
+
+def test_groups_with_only_older_cls_samples_keep_a_row(tmp_path):
+    """A group with no definition-2 CLS yet reports n 0 and the excluded
+    count, not nothing, so it cannot be mistaken for a group without traffic."""
+    import subprocess
+    import sys
+
+    report = _load()
+    desktop = _doc("2026-12-11", "desktop", "CLS", 10, 0.5, {"b004": 10})
+    desktop["by"] = {"def": {"v2": {"b004": 10}}}
+    mobile = _doc("2026-12-11", "mobile", "CLS", 900, 45.0, {"b004": 900})
+    path = _export(tmp_path, [desktop, mobile])
+    result = report.main(str(path), 7, ["device"])
+    assert result["groups"]["mobile"]["CLS"] == {
+        "n": 0, "definition": 2, "excluded_older": 900,
+        "p50": None, "p75": None, "p90": None, "p95": None, "p99": None,
+    }
+    assert result["groups"]["desktop"]["CLS"]["n"] == 10
+    output = subprocess.run([sys.executable, str(_SCRIPT), str(path), "7", "device"],
+                            capture_output=True, text=True, check=True).stdout
+    mobile_line = next(line for line in output.splitlines() if line.startswith("mobile"))
+    assert "n=     0" in mobile_line and "p50=     -" in mobile_line
+    assert "excluded_older=900" in mobile_line
+
+
+def test_overflow_is_flagged_only_for_ranks_inside_the_overflow_bucket():
+    report = _load()
+    # count exceeds the histogram total: ranks past the recorded samples fall
+    # through to the top bound as before; only a rank inside b123 is overflow.
+    histogram = {"b000": 50, "b123": 1}
+    assert report.quantile(histogram, 51, report.MS, 0.99) == (None, 60000)
+    assert report.quantile(histogram, 51, report.MS, 0.95) == (50, None)
+    assert report.quantile(histogram, 100, report.MS, 0.95) == (report.MS[-1], None)
+
+
+def test_bucket_keys_outside_the_table_are_ignored_for_definition_2(tmp_path):
+    report = _load()
+    doc = _doc("2026-12-11", "mobile", "CLS", 6, 0.1, {"b000": 1, "b999": 5})
+    doc["by"] = {"def": {"v2": {"b000": 1, "b999": 5}}}
+    cls = report.main(str(_export(tmp_path, [doc])), 7, [])["groups"]["all"]["CLS"]
+    assert cls["n"] == 1 and cls["p50"] == 0.01 and cls["excluded_older"] == 5
+
+
+def test_non_object_boundaries_fail_clearly(tmp_path):
+    report = _load()
+    docs = [_doc("2026-12-11", "mobile", "LCP", 1, 100.0, {"b001": 1})]
+    with pytest.raises(SystemExit, match="not an object"):
+        report.main(str(_export(tmp_path, docs, boundaries=[1, 2])), 7, [])

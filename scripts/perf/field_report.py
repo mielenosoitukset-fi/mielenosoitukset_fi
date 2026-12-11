@@ -52,7 +52,7 @@ def quantile(hist, count, bounds, p):
     """
     target = math.ceil(count * p)
     within = sum(hist.get(f"b{i:03d}", 0) for i in range(len(bounds)))
-    if within < target and hist.get(overflow_key(bounds), 0) > 0:
+    if within < target <= within + hist.get(overflow_key(bounds), 0):
         return None, bounds[-1]
     return pct(hist, count, bounds, p), None
 
@@ -61,6 +61,11 @@ def _histogram(d, definition_2):
     if definition_2 and d["metric"] in DEFINITION_SENSITIVE:
         return ((d.get("by") or {}).get("def") or {}).get("v2") or {}
     return d.get("histogram") or {}
+
+
+def _valid_total(hist, bounds):
+    """Samples in real buckets (the overflow bucket included); bad keys are ignored."""
+    return sum(hist.get(f"b{i:03d}", 0) for i in range(len(bounds) + 1))
 
 
 def summarize(docs, definition_2=False):
@@ -75,10 +80,10 @@ def summarize(docs, definition_2=False):
     for m, a in agg.items():
         bounds = CLS if m == "CLS" else MS
         selected = definition_2 and m in DEFINITION_SENSITIVE
-        n = sum(a["hist"].values()) if selected else a["count"]
-        if n == 0:
+        n = _valid_total(a["hist"], bounds) if selected else a["count"]
+        excluded = max(a["count"] - n, 0) if selected else 0
+        if n == 0 and not excluded:
             continue
-        excluded = a["count"] - n if selected else 0
         out[m] = {"n": n}
         if not excluded:
             # The stored sum covers every sample, so a mean is only exact when
@@ -87,6 +92,11 @@ def summarize(docs, definition_2=False):
         if selected:
             out[m]["definition"] = 2
             out[m]["excluded_older"] = excluded
+        if n == 0:
+            # Only samples of the older definition: keep the row, so "no
+            # traffic" and "not comparable yet" stay distinguishable.
+            out[m].update({f"p{int(p*100)}": None for p in PCTS})
+            continue
         for p in PCTS:
             value, above = quantile(a["hist"], n, bounds, p)
             out[m][f"p{int(p*100)}"] = value
@@ -104,6 +114,8 @@ def _check_boundaries(data, path):
     bounds = data.get("boundaries")
     if not bounds:
         return
+    if not isinstance(bounds, dict):
+        raise SystemExit(f"{path}: export boundaries are not an object")
     if list(bounds.get("ms", MS)) != MS or list(bounds.get("cls", CLS)) != CLS:
         raise SystemExit(f"{path}: export bucket boundaries differ from field_report.py; update MS/CLS first")
 
@@ -167,8 +179,10 @@ if __name__ == "__main__":
                     extra = f" le0.01={s['le_first_bucket_share']}" if "le_first_bucket_share" in s else ""
                     if s.get("excluded_older"):
                         extra += f" excluded_older={s['excluded_older']}"
-                    cells = " ".join(
-                        f"{name}={(str(s[name]) if s[name] is not None else '>' + str(s[name + '_above'])):>6}"
-                        for name in ("p50", "p75", "p90", "p95", "p99")
-                    )
+                    def cell(name):
+                        if s[name] is not None:
+                            return str(s[name])
+                        return ">" + str(s[name + "_above"]) if name + "_above" in s else "-"
+
+                    cells = " ".join(f"{name}={cell(name):>6}" for name in ("p50", "p75", "p90", "p95", "p99"))
                     print(f"{k:28s} {m:4s} n={s['n']:6d} mean={s.get('mean', '-'):>8} {cells}{extra}")
