@@ -1,0 +1,2427 @@
+{
+ "id": "20261211-critpath-baseline",
+ "lane": "critpath",
+ "problem": "Public head loads style.css (5 @imports incl. Google Fonts twice), Font Awesome all.css and Bootstrap 5.3 CSS asynchronously, Google Inter by link, and ~107-117 KB of CSS plus 360-425 KB of fonts per page. Baseline before changing it.",
+ "baseline_commit": "96d027cb",
+ "candidate_commit": null,
+ "mechanism": "n/a (baseline)",
+ "expected": "n/a (baseline)",
+ "conditions": {
+  "stack": "scripts/perf/critpath_stack.mjs: local React host build of 96d027cb behind an HTTP/2 TLS front server with gzip level 6 (as production), API replayed from a one-time recording of the public API; images, Bootstrap, web-vitals and Google Fonts from their real origins",
+  "browser": "Chromium headless shell 145.0.7632.6 via Playwright (Python)",
+  "profiles": {
+   "mobile": {
+    "viewport": {
+     "width": 390,
+     "height": 844
+    },
+    "dpr": 3,
+    "mobile": true,
+    "cpu": 4,
+    "latency": 150,
+    "down": 200000.0,
+    "up": 93750.0
+   },
+   "desktop": {
+    "viewport": {
+     "width": 1440,
+     "height": 900
+    },
+    "dpr": 1,
+    "mobile": false,
+    "cpu": 1,
+    "latency": 40,
+    "down": 1250000.0,
+    "up": 625000.0
+   }
+  },
+  "cache": "cold (new browser context per load)",
+  "settle": "load event, then 2 s without network activity (max 60 s)",
+  "routes": [
+   "/",
+   "/demonstrations",
+   "/demonstration/6b1854831ccdfcdd7f4db00e",
+   "/city/helsinki",
+   "/calendar/",
+   "/mielenosoitukset-tanaan",
+   "/organization/687defb28df1a326cb5f7b33",
+   "/tag/palestiina",
+   "/submit",
+   "/cities"
+  ],
+  "order": "routes shuffled per run; runs 0-2 sequential, runs 3-14 in four parallel shards",
+  "host": "maintainer's Mac (18 cores) shared with other lanes' Chromium runs; load average 28-48 during the run. Absolute timings are noisier than on an idle host; spread is reported."
+ },
+ "n": 15,
+ "results": {
+  "baseline": {
+   "desktop": {
+    "/": {
+     "n": 15,
+     "ttfb": {
+      "p50": 5,
+      "p75": 5.2,
+      "p95": 9.5,
+      "max": 14.7
+     },
+     "fcp": {
+      "p50": 360,
+      "p75": 380,
+      "p95": 444,
+      "max": 556,
+      "p50_ci95": [
+       356,
+       384
+      ]
+     },
+     "lcp": {
+      "p50": 360,
+      "p75": 380,
+      "p95": 444,
+      "max": 556,
+      "p50_ci95": [
+       356,
+       384
+      ]
+     },
+     "cls": {
+      "p50": 0.0123,
+      "p75": 0.0123,
+      "p95": 0.0407,
+      "max": 0.0409,
+      "p50_ci95": [
+       0.0123,
+       0.0123
+      ]
+     },
+     "cls_window": {
+      "p50": 0.0123,
+      "p75": 0.0123,
+      "p95": 0.0407,
+      "max": 0.0407,
+      "p50_ci95": [
+       0.0123,
+       0.0123
+      ]
+     },
+     "css_bytes": {
+      "p50": 107259,
+      "p75": 107265,
+      "p95": 107268,
+      "max": 107289
+     },
+     "css_requests": {
+      "p50": 19,
+      "p75": 19,
+      "p95": 19,
+      "max": 19
+     },
+     "font_bytes": {
+      "p50": 387163,
+      "p75": 387163,
+      "p95": 387165,
+      "max": 387186
+     },
+     "font_requests": {
+      "p50": 5,
+      "p75": 5,
+      "p95": 5,
+      "max": 5
+     },
+     "js_bytes": {
+      "p50": 137366,
+      "p75": 137391,
+      "p95": 138078,
+      "max": 138079
+     },
+     "total_bytes": {
+      "p50": 2994741,
+      "p75": 2994957,
+      "p95": 2995376,
+      "max": 2995404
+     },
+     "chain_depth": {
+      "p50": 3,
+      "p75": 3,
+      "p95": 3,
+      "max": 3
+     },
+     "lcp_element": {
+      "h1": 15
+     },
+     "render_blocking_css": [
+      "app-_ytaLA_Q.css",
+      "flash.css",
+      "fundraising-bar.css",
+      "home.css",
+      "page-transition.css",
+      "product-tokens.css",
+      "public-header.css",
+      "public_hero.css",
+      "user-workspace.css"
+     ],
+     "async_css_after_fcp": "not recorded in this run",
+     "third_party_hosts_before_fcp": [
+      "cdn2.mielenosoitukset.fi",
+      "fonts.googleapis.com"
+     ],
+     "cls_sources_mean": {
+      "a.nav-link": 0.0171,
+      "article.grid-item.demo-card": 0.012,
+      "body": 0.006,
+      "section.home-events": 0.006,
+      "form.home-search": 0.006,
+      "div": 0.006,
+      "main#main-content.container-main-content.public-layout-wide": 0.0057,
+      "nav.language-buttons": 0.0057
+     }
+    },
+    "/calendar/": {
+     "n": 15,
+     "ttfb": {
+      "p50": 12.1,
+      "p75": 13.3,
+      "p95": 14.9,
+      "max": 19.1
+     },
+     "fcp": {
+      "p50": 364,
+      "p75": 372,
+      "p95": 424,
+      "max": 520,
+      "p50_ci95": [
+       356,
+       380
+      ]
+     },
+     "lcp": {
+      "p50": 664,
+      "p75": 672,
+      "p95": 780,
+      "max": 800,
+      "p50_ci95": [
+       652,
+       672
+      ]
+     },
+     "cls": {
+      "p50": 0.0062,
+      "p75": 0.0062,
+      "p95": 0.0062,
+      "max": 0.0345,
+      "p50_ci95": [
+       0.0061,
+       0.0062
+      ]
+     },
+     "cls_window": {
+      "p50": 0.0062,
+      "p75": 0.0062,
+      "p95": 0.0062,
+      "max": 0.0345,
+      "p50_ci95": [
+       0.0061,
+       0.0062
+      ]
+     },
+     "css_bytes": {
+      "p50": 112359,
+      "p75": 112362,
+      "p95": 112381,
+      "max": 112469
+     },
+     "css_requests": {
+      "p50": 21,
+      "p75": 21,
+      "p95": 21,
+      "max": 21
+     },
+     "font_bytes": {
+      "p50": 387186,
+      "p75": 387186,
+      "p95": 387186,
+      "max": 387186
+     },
+     "font_requests": {
+      "p50": 5,
+      "p75": 5,
+      "p95": 5,
+      "max": 5
+     },
+     "js_bytes": {
+      "p50": 144009,
+      "p75": 144015,
+      "p95": 144034,
+      "max": 144036
+     },
+     "total_bytes": {
+      "p50": 2792742,
+      "p75": 2792822,
+      "p95": 2792924,
+      "max": 2793095
+     },
+     "chain_depth": {
+      "p50": 3,
+      "p75": 3,
+      "p95": 3,
+      "max": 3
+     },
+     "lcp_element": {
+      "h1": 15
+     },
+     "render_blocking_css": [
+      "app-_ytaLA_Q.css",
+      "calendar-FGpMXiMK.css",
+      "react-listing-BaUEGDBb.css",
+      "flash.css",
+      "fundraising-bar.css",
+      "home.css",
+      "product-tokens.css",
+      "public-detail.css",
+      "public-header.css",
+      "public_hero.css",
+      "user-workspace.css"
+     ],
+     "async_css_after_fcp": "not recorded in this run",
+     "third_party_hosts_before_fcp": [
+      "cdn2.mielenosoitukset.fi",
+      "fonts.googleapis.com"
+     ],
+     "cls_sources_mean": {
+      "body": 0.006,
+      "a.nav-link": 0.0038,
+      "main#main-content.container-main-content.public-layout-wide": 0.0019,
+      "nav.language-buttons": 0.0019,
+      "a.nav-link.active": 0.0019
+     }
+    },
+    "/cities": {
+     "n": 15,
+     "ttfb": {
+      "p50": 42.8,
+      "p75": 43.9,
+      "p95": 46.9,
+      "max": 134.2
+     },
+     "fcp": {
+      "p50": 204,
+      "p75": 208,
+      "p95": 244,
+      "max": 304,
+      "p50_ci95": [
+       200,
+       208
+      ]
+     },
+     "lcp": {
+      "p50": 204,
+      "p75": 208,
+      "p95": 244,
+      "max": 304,
+      "p50_ci95": [
+       200,
+       208
+      ]
+     },
+     "cls": {
+      "p50": 0.0358,
+      "p75": 0.0358,
+      "p95": 0.0359,
+      "max": 0.0562,
+      "p50_ci95": [
+       0.0358,
+       0.0358
+      ]
+     },
+     "cls_window": {
+      "p50": 0.0358,
+      "p75": 0.0358,
+      "p95": 0.0359,
+      "max": 0.0562,
+      "p50_ci95": [
+       0.0358,
+       0.0358
+      ]
+     },
+     "css_bytes": {
+      "p50": 111213,
+      "p75": 111214,
+      "p95": 111217,
+      "max": 111237
+     },
+     "css_requests": {
+      "p50": 20,
+      "p75": 20,
+      "p95": 20,
+      "max": 20
+     },
+     "font_bytes": {
+      "p50": 361632,
+      "p75": 361633,
+      "p95": 361655,
+      "max": 361657
+     },
+     "font_requests": {
+      "p50": 4,
+      "p75": 4,
+      "p95": 4,
+      "max": 4
+     },
+     "js_bytes": {
+      "p50": 140428,
+      "p75": 141108,
+      "p95": 141119,
+      "max": 141136
+     },
+     "total_bytes": {
+      "p50": 635732,
+      "p75": 635737,
+      "p95": 635739,
+      "max": 635746
+     },
+     "chain_depth": {
+      "p50": 3,
+      "p75": 3,
+      "p95": 3,
+      "max": 3
+     },
+     "lcp_element": {
+      "p": 15
+     },
+     "render_blocking_css": [
+      "app-_ytaLA_Q.css",
+      "cities-Cpp3DMvF.css",
+      "flash.css",
+      "fundraising-bar.css",
+      "home.css",
+      "product-tokens.css",
+      "public-detail.css",
+      "public-header.css",
+      "public_hero.css",
+      "user-workspace.css"
+     ],
+     "async_css_after_fcp": "not recorded in this run",
+     "third_party_hosts_before_fcp": [
+      "cdn2.mielenosoitukset.fi",
+      "fonts.googleapis.com"
+     ],
+     "cls_sources_mean": {
+      "a.nav-link": 0.0798,
+      "nav.language-buttons": 0.0298,
+      "main#main-content.container-main-content.public-layout-wide": 0.0285,
+      "body": 0.0074,
+      "div.fundraising-bar__inner": 0.0074,
+      "ul#main-nav-list.nav-list": 0.0032,
+      "a.language-button.active": 0.0019
+     }
+    },
+    "/city/helsinki": {
+     "n": 15,
+     "ttfb": {
+      "p50": 15.4,
+      "p75": 15.7,
+      "p95": 17.5,
+      "max": 19.6
+     },
+     "fcp": {
+      "p50": 224,
+      "p75": 236,
+      "p95": 244,
+      "max": 292,
+      "p50_ci95": [
+       216,
+       236
+      ]
+     },
+     "lcp": {
+      "p50": 968,
+      "p75": 1020,
+      "p95": 1060,
+      "max": 1100,
+      "p50_ci95": [
+       872,
+       1028
+      ]
+     },
+     "cls": {
+      "p50": 0.0393,
+      "p75": 0.0393,
+      "p95": 0.0395,
+      "max": 0.0563,
+      "p50_ci95": [
+       0.0393,
+       0.0393
+      ]
+     },
+     "cls_window": {
+      "p50": 0.0393,
+      "p75": 0.0393,
+      "p95": 0.0395,
+      "max": 0.0563,
+      "p50_ci95": [
+       0.0393,
+       0.0393
+      ]
+     },
+     "css_bytes": {
+      "p50": 111117,
+      "p75": 111136,
+      "p95": 111160,
+      "max": 111172
+     },
+     "css_requests": {
+      "p50": 21,
+      "p75": 21,
+      "p95": 21,
+      "max": 21
+     },
+     "font_bytes": {
+      "p50": 424818,
+      "p75": 424818,
+      "p95": 424841,
+      "max": 424841
+     },
+     "font_requests": {
+      "p50": 6,
+      "p75": 6,
+      "p95": 6,
+      "max": 6
+     },
+     "js_bytes": {
+      "p50": 161106,
+      "p75": 161111,
+      "p95": 161795,
+      "max": 161797
+     },
+     "total_bytes": {
+      "p50": 3788972,
+      "p75": 3789475,
+      "p95": 3789538,
+      "max": 3790119
+     },
+     "chain_depth": {
+      "p50": 3,
+      "p75": 3,
+      "p95": 3,
+      "max": 3
+     },
+     "lcp_element": {
+      "img": 15
+     },
+     "render_blocking_css": [
+      "app-_ytaLA_Q.css",
+      "react-listing-BaUEGDBb.css",
+      "flash.css",
+      "fundraising-bar.css",
+      "home.css",
+      "page-transition.css",
+      "product-tokens.css",
+      "public-header.css",
+      "public_hero.css",
+      "user-workspace.css",
+      "flatpickr.min.css"
+     ],
+     "async_css_after_fcp": "not recorded in this run",
+     "third_party_hosts_before_fcp": [
+      "cdn2.mielenosoitukset.fi",
+      "fonts.googleapis.com"
+     ],
+     "cls_sources_mean": {
+      "a.nav-link": 0.0684,
+      "nav.language-buttons": 0.0296,
+      "main#main-content.container-main-content.public-layout-wide": 0.0285,
+      "body": 0.0102,
+      "div.fundraising-bar__inner": 0.0102,
+      "ul#main-nav-list.nav-list": 0.0068,
+      "a.language-button.active": 0.0057,
+      "span.demo-card-address": 0.0057
+     }
+    },
+    "/demonstration/6b1854831ccdfcdd7f4db00e": {
+     "n": 15,
+     "ttfb": {
+      "p50": 4.5,
+      "p75": 5.5,
+      "p95": 6,
+      "max": 6.9
+     },
+     "fcp": {
+      "p50": 352,
+      "p75": 360,
+      "p95": 444,
+      "max": 2604,
+      "p50_ci95": [
+       348,
+       364
+      ]
+     },
+     "lcp": {
+      "p50": 412,
+      "p75": 420,
+      "p95": 504,
+      "max": 2660,
+      "p50_ci95": [
+       408,
+       428
+      ]
+     },
+     "cls": {
+      "p50": 0.3193,
+      "p75": 0.3193,
+      "p95": 0.3193,
+      "max": 0.3903,
+      "p50_ci95": [
+       0.3193,
+       0.3193
+      ]
+     },
+     "cls_window": {
+      "p50": 0.3193,
+      "p75": 0.3193,
+      "p95": 0.3193,
+      "max": 0.3847,
+      "p50_ci95": [
+       0.3193,
+       0.3193
+      ]
+     },
+     "css_bytes": {
+      "p50": 109971,
+      "p75": 109977,
+      "p95": 109984,
+      "max": 110118
+     },
+     "css_requests": {
+      "p50": 19,
+      "p75": 19,
+      "p95": 19,
+      "max": 19
+     },
+     "font_bytes": {
+      "p50": 361632,
+      "p75": 361632,
+      "p95": 361655,
+      "max": 361655
+     },
+     "font_requests": {
+      "p50": 4,
+      "p75": 4,
+      "p95": 4,
+      "max": 4
+     },
+     "js_bytes": {
+      "p50": 137364,
+      "p75": 137389,
+      "p95": 138073,
+      "max": 138083
+     },
+     "total_bytes": {
+      "p50": 852127,
+      "p75": 852140,
+      "p95": 852167,
+      "max": 852247
+     },
+     "chain_depth": {
+      "p50": 3,
+      "p75": 3,
+      "p95": 3,
+      "max": 3
+     },
+     "lcp_element": {
+      "h1": 15
+     },
+     "render_blocking_css": [
+      "app-_ytaLA_Q.css",
+      "flash.css",
+      "fundraising-bar.css",
+      "home.css",
+      "product-tokens.css",
+      "public-detail.css",
+      "public-header.css",
+      "public_hero.css",
+      "user-workspace.css"
+     ],
+     "async_css_after_fcp": "not recorded in this run",
+     "third_party_hosts_before_fcp": [
+      "cdn2.mielenosoitukset.fi",
+      "fonts.googleapis.com"
+     ],
+     "cls_sources_mean": {
+      "footer.footer.public-site-footer": 0.2998,
+      "section.detail-section": 0.0165,
+      "body": 0.006,
+      "a.nav-link": 0.0038,
+      "main#main-content.container-main-content.public-detail-main": 0.0019,
+      "nav.language-buttons": 0.0019,
+      "a.nav-link.active": 0.0019
+     }
+    },
+    "/demonstrations": {
+     "n": 15,
+     "ttfb": {
+      "p50": 14.1,
+      "p75": 15.8,
+      "p95": 18.9,
+      "max": 19
+     },
+     "fcp": {
+      "p50": 232,
+      "p75": 240,
+      "p95": 256,
+      "max": 260,
+      "p50_ci95": [
+       224,
+       240
+      ]
+     },
+     "lcp": {
+      "p50": 880,
+      "p75": 1040,
+      "p95": 1584,
+      "max": 4248,
+      "p50_ci95": [
+       840,
+       1084
+      ]
+     },
+     "cls": {
+      "p50": 0.0387,
+      "p75": 0.0387,
+      "p95": 0.0387,
+      "max": 0.0389,
+      "p50_ci95": [
+       0.0374,
+       0.0387
+      ]
+     },
+     "cls_window": {
+      "p50": 0.0387,
+      "p75": 0.0387,
+      "p95": 0.0387,
+      "max": 0.0389,
+      "p50_ci95": [
+       0.0374,
+       0.0387
+      ]
+     },
+     "css_bytes": {
+      "p50": 111127,
+      "p75": 111135,
+      "p95": 111185,
+      "max": 111225
+     },
+     "css_requests": {
+      "p50": 21,
+      "p75": 21,
+      "p95": 21,
+      "max": 21
+     },
+     "font_bytes": {
+      "p50": 424818,
+      "p75": 424818,
+      "p95": 424819,
+      "max": 424820
+     },
+     "font_requests": {
+      "p50": 6,
+      "p75": 6,
+      "p95": 6,
+      "max": 6
+     },
+     "js_bytes": {
+      "p50": 161107,
+      "p75": 161111,
+      "p95": 161768,
+      "max": 161794
+     },
+     "total_bytes": {
+      "p50": 3789494,
+      "p75": 3789586,
+      "p95": 3789666,
+      "max": 3790033
+     },
+     "chain_depth": {
+      "p50": 3,
+      "p75": 3,
+      "p95": 3,
+      "max": 3
+     },
+     "lcp_element": {
+      "img": 15
+     },
+     "render_blocking_css": [
+      "app-_ytaLA_Q.css",
+      "react-listing-BaUEGDBb.css",
+      "flash.css",
+      "fundraising-bar.css",
+      "home.css",
+      "page-transition.css",
+      "product-tokens.css",
+      "public-header.css",
+      "public_hero.css",
+      "user-workspace.css",
+      "flatpickr.min.css"
+     ],
+     "async_css_after_fcp": "not recorded in this run",
+     "third_party_hosts_before_fcp": [
+      "cdn2.mielenosoitukset.fi",
+      "fonts.googleapis.com"
+     ],
+     "cls_sources_mean": {
+      "a.nav-link": 0.038,
+      "nav.language-buttons": 0.0277,
+      "main#main-content.container-main-content.public-layout-wide": 0.0266,
+      "a.nav-link.active": 0.019,
+      "body": 0.0107,
+      "div.fundraising-bar__inner": 0.0107,
+      "ul#main-nav-list.nav-list": 0.0087,
+      "a.language-button.active": 0.0076
+     }
+    },
+    "/mielenosoitukset-tanaan": {
+     "n": 15,
+     "ttfb": {
+      "p50": 6.3,
+      "p75": 6.8,
+      "p95": 10.4,
+      "max": 15.5
+     },
+     "fcp": {
+      "p50": 376,
+      "p75": 380,
+      "p95": 504,
+      "max": 688,
+      "p50_ci95": [
+       372,
+       380
+      ]
+     },
+     "lcp": {
+      "p50": 1044,
+      "p75": 1208,
+      "p95": 1708,
+      "max": 2512,
+      "p50_ci95": [
+       948,
+       1208
+      ]
+     },
+     "cls": {
+      "p50": 0.0063,
+      "p75": 0.0063,
+      "p95": 0.0346,
+      "max": 0.0347,
+      "p50_ci95": [
+       0.0062,
+       0.0063
+      ]
+     },
+     "cls_window": {
+      "p50": 0.0063,
+      "p75": 0.0063,
+      "p95": 0.0346,
+      "max": 0.0347,
+      "p50_ci95": [
+       0.0062,
+       0.0063
+      ]
+     },
+     "css_bytes": {
+      "p50": 108707,
+      "p75": 108712,
+      "p95": 108721,
+      "max": 108738
+     },
+     "css_requests": {
+      "p50": 20,
+      "p75": 20,
+      "p95": 20,
+      "max": 20
+     },
+     "font_bytes": {
+      "p50": 424818,
+      "p75": 424841,
+      "p95": 424841,
+      "max": 424844
+     },
+     "font_requests": {
+      "p50": 6,
+      "p75": 6,
+      "p95": 6,
+      "max": 6
+     },
+     "js_bytes": {
+      "p50": 161345,
+      "p75": 161348,
+      "p95": 162024,
+      "max": 162030
+     },
+     "total_bytes": {
+      "p50": 2840798,
+      "p75": 2840909,
+      "p95": 2841001,
+      "max": 2841028
+     },
+     "chain_depth": {
+      "p50": 3,
+      "p75": 3,
+      "p95": 3,
+      "max": 3
+     },
+     "lcp_element": {
+      "img": 15
+     },
+     "render_blocking_css": [
+      "app-_ytaLA_Q.css",
+      "cities-Cpp3DMvF.css",
+      "react-listing-BaUEGDBb.css",
+      "flash.css",
+      "fundraising-bar.css",
+      "home.css",
+      "product-tokens.css",
+      "public-header.css",
+      "public_hero.css",
+      "user-workspace.css"
+     ],
+     "async_css_after_fcp": "not recorded in this run",
+     "third_party_hosts_before_fcp": [
+      "cdn2.mielenosoitukset.fi",
+      "fonts.googleapis.com"
+     ],
+     "cls_sources_mean": {
+      "a.nav-link": 0.0076,
+      "body": 0.006,
+      "main#main-content.container-main-content.public-layout-wide": 0.0038,
+      "nav.language-buttons": 0.0038,
+      "a.nav-link.active": 0.0038
+     }
+    },
+    "/organization/687defb28df1a326cb5f7b33": {
+     "n": 15,
+     "ttfb": {
+      "p50": 7.2,
+      "p75": 8.6,
+      "p95": 19.8,
+      "max": 24.7
+     },
+     "fcp": {
+      "p50": 380,
+      "p75": 384,
+      "p95": 416,
+      "max": 480,
+      "p50_ci95": [
+       376,
+       388
+      ]
+     },
+     "lcp": {
+      "p50": 680,
+      "p75": 684,
+      "p95": 700,
+      "max": 776,
+      "p50_ci95": [
+       676,
+       692
+      ]
+     },
+     "cls": {
+      "p50": 0.0061,
+      "p75": 0.0061,
+      "p95": 0.0378,
+      "max": 0.0378,
+      "p50_ci95": [
+       0.0061,
+       0.0062
+      ]
+     },
+     "cls_window": {
+      "p50": 0.0061,
+      "p75": 0.0061,
+      "p95": 0.0343,
+      "max": 0.0378,
+      "p50_ci95": [
+       0.0061,
+       0.0062
+      ]
+     },
+     "css_bytes": {
+      "p50": 113975,
+      "p75": 113986,
+      "p95": 114001,
+      "max": 114085
+     },
+     "css_requests": {
+      "p50": 21,
+      "p75": 21,
+      "p95": 21,
+      "max": 21
+     },
+     "font_bytes": {
+      "p50": 424818,
+      "p75": 424818,
+      "p95": 424843,
+      "max": 424844
+     },
+     "font_requests": {
+      "p50": 6,
+      "p75": 6,
+      "p95": 6,
+      "max": 6
+     },
+     "js_bytes": {
+      "p50": 166659,
+      "p75": 166662,
+      "p95": 166683,
+      "max": 167348
+     },
+     "total_bytes": {
+      "p50": 946145,
+      "p75": 946150,
+      "p95": 946169,
+      "max": 946257
+     },
+     "chain_depth": {
+      "p50": 3,
+      "p75": 3,
+      "p95": 3,
+      "max": 3
+     },
+     "lcp_element": {
+      "p.org-desc": 15
+     },
+     "render_blocking_css": [
+      "OrganizationScreen-Bn6SiHZ_.css",
+      "app-_ytaLA_Q.css",
+      "react-listing-BaUEGDBb.css",
+      "flash.css",
+      "fundraising-bar.css",
+      "home.css",
+      "product-tokens.css",
+      "public-header.css",
+      "public_hero.css",
+      "user-workspace.css",
+      "flatpickr.min.css"
+     ],
+     "async_css_after_fcp": "not recorded in this run",
+     "third_party_hosts_before_fcp": [
+      "cdn2.mielenosoitukset.fi",
+      "fonts.googleapis.com"
+     ],
+     "cls_sources_mean": {
+      "a.nav-link": 0.0114,
+      "body": 0.0048,
+      "main#main-content.container-main-content.public-layout-wide": 0.0038,
+      "nav.language-buttons": 0.0038,
+      "ul#main-nav-list.nav-list": 0.0006,
+      "#text": 0.0006,
+      "a": 0.0006,
+      "div.contact-info": 0.0006
+     }
+    },
+    "/submit": {
+     "n": 15,
+     "ttfb": {
+      "p50": 11.7,
+      "p75": 12.9,
+      "p95": 21.1,
+      "max": 29.4
+     },
+     "fcp": {
+      "p50": 436,
+      "p75": 436,
+      "p95": 516,
+      "max": 576,
+      "p50_ci95": [
+       428,
+       436
+      ]
+     },
+     "lcp": {
+      "p50": 728,
+      "p75": 740,
+      "p95": 812,
+      "max": 868,
+      "p50_ci95": [
+       728,
+       740
+      ]
+     },
+     "cls": {
+      "p50": 0.0061,
+      "p75": 0.0061,
+      "p95": 0.0061,
+      "max": 0.035,
+      "p50_ci95": [
+       0.0061,
+       0.0061
+      ]
+     },
+     "cls_window": {
+      "p50": 0.0061,
+      "p75": 0.0061,
+      "p95": 0.0061,
+      "max": 0.035,
+      "p50_ci95": [
+       0.0061,
+       0.0061
+      ]
+     },
+     "css_bytes": {
+      "p50": 117334,
+      "p75": 117341,
+      "p95": 117360,
+      "max": 117362
+     },
+     "css_requests": {
+      "p50": 20,
+      "p75": 20,
+      "p95": 20,
+      "max": 20
+     },
+     "font_bytes": {
+      "p50": 399289,
+      "p75": 399310,
+      "p95": 399312,
+      "max": 399313
+     },
+     "font_requests": {
+      "p50": 5,
+      "p75": 5,
+      "p95": 5,
+      "max": 5
+     },
+     "js_bytes": {
+      "p50": 232314,
+      "p75": 232317,
+      "p95": 232974,
+      "max": 232976
+     },
+     "total_bytes": {
+      "p50": 754199,
+      "p75": 754212,
+      "p95": 754227,
+      "max": 754247
+     },
+     "chain_depth": {
+      "p50": 3,
+      "p75": 3,
+      "p95": 3,
+      "max": 3
+     },
+     "lcp_element": {
+      "p.lead": 15
+     },
+     "render_blocking_css": [
+      "SubmitScreen-CCd_DSSP.css",
+      "app-_ytaLA_Q.css",
+      "flash.css",
+      "fundraising-bar.css",
+      "home.css",
+      "product-tokens.css",
+      "public-header.css",
+      "public_hero.css",
+      "submit.css",
+      "user-workspace.css"
+     ],
+     "async_css_after_fcp": "not recorded in this run",
+     "third_party_hosts_before_fcp": [
+      "cdn2.mielenosoitukset.fi",
+      "fonts.googleapis.com"
+     ],
+     "cls_sources_mean": {
+      "body": 0.006,
+      "main#main-content.container-main-content.submit-workspace": 0.0019,
+      "nav.language-buttons": 0.0019,
+      "div.fundraising-bar__inner": 0.0004
+     }
+    },
+    "/tag/palestiina": {
+     "n": 15,
+     "ttfb": {
+      "p50": 15.1,
+      "p75": 17,
+      "p95": 20,
+      "max": 37.2
+     },
+     "fcp": {
+      "p50": 224,
+      "p75": 232,
+      "p95": 240,
+      "max": 244,
+      "p50_ci95": [
+       216,
+       232
+      ]
+     },
+     "lcp": {
+      "p50": 1132,
+      "p75": 1148,
+      "p95": 1168,
+      "max": 1460,
+      "p50_ci95": [
+       1024,
+       1148
+      ]
+     },
+     "cls": {
+      "p50": 0.0389,
+      "p75": 0.0389,
+      "p95": 0.0389,
+      "max": 0.0391,
+      "p50_ci95": [
+       0.0389,
+       0.0389
+      ]
+     },
+     "cls_window": {
+      "p50": 0.0389,
+      "p75": 0.0389,
+      "p95": 0.0389,
+      "max": 0.0391,
+      "p50_ci95": [
+       0.0389,
+       0.0389
+      ]
+     },
+     "css_bytes": {
+      "p50": 111119,
+      "p75": 111136,
+      "p95": 111144,
+      "max": 111145
+     },
+     "css_requests": {
+      "p50": 21,
+      "p75": 21,
+      "p95": 21,
+      "max": 21
+     },
+     "font_bytes": {
+      "p50": 424818,
+      "p75": 424818,
+      "p95": 424841,
+      "max": 424841
+     },
+     "font_requests": {
+      "p50": 6,
+      "p75": 6,
+      "p95": 6,
+      "max": 6
+     },
+     "js_bytes": {
+      "p50": 161105,
+      "p75": 161120,
+      "p95": 161798,
+      "max": 161798
+     },
+     "total_bytes": {
+      "p50": 1623887,
+      "p75": 1623925,
+      "p95": 1623974,
+      "max": 1624071
+     },
+     "chain_depth": {
+      "p50": 3,
+      "p75": 3,
+      "p95": 3,
+      "max": 3
+     },
+     "lcp_element": {
+      "img": 15
+     },
+     "render_blocking_css": [
+      "app-_ytaLA_Q.css",
+      "react-listing-BaUEGDBb.css",
+      "flash.css",
+      "fundraising-bar.css",
+      "home.css",
+      "page-transition.css",
+      "product-tokens.css",
+      "public-header.css",
+      "public_hero.css",
+      "user-workspace.css",
+      "flatpickr.min.css"
+     ],
+     "async_css_after_fcp": "not recorded in this run",
+     "third_party_hosts_before_fcp": [
+      "cdn2.mielenosoitukset.fi",
+      "fonts.googleapis.com"
+     ],
+     "cls_sources_mean": {
+      "a.nav-link": 0.0456,
+      "nav.language-buttons": 0.0297,
+      "main#main-content.container-main-content.public-layout-wide": 0.0285,
+      "a.nav-link.active": 0.0228,
+      "body": 0.009,
+      "div.fundraising-bar__inner": 0.009,
+      "ul#main-nav-list.nav-list": 0.0069,
+      "a.language-button.active": 0.0057
+     }
+    }
+   },
+   "mobile": {
+    "/": {
+     "n": 15,
+     "ttfb": {
+      "p50": 7.6,
+      "p75": 9.3,
+      "p95": 14.5,
+      "max": 46.6
+     },
+     "fcp": {
+      "p50": 1852,
+      "p75": 1876,
+      "p95": 1880,
+      "max": 1940,
+      "p50_ci95": [
+       1832,
+       1876
+      ]
+     },
+     "lcp": {
+      "p50": 1852,
+      "p75": 1876,
+      "p95": 1880,
+      "max": 1940,
+      "p50_ci95": [
+       1832,
+       1876
+      ]
+     },
+     "cls": {
+      "p50": 0.0042,
+      "p75": 0.0042,
+      "p95": 0.0042,
+      "max": 0.0042,
+      "p50_ci95": [
+       0.0042,
+       0.0042
+      ]
+     },
+     "cls_window": {
+      "p50": 0.0039,
+      "p75": 0.0039,
+      "p95": 0.0039,
+      "max": 0.0039,
+      "p50_ci95": [
+       0.0039,
+       0.0039
+      ]
+     },
+     "css_bytes": {
+      "p50": 107284,
+      "p75": 107288,
+      "p95": 107377,
+      "max": 107378
+     },
+     "css_requests": {
+      "p50": 19,
+      "p75": 19,
+      "p95": 19,
+      "max": 19
+     },
+     "font_bytes": {
+      "p50": 387187,
+      "p75": 387188,
+      "p95": 387713,
+      "max": 387736
+     },
+     "font_requests": {
+      "p50": 5,
+      "p75": 5,
+      "p95": 5,
+      "max": 5
+     },
+     "js_bytes": {
+      "p50": 137384,
+      "p75": 137401,
+      "p95": 137409,
+      "max": 137412
+     },
+     "total_bytes": {
+      "p50": 2540151,
+      "p75": 2540230,
+      "p95": 2540664,
+      "max": 2540745
+     },
+     "chain_depth": {
+      "p50": 3,
+      "p75": 3,
+      "p95": 3,
+      "max": 3
+     },
+     "lcp_element": {
+      "h1": 15
+     },
+     "render_blocking_css": [
+      "app-_ytaLA_Q.css",
+      "flash.css",
+      "fundraising-bar.css",
+      "home.css",
+      "page-transition.css",
+      "product-tokens.css",
+      "public-header.css",
+      "public_hero.css",
+      "user-workspace.css"
+     ],
+     "async_css_after_fcp": "not recorded in this run",
+     "third_party_hosts_before_fcp": [
+      "cdn2.mielenosoitukset.fi",
+      "fonts.googleapis.com"
+     ],
+     "cls_sources_mean": {
+      "#text": 0.006
+     }
+    },
+    "/calendar/": {
+     "n": 15,
+     "ttfb": {
+      "p50": 14.4,
+      "p75": 16.5,
+      "p95": 20.7,
+      "max": 40.4
+     },
+     "fcp": {
+      "p50": 1896,
+      "p75": 1916,
+      "p95": 1928,
+      "max": 1940,
+      "p50_ci95": [
+       1880,
+       1916
+      ]
+     },
+     "lcp": {
+      "p50": 2168,
+      "p75": 2180,
+      "p95": 2188,
+      "max": 2196,
+      "p50_ci95": [
+       2152,
+       2180
+      ]
+     },
+     "cls": {
+      "p50": 0.0271,
+      "p75": 0.0271,
+      "p95": 0.0271,
+      "max": 0.0271,
+      "p50_ci95": [
+       0.0271,
+       0.0271
+      ]
+     },
+     "cls_window": {
+      "p50": 0.0268,
+      "p75": 0.0268,
+      "p95": 0.0268,
+      "max": 0.0268,
+      "p50_ci95": [
+       0.0268,
+       0.0268
+      ]
+     },
+     "css_bytes": {
+      "p50": 112369,
+      "p75": 112393,
+      "p95": 112407,
+      "max": 112409
+     },
+     "css_requests": {
+      "p50": 21,
+      "p75": 21,
+      "p95": 21,
+      "max": 21
+     },
+     "font_bytes": {
+      "p50": 387188,
+      "p75": 387209,
+      "p95": 387210,
+      "max": 387211
+     },
+     "font_requests": {
+      "p50": 5,
+      "p75": 5,
+      "p95": 5,
+      "max": 5
+     },
+     "js_bytes": {
+      "p50": 144041,
+      "p75": 144063,
+      "p95": 144079,
+      "max": 144083
+     },
+     "total_bytes": {
+      "p50": 767849,
+      "p75": 767856,
+      "p95": 767885,
+      "max": 768451
+     },
+     "chain_depth": {
+      "p50": 3,
+      "p75": 3,
+      "p95": 3,
+      "max": 3
+     },
+     "lcp_element": {
+      "p": 15
+     },
+     "render_blocking_css": [
+      "app-_ytaLA_Q.css",
+      "calendar-FGpMXiMK.css",
+      "react-listing-BaUEGDBb.css",
+      "flash.css",
+      "fundraising-bar.css",
+      "home.css",
+      "product-tokens.css",
+      "public-detail.css",
+      "public-header.css",
+      "public_hero.css",
+      "user-workspace.css"
+     ],
+     "async_css_after_fcp": "not recorded in this run",
+     "third_party_hosts_before_fcp": [
+      "cdn2.mielenosoitukset.fi",
+      "fonts.googleapis.com"
+     ],
+     "cls_sources_mean": {
+      "section.month-calendar-panel": 0.027,
+      "form.calendar-scope": 0.027,
+      "a.calendar-submit": 0.027,
+      "p": 0.027
+     }
+    },
+    "/cities": {
+     "n": 15,
+     "ttfb": {
+      "p50": 41.5,
+      "p75": 53.7,
+      "p95": 73.7,
+      "max": 96.5
+     },
+     "fcp": {
+      "p50": 1028,
+      "p75": 1040,
+      "p95": 1124,
+      "max": 1308,
+      "p50_ci95": [
+       1016,
+       1052
+      ]
+     },
+     "lcp": {
+      "p50": 1028,
+      "p75": 1040,
+      "p95": 1124,
+      "max": 1308,
+      "p50_ci95": [
+       1016,
+       1052
+      ]
+     },
+     "cls": {
+      "p50": 0.0161,
+      "p75": 0.0161,
+      "p95": 0.0161,
+      "max": 0.0161,
+      "p50_ci95": [
+       0.0161,
+       0.0161
+      ]
+     },
+     "cls_window": {
+      "p50": 0.0158,
+      "p75": 0.0158,
+      "p95": 0.0158,
+      "max": 0.0161,
+      "p50_ci95": [
+       0.0158,
+       0.0158
+      ]
+     },
+     "css_bytes": {
+      "p50": 111220,
+      "p75": 111225,
+      "p95": 111239,
+      "max": 111247
+     },
+     "css_requests": {
+      "p50": 20,
+      "p75": 20,
+      "p95": 20,
+      "max": 20
+     },
+     "font_bytes": {
+      "p50": 361634,
+      "p75": 361655,
+      "p95": 361656,
+      "max": 361657
+     },
+     "font_requests": {
+      "p50": 4,
+      "p75": 4,
+      "p95": 4,
+      "max": 4
+     },
+     "js_bytes": {
+      "p50": 140464,
+      "p75": 140474,
+      "p95": 140492,
+      "max": 140498
+     },
+     "total_bytes": {
+      "p50": 635786,
+      "p75": 635796,
+      "p95": 635814,
+      "max": 635830
+     },
+     "chain_depth": {
+      "p50": 3,
+      "p75": 3,
+      "p95": 3,
+      "max": 3
+     },
+     "lcp_element": {
+      "p": 15
+     },
+     "render_blocking_css": [
+      "app-_ytaLA_Q.css",
+      "cities-Cpp3DMvF.css",
+      "flash.css",
+      "fundraising-bar.css",
+      "home.css",
+      "product-tokens.css",
+      "public-detail.css",
+      "public-header.css",
+      "public_hero.css",
+      "user-workspace.css"
+     ],
+     "async_css_after_fcp": "not recorded in this run",
+     "third_party_hosts_before_fcp": [
+      "cdn2.mielenosoitukset.fi",
+      "fonts.googleapis.com"
+     ],
+     "cls_sources_mean": {
+      "div#city-directory.city-directory": 0.0165,
+      "#text": 0.0165
+     }
+    },
+    "/city/helsinki": {
+     "n": 15,
+     "ttfb": {
+      "p50": 17,
+      "p75": 23.5,
+      "p95": 29,
+      "max": 58.1
+     },
+     "fcp": {
+      "p50": 1096,
+      "p75": 1124,
+      "p95": 1156,
+      "max": 1216,
+      "p50_ci95": [
+       1080,
+       1124
+      ]
+     },
+     "lcp": {
+      "p50": 3816,
+      "p75": 3848,
+      "p95": 3892,
+      "max": 4096,
+      "p50_ci95": [
+       3804,
+       3892
+      ]
+     },
+     "cls": {
+      "p50": 0.0003,
+      "p75": 0.0003,
+      "p95": 0.0003,
+      "max": 0.0003,
+      "p50_ci95": [
+       0.0003,
+       0.0003
+      ]
+     },
+     "cls_window": {
+      "p50": 0.0003,
+      "p75": 0.0003,
+      "p95": 0.0003,
+      "max": 0.0003,
+      "p50_ci95": [
+       0.0003,
+       0.0003
+      ]
+     },
+     "css_bytes": {
+      "p50": 111124,
+      "p75": 111156,
+      "p95": 111165,
+      "max": 111167
+     },
+     "css_requests": {
+      "p50": 21,
+      "p75": 21,
+      "p95": 21,
+      "max": 21
+     },
+     "font_bytes": {
+      "p50": 424821,
+      "p75": 424841,
+      "p95": 424843,
+      "max": 424844
+     },
+     "font_requests": {
+      "p50": 6,
+      "p75": 6,
+      "p95": 6,
+      "max": 6
+     },
+     "js_bytes": {
+      "p50": 161146,
+      "p75": 161152,
+      "p95": 161160,
+      "max": 161160
+     },
+     "total_bytes": {
+      "p50": 2609283,
+      "p75": 2609305,
+      "p95": 2609373,
+      "max": 2609437
+     },
+     "chain_depth": {
+      "p50": 3,
+      "p75": 3,
+      "p95": 3,
+      "max": 3
+     },
+     "lcp_element": {
+      "img": 15
+     },
+     "render_blocking_css": [
+      "app-_ytaLA_Q.css",
+      "react-listing-BaUEGDBb.css",
+      "flash.css",
+      "fundraising-bar.css",
+      "home.css",
+      "page-transition.css",
+      "product-tokens.css",
+      "public-header.css",
+      "public_hero.css",
+      "user-workspace.css",
+      "flatpickr.min.css"
+     ],
+     "async_css_after_fcp": "not recorded in this run",
+     "third_party_hosts_before_fcp": [
+      "cdn2.mielenosoitukset.fi",
+      "fonts.googleapis.com"
+     ],
+     "cls_sources_mean": {}
+    },
+    "/demonstration/6b1854831ccdfcdd7f4db00e": {
+     "n": 15,
+     "ttfb": {
+      "p50": 5.5,
+      "p75": 7.8,
+      "p95": 9.5,
+      "max": 24.7
+     },
+     "fcp": {
+      "p50": 1808,
+      "p75": 1816,
+      "p95": 1844,
+      "max": 2344,
+      "p50_ci95": [
+       1796,
+       1828
+      ]
+     },
+     "lcp": {
+      "p50": 2092,
+      "p75": 2120,
+      "p95": 2144,
+      "max": 2596,
+      "p50_ci95": [
+       2068,
+       2120
+      ]
+     },
+     "cls": {
+      "p50": 0.4154,
+      "p75": 0.4154,
+      "p95": 0.4154,
+      "max": 0.4643,
+      "p50_ci95": [
+       0.4154,
+       0.4154
+      ]
+     },
+     "cls_window": {
+      "p50": 0.4152,
+      "p75": 0.4152,
+      "p95": 0.4152,
+      "max": 0.464,
+      "p50_ci95": [
+       0.4152,
+       0.4152
+      ]
+     },
+     "css_bytes": {
+      "p50": 109991,
+      "p75": 110000,
+      "p95": 110020,
+      "max": 110021
+     },
+     "css_requests": {
+      "p50": 19,
+      "p75": 19,
+      "p95": 19,
+      "max": 19
+     },
+     "font_bytes": {
+      "p50": 361655,
+      "p75": 361656,
+      "p95": 361657,
+      "max": 361657
+     },
+     "font_requests": {
+      "p50": 4,
+      "p75": 4,
+      "p95": 4,
+      "max": 4
+     },
+     "js_bytes": {
+      "p50": 137388,
+      "p75": 137401,
+      "p95": 137404,
+      "max": 137431
+     },
+     "total_bytes": {
+      "p50": 852185,
+      "p75": 852190,
+      "p95": 852193,
+      "max": 852233
+     },
+     "chain_depth": {
+      "p50": 3,
+      "p75": 3,
+      "p95": 3,
+      "max": 3
+     },
+     "lcp_element": {
+      "h1": 15
+     },
+     "render_blocking_css": [
+      "app-_ytaLA_Q.css",
+      "flash.css",
+      "fundraising-bar.css",
+      "home.css",
+      "product-tokens.css",
+      "public-detail.css",
+      "public-header.css",
+      "public_hero.css",
+      "user-workspace.css"
+     ],
+     "async_css_after_fcp": "not recorded in this run",
+     "third_party_hosts_before_fcp": [
+      "cdn2.mielenosoitukset.fi",
+      "fonts.googleapis.com"
+     ],
+     "cls_sources_mean": {
+      "footer.footer.public-site-footer": 0.4098,
+      "section.detail-section": 0.009,
+      "main#main-content.container-main-content.public-detail-main": 0.0033,
+      "nav.language-buttons": 0.0033,
+      "#text": 0.0033,
+      "nav.main-nav.public-main-nav": 0.0033
+     }
+    },
+    "/demonstrations": {
+     "n": 15,
+     "ttfb": {
+      "p50": 21.2,
+      "p75": 24.3,
+      "p95": 34.3,
+      "max": 96.4
+     },
+     "fcp": {
+      "p50": 1100,
+      "p75": 1104,
+      "p95": 1112,
+      "max": 1140,
+      "p50_ci95": [
+       1096,
+       1108
+      ]
+     },
+     "lcp": {
+      "p50": 4140,
+      "p75": 4176,
+      "p95": 4216,
+      "max": 4312,
+      "p50_ci95": [
+       4132,
+       4184
+      ]
+     },
+     "cls": {
+      "p50": 0.0003,
+      "p75": 0.0003,
+      "p95": 0.0003,
+      "max": 0.0003,
+      "p50_ci95": [
+       0.0003,
+       0.0003
+      ]
+     },
+     "cls_window": {
+      "p50": 0.0003,
+      "p75": 0.0003,
+      "p95": 0.0003,
+      "max": 0.0003,
+      "p50_ci95": [
+       0.0003,
+       0.0003
+      ]
+     },
+     "css_bytes": {
+      "p50": 111136,
+      "p75": 111161,
+      "p95": 111165,
+      "max": 111173
+     },
+     "css_requests": {
+      "p50": 21,
+      "p75": 21,
+      "p95": 21,
+      "max": 21
+     },
+     "font_bytes": {
+      "p50": 424820,
+      "p75": 424841,
+      "p95": 424841,
+      "max": 424842
+     },
+     "font_requests": {
+      "p50": 6,
+      "p75": 6,
+      "p95": 6,
+      "max": 6
+     },
+     "js_bytes": {
+      "p50": 161137,
+      "p75": 161151,
+      "p95": 161159,
+      "max": 161163
+     },
+     "total_bytes": {
+      "p50": 2846274,
+      "p75": 2846301,
+      "p95": 2846424,
+      "max": 2846446
+     },
+     "chain_depth": {
+      "p50": 3,
+      "p75": 3,
+      "p95": 3,
+      "max": 3
+     },
+     "lcp_element": {
+      "img": 15
+     },
+     "render_blocking_css": [
+      "app-_ytaLA_Q.css",
+      "react-listing-BaUEGDBb.css",
+      "flash.css",
+      "fundraising-bar.css",
+      "home.css",
+      "page-transition.css",
+      "product-tokens.css",
+      "public-header.css",
+      "public_hero.css",
+      "user-workspace.css",
+      "flatpickr.min.css"
+     ],
+     "async_css_after_fcp": "not recorded in this run",
+     "third_party_hosts_before_fcp": [
+      "cdn2.mielenosoitukset.fi",
+      "fonts.googleapis.com"
+     ],
+     "cls_sources_mean": {}
+    },
+    "/mielenosoitukset-tanaan": {
+     "n": 15,
+     "ttfb": {
+      "p50": 9.1,
+      "p75": 12.6,
+      "p95": 17.7,
+      "max": 96.9
+     },
+     "fcp": {
+      "p50": 1952,
+      "p75": 1980,
+      "p95": 2036,
+      "max": 2044,
+      "p50_ci95": [
+       1932,
+       1980
+      ]
+     },
+     "lcp": {
+      "p50": 4580,
+      "p75": 4596,
+      "p95": 4632,
+      "max": 4860,
+      "p50_ci95": [
+       4536,
+       4600
+      ]
+     },
+     "cls": {
+      "p50": 0.0005,
+      "p75": 0.0005,
+      "p95": 0.0005,
+      "max": 0.0005,
+      "p50_ci95": [
+       0.0005,
+       0.0005
+      ]
+     },
+     "cls_window": {
+      "p50": 0.0003,
+      "p75": 0.0003,
+      "p95": 0.0003,
+      "max": 0.0005,
+      "p50_ci95": [
+       0.0003,
+       0.0003
+      ]
+     },
+     "css_bytes": {
+      "p50": 108727,
+      "p75": 108751,
+      "p95": 108772,
+      "max": 108823
+     },
+     "css_requests": {
+      "p50": 20,
+      "p75": 20,
+      "p95": 20,
+      "max": 20
+     },
+     "font_bytes": {
+      "p50": 424841,
+      "p75": 424842,
+      "p95": 424844,
+      "max": 425391
+     },
+     "font_requests": {
+      "p50": 6,
+      "p75": 6,
+      "p95": 6,
+      "max": 6
+     },
+     "js_bytes": {
+      "p50": 161381,
+      "p75": 161382,
+      "p95": 161411,
+      "max": 161413
+     },
+     "total_bytes": {
+      "p50": 2603788,
+      "p75": 2603851,
+      "p95": 2604088,
+      "max": 2604390
+     },
+     "chain_depth": {
+      "p50": 3,
+      "p75": 3,
+      "p95": 3,
+      "max": 3
+     },
+     "lcp_element": {
+      "img": 15
+     },
+     "render_blocking_css": [
+      "app-_ytaLA_Q.css",
+      "cities-Cpp3DMvF.css",
+      "react-listing-BaUEGDBb.css",
+      "flash.css",
+      "fundraising-bar.css",
+      "home.css",
+      "product-tokens.css",
+      "public-header.css",
+      "public_hero.css",
+      "user-workspace.css"
+     ],
+     "async_css_after_fcp": "not recorded in this run",
+     "third_party_hosts_before_fcp": [
+      "cdn2.mielenosoitukset.fi",
+      "fonts.googleapis.com"
+     ],
+     "cls_sources_mean": {}
+    },
+    "/organization/687defb28df1a326cb5f7b33": {
+     "n": 15,
+     "ttfb": {
+      "p50": 9.6,
+      "p75": 13.1,
+      "p95": 20.6,
+      "max": 21.2
+     },
+     "fcp": {
+      "p50": 2000,
+      "p75": 2008,
+      "p95": 2040,
+      "max": 2056,
+      "p50_ci95": [
+       1988,
+       2024
+      ]
+     },
+     "lcp": {
+      "p50": 2284,
+      "p75": 2292,
+      "p95": 2312,
+      "max": 2312,
+      "p50_ci95": [
+       2268,
+       2300
+      ]
+     },
+     "cls": {
+      "p50": 0.0008,
+      "p75": 0.0008,
+      "p95": 0.0008,
+      "max": 0.0008,
+      "p50_ci95": [
+       0.0008,
+       0.0008
+      ]
+     },
+     "cls_window": {
+      "p50": 0.0005,
+      "p75": 0.0005,
+      "p95": 0.0005,
+      "max": 0.0005,
+      "p50_ci95": [
+       0.0005,
+       0.0005
+      ]
+     },
+     "css_bytes": {
+      "p50": 113994,
+      "p75": 114002,
+      "p95": 114016,
+      "max": 114019
+     },
+     "css_requests": {
+      "p50": 21,
+      "p75": 21,
+      "p95": 21,
+      "max": 21
+     },
+     "font_bytes": {
+      "p50": 424844,
+      "p75": 424864,
+      "p95": 424867,
+      "max": 425391
+     },
+     "font_requests": {
+      "p50": 6,
+      "p75": 6,
+      "p95": 6,
+      "max": 6
+     },
+     "js_bytes": {
+      "p50": 166706,
+      "p75": 166710,
+      "p95": 166728,
+      "max": 166731
+     },
+     "total_bytes": {
+      "p50": 946195,
+      "p75": 946236,
+      "p95": 946254,
+      "max": 946792
+     },
+     "chain_depth": {
+      "p50": 3,
+      "p75": 3,
+      "p95": 3,
+      "max": 3
+     },
+     "lcp_element": {
+      "p.org-desc": 15
+     },
+     "render_blocking_css": [
+      "OrganizationScreen-Bn6SiHZ_.css",
+      "app-_ytaLA_Q.css",
+      "react-listing-BaUEGDBb.css",
+      "flash.css",
+      "fundraising-bar.css",
+      "home.css",
+      "product-tokens.css",
+      "public-header.css",
+      "public_hero.css",
+      "user-workspace.css",
+      "flatpickr.min.css"
+     ],
+     "async_css_after_fcp": "not recorded in this run",
+     "third_party_hosts_before_fcp": [
+      "cdn2.mielenosoitukset.fi",
+      "fonts.googleapis.com"
+     ],
+     "cls_sources_mean": {}
+    },
+    "/submit": {
+     "n": 15,
+     "ttfb": {
+      "p50": 10.9,
+      "p75": 12.4,
+      "p95": 54.5,
+      "max": 81.1
+     },
+     "fcp": {
+      "p50": 2340,
+      "p75": 2352,
+      "p95": 2376,
+      "max": 2408,
+      "p50_ci95": [
+       2320,
+       2360
+      ]
+     },
+     "lcp": {
+      "p50": 2612,
+      "p75": 2620,
+      "p95": 2640,
+      "max": 2652,
+      "p50_ci95": [
+       2604,
+       2624
+      ]
+     },
+     "cls": {
+      "p50": 0.014,
+      "p75": 0.014,
+      "p95": 0.014,
+      "max": 0.014,
+      "p50_ci95": [
+       0.014,
+       0.014
+      ]
+     },
+     "cls_window": {
+      "p50": 0.014,
+      "p75": 0.014,
+      "p95": 0.014,
+      "max": 0.014,
+      "p50_ci95": [
+       0.014,
+       0.014
+      ]
+     },
+     "css_bytes": {
+      "p50": 117357,
+      "p75": 117378,
+      "p95": 117381,
+      "max": 117443
+     },
+     "css_requests": {
+      "p50": 20,
+      "p75": 20,
+      "p95": 20,
+      "max": 20
+     },
+     "font_bytes": {
+      "p50": 399310,
+      "p75": 399313,
+      "p95": 399313,
+      "max": 399860
+     },
+     "font_requests": {
+      "p50": 5,
+      "p75": 5,
+      "p95": 5,
+      "max": 5
+     },
+     "js_bytes": {
+      "p50": 232338,
+      "p75": 232353,
+      "p95": 232358,
+      "max": 232975
+     },
+     "total_bytes": {
+      "p50": 754275,
+      "p75": 754287,
+      "p95": 754777,
+      "max": 754897
+     },
+     "chain_depth": {
+      "p50": 3,
+      "p75": 3,
+      "p95": 3,
+      "max": 3
+     },
+     "lcp_element": {
+      "p.lead": 15
+     },
+     "render_blocking_css": [
+      "SubmitScreen-CCd_DSSP.css",
+      "app-_ytaLA_Q.css",
+      "flash.css",
+      "fundraising-bar.css",
+      "home.css",
+      "product-tokens.css",
+      "public-header.css",
+      "public_hero.css",
+      "submit.css",
+      "user-workspace.css"
+     ],
+     "async_css_after_fcp": "not recorded in this run",
+     "third_party_hosts_before_fcp": [
+      "cdn2.mielenosoitukset.fi",
+      "fonts.googleapis.com"
+     ],
+     "cls_sources_mean": {
+      "form#myForm.user-form": 0.0135,
+      "div.progress-container": 0.0135,
+      "a.hero-help-link": 0.0135
+     }
+    },
+    "/tag/palestiina": {
+     "n": 15,
+     "ttfb": {
+      "p50": 18.4,
+      "p75": 22.7,
+      "p95": 29.1,
+      "max": 255.1
+     },
+     "fcp": {
+      "p50": 1092,
+      "p75": 1108,
+      "p95": 1120,
+      "max": 1212,
+      "p50_ci95": [
+       1088,
+       1112
+      ]
+     },
+     "lcp": {
+      "p50": 4168,
+      "p75": 4184,
+      "p95": 4272,
+      "max": 4292,
+      "p50_ci95": [
+       4152,
+       4196
+      ]
+     },
+     "cls": {
+      "p50": 0.0248,
+      "p75": 0.0248,
+      "p95": 0.0248,
+      "max": 0.0509,
+      "p50_ci95": [
+       0.0248,
+       0.0248
+      ]
+     },
+     "cls_window": {
+      "p50": 0.0245,
+      "p75": 0.0245,
+      "p95": 0.0245,
+      "max": 0.0506,
+      "p50_ci95": [
+       0.0245,
+       0.0245
+      ]
+     },
+     "css_bytes": {
+      "p50": 111144,
+      "p75": 111158,
+      "p95": 111161,
+      "max": 111162
+     },
+     "css_requests": {
+      "p50": 21,
+      "p75": 21,
+      "p95": 21,
+      "max": 21
+     },
+     "font_bytes": {
+      "p50": 424821,
+      "p75": 424841,
+      "p95": 424842,
+      "max": 424844
+     },
+     "font_requests": {
+      "p50": 6,
+      "p75": 6,
+      "p95": 6,
+      "max": 6
+     },
+     "js_bytes": {
+      "p50": 161129,
+      "p75": 161135,
+      "p95": 161151,
+      "max": 161157
+     },
+     "total_bytes": {
+      "p50": 1128332,
+      "p75": 1128355,
+      "p95": 1128376,
+      "max": 1128384
+     },
+     "chain_depth": {
+      "p50": 3,
+      "p75": 3,
+      "p95": 3,
+      "max": 3
+     },
+     "lcp_element": {
+      "img": 15
+     },
+     "render_blocking_css": [
+      "app-_ytaLA_Q.css",
+      "react-listing-BaUEGDBb.css",
+      "flash.css",
+      "fundraising-bar.css",
+      "home.css",
+      "page-transition.css",
+      "product-tokens.css",
+      "public-header.css",
+      "public_hero.css",
+      "user-workspace.css",
+      "flatpickr.min.css"
+     ],
+     "async_css_after_fcp": "not recorded in this run",
+     "third_party_hosts_before_fcp": [
+      "cdn2.mielenosoitukset.fi",
+      "fonts.googleapis.com"
+     ],
+     "cls_sources_mean": {
+      "article.grid-item.demo-card": 0.024,
+      "form#search-form.search-form.public-search-form": 0.024,
+      "div.public-list-actions": 0.024,
+      "main#main-content.container-main-content.public-layout-wide": 0.0017,
+      "nav.language-buttons": 0.0017,
+      "#text": 0.0017,
+      "nav.main-nav.public-main-nav": 0.0017
+     }
+    }
+   }
+  }
+ },
+ "artifact": "docs/performance/velocity/benchmark-results/20261211-critpath-baseline.json (per-load numbers)",
+ "verdict": "baseline",
+ "side_effects": "none",
+ "notes": [
+  "Lab only; field targets are judged from web_vitals_daily.",
+  "chain_depth counts requests from the document to the deepest CSS or font request: 3 = document -> style.css -> fonts.googleapis.com CSS -> fonts.gstatic.com file.",
+  "Font bytes per page: Font Awesome solid 158 KB, brands 119 KB, regular 25 KB (woff2), Inter, Montserrat and Roboto from Google.",
+  "Detail page CLS 0.32 desktop / 0.42 mobile comes from footer.public-site-footer moving when the client-rendered body mounts (CLS lane), not from CSS loading."
+ ],
+ "reviewer": "n/a (measurement only)"
+}

@@ -136,6 +136,7 @@ def test_vitals_summary_reports_bounded_histogram_percentiles(
     assert summary["LCP"] == {
         "metric": "LCP",
         "count": 10,
+        "excluded": 0,
         "sufficient": True,
         "average": 1450.0,
         "p50": 1400,
@@ -399,3 +400,33 @@ def test_admin_overview_reads_vitals_once_and_preserves_devices(
     assert render.call_args.kwargs["vitals_explorer"] == (None if summary_fails else summary)
     assert render.call_args.kwargs["range_days"] == 7
     assert breakdown.call_args_list[1].args == ("device",)
+
+
+@pytest.mark.e2e
+def test_map_and_external_link_events_are_still_sent(browser_page):
+    browser_page.evaluate(
+        """() => {
+            const map = document.createElement("div");
+            map.className = "leaflet-container";
+            document.body.appendChild(map);
+            const link = document.createElement("a");
+            link.href = "https://www.facebook.com/some/private/path?x=1";
+            link.textContent = "Facebook";
+            link.addEventListener("click", event => event.preventDefault());
+            document.body.appendChild(link);
+        }"""
+    )
+    _install_vitals_harness(browser_page)
+    errors = []
+    browser_page.on("pageerror", lambda error: errors.append(str(error)))
+    browser_page.evaluate(
+        """() => {
+            document.querySelector(".leaflet-container").dispatchEvent(new PointerEvent("pointerdown"));
+            document.querySelector("a").click();
+        }"""
+    )
+    beacons = _beacons(browser_page)
+    assert errors == []
+    assert [beacon["url"] for beacon in beacons] == ["/api/analytics/event", "/api/analytics/event"]
+    assert [beacon["payload"]["event"] for beacon in beacons] == ["map_interaction", "external_link"]
+    assert beacons[1]["payload"]["resource_id"] == "www.facebook.com"

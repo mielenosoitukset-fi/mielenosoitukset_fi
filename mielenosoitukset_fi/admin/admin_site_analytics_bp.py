@@ -36,7 +36,11 @@ from mielenosoitukset_fi.utils.site_analytics import (
     get_web_vitals_explorer,
     _match_window,
 )
-from mielenosoitukset_fi.utils.wrappers import admin_required, permission_required
+from mielenosoitukset_fi.utils.wrappers import (
+    admin_required,
+    global_permission_required,
+    permission_required,
+)
 from mielenosoitukset_fi.admin.utils import _ADMIN_TEMPLATE_FOLDER, log_admin_action_V2
 
 admin_site_analytics_bp = Blueprint(
@@ -262,12 +266,13 @@ def site_overview():
 @admin_site_analytics_bp.route("/vitals/export.json")
 @login_required
 @admin_required
-@permission_required("VIEW_ANALYTICS")
+@global_permission_required("VIEW_ANALYTICS")
 def web_vitals_export():
     """Aggregate Web Vitals field data as JSON for the VELOCITY field report.
 
-    Same permission as the dashboard. The response holds only the daily
-    histogram aggregates and pageview counters the dashboard already reads.
+    Needs a global VIEW_ANALYTICS grant, because the export covers the whole
+    site. The response holds only the daily histogram aggregates and pageview
+    counters the dashboard already reads.
     """
     from mielenosoitukset_fi.utils import web_vitals_report
 

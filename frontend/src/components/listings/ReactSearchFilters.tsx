@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import flatpickr from 'flatpickr';
 import type { Instance } from 'flatpickr/dist/types/instance';
 import type { Locale } from 'flatpickr/dist/types/locale';
 import type { ListingProps } from './types';
@@ -26,47 +25,77 @@ export function isoDate(value: string): string | null {
   return date ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` : null;
 }
 
-function DateField({ edge, value, change, props, invalid }: {
+/**
+ * The date picker is not needed to show results or to type a search, so the calendars are built only when a
+ * visitor points at or focuses a date field. Opening the filters fetches the module ahead of that.
+ */
+let pickerModule: Promise<typeof import('flatpickr')> | undefined;
+const loadPicker = () => pickerModule ??= import('flatpickr');
+
+function openCalendar(picker: Instance, focusDay: boolean) {
+  picker.open();
+  if (focusDay) picker.calendarContainer.querySelector<HTMLElement>('.flatpickr-day.selected, .flatpickr-day.today, .flatpickr-day:not(.flatpickr-disabled)')?.focus();
+}
+
+function DateField({ edge, value, change, props, invalid, pickerWanted }: {
   edge: 'start' | 'end'; value: string; change(value: string): void; props: ListingProps; invalid: boolean;
+  /** Load and attach the calendar; stays true once set. */
+  pickerWanted: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const calendar = useRef<Instance | null>(null);
+  // Focus or ArrowDown that arrived before the calendar loaded: open it when it attaches.
+  const pendingOpen = useRef<'open' | 'day' | null>(null);
   const latest = useRef(change);
   latest.current = change;
+  const currentValue = useRef(value);
+  currentValue.current = value;
   useEffect(() => {
+    if (!pickerWanted) return;
     const node = input.current!;
-    const format = (date: Date, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(props.locale,
-      { ...options, timeZone: 'UTC' }).format(date);
-    const weekdays = Array.from({ length: 7 }, (_, index) => new Date(Date.UTC(2024, 0, 7 + index, 12)));
-    const months = Array.from({ length: 12 }, (_, index) => new Date(Date.UTC(2024, index, 1, 12)));
-    // Preserve invalid manual input until the React form can explain the error.
-    const guard = (event: Event) => {
-      if (node.value && !calendarDate(node.value)) event.stopImmediatePropagation();
-    };
-    node.addEventListener('blur', guard, true);
-    const picker = flatpickr(node, {
-      dateFormat: 'd.m.Y', allowInput: true, disableMobile: true,
-      parseDate: value => calendarDate(value) ?? new Date(Number.NaN),
-      locale: {
-        firstDayOfWeek: 1, yearAriaLabel: props.messages.year, monthAriaLabel: props.messages.month,
-        weekdays: { shorthand: weekdays.map(date => format(date, { weekday: 'short' })) as Locale['weekdays']['shorthand'],
-          longhand: weekdays.map(date => format(date, { weekday: 'long' })) as Locale['weekdays']['longhand'] },
-        months: { shorthand: months.map(date => format(date, { month: 'short' })) as Locale['months']['shorthand'],
-          longhand: months.map(date => format(date, { month: 'long' })) as Locale['months']['longhand'] },
-      },
-      onChange: (_, selected) => latest.current(selected),
-      onReady: (_, __, instance) => {
-        instance.calendarContainer.classList.add('public-date-calendar');
-        instance.calendarContainer.id = `${node.id}-calendar`;
-        instance.calendarContainer.setAttribute('role', 'dialog');
-        instance.calendarContainer.setAttribute('aria-label', node.labels?.[0]?.textContent ?? '');
-      },
-      onOpen: () => node.setAttribute('aria-expanded', 'true'),
-      onClose: () => node.setAttribute('aria-expanded', 'false'),
-    });
-    calendar.current = picker;
-    return () => { node.removeEventListener('blur', guard, true); picker.destroy(); calendar.current = null; };
-  }, [props.locale, props.messages.year, props.messages.month]);
+    let cancelled = false;
+    let detach = () => {};
+    void loadPicker().then(({ default: flatpickr }) => {
+      if (cancelled) return;
+      const format = (date: Date, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(props.locale,
+        { ...options, timeZone: 'UTC' }).format(date);
+      const weekdays = Array.from({ length: 7 }, (_, index) => new Date(Date.UTC(2024, 0, 7 + index, 12)));
+      const months = Array.from({ length: 12 }, (_, index) => new Date(Date.UTC(2024, index, 1, 12)));
+      // Preserve invalid manual input until the React form can explain the error.
+      const guard = (event: Event) => {
+        if (node.value && !calendarDate(node.value)) event.stopImmediatePropagation();
+      };
+      node.addEventListener('blur', guard, true);
+      const picker = flatpickr(node, {
+        dateFormat: 'd.m.Y', allowInput: true, disableMobile: true,
+        parseDate: value => calendarDate(value) ?? new Date(Number.NaN),
+        locale: {
+          firstDayOfWeek: 1, yearAriaLabel: props.messages.year, monthAriaLabel: props.messages.month,
+          weekdays: { shorthand: weekdays.map(date => format(date, { weekday: 'short' })) as Locale['weekdays']['shorthand'],
+            longhand: weekdays.map(date => format(date, { weekday: 'long' })) as Locale['weekdays']['longhand'] },
+          months: { shorthand: months.map(date => format(date, { month: 'short' })) as Locale['months']['shorthand'],
+            longhand: months.map(date => format(date, { month: 'long' })) as Locale['months']['longhand'] },
+        },
+        onChange: (_, selected) => latest.current(selected),
+        onReady: (_, __, instance) => {
+          instance.calendarContainer.classList.add('public-date-calendar');
+          instance.calendarContainer.id = `${node.id}-calendar`;
+          instance.calendarContainer.setAttribute('role', 'dialog');
+          instance.calendarContainer.setAttribute('aria-label', node.labels?.[0]?.textContent ?? '');
+        },
+        onOpen: () => node.setAttribute('aria-expanded', 'true'),
+        onClose: () => node.setAttribute('aria-expanded', 'false'),
+      });
+      calendar.current = picker;
+      detach = () => { node.removeEventListener('blur', guard, true); picker.destroy(); calendar.current = null; };
+      const initial = currentValue.current;
+      if (initial && calendarDate(initial)) picker.setDate(initial, false, 'd.m.Y');
+      const pending = pendingOpen.current;
+      pendingOpen.current = null;
+      if (pending && document.activeElement === node) openCalendar(picker, pending === 'day');
+    }).catch(error => console.error('Could not load the date picker', error));
+    return () => { cancelled = true; detach(); };
+  }, [pickerWanted, props.locale, props.messages.year, props.messages.month]);
   useEffect(() => {
     const picker = calendar.current;
     if (picker && (!value || calendarDate(value))) picker.setDate(value || [], false, 'd.m.Y');
@@ -76,13 +105,17 @@ function DateField({ edge, value, change, props, invalid }: {
     <input ref={input} type="text" name={`display_date_${edge}`} id={`date_${edge}`}
       value={value} onChange={event => change(event.target.value)} placeholder={label} inputMode="numeric"
       role="combobox" aria-haspopup="dialog" aria-controls={`date_${edge}-calendar`} aria-expanded="false"
-      aria-invalid={invalid} aria-describedby="date-error" onKeyDown={event => {
+      aria-invalid={invalid} aria-describedby="date-error"
+      onFocus={() => { if (!calendar.current) pendingOpen.current ??= 'open'; }}
+      onBlur={() => { pendingOpen.current = null; }}
+      onKeyDown={event => {
         const picker = calendar.current;
-        if (event.key === 'ArrowDown' && picker) {
-          event.preventDefault(); picker.open();
-          picker.calendarContainer.querySelector<HTMLElement>('.flatpickr-day.selected, .flatpickr-day.today, .flatpickr-day:not(.flatpickr-disabled)')?.focus();
+        if (event.key === 'ArrowDown') {
+          event.preventDefault();
+          if (picker) openCalendar(picker, true);
+          else pendingOpen.current = 'day';
         }
-        if (event.key === 'Escape') picker?.close();
+        if (event.key === 'Escape') { pendingOpen.current = null; picker?.close(); }
       }} />
   </div>;
 }
@@ -101,6 +134,12 @@ export function ReactSearchFilters({ props, values, change, submit, removeCity }
   // Start in the state the server rendered: the disclosure is collapsed by CSS (`.js`), so
   // hydration must not change the layout and shift the results (CLS).
   const [filtersOpen, setFiltersOpen] = useState(hasSecondaryValues);
+  // The date calendars are built when a date field is pointed at or focused, not with the page and not while
+  // the visitor types a search; opening the filters only fetches the module.
+  const [pickerWanted, setPickerWanted] = useState(false);
+  useEffect(() => {
+    if (filtersOpen) void loadPicker().catch(() => undefined);
+  }, [filtersOpen]);
   useEffect(() => {
     if (hasSecondaryValues) setFiltersOpen(true);
   }, [hasSecondaryValues, values.city, values.location, values.date_start, values.date_end, cityInput]);
@@ -163,9 +202,10 @@ export function ReactSearchFilters({ props, values, change, submit, removeCity }
       <input type="text" id="demo-location" name="location" value={values.location}
         onChange={event => change({ ...values, location: event.target.value })} placeholder={text.location} />
     </div>
-    {!props.fixed.today && <div className="date-range public-search-dates">
-      <DateField edge="start" value={values.date_start} change={value => change({ ...values, date_start: value })} props={props} invalid={invalid} />
-      <DateField edge="end" value={values.date_end} change={value => change({ ...values, date_end: value })} props={props} invalid={invalid} />
+    {!props.fixed.today && <div className="date-range public-search-dates"
+      onFocus={() => setPickerWanted(true)} onPointerEnter={() => setPickerWanted(true)}>
+      <DateField edge="start" value={values.date_start} change={value => change({ ...values, date_start: value })} props={props} invalid={invalid} pickerWanted={pickerWanted} />
+      <DateField edge="end" value={values.date_end} change={value => change({ ...values, date_end: value })} props={props} invalid={invalid} pickerWanted={pickerWanted} />
     </div>}
     </div>
     <div className="date-error" id="date-error" role="alert" hidden={!invalid}>{text.dateError}</div>

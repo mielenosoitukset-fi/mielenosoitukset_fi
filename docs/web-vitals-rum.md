@@ -110,9 +110,14 @@ Stale, duplicate and orphaned beacons are dropped and counted.
 
 The server remembers the visit's current bucket in Redis for six hours after
 its latest beacon, under a key derived by SHA-256 from the nonce and metric.
-If Redis is unavailable the server counts first values once (definition 1
-behaviour) and counts the fallback in `quality.dedupe_unavailable`. The client
-never tells the server what to decrement. See
+If Redis is unavailable the server counts first values once, as definition 1
+(`defs.v1`), and counts the fallback in `quality.dedupe_unavailable`; above
+10 000 new records an hour it does the same and counts `quality.dedupe_full`.
+A failed write or an unmatched replacement releases the visit's Redis record,
+so its later beacons are counted as orphaned rather than applied to another
+visit's sample. Only CLS and INP use Redis; LCP and TTFB are final when first
+sent. A beacon with a nonce and an invalid sequence is rejected and counted in
+`quality.bad_sequence`. The client never tells the server what to decrement. See
 `docs/performance/velocity/rum-integrity.md` for the alternatives and why
 this one was chosen.
 
@@ -121,8 +126,12 @@ this one was chosen.
 Values above the top bucket (60 000 ms, CLS 5.0) are kept in an explicit
 overflow bucket (`b123` for millisecond metrics, `b140` for CLS) and counted
 in `quality.overflow`. A percentile that lands there is reported as an
-overflow (`> 60 000 ms`), never as a clipped number. Only values above the
-sanity ceiling are rejected, and those are counted in `quality.over_ceiling`.
+overflow (`> 60 000 ms`), never as a clipped number, in the field report and
+in the admin dashboard and explorer alike. Only values above the sanity
+ceiling are rejected, and those are counted in `quality.over_ceiling`. Before
+definition 2 values above 60 000 ms were rejected, so a TTFB or LCP window
+that spans the first definition-2 day is flagged
+(`crosses_definition_marker`).
 
 ## Percentiles and interpretation
 
@@ -153,8 +162,8 @@ and sums the quality counters.
 `GET /admin/analytics/vitals/export.json?days=28` (at most 90 days) returns the same report,
 the raw daily aggregates (`vitals`, in the stored shape), daily pageview
 counters, bucket boundaries, the overflow keys, deployment annotations and
-definition markers. It needs the `VIEW_ANALYTICS` permission, like the
-dashboard, and is sent with `Cache-Control: no-store`.
+definition markers. It needs a global `VIEW_ANALYTICS` grant and is sent
+with `Cache-Control: no-store`.
 
 ## Operational checks
 

@@ -34,6 +34,9 @@
 {% macro web_vital_value(row, key) %}
   {%- if not row.sufficient -%}
     <span aria-label="{{ _('Ei riittävästi otoksia') }}">-</span>
+  {%- elif row[key] is none -%}
+    {#- title for mouse users, hidden text for touch, keyboard and screen readers. -#}
+    <span title="{{ _('Keskiarvoa ei näytetä, koska osa aikavälin otoksista on kerätty vanhalla mittaustavalla.') }}" aria-hidden="true">-</span><span class="visually-hidden">{{ _('Keskiarvoa ei näytetä, koska osa aikavälin otoksista on kerätty vanhalla mittaustavalla.') }}</span>
   {%- elif row.get(key ~ '_overflow') -%}
     &gt;&nbsp;{{ vital_number(row.metric, row[key]) }}
   {%- elif row.metric == 'CLS' -%}
@@ -188,7 +191,7 @@
         <canvas id="sitePerformanceChart" role="img" aria-label="{{ _('Päivittäinen suorituskyvyn keskiarvo valitulta aikaväliltä') }}"></canvas>
       </div>
       <p id="vitals-chart-empty" class="admin-analytics__description" {% if vitals_explorer.series[vitals_page]['values']|reject('none')|list %}hidden{% endif %}>{{ _('Valitulle sivulle ei ole vielä riittävästi päiväkohtaisia otoksia.') }}</p>
-      <p class="admin-analytics__description">{{ _('Käyrä näyttää päiväkohtaisen keskiarvon valitulta aikaväliltä. Päivä jää tyhjäksi, jos sillä on alle kymmenen otosta. Valitse taulukosta sivu vaihtaaksesi käyrää; aluksi näytetään koko sivusto.') }}</p>
+      <p class="admin-analytics__description">{{ _('Käyrä näyttää päiväkohtaisen keskiarvon valitulta aikaväliltä. Päivä jää tyhjäksi, jos sillä on alle kymmenen otosta tai jos osa sen CLS- tai INP-otoksista on kerätty vanhalla mittaustavalla. Valitse taulukosta sivu vaihtaaksesi käyrää; aluksi näytetään koko sivusto.') }}</p>
       <div class="admin-data-view__viewport" tabindex="0" role="region" aria-label="{{ _('Sivujen suorituskyky') }}">
         <table class="admin-data-view__table" id="vitals-pages-table">
           <thead><tr>
@@ -203,7 +206,7 @@
                 {% if row.uri %}<div><code class="text-lowercase">{{ row.uri }}</code></div>{% endif %}
               </th>
               <td>{{ web_vital_value(row, 'average') }}</td><td>{{ web_vital_value(row, 'p50') }}</td>
-              <td>{{ web_vital_value(row, 'p95') }}</td><td>{{ web_vital_value(row, 'p99') }}</td><td>{{ row.count }}</td>
+              <td>{{ web_vital_value(row, 'p95') }}</td><td>{{ web_vital_value(row, 'p99') }}</td><td>{{ row.count }}{% if row.excluded %}<br><span class="admin-analytics__description">{{ _('Vanhoja otoksia jätetty pois: %(count)s', count=row.excluded) }}</span>{% endif %}</td>
             </tr>
             {% endfor %}
           </tbody>
@@ -213,7 +216,7 @@
       {% else %}
       <p role="alert">{{ _('Suorituskykytietoja ei voitu ladata. Yritä uudelleen.') }}</p>
       {% endif %}
-      <p class="admin-analytics__description">{{ _('Sivujen yksittäiset tunnisteet on yhdistetty URI-ryhmiksi. Osa historiallisista reiteistä kuuluu samaan sivutyyppiin. Keskiarvo painotetaan otosmäärällä. Prosenttipisteet ovat histogrammirajojen ylärajoja, ja luvut näytetään vähintään kymmenestä otoksesta. CLS on yksikötön; muut arvot ovat millisekunteja.') }}</p>
+      <p class="admin-analytics__description">{{ _('Sivujen yksittäiset tunnisteet on yhdistetty URI-ryhmiksi. Osa historiallisista reiteistä kuuluu samaan sivutyyppiin. Keskiarvo painotetaan otosmäärällä. Keskiarvo näkyy viivana, jos osa aikavälin CLS- tai INP-otoksista on kerätty vanhalla mittaustavalla. Prosenttipisteet ovat histogrammirajojen ylärajoja, ja luvut näytetään vähintään kymmenestä otoksesta. CLS on yksikötön; muut arvot ovat millisekunteja.') }}</p>
 
     </div>
   </section>
