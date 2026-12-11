@@ -136,7 +136,7 @@ frozen at 2026-12-11 13:40 Helsinki time (deployed commit `96d027cb`) and served
 arm. Every subresource comes from a local mirror (`mirror_server.mjs`): the
 deployed static files and app assets rebuilt from `96d027cb` (all hashed file
 names and bytes match the frozen page), the pinned vendor files from npm
-(byte-identical to cdn2), Google Fonts copied once, and the card pictures
+(byte-identical to cdn2), Google Fonts copied once by a private lab helper, and the card pictures
 copied once from cdn2. Chromium resolves the production host names to
 `127.0.0.1` only, so no run sends a request to production. Profiles:
 **mobile** = the benchmark-protocol mobile profile (150 ms, 1.6 Mbit/s down,

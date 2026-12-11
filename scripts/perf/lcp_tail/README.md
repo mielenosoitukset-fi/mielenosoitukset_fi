@@ -18,11 +18,16 @@ loads from a local mirror; Chromium resolves the production host names to
   `<mirror-dir>/<host>/<path>` with production-like cache headers and Brotli
   for text, and logs every miss as `404 <host><path>`. Only the four mirrored
   hosts are served; a malformed path gets 400.
-- `fetch_fonts.mjs <mirror-dir>`: one-time copy of the Google Fonts CSS the
-  page uses and its latin and latin-ext woff2 files. It reads a response only
-  when the status is OK and the body stays under a size cap (256 KB for a
-  stylesheet, 1 MB for a font), and writes only woff2 files with the expected
-  path and signature.
+- The Google Fonts mirror is made once by a private lab helper that is not in
+  this repository. It requests the three stylesheets the frozen page uses
+  (Inter; Montserrat; Montserrat with Roboto), keeps the latin and latin-ext
+  woff2 files they name, stores each stylesheet under
+  `fonts.googleapis.com/_css/` with a `map.json` from the request path and
+  query to that file, and stores the fonts under `fonts.gstatic.com/s/...`.
+  It reads a response only when the status is OK, the content type is the
+  expected one and the body stays under a size cap (256 KB for a stylesheet,
+  1 MB for a font), and writes only woff2 files with the expected path and
+  signature. `mirror_server.mjs` needs only the resulting directories.
 - `arms.mjs <worker> <nworkers> <reps> <profiles> <arms> <out.jsonl>`: loads
   of `/demonstrations` per profile and arm (see the header for arms and
   profiles). The document is the frozen production page, fulfilled in-process
@@ -64,8 +69,8 @@ loads from a local mirror; Chromium resolves the production host names to
   `DEM/v1/demo_pics-60809/w800.webp` for `upfirst_webp`, made with
   `encode_variants` from `mielenosoitukset_fi/utils/image_variants.py` once
   that module is available (draft pull request).
-- `mirror/fonts.googleapis.com`, `mirror/fonts.gstatic.com`: from
-  `fetch_fonts.mjs`.
+- `mirror/fonts.googleapis.com`, `mirror/fonts.gstatic.com`: from the private
+  font helper described above.
 - A self-signed certificate for the four host names, for example
   `openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=velocity-lab -addext "subjectAltName=DNS:mielenosoitukset.fi,DNS:cdn2.mielenosoitukset.fi,DNS:fonts.googleapis.com,DNS:fonts.gstatic.com" -keyout lab-key.pem -out lab-cert.pem`.
 
