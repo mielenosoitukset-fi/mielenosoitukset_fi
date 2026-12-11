@@ -989,6 +989,7 @@ def _web_vital_quality(dimensions, counter, moment, expires_at):
 def _web_vital_marginal_keys(record, bucket):
     return [
         f"histogram.{bucket}",
+        f"by.def.{record.get('f', 'v2')}.{bucket}",
         f"by.nav.{record['n']}.{bucket}",
         f"by.ect.{record['e']}.{bucket}",
         f"by.release.{record['r']}.{bucket}",
@@ -1123,6 +1124,8 @@ def record_web_vital(payload, request=None, when=None):
             return False
 
         boundaries = _web_vital_buckets(metric)
+        nonce, seq = _web_vital_sequence(payload)
+        definition = WEB_VITALS_DEFINITION if nonce else 1
         record = {
             "d": dimensions["date"], "p": dimensions["page_type"],
             "v": device, "m": metric,
@@ -1131,14 +1134,14 @@ def record_web_vital(payload, request=None, when=None):
             "e": _web_vital_dimension(payload.get("ect"), WEB_VITAL_CONNECTION_TYPES),
             "r": _web_vital_release(),
             "h": f"{local.hour:02d}",
+            "f": f"v{definition}",
         }
         parts = _web_vital_parts(metric, payload)
 
-        nonce, seq = _web_vital_sequence(payload)
         if nonce is None:
             # Definition 1 or a browser without crypto.getRandomValues: the
             # client sends each metric once, so count it once.
-            _record_new_web_vital(dimensions, record, value, parts, 1, moment, expires_at)
+            _record_new_web_vital(dimensions, record, value, parts, definition, moment, expires_at)
             return True
 
         from mielenosoitukset_fi.utils import web_vitals_dedupe

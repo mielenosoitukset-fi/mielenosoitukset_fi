@@ -241,7 +241,7 @@ def web_vitals_export():
     from mielenosoitukset_fi.utils import web_vitals_report
 
     try:
-        days = max(1, min(int(request.args.get("days", 28)), 400))
+        days = max(1, min(int(request.args.get("days", 28)), web_vitals_report.EXPORT_MAX_DAYS))
     except (TypeError, ValueError):
         days = 28
     try:

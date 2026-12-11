@@ -21,6 +21,9 @@ from datetime import timedelta
 from mielenosoitukset_fi.utils import site_analytics as sa
 
 REPORT_SCHEMA = 2
+# The export holds full daily documents including marginals; longer windows
+# would make one admin request serialize tens of megabytes on a worker.
+EXPORT_MAX_DAYS = 90
 
 # Core Web Vitals "good" and "poor" thresholds (web.dev). Every threshold is
 # a bucket boundary, so the shares are exact for the stored histograms.
@@ -39,6 +42,9 @@ PERCENTILES = (("p50", 0.50), ("p75", 0.75), ("p90", 0.90), ("p95", 0.95), ("p99
 METRICS = ("TTFB", "LCP", "INP", "CLS")
 SEGMENTS = ("mobile", "desktop", "tablet")
 WINDOWS = ("24h", "7d", "28d")
+# Definition 2 changed how CLS and INP values are flushed; their percentiles
+# use only definition-2 samples (``by.def.v2``). TTFB and LCP did not change.
+DEFINITION_SENSITIVE = ("CLS", "INP")
 _Z95 = 1.959964
 
 QUALITY_COUNTERS = (
@@ -185,6 +191,21 @@ def _window_bounds(window, now):
     return today - timedelta(days=days - 1), today
 
 
+def _definition_histogram(document):
+    current = f"v{sa.WEB_VITALS_DEFINITION}"
+    return (((document.get("by") or {}).get("def") or {}).get(current)) or {}
+
+
+def _histogram_total(histogram):
+    total = 0
+    for number in (histogram or {}).values():
+        try:
+            total += int(number or 0)
+        except (TypeError, ValueError):
+            continue
+    return total
+
+
 def field_report(page_type=None, now=None):
     """p50-p99 with intervals, shares and counts per window, segment and metric.
 
@@ -192,10 +213,15 @@ def field_report(page_type=None, now=None):
     today and yesterday (Helsinki time). Documents written before measurement
     definition 2 have no hour marginal; the window then reports
     ``complete: False`` with the samples it could place.
+
+    CLS and INP use only samples of the current measurement definition
+    (``by.def``); ``excluded_samples`` counts the older ones left out. In the
+    24-hour window hour and definition are not cross-tabulated, so
+    ``mixed_definitions`` flags days that still received older samples.
     """
     now = now or sa._helsinki_today()
     start, end = _window_bounds("28d", now)
-    base = {"date": 1, "device": 1, "metric": 1, "count": 1, "sum": 1, "histogram": 1}
+    base = {"date": 1, "device": 1, "metric": 1, "count": 1, "sum": 1, "histogram": 1, "by.def": 1}
     documents = _documents(start, end, page_type, projection=base)
     recent_start, _recent_end = _window_bounds("24h", now)
     hourly = _documents(recent_start, end, page_type, projection={**base, "by.hour": 1})
@@ -213,7 +239,13 @@ def field_report(page_type=None, now=None):
             metric = document.get("metric")
             if device not in SEGMENTS or metric not in METRICS or document.get("date") not in labels:
                 continue
-            target = combined.setdefault((device, metric), {"count": 0, "sum": 0.0, "histogram": {}})
+            target = combined.setdefault((device, metric), {
+                "count": 0, "sum": 0.0, "histogram": {}, "excluded": 0, "mixed": False,
+            })
+            count = int(document.get("count", 0) or 0)
+            older = 0
+            if metric in DEFINITION_SENSITIVE:
+                older = max(0, count - _histogram_total(_definition_histogram(document)))
             if window == "24h":
                 hours = (document.get("by") or {}).get("hour") or {}
                 placed = 0
@@ -227,25 +259,37 @@ def field_report(page_type=None, now=None):
                         else hour_number > current_hour if document.get("date") == yesterday
                         else False
                     )
-                    placed_here = sum(int(v or 0) for v in (histogram or {}).values())
-                    placed += placed_here
+                    placed += _histogram_total(histogram)
                     if keep:
                         _merge(target["histogram"], histogram)
-                if placed < int(document.get("count", 0) or 0):
+                if placed < count:
                     complete = False
                 target["count"] = None
+                target["excluded"] = None
+                target["mixed"] = target["mixed"] or older > 0
             else:
-                target["count"] += int(document.get("count", 0) or 0)
+                target["count"] += count
                 target["sum"] += float(document.get("sum", 0) or 0)
-                _merge(target["histogram"], document.get("histogram"))
+                target["excluded"] += older
+                _merge(
+                    target["histogram"],
+                    _definition_histogram(document) if metric in DEFINITION_SENSITIVE
+                    else document.get("histogram"),
+                )
         segments = {}
         for device in SEGMENTS:
             segments[device] = {}
             for metric in METRICS:
-                values = combined.get((device, metric), {"count": 0, "sum": 0.0, "histogram": {}})
-                segments[device][metric] = summarize(
-                    metric, values["histogram"], values["count"], values["sum"]
-                )
+                values = combined.get((device, metric), {
+                    "count": 0, "sum": 0.0, "histogram": {}, "excluded": 0, "mixed": False,
+                })
+                row = summarize(metric, values["histogram"], values["count"], values["sum"])
+                if metric in DEFINITION_SENSITIVE:
+                    row["definition"] = sa.WEB_VITALS_DEFINITION
+                    row["excluded_samples"] = values["excluded"]
+                    if window == "24h":
+                        row["mixed_definitions"] = values["mixed"]
+                segments[device][metric] = row
         windows[window] = {
             "start": window_start.strftime("%Y-%m-%d"),
             "end": window_end.strftime("%Y-%m-%d"),
@@ -409,7 +453,7 @@ def export(days=28, now=None):
     hardcode them.
     """
     now = now or sa._helsinki_today()
-    days = max(1, min(int(days), sa.WEB_VITALS_RETENTION_DAYS))
+    days = max(1, min(int(days), EXPORT_MAX_DAYS))
     start = now - timedelta(days=days - 1)
     documents = _documents(start, now)
     boundaries = {

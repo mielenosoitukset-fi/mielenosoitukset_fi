@@ -16,7 +16,16 @@ numbers. User-facing details of the pipeline are in
 | Dimensions | date, page family, device | Same document key, plus marginal histograms for navigation type, effective connection type, release and Helsinki hour, and TTFB sub-part histograms |
 | Data-quality counters | None | `quality.*` and `defs.v1`/`defs.v2` per document |
 
-Historical documents are kept as they are. The admin report and the export
+Historical documents are kept as they are. Every sample is also counted in a
+per-definition marginal (`by.def.v1`, `by.def.v2`), and the field report
+computes CLS and INP percentiles from `by.def.v2` only, reporting how many
+older samples it left out (`excluded_samples`). In the rolling 24-hour window
+hour and definition are not cross-tabulated, so it flags
+`mixed_definitions` instead. A CLS or INP claim therefore needs the mission's
+minimum samples of definition-2 data, which takes days after the deploy.
+TTFB and LCP keep using all samples.
+
+The admin report and the export
 show where definition 2 starts (`definition_markers`: the first date with a
 `defs.v2` sample) and how much of each day came from each definition. The
 script is served with `Cache-Control: no-cache` (checked 11 December 2026), so
@@ -26,8 +35,9 @@ beacons after it. Expect CLS and INP percentiles to rise after the marker:
 that is the undercount disappearing, not a regression. TTFB and LCP are not
 affected by the flushing change (both are final at the first hide).
 
-Do not compare a CLS or INP window that spans the marker with one that does
-not, and do not claim a CLS/INP improvement across it.
+Do not compare CLS or INP values computed from definition-1 data (the
+baseline in `baseline.json`) with definition-2 values, and do not claim a
+CLS/INP improvement across the marker.
 
 ## Decisions
 
@@ -127,10 +137,14 @@ p95 400, p99 2000; p90 is not a target and uses the p95 minimum).
 ### Export with the dashboard's permission
 
 Chosen: `GET /admin/analytics/vitals/export.json` behind the existing
-`VIEW_ANALYTICS` permission. No new token system (that would be an
-authentication change). `scripts/perf/field_report.py` reads the downloaded
-file: the `vitals` list keeps the stored document shape, and `boundaries` and
-`overflow_key` remove the need to hardcode buckets.
+`VIEW_ANALYTICS` permission, at most 90 days per request. No new token
+system (that would be an authentication change). The `vitals` list keeps the
+stored document shape, and `boundaries` and `overflow_key` describe the
+buckets. Readers must count the overflow key (`b123`, `b140`) as "above the
+top bound": a percentile loop that stops at the last boundary and returns it
+clips overflow silently. The report section of the export already handles
+this; `scripts/perf/field_report.py` needs the same treatment and must use
+`by.def.v2` for CLS and INP.
 
 ## Coverage and known blind spots
 

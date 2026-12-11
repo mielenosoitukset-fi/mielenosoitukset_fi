@@ -60,6 +60,7 @@ def test_legacy_beacon_without_nonce_is_counted_once_as_definition_1(app, db, se
     assert document["by"]["nav"] == {"unknown": {"b024": 1}}
     assert document["by"]["release"] == {BUILD_SHA[:12]: {"b024": 1}}
     assert document["by"]["hour"] == {"12": {"b024": 1}}
+    assert document["by"]["def"] == {"v1": {"b024": 1}}
 
 
 def test_first_beacon_stores_bounded_marginals(app, db, seeded_data, store):
@@ -89,6 +90,7 @@ def test_replacement_moves_the_sample_instead_of_adding_one(app, db, seeded_data
     assert document["by"]["ect"] == {"4g": {"b004": 0, "b030": 1}}
     assert document["quality"] == {"replaced": 1}
     assert document["defs"] == {"v2": 1}
+    assert document["by"]["def"] == {"v2": {"b004": 0, "b030": 1}}
 
     summary = web_vitals_report.summarize("CLS", document["histogram"], 1, document["sum"])
     assert summary["n"] == 1
@@ -260,6 +262,37 @@ def test_field_report_rolling_24h_uses_hour_marginals(app, db, seeded_data, stor
     assert report["windows"]["7d"]["segments"]["mobile"]["TTFB"]["p50"] is None
 
 
+def test_cls_and_inp_percentiles_use_only_definition_2_samples(
+    app, db, seeded_data, store, monkeypatch
+):
+    monkeypatch.setattr(site_analytics, "_helsinki_today", lambda: datetime(2026, 12, 11, 12, 30))
+    # Deploy day: a page opened before the deploy sends a definition-1 value,
+    # newer pages send definition-2 values into the same daily document.
+    _record(app, {"metric": "CLS", "value": 0.02})
+    _record(app, {"metric": "TTFB", "value": 300})
+    _record(app, _beacon("CLS", 0.3))
+    _record(app, _beacon("CLS", 0.4, nonce=OTHER_NONCE))
+    _record(app, _beacon("TTFB", 500, nonce=OTHER_NONCE))
+    db[site_analytics.WEB_VITALS_COLLECTION].insert_one({
+        "date": "2026-12-05", "page_type": "tag", "device": "mobile", "metric": "CLS",
+        "count": 3, "sum": 0.03, "histogram": {"b000": 3},
+    })  # written before definition 2: no "by" at all
+
+    report = web_vitals_report.field_report()
+    cls = report["windows"]["7d"]["segments"]["mobile"]["CLS"]
+    assert cls["n"] == 2
+    assert cls["excluded_samples"] == 4
+    assert cls["definition"] == 2
+    assert cls["mean"] is None
+    assert cls["p50"]["value"] == 0.3
+    ttfb = report["windows"]["7d"]["segments"]["mobile"]["TTFB"]
+    assert ttfb["n"] == 2 and "excluded_samples" not in ttfb
+    assert ttfb["mean"] == pytest.approx(400)
+    rolling = report["windows"]["24h"]["segments"]["mobile"]["CLS"]
+    assert rolling["mixed_definitions"] is True
+    assert rolling["n"] == 3
+
+
 def test_data_quality_compares_samples_with_pageviews(app, db, seeded_data, store, monkeypatch):
     monkeypatch.setattr(site_analytics, "_helsinki_today", lambda: datetime(2026, 12, 11, 12, 30))
     for _ in range(4):
@@ -310,6 +343,20 @@ def test_export_returns_aggregates_and_bucket_definitions(
     assert set(data["report"]["windows"]) == {"24h", "7d", "28d"}
     assert set(data["report"]["windows"]["7d"]["segments"]) == {"mobile", "desktop", "tablet"}
     assert "rows" in data["data_quality"]
+
+
+def test_export_window_is_capped(app, admin_client, seeded_data, monkeypatch):
+    seen = {}
+
+    def fake_export(days):
+        seen["days"] = days
+        return {"schema": 2}
+
+    monkeypatch.setattr(web_vitals_report, "export", fake_export)
+    assert admin_client.get("/admin/analytics/vitals/export.json?days=400").status_code == 200
+    assert seen["days"] == web_vitals_report.EXPORT_MAX_DAYS == 90
+    assert admin_client.get("/admin/analytics/vitals/export.json?days=abc").status_code == 200
+    assert seen["days"] == 28
 
 
 def test_in_memory_store_expires_records_after_the_dedupe_window():

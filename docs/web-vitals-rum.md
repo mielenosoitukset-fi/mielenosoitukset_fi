@@ -84,7 +84,9 @@ maximum and fixed-bucket histogram, plus (since definition 2):
   pages", not cross-tabulations such as navigation type by release.
 - `parts.<name>` on TTFB documents: fixed-bucket histograms of the TTFB
   sub-parts (5 ms to 60 s buckets plus overflow).
-- `defs.v1` / `defs.v2`: samples per measurement definition.
+- `defs.v1` / `defs.v2`: samples per measurement definition, and `by.def`:
+  the histogram of each definition's samples, so reports can use only
+  definition-2 CLS and INP values.
 - `quality.*`: data-quality counters (overflow, over_ceiling, replaced,
   replacement_stale, replacement_orphaned, replacement_unmatched,
   dedupe_unavailable).
@@ -143,11 +145,12 @@ marginals, 7 d and 28 d), always separately for mobile, desktop and tablet,
 each with its sample count, a 95% distribution-free confidence interval from
 order statistics (mapped to bucket edges), the mission's minimum-sample flag
 (p50/p75 100, p90/p95 400, p99 2000), good/needs-improvement/poor shares and
-the overflow count. The data-quality section compares TTFB samples with
+the overflow count. CLS and INP percentiles use only definition-2 samples
+(`excluded_samples` counts the older ones). The data-quality section compares TTFB samples with
 pageviews per page family and device, CLS and INP coverage relative to TTFB,
 and sums the quality counters.
 
-`GET /admin/analytics/vitals/export.json?days=28` returns the same report,
+`GET /admin/analytics/vitals/export.json?days=28` (at most 90 days) returns the same report,
 the raw daily aggregates (`vitals`, in the stored shape), daily pageview
 counters, bucket boundaries, the overflow keys, deployment annotations and
 definition markers. It needs the `VIEW_ANALYTICS` permission, like the
