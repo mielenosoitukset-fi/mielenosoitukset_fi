@@ -1,0 +1,45 @@
+"""The public React head loads first-party CSS and fonts built from the shared stylesheets."""
+
+import importlib.util
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+STATIC = ROOT / "mielenosoitukset_fi" / "static"
+
+
+def _builder():
+    spec = importlib.util.spec_from_file_location("build_public_css", ROOT / "scripts" / "build_public_css.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _head():
+    render = (ROOT / "frontend" / "src" / "app" / "render.tsx").read_text(encoding="utf-8")
+    return render[render.index("function headMarkup"):render.index("function notFoundDocument")]
+
+
+def test_generated_public_css_is_current():
+    builder = _builder()
+    for name, build in builder.OUTPUTS.items():
+        assert (STATIC / "css" / name).read_text(encoding="utf-8") == build(), (
+            f"{name} is stale: run python scripts/build_public_css.py")
+
+
+def test_public_fonts_are_self_hosted_and_present():
+    css = (STATIC / "css" / "public-fonts.css").read_text(encoding="utf-8")
+    assert "googleapis" not in css and "gstatic" not in css
+    for path in set(re.findall(r"url\((/static/[^)?]+)", css)):
+        assert (ROOT / "mielenosoitukset_fi" / path.removeprefix("/")).is_file(), path
+    base = (STATIC / "css" / "public-base.css").read_text(encoding="utf-8")
+    assert "@import" not in re.sub(r"/\*.*?\*/", "", base, flags=re.S)
+
+
+def test_public_head_makes_no_third_party_font_requests():
+    head = _head()
+    assert "fonts.googleapis.com" not in head and "fonts.gstatic.com" not in head
+    assert "/static/css/public-fonts.css" in head and "/static/css/public-base.css" in head
+    assert "/static/css/style.css" not in head
+    preload = re.search(r'<link rel="preload" href="(/static/fonts/inter/[^"]+)" as="font"', head)
+    assert preload and preload.group(1) in (STATIC / "css" / "public-fonts.css").read_text(encoding="utf-8")
