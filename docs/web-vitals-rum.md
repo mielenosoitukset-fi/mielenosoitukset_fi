@@ -145,6 +145,59 @@ definition 2 values above 60 000 ms were rejected, so a TTFB or LCP window
 that spans the first definition-2 day is flagged
 (`crosses_definition_marker`).
 
+### Automated browsers (field population 2)
+
+Since December 2026 a sample is kept out of the histograms when the browser
+announces automation:
+
+- `navigator.webdriver` is set (client code `wd`);
+- the browser's own client hints name a HeadlessChrome brand (`hb`);
+- the `Sec-CH-UA` request header names one (`hh`, checked by the server);
+- the user agent carries a VELOCITY lab marker: `moso-velocity-lab`,
+  `VelocityLab` or `velocity-critpath` (`lu`, checked by the server).
+
+User agents that name themselves a bot, crawler, spider or headless browser
+were already dropped by the device classification before any counter, and
+still are. The server stores only the codes' counters, never the user agent
+or the `Sec-CH-UA` value.
+
+The page computes the codes once per page load and sends only the codes in
+`auto`, never the user agent or the hints themselves. Two weaker signals are
+counted but never exclude a sample, because real browsers trip them too
+(user-agent switchers, Android Chrome's "Desktop site" mode, which sends a
+Linux desktop user agent while the hints say Android, and older in-app
+WebViews without client hints): `nd` (the user agent claims Chrome 90 or later but the browser
+has no client hints, or hints without brands) and `pm` (the user agent names a
+different platform than the client hints; "Chromium OS" counts as
+"Chrome OS"). A plain user-agent string never decides on its own: the
+crawler found in December 2026 sends the same string as real Linux desktops.
+
+Counters, per page family, device and metric, only on a visit's first beacon
+of the metric:
+
+- `quality.automated`: samples kept out (or, in observe-only mode, recorded)
+  because of a strong signal;
+- `quality.automation_<code>`: each signal, weak ones included, so their reach
+  can be compared with the volume found in the logs.
+
+The check runs before the replacement claim, so an excluded visit never holds
+a dedupe key. Every new sample of the filtered population adds `pop.v2`; the
+report and export derive a dated `population_markers` entry from the first day
+it appears. Older documents are not rewritten.
+
+`WEB_VITALS_EXCLUDE_AUTOMATED: false` in `config.yaml` (a quoted `"false"`,
+`"0"`, `"no"` or `"off"` too) switches to observe-only mode: the counters keep
+running, samples are recorded as before and add `pop.v1` instead of `pop.v2`,
+and the export's `population` is 1. An excluded visit is counted as
+`automated` even when its value is above the sanity ceiling. Pageviews are
+not filtered, so samples per pageview on families that crawlers visit drop
+after the change; that drop is not survivorship loss.
+
+The field report flags every row whose window starts before the first
+population-2 day (`crosses_population_marker`): percentiles there mix samples
+with and without automated browsers, so a change across the marker is not a
+speed change.
+
 ## Percentiles and interpretation
 
 The admin analytics page combines the selected date range and shows percentiles

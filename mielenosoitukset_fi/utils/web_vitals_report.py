@@ -67,6 +67,16 @@ QUALITY_COUNTERS = (
     # Derived when read, not stored: bucket cells below zero. The replacement
     # guards keep this at zero; anything else means Redis and MongoDB disagreed.
     "negative_buckets",
+    # Field population 2: "automated" counts excluded first beacons (or, with
+    # WEB_VITALS_EXCLUDE_AUTOMATED off, recorded ones); the automation_* names
+    # count each signal, weak ones included, so their reach can be checked.
+    "automated",
+    "automation_wd",
+    "automation_hb",
+    "automation_hh",
+    "automation_lu",
+    "automation_nd",
+    "automation_pm",
 )
 
 
@@ -263,12 +273,19 @@ def field_report(page_type=None, now=None):
     now = now or sa._helsinki_today()
     start, end = _window_bounds("28d", now)
     base = {"date": 1, "device": 1, "metric": 1, "count": 1, "sum": 1, "histogram": 1,
-            "by.def": 1, "defs": 1}
+            "by.def": 1, "defs": 1, "pop": 1}
     documents = _documents(start, end, page_type, projection=base)
     # The first day with definition-2 samples (from this page family's view).
     marker = min((document.get("date") for document in documents
                   if int((document.get("defs") or {}).get(f"v{sa.WEB_VITALS_DEFINITION}", 0) or 0) > 0),
                  default=None)
+    # The first day with field-population-2 samples: before it, automated
+    # browsers were still counted, so a window spanning it is no clean
+    # before/after comparison (a change there is not a speed change).
+    population_marker = min(
+        (document.get("date") for document in documents
+         if int((document.get("pop") or {}).get(f"v{sa.WEB_VITALS_POPULATION}", 0) or 0) > 0),
+        default=None)
     recent_start, _recent_end = _window_bounds("24h", now)
     hourly = _documents(recent_start, end, page_type, projection={**base, "by.hour": 1})
     current_hour = now.hour
@@ -287,11 +304,13 @@ def field_report(page_type=None, now=None):
                 continue
             target = combined.setdefault((device, metric), {
                 "count": 0, "sum": 0.0, "histogram": {}, "excluded": 0, "mixed": False,
-                "before_marker": False,
+                "before_marker": False, "before_population": False,
             })
             count = int(document.get("count", 0) or 0)
             if marker and count > 0 and document.get("date") < marker:
                 target["before_marker"] = True
+            if population_marker and count > 0 and document.get("date") < population_marker:
+                target["before_population"] = True
             older = 0
             if metric in DEFINITION_SENSITIVE:
                 older = max(0, count - _histogram_total(_definition_histogram(document)))
@@ -331,9 +350,10 @@ def field_report(page_type=None, now=None):
             for metric in METRICS:
                 values = combined.get((device, metric), {
                     "count": 0, "sum": 0.0, "histogram": {}, "excluded": 0, "mixed": False,
-                    "before_marker": False,
+                    "before_marker": False, "before_population": False,
                 })
                 row = summarize(metric, values["histogram"], values["count"], values["sum"])
+                row["crosses_population_marker"] = values["before_population"]
                 if metric in DEFINITION_SENSITIVE:
                     row["definition"] = sa.WEB_VITALS_DEFINITION
                     row["excluded_samples"] = values["excluded"]
@@ -401,18 +421,23 @@ def releases(documents):
     ]
 
 
-def definition_markers(documents):
-    """First date with samples of each measurement definition."""
+def definition_markers(documents, field="defs"):
+    """First date with samples of each measurement definition.
+
+    With ``field="pop"`` the same is done for field-population versions; the
+    entries then name ``population`` instead of ``definition``.
+    """
+    label = "population" if field == "pop" else "definition"
     first = {}
     for document in documents:
-        for definition, number in (document.get("defs") or {}).items():
+        for definition, number in (document.get(field) or {}).items():
             if int(number or 0) <= 0:
                 continue
             date = document.get("date")
             if definition not in first or date < first[definition]:
                 first[definition] = date
     return [
-        {"definition": int(definition.lstrip("v")), "first_date": date}
+        {label: int(definition.lstrip("v")), "first_date": date}
         for definition, date in sorted(first.items(), key=lambda item: item[1])
         if definition.lstrip("v").isdigit()
     ]
@@ -430,7 +455,7 @@ def data_quality(days=28, now=None):
     start = now - timedelta(days=days - 1)
     documents = _documents(start, now, projection={
         "page_type": 1, "device": 1, "metric": 1, "count": 1, "date": 1,
-        "quality": 1, "defs": 1, "release_seen": 1, "histogram": 1, "by": 1, "parts": 1,
+        "quality": 1, "defs": 1, "pop": 1, "release_seen": 1, "histogram": 1, "by": 1, "parts": 1,
     })
     pageviews = {}
     for row in _pageviews(start, now):
@@ -479,13 +504,14 @@ def data_quality(days=28, now=None):
         "totals": totals,
         "definitions": definitions,
         "definition_markers": definition_markers(documents),
+        "population_markers": definition_markers(documents, field="pop"),
         "releases": releases(documents),
     }
 
 
 _EXPORT_FIELDS = (
     "date", "page_type", "device", "metric", "count", "sum", "min", "max",
-    "histogram", "by", "parts", "quality", "defs", "release_seen",
+    "histogram", "by", "parts", "quality", "defs", "pop", "release_seen",
 )
 
 
@@ -534,6 +560,9 @@ def export(days=28, now=None):
     return {
         "schema": REPORT_SCHEMA,
         "definition": sa.WEB_VITALS_DEFINITION,
+        # The population new samples join under the current setting
+        # (1 in observe-only mode).
+        "population": sa.web_vitals_population(),
         "generated_at": sa.utcnow().replace(microsecond=0).isoformat() + "Z",
         "window": {"start": start.strftime("%Y-%m-%d"), "end": now.strftime("%Y-%m-%d"),
                    "timezone": "Europe/Helsinki"},
@@ -550,6 +579,7 @@ def export(days=28, now=None):
         "pageviews": _pageviews(start, now),
         "releases": releases(documents),
         "definition_markers": definition_markers(documents),
+        "population_markers": definition_markers(documents, field="pop"),
         "report": field_report(now=now),
         "data_quality": data_quality(days=days, now=now),
     }

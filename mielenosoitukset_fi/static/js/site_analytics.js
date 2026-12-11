@@ -19,6 +19,10 @@
  * route family and device bucket, then updates a bounded daily histogram. No
  * metric id, URL, DOM target, selector, visitor id, cookie or browser storage
  * is sent. Admin and account areas are skipped entirely.
+ *
+ * Beacons from a browser that announces automation also carry a few short
+ * signal codes (see the automation block below), so the server can keep
+ * automated browsers out of the field data. Only the codes are sent.
  */
 (function () {
   "use strict";
@@ -45,6 +49,39 @@
     }
   } catch (err) {
     connectionType = "";
+  }
+
+  // Automation signals, decided once per page load so every beacon of a visit
+  // agrees. Strong: "wd" navigator.webdriver is set, "hb" the browser's own
+  // client hints name a HeadlessChrome brand. Weak, counted only: "nd" the
+  // user agent claims Chrome 90+ but the browser has no client hints or no
+  // brands in them, "pm" the user agent names a different platform than the
+  // client hints.
+  var automation = "";
+  try {
+    var codes = [];
+    var userAgent = navigator.userAgent || "";
+    var hints = navigator.userAgentData;
+    if (navigator.webdriver === true) codes.push("wd");
+    var brands = hints && hints.brands;
+    if (brands && brands.some && brands.some(function (item) {
+      return Boolean(item) && /headless/i.test(String(item.brand || ""));
+    })) codes.push("hb");
+    var chrome = /Chrome\/(\d+)/.exec(userAgent);
+    var noBrands = !hints || !brands || !brands.length;
+    if (chrome && Number(chrome[1]) >= 90 && noBrands && window.isSecureContext) codes.push("nd");
+    if (hints && typeof hints.platform === "string" && hints.platform) {
+      var claimed = /Windows NT/.test(userAgent) ? "Windows"
+        : /Android/.test(userAgent) ? "Android"
+        : /CrOS/.test(userAgent) ? "Chrome OS"
+        : /Macintosh/.test(userAgent) ? "macOS"
+        : /Linux/.test(userAgent) ? "Linux" : "";
+      var reported = hints.platform === "Chromium OS" ? "Chrome OS" : hints.platform;
+      if (claimed && claimed !== reported) codes.push("pm");
+    }
+    automation = codes.join(",");
+  } catch (err) {
+    automation = "";
   }
 
   function send(event, resourceId) {
@@ -148,6 +185,7 @@
         payload.seq = seq;
       }
       if (entry.parts) payload.parts = entry.parts;
+      if (automation) payload.auto = automation;
       try {
         var queued = navigator.sendBeacon(
           "/api/analytics/vitals",
