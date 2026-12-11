@@ -348,8 +348,17 @@ html.dark {
    same place for mobile and desktop. */
 .admin-site-analytics__device-table {
   width: 100%;
-  min-width: 62rem;
+  min-width: 64rem;
   table-layout: fixed;
+}
+
+.admin-site-analytics__device-table :is(th, td) {
+  padding-right: .75rem;
+  padding-left: .75rem;
+}
+
+.admin-site-analytics__nowrap {
+  white-space: nowrap;
 }
 
 /* Let a long interval wrap after "väli"; the numbers keep their no-break
@@ -359,8 +368,8 @@ html.dark {
   white-space: normal;
 }
 
-.admin-site-analytics__col-metric,
+.admin-site-analytics__col-metric { width: 7%; }
 .admin-site-analytics__col-count { width: 7.5%; }
-.admin-site-analytics__col-percentile { width: 11.4%; }
-.admin-site-analytics__col-share { width: 8%; }
-.admin-site-analytics__col-share--wide { width: 12%; }
+.admin-site-analytics__col-percentile { width: 12%; }
+.admin-site-analytics__col-share { width: 7%; }
+.admin-site-analytics__col-share--wide { width: 11.5%; }

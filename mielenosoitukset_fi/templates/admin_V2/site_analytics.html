@@ -70,8 +70,8 @@
   {%- elif not q.claimable -%}
     <span title="{{ _('Liian vähän otoksia: vähintään %(count)s tarvitaan.', count=q.min_samples) }}" aria-label="{{ _('Liian vähän otoksia: vähintään %(count)s tarvitaan.', count=q.min_samples) }}">-</span>
   {%- else -%}
-    {%- if q.overflow -%}&gt;&nbsp;{%- endif -%}{{ vital_number(metric, q.value) }}
-    <small class="admin-site-analytics__interval">{% if q.ci_high is none %}{{ _('väli vähintään') }} {{ vital_number(metric, q.ci_low, false) }}{% else %}{{ _('väli') }} {{ vital_number(metric, q.ci_low, false) }}–{{ vital_number(metric, q.ci_high, false) }}{% endif %}</small>
+    <span class="admin-site-analytics__nowrap">{%- if q.overflow -%}&gt;&nbsp;{%- endif -%}{{ vital_number(metric, q.value) }}</span>
+    <small class="admin-site-analytics__interval">{% if q.ci_high is none %}{{ _('väli vähintään') }} <span class="admin-site-analytics__nowrap">{{ vital_number(metric, q.ci_low, false) }}</span>{% else %}{{ _('väli') }} <span class="admin-site-analytics__nowrap">{{ vital_number(metric, q.ci_low, false) }}–{{ vital_number(metric, q.ci_high, false) }}</span>{% endif %}</small>
   {%- endif -%}
 {% endmacro %}
 
