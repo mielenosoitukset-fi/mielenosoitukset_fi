@@ -1,5 +1,7 @@
-// Fallback copy of the mission harness statistics (scripts/perf/lib/stats.mjs), used only
-// while that harness is not on this branch. Delete once the harness has merged.
+// Copy of the mission harness statistics, scripts/perf/lib/stats.mjs at 9cdaef8c
+// (PR #1632), used only while that file is not on this branch. Delete once it has merged.
+
+// Percentiles and a seeded bootstrap, so a summary is reproducible from its samples.
 
 /** Nearest-rank percentile of finite numbers; null when there are none. */
 export function percentile(values, p) {
@@ -31,16 +33,24 @@ export function rng(seed) {
   };
 }
 
-const median = values => percentile(values, 50);
+/** The median, averaging the two middle values when n is even; null when empty. */
+export function median(values) {
+  const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
+  if (!sorted.length) return null;
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
 
 /**
  * Median of B minus median of A, with a percentile bootstrap 95% interval
- * (independent resampling of each side).
+ * (independent resampling of each side; run pairing is not used). Null when
+ * either side has fewer than minN finite values: at small n the interval
+ * excludes zero far more often than 5 % of the time for identical arms.
  */
-export function medianDifference(a, b, { resamples = 10000, seed = 1 } = {}) {
+export function medianDifference(a, b, { resamples = 10000, seed = 1, minN = 15 } = {}) {
   const left = a.filter(Number.isFinite);
   const right = b.filter(Number.isFinite);
-  if (left.length < 2 || right.length < 2) return null;
+  if (left.length < Math.max(2, minN) || right.length < Math.max(2, minN)) return null;
   const random = rng(seed);
   const draw = values => Array.from(values, () => values[Math.floor(random() * values.length)]);
   const diffs = Array.from({ length: resamples }, () => median(draw(right)) - median(draw(left)));

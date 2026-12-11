@@ -239,7 +239,20 @@ order, in one sitting.
   As in the mission harness, the first run of every cell is a warm-up: it is
   measured and kept in the raw file but left out of all statistics, because it
   pays for server-side caches that later runs do not. That leaves 15 counted
-  runs per cell. Each run is five locked chunks: mobile home and list; mobile detail
+  runs per cell.
+- **Statistics:** the tables follow the mission harness's rules
+  (`scripts/perf/bench.mjs`), applied in `scripts/perf/competitors/analysis.mjs`.
+  A failed load, a load the site blocked, and an invalid load (a status other
+  than 2xx, a Cloudflare `cf-mitigated` answer, a challenge page title, or a
+  load that ended on another host) are left out and counted. Percentiles are
+  nearest rank. A difference is the median of one site minus the median of
+  the other (the average of the two middle values when n is even), with a
+  percentile bootstrap 95% interval (10,000 resamples of each side
+  independently, seed 20261211). Two sites are compared only when both have
+  the same number of usable samples and that number is at least 15; otherwise
+  the table gives the reason and no difference, because failed loads are
+  rarely random and a site that loses its slow loads would look faster.
+- **Chunks:** each run is five locked chunks: mobile home and list; mobile detail
   and location; mobile search; desktop home, list and detail; desktop
   location and search. Within a chunk, for each
   step, every site gets its cold load in turn, starting from a different site
@@ -436,10 +449,12 @@ gate. `RUNS` and `MAX_LOAD`
 override the run count and load gate; `journeys.mjs` alone takes `--sites`,
 `--steps`, `--profiles`, `--runs` and `--run-offset`.
 
-`journeys.mjs` takes its conditions, collector and statistics from the mission
-harness (`scripts/perf/bench.config.json`, `lib/collector.mjs`,
-`lib/stats.mjs`) when they are on the branch, and otherwise from the copies
-next to it (`conditions.json`, `collector-mirror.mjs`, `stats-mirror.mjs`).
+`journeys.mjs` and `analysis.mjs` take their conditions, collector, statistics
+and sample rules from the mission harness (`scripts/perf/bench.config.json`,
+`lib/collector.mjs`, `lib/stats.mjs`, `lib/validity.mjs`) when they are on the
+branch, and otherwise from the copies next to them (`conditions.json`,
+`collector-mirror.mjs`, `stats-mirror.mjs`, `validity-mirror.mjs`, copied from
+the harness at commit 9cdaef8c).
 Each result file names the files that ran and their SHA-256, so a reader can
 tell which was used.
 
@@ -456,5 +471,6 @@ Files:
 | `scripts/perf/competitors/run-chunks.sh` | Full run as locked chunks with a load gate |
 | `scripts/perf/competitors/prod-guard.mjs` | Production testing protocol: gate, address check, counted budget, auto-pause, test-window records |
 | `benchmark-results/competitors/<!--LAB_FILE-->.aborted.ndjson` | Chunks that were paused and run again, with the reason (present only if any were) |
-| `scripts/perf/competitors/report.mjs` | Tables in this document from a result file |
+| `scripts/perf/competitors/analysis.mjs` | Sample rules: warm-up, failed, blocked and invalid samples, equal-n comparisons |
+| `scripts/perf/competitors/report.mjs` | Tables in this document from a result file and its samples |
 | `scripts/perf/competitors/psi-field-extract.js` | Reads the CrUX panel of a PageSpeed Insights page |
