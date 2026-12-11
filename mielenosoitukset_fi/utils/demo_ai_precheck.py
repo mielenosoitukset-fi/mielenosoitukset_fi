@@ -309,18 +309,35 @@ def spent_this_month(db, now: datetime) -> float:
     return float(row.get("usd") or 0.0)
 
 
-def _calls_today(db, now: datetime) -> int:
-    start = datetime(now.year, now.month, now.day)
-    return db[RUNS].count_documents({"called_at": {"$gte": start}})
-
-
 def budget_left(db, now: datetime) -> Optional[str]:
-    """None when a call is allowed, otherwise why not."""
+    """None when the month's spend allows another call, otherwise ``monthly_cap``."""
     if spent_this_month(db, now) >= _float_setting("DEMO_AI_PRECHECK_MONTHLY_CAP_USD", 40.0):
         return "monthly_cap"
-    if _calls_today(db, now) >= _int_setting("DEMO_AI_PRECHECK_DAILY_LIMIT", 80):
+    return None
+
+
+def _day_key(now: datetime) -> str:
+    return "day:" + now.strftime("%Y-%m-%d")
+
+
+def reserve_call(db, now: datetime) -> Optional[str]:
+    """Atomically take one of today's model calls. Returns ``daily_cap`` when none is left.
+
+    Every call counts once, retries included, and two workers cannot both take the last one.
+    """
+    limit = _int_setting("DEMO_AI_PRECHECK_DAILY_LIMIT", 80)
+    if limit <= 0:
+        return "daily_cap"
+    try:
+        db[USAGE].update_one({"_id": _day_key(now), "calls": {"$lt": limit}}, {"$inc": {"calls": 1}}, upsert=True)
+    except DuplicateKeyError:  # the day's row exists and is full: the filter missed and the upsert collided
         return "daily_cap"
     return None
+
+
+def release_call(db, now: datetime) -> None:
+    """Give a reserved call back when nothing was sent to the model."""
+    db[USAGE].update_one({"_id": _day_key(now), "calls": {"$gt": 0}}, {"$inc": {"calls": -1}})
 
 
 def ask_claude(payload: Dict[str, Any], *, client=None, kind: str = "new_demo") -> Dict[str, Any]:
@@ -470,7 +487,7 @@ def _claim(db, demo_id, now: datetime) -> Optional[Dict[str, Any]]:
                 "_id": demo_id,
                 "attempts": {"$lt": MAX_ATTEMPTS},
                 "$or": [
-                    {"status": "failed"},
+                    {"status": {"$in": ["failed", "skipped"]}},  # "skipped" rows come from an earlier version
                     {"status": "running", "claimed_at": {"$lt": now - timedelta(minutes=STALE_CLAIM_MINUTES)}},
                 ],
             },
@@ -481,9 +498,6 @@ def _claim(db, demo_id, now: datetime) -> Optional[Dict[str, Any]]:
 
 def process_demo(db, demo: Dict[str, Any], case: Dict[str, Any], *, now: datetime, email_sender=None, client=None) -> str:
     """Run the precheck for one demonstration. Returns the outcome."""
-    claim = _claim(db, demo["_id"], now)
-    if claim is None:
-        return "claimed"
     run_mode = mode()
     today = helsinki_today(now)
     local_flags: List[str] = []
@@ -507,25 +521,33 @@ def process_demo(db, demo: Dict[str, Any], case: Dict[str, Any], *, now: datetim
         local_flags.append("duplicate_suspect")
         notes.append("Samankaltainen: " + "; ".join(d["title"] or d["id"] for d in duplicates) + ".")
 
+    needs_call = "publishing_block" not in local_flags and "basic_info" not in local_flags
+    reserved = False
+    if needs_call:
+        # Caps are checked before anything is written: a refusal leaves no trace to clean up.
+        refused = budget_left(db, now) or reserve_call(db, now)
+        if refused:
+            logger.warning("AI precheck waits for demo %s: %s", demo["_id"], refused)
+            return refused
+        reserved = True
+    if _claim(db, demo["_id"], now) is None:
+        if reserved:
+            release_call(db, now)
+        return "claimed"
+
     verdict: Dict[str, Any] = {"verdict": "review", "confidence": "low", "flags": [], "summary_fi": ""}
     submitter_role = ""
     payload: Dict[str, Any] = {}
     usd = 0.0
     called = False
-    if "publishing_block" in local_flags or "basic_info" in local_flags:
+    if not needs_call:
         pass  # a human must read it anyway: do not spend money
     else:
-        refused = budget_left(db, now)
-        if refused:
-            db[RUNS].delete_one({"_id": demo["_id"], "status": "running"})  # try again when the cap allows
-            logger.warning("AI precheck skipped for demo %s: %s", demo["_id"], refused)
-            return refused
         submitter = db.submitters.find_one({"demonstration_id": demo["_id"]}, {"submitter_role": 1}) or {}
         submitter_role = submitter.get("submitter_role") or ""
         payload = listing_payload(demo, submitter_role)
         try:
             called = True
-            db[RUNS].update_one({"_id": demo["_id"]}, {"$set": {"called_at": now}})  # counts toward the daily cap even if it fails
             verdict = ask_claude(payload, client=client)
             usd = verdict.pop("usage_usd", 0.0)
         except Exception as exc:
@@ -597,6 +619,10 @@ def process_demo(db, demo: Dict[str, Any], case: Dict[str, Any], *, now: datetim
             # The service can raise after the atomic approval committed: report what is true.
             published = bool(after.get("approved")) and (after.get("moderation_decision") or {}).get("source") == "ai_precheck"
             outcome = "auto_approve" if published else "approve_failed"
+            if published:
+                # The approval committed but the service stopped before case closing, links or mail: flag it.
+                db[RUNS].update_one({"_id": demo["_id"]}, {"$set": {"needs_repair": True}})
+                logger.error("AI precheck: demo %s approved but follow-up work may be incomplete", demo["_id"])
         else:
             if not result.changed:
                 outcome = "already_decided"
@@ -704,16 +730,15 @@ def process_other_case(db, case: Dict[str, Any], *, now: datetime, client=None) 
     payload = case_payload(db, case)
     if payload is None:
         return "no_data"
-    claim = _claim(db, case["_id"], now)
-    if claim is None:
-        return "claimed"
-    refused = budget_left(db, now)
+    refused = budget_left(db, now) or reserve_call(db, now)
     if refused:
-        db[RUNS].delete_one({"_id": case["_id"], "status": "running"})
         return refused
+    if _claim(db, case["_id"], now) is None:
+        release_call(db, now)
+        return "claimed"
     usd = 0.0
     try:
-        db[RUNS].update_one({"_id": case["_id"]}, {"$set": {"called_at": now, "kind": kind}})
+        db[RUNS].update_one({"_id": case["_id"]}, {"$set": {"kind": kind}})
         verdict = ask_claude(payload, client=client, kind=kind)
         usd = verdict.pop("usage_usd", 0.0)
     except Exception as exc:

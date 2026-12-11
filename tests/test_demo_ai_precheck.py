@@ -262,14 +262,53 @@ def test_crashed_run_is_retried_after_the_stale_time(db, seeded_data, monkeypatc
     assert mod.run_once(db, now=later, email_sender=_Mail(), client=_Client()) == {"auto_approve": 1}
 
 
-def test_daily_cap_counts_every_claimed_run(db, seeded_data, monkeypatch):
-    _settings(monkeypatch, DEMO_AI_PRECHECK_DAILY_LIMIT=1)
-    db.ai_precheck_runs.insert_one({"_id": ObjectId(), "status": "failed", "attempts": 1, "claimed_at": NOW - timedelta(hours=1), "called_at": NOW - timedelta(hours=1)})
-    _demo(db)
-    client = _Client()
+def test_daily_cap_is_exact_and_counts_retries(db, seeded_data, monkeypatch):
+    _settings(monkeypatch, DEMO_AI_PRECHECK_DAILY_LIMIT=2)
+    demo = _demo(db)
 
-    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=client) == {"daily_cap": 1}
-    assert client.calls == 0
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=_Client(boom=True)) == {"failed": 1}
+    assert db.ai_precheck_usage.find_one({"_id": "day:2026-12-11"})["calls"] == 1
+    later = NOW + timedelta(minutes=1)
+    assert mod.run_once(db, now=later, email_sender=_Mail(), client=_Client(boom=True)) == {"failed": 1}
+    assert db.ai_precheck_usage.find_one({"_id": "day:2026-12-11"})["calls"] == 2
+    client = _Client()
+    assert mod.run_once(db, now=later, email_sender=_Mail(), client=client) == {"daily_cap": 1}
+    assert client.calls == 0 and db.ai_precheck_runs.find_one({"_id": demo["_id"]})["attempts"] == 2
+
+
+def test_capped_demo_leaves_no_row_and_is_checked_next_day(db, seeded_data, monkeypatch):
+    _settings(monkeypatch, DEMO_AI_PRECHECK_DAILY_LIMIT=1)
+    db.ai_precheck_usage.insert_one({"_id": "day:2026-12-11", "calls": 1})
+    demo = _demo(db)
+
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=_Client()) == {"daily_cap": 1}
+    assert db.ai_precheck_runs.find_one({"_id": demo["_id"]}) is None
+    assert mod.run_once(db, now=NOW + timedelta(days=1), email_sender=_Mail(), client=_Client()) == {"auto_approve": 1}
+
+
+def test_old_skipped_rows_are_reclaimed_and_do_not_block_new_demos(db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    old = _demo(db)
+    db.ai_precheck_runs.insert_one({"_id": old["_id"], "status": "skipped", "attempts": 1, "claimed_at": NOW - timedelta(days=1)})
+
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=_Client()) == {"auto_approve": 1}
+
+
+def test_service_error_after_commit_flags_the_run_for_repair(db, seeded_data, monkeypatch):
+    from mielenosoitukset_fi.demonstrations import decisions
+
+    _settings(monkeypatch)
+    demo = _demo(db)
+    real = decisions.apply_demo_decision
+
+    def commit_then_raise(*args, **kwargs):
+        real(*args, **kwargs)
+        raise RuntimeError("Case changed repeatedly")
+
+    monkeypatch.setattr(decisions, "apply_demo_decision", commit_then_raise)
+    mod.run_once(db, now=NOW, email_sender=_Mail(), client=_Client())
+
+    assert db.ai_precheck_runs.find_one({"_id": demo["_id"]})["needs_repair"] is True
 
 
 def test_same_day_demo_goes_to_people(db, seeded_data, monkeypatch):
