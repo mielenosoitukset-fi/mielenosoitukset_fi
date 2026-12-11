@@ -169,6 +169,66 @@ class GuardTest(unittest.TestCase):
         self.add_entry()
         self.assertFails("loosened: route / TTFB: loosened 300 -> 9000")
 
+    # Cases ported from the former tests/test_perf_definitions_guard.py.
+
+    def test_a_loosened_resource_budget_fails_even_with_a_decision_entry(self) -> None:
+        self.edit(ACCEPTANCE, "initial_js_compressed_kib: 100", "initial_js_compressed_kib: 150")
+        self.add_entry()
+        self.assertFails("loosened: acceptance.resource_budgets.initial_js_compressed_kib: loosened 100 -> 150")
+
+    def test_a_removed_site_wide_target_fails_even_with_a_decision_entry(self) -> None:
+        self.edit(ACCEPTANCE, "CLS: {p50: 0.01, p75: 0.05,", "CLS: {p50: 0.01,")
+        self.add_entry()
+        self.assertFails("loosened: acceptance.site_wide.CLS.p75: removed")
+
+    def test_each_loosened_route_metric_fails_even_with_a_decision_entry(self) -> None:
+        cities = '{route: "/cities", page_type: cities, TTFB: 350, LCP: 1200, INP: 100, CLS: 0.10,'
+        for metric, old, new, change in (("TTFB", "TTFB: 350", "TTFB: 351", "350 -> 351"),
+                                         ("LCP", "LCP: 1200", "LCP: 1500", "1200 -> 1500"),
+                                         ("INP", "INP: 100", "INP: 101", "100 -> 101"),
+                                         ("CLS", "CLS: 0.10", "CLS: 0.11", "0.1 -> 0.11")):
+            with self.subTest(metric):
+                self.edit(ROUTES, cities, cities.replace(old, new))
+                self.add_entry()
+                self.assertFails(f"loosened: route /cities {metric}: loosened {change}")
+                self.reset()
+
+    def test_a_removed_route_metric_fails_even_with_a_decision_entry(self) -> None:
+        self.edit(ROUTES, '{route: "/cities", page_type: cities, TTFB: 350, LCP: 1200, INP: 100,',
+                  '{route: "/cities", page_type: cities, TTFB: 350, LCP: 1200,')
+        self.add_entry()
+        self.assertFails("loosened: route /cities INP: removed")
+
+    def test_a_route_moved_to_ssr_unknown_fails_even_with_a_decision_entry(self) -> None:
+        self.edit(ROUTES, 'page_type: cities, TTFB: 350, LCP: 1200, INP: 100, CLS: 0.10, ssr: true}',
+                  'page_type: cities, TTFB: 350, LCP: 1200, INP: 100, CLS: 0.10, ssr: unknown}')
+        self.add_entry()
+        self.assertFails("loosened: route /cities ssr: changed True -> 'unknown'")
+
+    def test_a_renamed_route_fails_even_with_a_decision_entry(self) -> None:
+        self.edit(ROUTES, '{route: "/cities"', '{route: "/kaupungit"')
+        self.add_entry()
+        self.assertFails("loosened: route /cities: removed or renamed")
+
+    def test_any_measurement_change_needs_a_decision_entry(self) -> None:
+        # Raising min_samples is stricter, and dropping a segment is not a number,
+        # but both change the measurement definition.
+        for old, new in (("p95: 400", "p95: 500"), ("segments: [mobile, desktop]", "segments: [mobile]")):
+            with self.subTest(new):
+                self.edit(ACCEPTANCE, old, new)
+                self.assertFails("changed: acceptance.measurement: definition changed")
+                self.add_entry()
+                self.assertPasses()
+                self.reset()
+
+    def test_a_deleted_definition_file_fails_even_with_a_decision_entry(self) -> None:
+        for path in (ACCEPTANCE, ROUTES):
+            with self.subTest(path):
+                (self.root / path).unlink()
+                self.add_entry()
+                self.assertFails(f"loosened: {path}: deleted")
+                self.reset()
+
     def test_a_removed_route_or_route_target_fails_even_with_a_decision_entry(self) -> None:
         self.edit(ROUTES, '  - {route: "/submit"', '  # - {route: "/submit"')
         self.add_entry()
