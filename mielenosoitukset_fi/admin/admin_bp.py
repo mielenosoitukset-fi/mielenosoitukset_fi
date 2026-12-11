@@ -2349,7 +2349,7 @@ def manual_page(page):
 @admin_bp.route("/logs")
 @login_required
 @admin_required
-@permission_required("VIEW_LOGS")
+@global_permission_required("VIEW_LOGS")
 def logs():
     user_cursor = (
         mongo.users.find({}, {"displayname": 1, "username": 1})
@@ -2409,7 +2409,7 @@ def logs():
 @admin_bp.route("/api/logs")
 @login_required
 @admin_required
-@permission_required("VIEW_LOGS")
+@global_permission_required("VIEW_LOGS")
 def api_logs():
     """API endpoint to fetch admin logs with pagination.
 
