@@ -148,7 +148,10 @@ firewall
 (^|/)\.
 
 # --- Instructions that agents follow ------------------------------------------------
-(^|/)(AGENTS|CLAUDE|HANDOVER|GEMINI|CONVENTIONS)[^/]*\.md$
+(^|/)(AGENTS?|CLAUDE|HANDOVER|GEMINI|CONVENTIONS|WARP|CRUSH|QWEN|JULES|OPENCODE|COPILOT|CODEX|CURSOR)[^/]*\.mdx?$
+(^|/)(skills?|prompts?|instructions|rules|agents?)/
+\.(prompt|instructions|chatmode|agent)\.md$
+(^|/)copilot-instructions\.md$
 (^|/)(GEMINI|llms)[^/]*\.(md|txt)$
 (^|/)SKILL\.md$
 ^changelog\.d/README\.md$
@@ -158,6 +161,7 @@ firewall
 ^docs/(finnish-style|finnish-premerge-review|ui-rules|ui-persona-tests|ADMIN_UI_STANDARD|modernization-assessment|react-ssr-app|visual-qa)\.md$
 ^docs/design-system/
 ^(roadmap|TODO)\.md$
+^README\.md$
 
 # --- Security policy, contributor process and legal text ----------------------------
 (^|/)SECURITY[^/]*$
@@ -167,4 +171,15 @@ firewall
 # Maintainer-approved security direction, admin endpoints for automation, production
 # operations, and a workstream's mission and decision log that agents follow.
 ^docs/(system-teams|admin_mcp|production-venv-migration|developer-react-write-controls)\.md$
-^docs/performance/velocity/(mission|decision-log)\.md$
+^docs/performance/velocity/
+# Docs people run on production (runbooks, installs, live commands) and specs that
+# the blocked decision and architecture docs point agents to.
+^docs/(react-frontend|analytics-page-recovery|nic-watch|pride-banner-volunteers|fundraising-reminder|go-public-api|account-pages-react|go-fundraising-details|go-campaign-volunteers|go-contact|email-confirm-react|org-invite-react|volunteer-confirm-react|follow-subscriptions|campaign-opening-interest|organization-requests|city-admin-applications|go-public-cache)\.md$
+^docs/[^/]*(runbook|ops|operations|rollback|restore|recovery|production|prod|install|activation|setup)[^/]*$
+# Copy tables rendered by a local viewer script.
+^docs/finnish-[^/]*$
+
+# --- Anything that is not Markdown ---------------------------------------------------
+# Keys, dumps, logs, binaries, images and build files for tools not used yet: only
+# .md files can stay free.
+[^.]..$|.[^m].$|..[^d]$|^.{0,2}$

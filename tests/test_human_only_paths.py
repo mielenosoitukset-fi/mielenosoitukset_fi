@@ -275,6 +275,30 @@ MUST = [
     "docs/finnish-copy-status.csv",
     "docs/hallinto-city-grant-fixtures.json",
     "docs/modernization-context.txt",
+    "README.md",
+    "docs/react-frontend.md",
+    "docs/go-public-api.md",
+    "docs/performance/velocity/progress.md",
+    "docs/performance/velocity/benchmark-protocol.md",
+    "docs/social-preview-images/01-short.jpg",
+    "docs/analytics-page-recovery.md",
+    "docs/nic-watch.md",
+    "docs/new-runbook.md",
+    "docs/finnish-admin-manual-copy.md",
+    "AGENT.md",
+    "WARP.md",
+    "docs/CRUSH.md",
+    "x/copilot-instructions.md",
+    "skills/x/notes.md",
+    "prompts/review.md",
+    "x.prompt.md",
+    "server.key",
+    "id_rsa",
+    "dump.bson",
+    "app.log",
+    "Jenkinsfile",
+    "docs/x.mdx",
+    "docs/x.ipynb",
     "docs/diagram.svg",
     "docs/page.html",
 ]
@@ -282,16 +306,11 @@ MUST = [
 # Inert docs that stay free on purpose: no code runs from them, the site does not
 # render them, and they are neither security policy nor instructions agents follow.
 FREE = [
-    "README.md",
     "CHANGELOG.md",
     "changelog.d/1080-i18n-inventory.md",
     "changelog.d/9999-new-note.md",
     "docs/codebase.md",
-    "docs/react-frontend.md",
-    "docs/go-public-api.md",
     "docs/rss-feed.md",
-    "docs/performance/velocity/progress.md",
-    "docs/social-preview-images/01-short.jpg",
 ]
 
 
