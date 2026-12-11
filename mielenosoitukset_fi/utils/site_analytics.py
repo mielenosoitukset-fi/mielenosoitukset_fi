@@ -1226,7 +1226,7 @@ def record_web_vital(payload, request=None, when=None):
         # Checked after the automation filter, so an excluded visit is counted
         # as automated, not as over the ceiling.
         if value > _WEB_VITAL_CEILINGS.get(metric, _WEB_VITAL_MS_CEILING):
-            _web_vital_quality(dimensions, "over_ceiling", moment, expires_at)
+            _web_vital_quality(dimensions, ["over_ceiling", *signal_counters], moment, expires_at)
             return False
         record = {
             "d": dimensions["date"], "p": dimensions["page_type"],

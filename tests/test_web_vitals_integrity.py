@@ -587,6 +587,7 @@ def test_our_lab_user_agents_are_a_strong_signal(app, db, seeded_data, store, us
     LINUX_CHROME_UA.replace("Chrome/", "HeadlessChrome/"),
     "Mozilla/5.0 (compatible; ShapBot/0.1.0; +https://example.invalid/bot)",
     "Mozilla/5.0 (compatible; ExampleCrawler/2.0)",
+    "Mozilla/5.0 (compatible; ExampleSpider/1.0)",
 ])
 def test_self_declared_bots_and_headless_user_agents_never_reach_the_collection(
     app, db, seeded_data, store, user_agent
@@ -641,6 +642,35 @@ def test_observe_only_export_names_population_1(app, db, seeded_data, store, mon
         payload = web_vitals_report.export(days=7, now=datetime(2026, 12, 11, 12, 30))
     assert payload["population"] == 1
     assert payload["population_markers"] == [{"population": 1, "first_date": "2026-12-11"}]
+
+
+def test_the_redis_fallback_keeps_automation_counters_and_the_population(app, db, seeded_data):
+    web_vitals_dedupe.set_store_for_tests(None)
+    try:
+        assert _record(app, _beacon("CLS", 0.05, auto="nd"))
+    finally:
+        web_vitals_dedupe.set_store_for_tests(None)
+    doc = _doc(db, "CLS")
+    assert doc["count"] == 1 and doc["defs"] == {"v1": 1}
+    assert doc["quality"] == {"dedupe_unavailable": 1, "automation_nd": 1}
+    assert doc["pop"] == {"v2": 1}
+
+
+def test_a_weak_signal_above_the_ceiling_is_still_counted(app, db, seeded_data, store):
+    assert not _record(app, _beacon("LCP", 700_000, auto="nd"))
+    assert _quality(db, "LCP") == {"over_ceiling": 1, "automation_nd": 1}
+
+
+def test_windows_before_the_population_marker_are_flagged(app, db, seeded_data, store, monkeypatch):
+    monkeypatch.setattr(site_analytics, "_helsinki_today", lambda: datetime(2026, 12, 11, 12, 30))
+    app.config["WEB_VITALS_EXCLUDE_AUTOMATED"] = False
+    _record(app, _beacon("TTFB", 300, nonce=OTHER_NONCE), when=NOON - timedelta(days=3))
+    app.config["WEB_VITALS_EXCLUDE_AUTOMATED"] = True
+    _record(app, _beacon("TTFB", 320))
+    with app.app_context():
+        report = web_vitals_report.field_report(now=datetime(2026, 12, 11, 12, 30))
+    assert report["windows"]["7d"]["segments"]["mobile"]["TTFB"]["crosses_population_marker"] is True
+    assert report["windows"]["24h"]["segments"]["mobile"]["TTFB"]["crosses_population_marker"] is False
 
 
 def test_report_and_export_carry_automation_counts_and_the_population_marker(
