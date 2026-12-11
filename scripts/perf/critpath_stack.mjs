@@ -1,0 +1,173 @@
+// Local lab stack for critical-rendering-path experiments (VELOCITY).
+//
+// Serves one or more builds of the public site side by side over HTTP/2 with
+// TLS, so baseline and candidate can be loaded alternately under identical
+// conditions. Each arm runs its own React host (frontend/server.mjs from that
+// checkout) behind a front server that also serves the checkout's /static and
+// /app-assets files with gzip, like production. API reads are recorded once
+// from the public API into a store and replayed after that, so every run sees
+// the same data and production is not loaded by repeated runs.
+//
+// Usage:
+//   node scripts/perf/critpath_stack.mjs --store DIR --arm NAME=CHECKOUT:PORT [--arm ...]
+//
+// Each CHECKOUT must have run `npm run app:build`. The front server uses a
+// throwaway self-signed certificate; start Chromium with
+// --ignore-certificate-errors. Lab use only: it never forwards writes.
+import { spawn, execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFile, realpath, stat } from 'node:fs/promises';
+import { createServer as createHttp, request as httpRequest } from 'node:http';
+import { createSecureServer } from 'node:http2';
+import { tmpdir } from 'node:os';
+import { extname, join, resolve } from 'node:path';
+import { gzipSync } from 'node:zlib';
+
+const args = process.argv.slice(2);
+const option = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
+const store = resolve(option('--store') ?? join(tmpdir(), 'critpath-replay'));
+const replayPort = Number(option('--replay-port') ?? 28099);
+const arms = [];
+for (let i = 0; i < args.length; i += 1) {
+  if (args[i] !== '--arm') continue;
+  const match = /^([\w-]+)=(.+):(\d+)$/.exec(args[i + 1] ?? '');
+  if (!match) throw new Error(`Bad --arm ${args[i + 1]}; expected NAME=CHECKOUT:PORT`);
+  arms.push({ name: match[1], checkout: resolve(match[2]), port: Number(match[3]) });
+}
+if (!arms.length) throw new Error('Give at least one --arm NAME=CHECKOUT:PORT');
+mkdirSync(store, { recursive: true });
+
+const UPSTREAMS = { goapi: 'https://api.mielenosoitukset.fi/api', site: 'https://mielenosoitukset.fi' };
+let lastUpstream = 0;
+async function politeFetch(url) {
+  // At most one upstream request per second; misses only happen while recording.
+  const wait = lastUpstream + 1000 - Date.now();
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  lastUpstream = Date.now();
+  return fetch(url, { headers: { Accept: 'application/json', 'User-Agent': 'velocity-critpath-lab/1' }, redirect: 'manual' });
+}
+
+async function replay(kind, pathAndQuery) {
+  const upstream = `${UPSTREAMS[kind]}${pathAndQuery}`;
+  const file = join(store, `${createHash('sha1').update(upstream).digest('hex')}.json`);
+  if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8'));
+  const response = await politeFetch(upstream);
+  let body = await response.text();
+  if (kind === 'site' && pathAndQuery.startsWith('/api/session')) {
+    // Never send lab page views to the production Matomo.
+    try { body = JSON.stringify({ ...JSON.parse(body), matomo_enabled: false }); } catch { /* keep */ }
+  }
+  const entry = { url: upstream, status: response.status, type: response.headers.get('content-type') ?? 'application/json', location: response.headers.get('location'), body };
+  writeFileSync(file, JSON.stringify(entry));
+  console.log(`recorded ${response.status} ${upstream}`);
+  return entry;
+}
+
+const replayServer = createHttp(async (req, res) => {
+  const url = new URL(req.url, 'http://replay');
+  const [, kind, ...rest] = url.pathname.split('/');
+  try {
+    const target = kind === 'session' ? ['site', `/api/session${url.search}`]
+      : UPSTREAMS[kind] ? [kind, `/${rest.join('/')}${url.search}`] : null;
+    if (!target || req.method !== 'GET') { res.writeHead(req.method === 'GET' ? 404 : 204); res.end(); return; }
+    const entry = await replay(...target);
+    res.writeHead(entry.status, { 'Content-Type': entry.type, 'Cache-Control': 'no-store',
+      ...(entry.location ? { Location: entry.location } : {}) });
+    res.end(entry.body);
+  } catch (error) {
+    console.error('replay failed', url.pathname, error);
+    res.writeHead(502); res.end();
+  }
+});
+replayServer.listen(replayPort, '127.0.0.1');
+
+const certDir = join(store, '.tls');
+if (!existsSync(join(certDir, 'key.pem'))) {
+  mkdirSync(certDir, { recursive: true });
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '30', '-subj', '/CN=127.0.0.1',
+    '-keyout', join(certDir, 'key.pem'), '-out', join(certDir, 'cert.pem')], { stdio: 'ignore' });
+}
+const tls = { key: readFileSync(join(certDir, 'key.pem')), cert: readFileSync(join(certDir, 'cert.pem')), allowHTTP1: true };
+
+const TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.map': 'application/json' };
+const COMPRESSIBLE = new Set(['.js', '.css', '.json', '.svg', '.map', '.ttf']);
+const gzipCache = new Map();
+
+async function sendFile(res, base, relative, cacheControl, acceptsGzip) {
+  const root = await realpath(base);
+  const file = await realpath(resolve(base, decodeURIComponent(relative))).catch(() => null);
+  if (!file || !file.startsWith(`${root}/`) || !(await stat(file)).isFile()) { res.writeHead(404); res.end(); return; }
+  const ext = extname(file);
+  let body = await readFile(file);
+  const headers = { 'Content-Type': TYPES[ext] ?? 'application/octet-stream', 'Cache-Control': cacheControl };
+  if (acceptsGzip && COMPRESSIBLE.has(ext)) {
+    if (!gzipCache.has(file)) gzipCache.set(file, gzipSync(body, { level: 6 }));
+    body = gzipCache.get(file);
+    headers['Content-Encoding'] = 'gzip';
+  }
+  headers['Content-Length'] = body.length;
+  res.writeHead(200, headers);
+  res.end(body);
+}
+
+function proxyTo(port, req, res, acceptsGzip, prefix = '') {
+  const upstream = httpRequest({ host: '127.0.0.1', port, path: prefix + req.url, method: 'GET',
+    headers: { Accept: req.headers.accept ?? '*/*', ...(req.headers.cookie ? { Cookie: req.headers.cookie } : {}) } }, (up) => {
+    const chunks = [];
+    up.on('data', (c) => chunks.push(c));
+    up.on('end', () => {
+      let body = Buffer.concat(chunks);
+      const headers = {};
+      for (const name of ['content-type', 'cache-control', 'location', 'vary']) if (up.headers[name]) headers[name] = up.headers[name];
+      if (acceptsGzip && body.length > 0) { body = gzipSync(body, { level: 6 }); headers['content-encoding'] = 'gzip'; }
+      headers['content-length'] = body.length;
+      res.writeHead(up.statusCode ?? 502, headers);
+      res.end(body);
+    });
+  });
+  upstream.on('error', () => { res.writeHead(502); res.end(); });
+  upstream.end();
+}
+
+const children = [];
+for (const [index, arm] of arms.entries()) {
+  const internal = 28090 + index;
+  const origin = `https://127.0.0.1:${arm.port}`;
+  const child = spawn(process.execPath, [join(arm.checkout, 'frontend', 'server.mjs')], {
+    env: { ...process.env, APP_PORT: String(internal), APP_ORIGIN: origin,
+      PUBLIC_API_BASE: `${origin}/goapi`, PUBLIC_API_LOCAL: `http://127.0.0.1:${replayPort}/goapi`,
+      SESSION_URL: `http://127.0.0.1:${replayPort}/session`, PUBLIC_LOCKDOWN_OVERRIDE_FILE: join(store, 'no-lockdown') },
+    stdio: ['ignore', 'inherit', 'inherit'],
+  });
+  children.push(child);
+  const staticDir = join(arm.checkout, 'mielenosoitukset_fi', 'static');
+  const assetsDir = join(arm.checkout, 'frontend', 'dist', 'client');
+  createSecureServer(tls, async (req, res) => {
+    const url = new URL(req.url, origin);
+    const acceptsGzip = /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
+    try {
+      if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(204); res.end(); return; }
+      if (url.pathname.startsWith('/static/')) {
+        await sendFile(res, staticDir, url.pathname.slice('/static/'.length), 'no-cache', acceptsGzip); return;
+      }
+      if (url.pathname.startsWith('/app-assets/')) {
+        await sendFile(res, assetsDir, url.pathname.slice('/app-assets/'.length), 'public, max-age=31536000, immutable', acceptsGzip); return;
+      }
+      if (url.pathname.startsWith('/goapi/')) { proxyTo(replayPort, req, res, acceptsGzip); return; }
+      if (url.pathname.startsWith('/api/')) { proxyTo(replayPort, req, res, acceptsGzip, '/site'); return; }
+      if (url.pathname === '/manifest.json' || url.pathname === '/favicon.ico') { res.writeHead(404); res.end(); return; }
+      proxyTo(internal, req, res, acceptsGzip);
+    } catch (error) {
+      console.error(arm.name, url.pathname, error);
+      if (!res.headersSent) res.writeHead(500);
+      res.end();
+    }
+  }).listen(arm.port, '127.0.0.1', () => console.log(`${arm.name}: ${origin} <- ${arm.checkout}`));
+}
+
+const stop = () => { for (const child of children) child.kill('SIGTERM'); process.exit(0); };
+process.on('SIGINT', stop);
+process.on('SIGTERM', stop);
