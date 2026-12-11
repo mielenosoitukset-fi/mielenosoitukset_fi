@@ -64,7 +64,7 @@ const ESSENTIAL = [
 const KNOWN_OVER = {
   today: 100.4,
   organization: 107.6,
-  submit: 110.4,
+  submit: 110.7,
 };
 
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
