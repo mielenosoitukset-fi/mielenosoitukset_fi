@@ -17,6 +17,17 @@ pytestmark = [pytest.mark.e2e, pytest.mark.integration]
 REACT_MODULE = "**/frontend/assets/submitReact-*.js"
 
 
+def wait_for_picker(page, field):
+    """Flatpickr attaches when the browser is idle or the field is focused (deferred.ts), not with the form."""
+    page.wait_for_function("id => Boolean(document.getElementById(`${id}-display`)?._flatpickr)", arg=field)
+
+
+def set_picker(page, field, value):
+    """Choose a value in a field's calendar, as a click on a day or a time would."""
+    wait_for_picker(page, field)
+    page.evaluate("([id, value]) => document.getElementById(`${id}-display`)._flatpickr.setDate(value, true)", [field, value])
+
+
 def enable_react(app):
     app.config["PUBLIC_SUBMIT_REACT_ENABLED"] = True
 
@@ -28,19 +39,29 @@ def open_react_form(page, base):
     return island
 
 
+def wait_for_step(page, number):
+    """A step is ready when its heading has taken focus (SubmitPage.focusHeading runs a tick after it renders).
+
+    Filling a field before that moves focus back to the heading, which showed up as a lost Tab or a
+    calendar that did not open; `main` has the same race.
+    """
+    expect(page.locator(f"#page-{number}")).to_be_visible()
+    expect(page.locator(f"#page-{number} h2").first).to_be_focused()
+
+
 def fill_page_two(page):
     page.get_by_role("button", name="Lisää tiedot itse").click()
-    expect(page.locator("#page-2")).to_be_visible()
+    wait_for_step(page, 2)
     page.locator("#name").fill("React demonstration")
     page.locator("#tags").fill("test,rights")
     page.locator("#page-2").get_by_role("button", name=re.compile("Seuraava")).click()
-    expect(page.locator("#page-3")).to_be_visible()
+    wait_for_step(page, 3)
 
 
 def fill_page_three(page):
     # Flatpickr owns the visible Finnish field (d.m.Y); the hidden input carries ISO.
-    page.evaluate("document.getElementById('date-display')._flatpickr.setDate('01.01.2099', true)")
-    page.evaluate("document.getElementById('start_time-display')._flatpickr.setDate('12:00', true)")
+    set_picker(page, "date", "01.01.2099")
+    set_picker(page, "start_time", "12:00")
     assert page.evaluate("document.getElementById('date').value") == "2099-01-01"
     assert page.evaluate("document.getElementById('start_time').value") == "12:00"
     page.locator("#type").select_option("paikallaan")
@@ -48,13 +69,13 @@ def fill_page_three(page):
     page.locator(".submit-city__option", has_text="Helsinki").first.click()
     page.locator("#address").fill("A public square")
     page.locator("#page-3").get_by_role("button", name=re.compile("Seuraava")).click()
-    expect(page.locator("#page-4")).to_be_visible()
+    wait_for_step(page, 4)
 
 
 def fill_page_four(page):
     page.locator("#organizer_name_1").fill("Example organizer")
     page.locator("#page-4").get_by_role("button", name=re.compile("Seuraava")).click()
-    expect(page.locator("#page-5")).to_be_visible()
+    wait_for_step(page, 5)
 
 
 def fill_contact(page):
@@ -67,7 +88,7 @@ def fill_contact(page):
 def test_wizard_validates_before_advancing_and_focuses_the_problem(app, page_one_ready):
     page = page_one_ready
     page.get_by_role("button", name="Lisää tiedot itse").click()
-    expect(page.locator("#page-2")).to_be_visible()
+    wait_for_step(page, 2)
 
     page.locator("#page-2").get_by_role("button", name=re.compile("Seuraava")).click()
     # Still on page 2, the invalid field is announced and focused.
@@ -79,21 +100,21 @@ def test_wizard_validates_before_advancing_and_focuses_the_problem(app, page_one
     page.locator("#name").fill("Retained title")
     page.locator("#tags").fill("rights")
     page.locator("#page-2").get_by_role("button", name=re.compile("Seuraava")).click()
-    expect(page.locator("#page-3")).to_be_visible()
+    wait_for_step(page, 3)
     expect(page.locator(".progress-step[aria-current='step']")).to_have_attribute("data-page", "3")
 
     page.locator("#page-3").get_by_role("button", name=re.compile("Seuraava")).click()
     expect(page.locator("#date-display")).to_be_focused()
     expect(page.locator("#date-display")).to_have_attribute("aria-invalid", "true")
-    page.evaluate("document.getElementById('date-display')._flatpickr.setDate('01.01.2099', true)")
-    page.evaluate("document.getElementById('start_time-display')._flatpickr.setDate('12:00', true)")
+    set_picker(page, "date", "01.01.2099")
+    set_picker(page, "start_time", "12:00")
     page.locator("#type").select_option("paikallaan")
     page.locator("#page-3").get_by_role("button", name=re.compile("Seuraava")).click()
     expect(page.locator("#city-trigger")).to_be_focused()
     expect(page.locator("#city-trigger")).to_have_attribute("aria-invalid", "true")
 
     page.locator("#page-3").get_by_role("button", name=re.compile("Edellinen")).click()
-    expect(page.locator("#page-2")).to_be_visible()
+    wait_for_step(page, 2)
     expect(page.locator("#name")).to_have_value("Retained title")
 
 
@@ -239,13 +260,13 @@ def test_date_and_time_fields_render_one_visible_control_each(app, live_server, 
         )
         assert visible == 1, (field, visible)
         assert page.evaluate("id => document.getElementById(id).type", field) == "hidden"
-        assert page.evaluate("id => document.getElementById(`${id}-display`)._flatpickr !== undefined", field) is True
+        wait_for_picker(page, field)
 
     # The required attribute sits on the control the user actually sees/uses.
     assert page.evaluate("() => document.getElementById('date-display').required") is True
 
     # Selecting a date fills the visible Finnish field and the hidden ISO value.
-    page.evaluate("document.getElementById('date-display')._flatpickr.setDate('01.01.2099', true)")
+    set_picker(page, "date", "01.01.2099")
     assert page.locator("#date-display").input_value() == "01.01.2099"
     assert page.evaluate("document.getElementById('date').value") == "2099-01-01"
 
@@ -398,13 +419,13 @@ def test_typed_date_and_time_are_sent_after_tapping_away(app, live_server, brows
         page.locator("#page-3 h2").first.click()
 
     # Pick a day in the calendar, then retype another: the typed one wins.
-    page.evaluate("document.getElementById('date-display')._flatpickr.setDate('05.12.2099', true)")
+    set_picker(page, "date", "05.12.2099")
     assert hidden("date") == "2099-12-05"
     type_then_tap_away("date", "19.12.2099")
     assert page.locator("#date-display").input_value() == "19.12.2099"
     assert hidden("date") == "2099-12-19"
 
-    page.evaluate("document.getElementById('start_time-display')._flatpickr.setDate('12:00', true)")
+    set_picker(page, "start_time", "12:00")
     type_then_tap_away("start_time", "18:30")
     assert page.locator("#start_time-display").input_value() == "18:30"
     assert hidden("start_time") == "18:30"
@@ -422,8 +443,10 @@ def test_tab_leaves_the_description_editor(app, live_server, browser_page):
     open_react_form(page, live_server)
     fill_page_two(page)
     page.locator("#page-3").get_by_role("button", name=re.compile("Edellinen")).click()
-    expect(page.locator("#page-2")).to_be_visible()
-    editor = page.locator("#page-2 .ql-editor")
+    wait_for_step(page, 2)
+    # Quill loads after the form renders (deferred.ts); wait for the real editor, not its placeholder.
+    editor = page.locator("#page-2 .ql-editor[contenteditable='true']")
+    expect(editor).to_be_visible()
     editor.click()
     page.keyboard.type("abc")
     page.keyboard.press("Tab")
@@ -441,8 +464,8 @@ def test_past_date_and_bad_organizer_email_are_refused_on_their_own_step(app, li
     fill_page_two(page)
 
     # A day that is already over is refused on step 3, with the date field focused.
-    page.evaluate("document.getElementById('date-display')._flatpickr.setDate('01.01.2020', true)")
-    page.evaluate("document.getElementById('start_time-display')._flatpickr.setDate('12:00', true)")
+    set_picker(page, "date", "01.01.2020")
+    set_picker(page, "start_time", "12:00")
     page.locator("#type").select_option("paikallaan")
     page.locator("#city-trigger").click()
     page.locator(".submit-city__option", has_text="Helsinki").first.click()
@@ -452,9 +475,9 @@ def test_past_date_and_bad_organizer_email_are_refused_on_their_own_step(app, li
     expect(page.locator("#date-display")).to_have_attribute("aria-invalid", "true")
     expect(page.locator("#submit-feedback")).to_contain_text("jo mennyt")
 
-    page.evaluate("document.getElementById('date-display')._flatpickr.setDate('01.01.2099', true)")
+    set_picker(page, "date", "01.01.2099")
     page.locator("#page-3").get_by_role("button", name=re.compile("Seuraava")).click()
-    expect(page.locator("#page-4")).to_be_visible()
+    wait_for_step(page, 4)
 
     # A malformed organiser e-mail is caught on step 4, not step 5.
     page.locator("#organizer_name_1").fill("Example organizer")
@@ -468,7 +491,7 @@ def test_past_date_and_bad_organizer_email_are_refused_on_their_own_step(app, li
     # Enter inside a field acts on the current step only, never on the final check.
     page.locator("#organizer_email_1").fill("organizer@example.test")
     page.locator("#organizer_email_1").press("Enter")
-    expect(page.locator("#page-5")).to_be_visible()
+    wait_for_step(page, 5)
 
 
 def test_refused_step_shows_a_sentence_under_each_wrong_field(app, live_server, browser_page):
@@ -493,7 +516,8 @@ def test_calendar_is_finnish_and_reachable_with_the_keyboard(app, live_server, b
     fill_page_two(page)
     page.locator("#date-display").focus()
     page.keyboard.press("ArrowDown")
-    assert page.evaluate("document.activeElement.classList.contains('flatpickr-day')") is True
+    # Flatpickr may still be loading: the calendar opens on a day once it attaches.
+    page.wait_for_function("document.activeElement.classList.contains('flatpickr-day')")
     labels = page.evaluate(
         "[...document.querySelectorAll('.flatpickr-calendar [aria-label]')].map(e => e.getAttribute('aria-label'))"
     )
@@ -523,3 +547,37 @@ def test_city_list_does_not_hold_the_tab_key(app, live_server, browser_page):
     page.keyboard.press("Enter")
     page.keyboard.press("Tab")
     assert page.locator(".submit-city__panel").count() == 0
+
+
+def test_description_editor_that_fails_to_load_offers_a_reload(app, live_server, browser_page):
+    """A failed editor download shows a notice; its reload keeps the draft and loads the editor."""
+    enable_react(app)
+    page = browser_page
+    failed = []
+
+    def fail_first_download(route):
+        if not failed:
+            failed.append(route.request.url)
+            route.abort()
+        else:
+            route.continue_()
+
+    page.route("**/frontend/assets/DescriptionEditor-*.js", fail_first_download)
+    open_react_form(page, live_server)
+    page.get_by_role("button", name="Lisää tiedot itse").click()
+    wait_for_step(page, 2)
+    notice = page.locator("#page-2 .cache-notice[role='alert']")
+    page.locator("#name").fill("Reload keeps this")
+    expect(notice).to_contain_text("Kuvaustekstin kenttä ei latautunut")
+    assert failed
+    reload = notice.get_by_role("button", name="Lataa sivu uudelleen")
+    expect(reload).to_have_accessible_description(re.compile("Kuvaustekstin kenttä ei latautunut"))
+    with page.expect_navigation():
+        reload.click()
+    island = page.locator('[data-react-island="submit-page"]')
+    expect(island).to_have_attribute("data-react-mounted", "true")
+    # The draft brings back the step and the fields; the editor now loads.
+    expect(page.locator("#page-2")).to_be_visible()
+    expect(page.locator("#name")).to_have_value("Reload keeps this")
+    expect(page.locator("#page-2 .ql-editor[contenteditable='true']")).to_be_visible()
+    expect(notice).to_have_count(0)

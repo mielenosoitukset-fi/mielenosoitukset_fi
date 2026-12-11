@@ -1,0 +1,391 @@
+{
+ "id": "20261211-bundle-submit-deferred",
+ "lane": "bundle",
+ "problem": "After the route split, /submit still loaded 182.3 KiB gzip of JavaScript before the form was usable. Quill (react-quill-new, about 61 KB gzip) and Flatpickr (about 15 KB gzip) were in that initial script although the editor is on step 2 and the date pickers on step 3.",
+ "baseline_commit": "f5165d79 (route split, PR 1629, merged as 7c020cb4)",
+ "candidate_commit": "447f28cc + 7c401c99 (PR 1634). The lab build is the same submit source on the f5165d79 base (before the rebase onto the listing picker change and budget calibration, which do not touch /submit). Review fixes (a failed load is not kept, the editor notice with a page reload, e2e waits) do not change the bytes.",
+ "mechanism": "Static imports put Quill and Flatpickr in the submit route chunk. They now load with dynamic import when the browser is idle (requestIdleCallback, 2 s timeout), when the editor scrolls into view, or when a date field is focused. A same-size placeholder holds the editor box, and the editor handle queues a draft restore until Quill mounts.",
+ "expected": "About 73 KiB gzip less initial JS on /submit; shorter script load and earlier DOMContentLoaded on slow mobile; the step-change interaction no longer waits for Quill to initialise.",
+ "conditions": {
+  "harness": "scratchpad lab2.py and inp.py (Playwright Chromium headless), local SSR hosts behind a gzip proxy, reading the production public API with ordinary page loads",
+  "mobile": "390x844, 4x CPU throttle, 150 ms RTT, 1.6 Mbit/s down (lab2); INP probe at 4x CPU without network throttling",
+  "cache": "cold: new browser context per load",
+  "order": "base and candidate interleaved, alternating",
+  "interaction_lab2": "tap \"Lisää tiedot itse\", tap the title field, type \"Testi\" with 200 ms between keys",
+  "interaction_inp_probe": "manual entry, type title, type in the editor, type tags, next step, open the date calendar, pick a day; INP = worst Event Timing duration per run",
+  "location": "local lab (lab2 profile); compare the paired differences"
+ },
+ "n": {
+  "lab2_mobile": 15,
+  "inp_probe": 5
+ },
+ "results": {
+  "bytes_gzip": {
+   "unit": "KiB, gzip -9, bundle_budget.mjs; CI is GitHub Actions with Node 22 (.nvmrc), local is Node 26",
+   "baseline": {
+    "submit_local": 182.3,
+    "submit_ci": 182.6
+   },
+   "candidate": {
+    "submit_local": 110.0,
+    "submit_ci": 110.1
+   },
+   "deferred_chunks_kb_gzip": {
+    "DescriptionEditor": 61.2,
+    "flatpickr_esm": 14.5
+   }
+  },
+  "lab_mobile_submit": {
+   "validity": "INVALID, see timing_validity",
+   "errors": 0,
+   "submit": {
+    "js_load": {
+     "base": {
+      "n": 15,
+      "p50": 189381.0,
+      "p75": 189381.0,
+      "p95": 189381.0,
+      "max": 189381
+     },
+     "cand": {
+      "n": 15,
+      "p50": 189907.0,
+      "p75": 189907.0,
+      "p95": 189907.0,
+      "max": 189907
+     },
+     "median_diff": 526,
+     "ci95": [
+      526,
+      526
+     ]
+    },
+    "js_before_dcl": {
+     "base": {
+      "n": 15,
+      "p50": 189381.0,
+      "p75": 189381.0,
+      "p95": 189381.0,
+      "max": 189381
+     },
+     "cand": {
+      "n": 15,
+      "p50": 114099.0,
+      "p75": 114099.0,
+      "p95": 114099.0,
+      "max": 114099
+     },
+     "median_diff": -75282,
+     "ci95": [
+      -75282,
+      -75282
+     ]
+    },
+    "fcp": {
+     "base": {
+      "n": 15,
+      "p50": 2052.0,
+      "p75": 2056.0,
+      "p95": 2061.2,
+      "max": 2064
+     },
+     "cand": {
+      "n": 15,
+      "p50": 1668.0,
+      "p75": 1678.0,
+      "p95": 1688.8,
+      "max": 1700
+     },
+     "median_diff": -384,
+     "ci95": [
+      -392,
+      -372
+     ]
+    },
+    "lcp": {
+     "base": {
+      "n": 15,
+      "p50": 2348.0,
+      "p75": 2352.0,
+      "p95": 2357.2,
+      "max": 2360
+     },
+     "cand": {
+      "n": 15,
+      "p50": 1940.0,
+      "p75": 1946.0,
+      "p95": 1958.0,
+      "max": 1972
+     },
+     "median_diff": -408,
+     "ci95": [
+      -416,
+      -400
+     ]
+    },
+    "tbt": {
+     "base": {
+      "n": 15,
+      "p50": 0.0,
+      "p75": 0.0,
+      "p95": 0.0,
+      "max": 0
+     },
+     "cand": {
+      "n": 15,
+      "p50": 0.0,
+      "p75": 0.0,
+      "p95": 0.0,
+      "max": 0
+     },
+     "median_diff": 0,
+     "ci95": [
+      0,
+      0
+     ]
+    },
+    "inp": {
+     "base": {
+      "n": 15,
+      "p50": 40.0,
+      "p75": 40.0,
+      "p95": 48.0,
+      "max": 48
+     },
+     "cand": {
+      "n": 15,
+      "p50": 40.0,
+      "p75": 40.0,
+      "p95": 40.0,
+      "max": 40
+     },
+     "median_diff": 0,
+     "ci95": [
+      0,
+      8
+     ]
+    },
+    "dcl": {
+     "base": {
+      "n": 15,
+      "p50": 1984.3,
+      "p75": 1990.3,
+      "p95": 1993.8,
+      "max": 1997.9000000953674
+     },
+     "cand": {
+      "n": 15,
+      "p50": 1601.5,
+      "p75": 1606.5,
+      "p95": 1615.7,
+      "max": 1626.3000000715256
+     },
+     "median_diff": -382.8,
+     "ci95": [
+      -392.7,
+      -377.6
+     ]
+    }
+   }
+  },
+  "inp_probe_submit": {
+   "validity": "INVALID, see timing_validity",
+   "note": "baseline is main 96d027cb, so this includes the route split",
+   "baseline_main_96d027cb": {
+    "runs": 5,
+    "errors": [],
+    "inp": {
+     "p50": 40.0,
+     "p95": 40.0,
+     "max": 40
+    },
+    "labels": {
+     "date-open": {
+      "n": 5,
+      "p50": 24.0,
+      "p95": 30.4,
+      "max": 32,
+      "split_of_max": {
+       "input": 28,
+       "proc": 0,
+       "pres": 4
+      }
+     },
+     "date-pick": {
+      "n": 5,
+      "p50": 24.0,
+      "p95": 24.0,
+      "max": 24,
+      "split_of_max": {
+       "input": 12.9,
+       "proc": 6.3,
+       "pres": 4.8
+      }
+     },
+     "editor-type": {
+      "n": 22,
+      "p50": 16.0,
+      "p95": 23.6,
+      "max": 24,
+      "split_of_max": {
+       "input": 11.1,
+       "proc": 0.1,
+       "pres": 12.8
+      }
+     },
+     "manual": {
+      "n": 5,
+      "p50": 40.0,
+      "p95": 40.0,
+      "max": 40,
+      "split_of_max": {
+       "input": 13.1,
+       "proc": 5.1,
+       "pres": 21.8
+      }
+     },
+     "next": {
+      "n": 5,
+      "p50": 24.0,
+      "p95": 24.0,
+      "max": 24,
+      "split_of_max": {
+       "input": 10.1,
+       "proc": 2.1,
+       "pres": 11.8
+      }
+     },
+     "tags-type": {
+      "n": 13,
+      "p50": 16.0,
+      "p95": 19.2,
+      "max": 24,
+      "split_of_max": {
+       "input": 10.2,
+       "proc": 0.1,
+       "pres": 13.7
+      }
+     },
+     "title-type": {
+      "n": 17,
+      "p50": 16.0,
+      "p95": 24.0,
+      "max": 24,
+      "split_of_max": {
+       "input": 10.7,
+       "proc": 0,
+       "pres": 13.3
+      }
+     }
+    }
+   },
+   "candidate": {
+    "runs": 5,
+    "errors": [],
+    "inp": {
+     "p50": 48.0,
+     "p95": 54.4,
+     "max": 56
+    },
+    "labels": {
+     "date-open": {
+      "n": 5,
+      "p50": 32.0,
+      "p95": 32.0,
+      "max": 32,
+      "split_of_max": {
+       "input": 24.1,
+       "proc": 0,
+       "pres": 7.9
+      }
+     },
+     "date-pick": {
+      "n": 5,
+      "p50": 24.0,
+      "p95": 24.0,
+      "max": 24,
+      "split_of_max": {
+       "input": 13.8,
+       "proc": 8.1,
+       "pres": 2.1
+      }
+     },
+     "editor-type": {
+      "n": 28,
+      "p50": 16.0,
+      "p95": 16.0,
+      "max": 24,
+      "split_of_max": {
+       "input": 0.6,
+       "proc": 0.5,
+       "pres": 22.9
+      }
+     },
+     "manual": {
+      "n": 5,
+      "p50": 48.0,
+      "p95": 54.4,
+      "max": 56,
+      "split_of_max": {
+       "input": 13.1,
+       "proc": 6.5,
+       "pres": 36.4
+      }
+     },
+     "next": {
+      "n": 5,
+      "p50": 24.0,
+      "p95": 30.4,
+      "max": 32,
+      "split_of_max": {
+       "input": 11.5,
+       "proc": 3.6,
+       "pres": 16.9
+      }
+     },
+     "tags-type": {
+      "n": 10,
+      "p50": 16.0,
+      "p95": 20.4,
+      "max": 24,
+      "split_of_max": {
+       "input": 10.2,
+       "proc": 0,
+       "pres": 13.8
+      }
+     },
+     "title-type": {
+      "n": 25,
+      "p50": 16.0,
+      "p95": 22.4,
+      "max": 24,
+      "split_of_max": {
+       "input": 11.2,
+       "proc": 0,
+       "pres": 12.8
+      }
+     }
+    }
+   }
+  },
+  "layout_shift": "editor box 316x251 before and after Quill loads at 390 px, 1046x207 at 1440 px (Playwright, chunks delayed 4 s)"
+ },
+ "artifact": "PR https://github.com/mielenosoitukset-fi/mielenosoitukset_fi/pull/1634; raw rows kept locally (not committed)",
+ "verdict": "kept",
+ "side_effects": "If the editor chunk fails to download, an alert under the placeholder says so and offers a page reload; the draft is written on pagehide, so the reload keeps the step and the fields. The loaders forget a failed import, so a later click on the editor tries again in the page where the browser refetches. Typed dates save without Flatpickr, and focusing a date field retries a failed calendar load.",
+ "reviewer": "Visual SHIP from an independent reviewer subagent: 15 of 16 pairs byte-identical, one differs by a 1 px arrow offset; two placeholder fixes applied (inert toolbar, focus after click).",
+ "timing_validity": {
+  "status": "INVALID",
+  "applies_to": [
+   "results.lab_mobile_submit",
+   "results.inp_probe_submit"
+  ],
+  "window_utc": {
+   "lab_mobile_submit": "about 12:28-12:33Z",
+   "inp_probe_submit": "about 12:35-12:40Z"
+  },
+  "reason": "INVALID under the production testing protocol: the runs fall inside a window declared invalid for timing (2026-12-11 11:30-12:50Z). Run conditions are in the private record.",
+  "still_valid": "results.bytes_gzip (build manifest, deterministic) and results.layout_shift (element geometry, not timing)",
+  "rerun": "pending: local stack with the API and cdn2 recorded once and replayed (critpath_stack.mjs), through the lab queue, on the lab host"
+ }
+}

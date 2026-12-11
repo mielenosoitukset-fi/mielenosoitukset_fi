@@ -1,4 +1,10 @@
 {
+  "../node_modules/flatpickr/dist/esm/index.js": {
+    "file": "assets/esm-BtVWMrPg.js",
+    "name": "esm",
+    "src": "../node_modules/flatpickr/dist/esm/index.js",
+    "isDynamicEntry": true
+  },
   "_DemonstrationCard-gBaCnLJC.js": {
     "file": "assets/DemonstrationCard-gBaCnLJC.js",
     "name": "DemonstrationCard",
@@ -35,6 +41,10 @@
     "file": "assets/mount-island-Bd8CA551.js",
     "name": "mount-island"
   },
+  "_preload-helper-DclECHGd.js": {
+    "file": "assets/preload-helper-DclECHGd.js",
+    "name": "preload-helper"
+  },
   "_public-detail-D5Y99e23.css": {
     "file": "assets/public-detail-D5Y99e23.css",
     "src": "_public-detail-D5Y99e23.css"
@@ -47,6 +57,15 @@
     "file": "assets/DetailMap-uKjRRwbO.js",
     "name": "DetailMap",
     "src": "src/components/detail/DetailMap.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "_mount-island-Bd8CA551.js"
+    ]
+  },
+  "src/components/submit/DescriptionEditor.tsx": {
+    "file": "assets/DescriptionEditor-DDLW6IgO.js",
+    "name": "DescriptionEditor",
+    "src": "src/components/submit/DescriptionEditor.tsx",
     "isDynamicEntry": true,
     "imports": [
       "_mount-island-Bd8CA551.js"
@@ -74,13 +93,14 @@
     ]
   },
   "src/entries/detail.tsx": {
-    "file": "assets/detail-CgGWwbmO.js",
+    "file": "assets/detail-BTnXbgiM.js",
     "name": "detail",
     "src": "src/entries/detail.tsx",
     "isEntry": true,
     "imports": [
       "_mount-island-Bd8CA551.js",
       "_event-image-CaFIRtPG.js",
+      "_preload-helper-DclECHGd.js",
       "_locale-JIM94lkT.js"
     ],
     "dynamicImports": [
@@ -135,14 +155,19 @@
     ]
   },
   "src/entries/submit-react.tsx": {
-    "file": "assets/submitReact-CFZccX74.js",
+    "file": "assets/submitReact-LU9x5lzi.js",
     "name": "submitReact",
     "src": "src/entries/submit-react.tsx",
     "isEntry": true,
     "imports": [
       "_mount-island-Bd8CA551.js",
       "_server-messages-CT-WJgBn.js",
-      "_format-date-BGbrwSvF.js"
+      "_format-date-BGbrwSvF.js",
+      "_preload-helper-DclECHGd.js"
+    ],
+    "dynamicImports": [
+      "src/components/submit/DescriptionEditor.tsx",
+      "../node_modules/flatpickr/dist/esm/index.js"
     ],
     "css": [
       "assets/submitReact-CCd_DSSP.css"
