@@ -174,8 +174,8 @@ and sums the quality counters.
 `GET /admin/analytics/vitals/export.json?days=28` (at most 90 days) returns the same report,
 the raw daily aggregates (`vitals`, in the stored shape), daily pageview
 counters, bucket boundaries, the overflow keys, deployment annotations and
-definition markers. It needs the `VIEW_ANALYTICS` permission, like the
-dashboard, and is sent with `Cache-Control: no-store`.
+definition markers. It needs a global `VIEW_ANALYTICS` grant and is sent
+with `Cache-Control: no-store`.
 
 ## Operational checks
 
