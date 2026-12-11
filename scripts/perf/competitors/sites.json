@@ -15,14 +15,14 @@
     "search": "The site's event search results for the keyword ilmasto."
   },
   "search_keyword": "ilmasto",
-  "min_navigation_interval_ms_per_host": 2000,
+  "min_navigation_interval_ms_per_host": 30000,
   "sites": [
     {
       "id": "mielenosoitukset",
       "name": "mielenosoitukset.fi",
       "kind": "demonstration listings (this project)",
       "steps": {
-        "home": null,
+        "home": "https://mielenosoitukset.fi/",
         "list": "https://mielenosoitukset.fi/demonstrations",
         "detail": "https://mielenosoitukset.fi/demonstration/6b16f8371ccdfcdd7f4d0c2b",
         "location": "https://mielenosoitukset.fi/city/helsinki",
@@ -31,9 +31,7 @@
       "essential": "Ilmastoisovanhemmat Eduskuntatalon portailla",
       "event_date": "2026-12-18",
       "location_filter": "city page Helsinki",
-      "not_measurable": {
-        "home": "Production / answers every automated browser and plain HTTP client with a Cloudflare challenge (HTTP 403, cf-mitigated: challenge, title 'Pieni hetki...'), checked 2026-12-11: the zone is in Under Attack mode and the rule that lets European visitors skip it excludes /, /robots.txt and /sitemap.xml. Measuring it would measure the challenge page, and completing the challenge would be bypassing bot protection. Other routes are not challenged."
-      }
+      "production_note": "Production. Loaded only under the VELOCITY production testing protocol (prod-guard.mjs): while the shared gate is open, which it is only while the site's shield is down, from the allowed address, within the counted request budget, with the marker user agent. While the shield is up, / shows a Cloudflare challenge to first-time visitors outside the allowed address; that page is not measured."
     },
     {
       "id": "hel",

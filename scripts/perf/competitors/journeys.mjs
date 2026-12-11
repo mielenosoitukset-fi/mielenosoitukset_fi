@@ -12,10 +12,15 @@
 // result records which ones ran and their SHA-256.
 //
 // Politeness: ordinary page loads only, at most one navigation per host every
-// min_navigation_interval_ms_per_host (2 s), sites interleaved so each host sees
+// min_navigation_interval_ms_per_host (30 s), sites interleaved so each host sees
 // long gaps; no forms, no logins. The only click is a consent banner's "decline
 // non-essential" button, after the cold measurement, so the warm visit is a
 // returning visitor who declined. Nothing is ever accepted.
+//
+// Production (mielenosoitukset.fi) is loaded only under the VELOCITY production
+// testing protocol, enforced by prod-guard.mjs: shared gate, allowed address,
+// counted request budget, auto-pause, test-window log, marker user agent. A chunk
+// is atomic: if it pauses, none of its samples are kept and it can be re-run.
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -23,6 +28,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright-core';
+import { createGuard, isZone, MARKER, markUserAgent, Paused } from './prod-guard.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const harness = join(here, '..');
@@ -55,6 +61,11 @@ const COMPARED = ['ttfb', 'fcp', 'lcp', 'essential_ms', 'cls', 'tbt', 'transfer_
 const kib = bytes => Math.round(bytes / 1024 * 10) / 10;
 const helsinki = iso => `${new Date(iso).toLocaleString('sv-SE', { timeZone: 'Europe/Helsinki' })} Europe/Helsinki`;
 const sleep = ms => new Promise(done => setTimeout(done, ms));
+// Room kept in the request budget before a production page load (a page here
+// makes at most about 45 requests).
+const PRODUCTION_RESERVE = 60;
+const EXIT_RETRY = 80;
+const EXIT_STOPPED = 82;
 const BLOCK_TITLE = /just a moment|pieni hetki|attention required|access denied|verify you are human|are you a robot/i;
 // Exact wording of "decline non-essential" buttons; anything else is left alone.
 const DECLINE = /^(hylkää kaikki|hylkää|kiellä|kieltäydy|vain välttämättömät( evästeet)?|salli vain välttämättömät( evästeet)?|hyväksy vain välttämättömät( evästeet)?|käytä vain välttämättömiä evästeitä|reject all|decline( all)?|only necessary( cookies)?|use necessary cookies only)$/i;
@@ -178,10 +189,13 @@ async function pace(url) {
   lastNavigation.set(host, Date.now());
 }
 
-async function measure(page, tracker, url) {
+async function measure(page, tracker, url, guard) {
   const { observation } = conditions;
   tracker.reset();
   await pace(url);
+  if (guard) {
+    if (isZone(url)) await guard.beforeLoad(PRODUCTION_RESERVE); else guard.gate();
+  }
   const response = await page.goto(url, { waitUntil: 'load', timeout: observation.max_ms });
   await page.waitForLoadState('networkidle', { timeout: observation.network_idle_timeout_ms }).catch(() => {});
   await page.waitForTimeout(observation.after_load_quiet_ms);
@@ -191,12 +205,17 @@ async function measure(page, tracker, url) {
   const status = response?.status() ?? null;
   const mitigated = response ? (await response.allHeaders().catch(() => ({})))['cf-mitigated'] ?? null : null;
   const blocked = status >= 400 || BLOCK_TITLE.test(title) || mitigated ? `status ${status}${mitigated ? `, cf-mitigated ${mitigated}` : ''}, title "${title.slice(0, 60)}"` : null;
-  return {
+  const result = {
     status, final_url: data.url, title: title.slice(0, 120), blocked,
     essential_ms: essential?.frame_ms ?? null, essential_dom_ms: essential?.dom_ms ?? null,
     essential_found: essential ? essential.frame_ms != null : null,
     ...metrics(data, tracker.snapshot()),
   };
+  if (guard) {
+    guard.documentTtfb(url, result.ttfb);
+    guard.assertHealthy();
+  }
+  return result;
 }
 
 async function declineConsent(page) {
@@ -227,28 +246,41 @@ async function cpuIndex(browser) {
   return ms;
 }
 
-async function buildSha() {
-  try {
-    const response = await fetch('https://mielenosoitukset.fi/health', { headers: { 'User-Agent': 'moso-velocity-bench/1' } });
-    return (await response.json()).build_sha ?? null;
-  } catch { return null; }
+/** One counted, checked production request outside the browser. */
+async function productionFetch(guard, url, options = {}) {
+  await guard.beforeLoad(1);
+  guard.count(url);
+  const response = await fetch(url, { ...options, headers: { 'User-Agent': markUserAgent(conditions.profiles.desktop.user_agent) } });
+  guard.response(url, response.status, { 'cf-mitigated': response.headers.get('cf-mitigated') ?? undefined });
+  return response;
 }
 
-/** Whether production / is behind a Cloudflare challenge (recorded, never bypassed). */
-async function homeChallenge() {
+async function buildSha(guard) {
   try {
-    const response = await fetch('https://mielenosoitukset.fi/', { redirect: 'manual', headers: { 'User-Agent': conditions.profiles.desktop.user_agent } });
+    return (await (await productionFetch(guard, 'https://mielenosoitukset.fi/health')).json()).build_sha ?? null;
+  } catch (error) { if (error instanceof Paused) throw error; return null; }
+}
+
+/** Whether production / answers normally (recorded; a challenge stops the run). */
+async function homeChallenge(guard) {
+  try {
+    const response = await productionFetch(guard, 'https://mielenosoitukset.fi/', { redirect: 'manual' });
     return { at: new Date().toISOString(), status: response.status, cf_mitigated: response.headers.get('cf-mitigated') };
-  } catch (error) { return { at: new Date().toISOString(), error: String(error) }; }
+  } catch (error) { if (error instanceof Paused) throw error; return { at: new Date().toISOString(), error: String(error) }; }
 }
 
-async function newMeasuredContext(browser, profile, needle) {
+async function newMeasuredContext(browser, profile, needle, guard) {
   const context = await browser.newContext({
     viewport: profile.viewport, deviceScaleFactor: profile.device_scale_factor, isMobile: profile.is_mobile,
-    hasTouch: profile.has_touch, userAgent: profile.user_agent, locale: 'fi-FI', timezoneId: 'Europe/Helsinki',
+    hasTouch: profile.has_touch, userAgent: markUserAgent(profile.user_agent), locale: 'fi-FI', timezoneId: 'Europe/Helsinki',
   });
   await context.addInitScript(collectorScript());
   if (needle) await context.addInitScript(essentialScript(needle));
+  if (guard) {
+    // Context-level, so requests made by service workers are counted too.
+    context.on('request', request => guard.count(request.url()));
+    context.on('response', response => guard.response(response.url(), response.status(), response.headers()));
+  }
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
   const tracker = networkTracker(cdp);
@@ -291,15 +323,20 @@ export function summarize(samples) {
     blocked: samples.filter(sample => sample.blocked).length };
 }
 
-async function verify(browser, sites, steps) {
-  const context = await browser.newContext({ userAgent: conditions.profiles.desktop.user_agent, locale: 'fi-FI',
+async function verify(browser, sites, steps, guard) {
+  const context = await browser.newContext({ userAgent: markUserAgent(conditions.profiles.desktop.user_agent), locale: 'fi-FI',
     timezoneId: 'Europe/Helsinki', viewport: conditions.profiles.desktop.viewport });
+  if (guard) {
+    context.on('request', request => guard.count(request.url()));
+    context.on('response', response => guard.response(response.url(), response.status(), response.headers()));
+  }
   const page = await context.newPage();
   for (const site of sites) {
     for (const step of steps) {
       const url = site.steps[step];
       if (!url) { console.log(`${site.id} ${step}: not measurable: ${site.not_measurable?.[step] ?? 'no URL'}`); continue; }
       await pace(url);
+      if (guard && isZone(url)) await guard.beforeLoad(PRODUCTION_RESERVE);
       try {
         const response = await page.goto(url, { waitUntil: 'load', timeout: 45000 });
         await page.waitForTimeout(3000);
@@ -310,6 +347,7 @@ async function verify(browser, sites, steps) {
       } catch (error) {
         console.log(`${site.id} ${step}: ERROR ${String(error.message).split('\n')[0]}`);
       }
+      guard?.assertHealthy();
     }
   }
   await context.close();
@@ -337,6 +375,10 @@ function summarizeBase(base) {
     cache_states: first.cache_states, steps: sitesConfig.steps.filter(step => samples.some(sample => sample.step === step)),
     sites: sitesConfig.sites.map(site => site.id).filter(id => samples.some(sample => sample.site === id)),
     order: first.order, lock: first.lock, load_gate_1m: first.load_gate_1m ?? null, min_navigation_interval_ms_per_host: first.min_navigation_interval_ms_per_host,
+    user_agent_marker: first.user_agent_marker ?? null, guard_sha256: [...new Set(chunks.map(c => c.guard_sha256).filter(Boolean))],
+    production_requests: chunks.reduce((sum, c) => sum + (c.production_requests ?? 0), 0),
+    production_max_rpm: Math.max(0, ...chunks.map(c => c.production_max_rpm ?? 0)),
+    aborted_chunks: lines(`${base}.aborted.ndjson`).map(c => ({ started_at: c.started_at, run_offset: c.run_offset, profiles: c.profiles, steps: c.steps, paused: c.paused })),
     host_load_1m: describe(loads),
     cpu_index_ms: describe(chunks.map(c => c.cpu_index_ms_start)),
     mielenosoitukset_build_sha: [...new Set(chunks.flatMap(c => [c.mielenosoitukset_build_sha_start, c.mielenosoitukset_build_sha_end]))],
@@ -350,6 +392,11 @@ function summarizeBase(base) {
   process.stderr.write(`Wrote ${base}.json (${samples.length} samples from ${chunks.length} chunks, ${summary.errors} errors, ${summary.blocked} blocked)\n`);
 }
 
+function reportBusy(reason) {
+  if (process.env.MOSO_CHUNK_STATUS) writeFileSync(process.env.MOSO_CHUNK_STATUS, `${reason}\n`);
+  else process.stderr.write(`busy: ${reason}\n`);
+}
+
 async function main() {
   if (args.summarize) { summarizeBase(args.summarize.replace(/\.(json|ndjson)$/, '')); return; }
   const sites = args.sites.split(',').map(id => {
@@ -360,16 +407,38 @@ async function main() {
   const steps = args.steps.split(',');
   const profiles = args.profiles.split(',');
   for (const profile of profiles) if (!conditions.profiles[profile]) throw new Error(`Unknown profile ${profile}`);
+
+  // Production protocol: checked before the browser starts, so a closed gate costs nothing.
+  const productionUrls = [...new Set(sites.flatMap(site => steps.map(step => site.steps[step]).filter(url => url && isZone(url))))];
+  const guard = productionUrls.length ? createGuard() : null;
+  if (guard) {
+    try { guard.gate(); await guard.checkAddress(); } catch (error) {
+      if (!(error instanceof Paused)) throw error;
+      if (error.retry) { reportBusy(error.reason); process.exit(EXIT_RETRY); }
+      process.stderr.write(`PAUSED before start: ${error.reason}\n`);
+      process.exit(EXIT_STOPPED);
+    }
+  }
+
   let browser = await chromium.launch();
-  if (args.verify) { await verify(browser, sites, steps); await browser.close(); return; }
+  guard?.open([...productionUrls.map(url => { const u = new URL(url); return `${u.pathname}${u.search}`; }), '/health', '/']);
+  if (args.verify) {
+    let result = 'ok';
+    try { await verify(browser, sites, steps, guard); } catch (error) { result = error instanceof Paused ? `paused:${error.reason}` : `error:${String(error?.message ?? error).split('\n')[0]}`; throw error; } finally { guard?.close(result); await browser.close(); }
+    return;
+  }
 
   // One invocation is one chunk: runs [offset, offset + runs). Chunks of one
-  // benchmark share --out and are merged by --summarize.
+  // benchmark share --out and are merged by --summarize. Samples are written only
+  // when the chunk ends without a pause, so a re-run chunk leaves no duplicates.
   const runs = Number(args.runs);
   const offset = Number(args['run-offset']);
   const started = new Date().toISOString();
   const base = args.out ? args.out.replace(/\.(json|ndjson)$/, '') : join(args['out-dir'], `${args.label}-${started.replace(/[:.]/g, '').slice(0, 15)}Z`);
   mkdirSync(dirname(base), { recursive: true });
+  const samples = [];
+  let relaunches = 0;
+  let paused = null;
   const chunk = {
     started_at: started, browser: browser.version(),
     playwright: JSON.parse(readFileSync(join(here, 'node_modules/playwright-core/package.json'), 'utf8')).version,
@@ -378,63 +447,93 @@ async function main() {
     conditions_file: relative(repoRoot, conditionsFile), conditions_sha256: sha(conditionsFile),
     collector_file: relative(repoRoot, collectorFile), collector_sha256: sha(collectorFile),
     stats_file: relative(repoRoot, statsFile), sites_sha256: sha(join(here, 'sites.json')), runner_sha256: sha(fileURLToPath(import.meta.url)),
+    guard_sha256: sha(join(here, 'prod-guard.mjs')),
     run_offset: offset, runs, profiles, cache_states: conditions.cache_states, steps, sites: sites.map(site => site.id),
-    order: 'for run: for profile: for step: sites rotated by run index (interleaved)',
+    order: 'for run: for profile: for step: cold load of every site (rotated by run index), then warm load of every site in the same order',
+    user_agent_marker: MARKER,
     lock: process.env.MOSO_BENCH_LOCK ?? null, load_gate_1m: Number(process.env.MOSO_BENCH_MAX_LOAD) || null,
     min_navigation_interval_ms_per_host: sitesConfig.min_navigation_interval_ms_per_host,
-    mielenosoitukset_build_sha_start: await buildSha(), mielenosoitukset_home_start: await homeChallenge(),
+    production_protocol: guard ? { gate: 'open at start', address_check: 'ok', budget_rpm: guard.budget } : null,
   };
-  const samples = [];
-  const total = runs * profiles.length * steps.reduce((sum, step) => sum + sites.filter(site => site.steps[step]).length, 0);
+  const total = runs * profiles.length * steps.reduce((sum, step) => sum + sites.filter(site => site.steps[step]).length, 0) * conditions.cache_states.length;
   let done = 0;
-  let relaunches = 0;
+  const log = sample => process.stderr.write(`[${++done}/${total}] run ${sample.run} ${sample.profile} ${sample.step} ${sample.cache} ${sample.site} load ${sample.host_load_1m} ${sample.error ? `ERROR ${sample.error}` : sample.blocked ? `BLOCKED ${sample.blocked}` : `LCP ${Math.round(sample.lcp ?? -1)} TTFB ${Math.round(sample.ttfb ?? -1)}${sample.step === 'detail' ? ` ESS ${Math.round(sample.essential_ms ?? -1)}` : ''}`}\n`);
+  const measureOne = async (open, site, step, profileName, run, cache, url) => {
+    const sample = { run, site: site.id, step, profile: profileName, cache, url, at: new Date().toISOString(), ...hostLoad() };
+    try {
+      Object.assign(sample, await measure(open.page, open.tracker, url, guard));
+      if (cache === 'cold') {
+        sample.consent_declined = await declineConsent(open.page);
+        // Leave the page so it uses no CPU while the other sites load.
+        await open.page.goto('about:blank').catch(() => {});
+      } else sample.consent_declined = null;
+    } catch (error) {
+      if (error instanceof Paused) throw error;
+      sample.error = String(error?.message ?? error).split('\n')[0];
+    }
+    samples.push(sample);
+    log(sample);
+  };
   try {
+    if (guard) {
+      chunk.mielenosoitukset_build_sha_start = await buildSha(guard);
+      chunk.mielenosoitukset_home_start = await homeChallenge(guard);
+      guard.assertHealthy();
+    }
     for (let run = offset; run < offset + runs; run++) {
       for (const profileName of profiles) {
         const profile = conditions.profiles[profileName];
         for (const step of steps) {
-          const order = sites.map((_, i) => sites[(i + run) % sites.length]);
-          for (const site of order) {
-            const url = site.steps[step];
-            if (!url) continue;
-            if (!browser.isConnected()) { relaunches++; browser = await chromium.launch(); }
-            const { context, page, tracker } = await newMeasuredContext(browser, profile, step === 'detail' ? site.essential : null);
-            let declined = null;
-            for (const cache of conditions.cache_states) {
-              const sample = { run, site: site.id, step, profile: profileName, cache, url, at: new Date().toISOString(), ...hostLoad() };
-              try {
-                Object.assign(sample, await measure(page, tracker, url));
-                if (cache === 'cold') declined = await declineConsent(page);
-                sample.consent_declined = cache === 'cold' ? declined : null;
-              } catch (error) {
-                sample.error = String(error?.message ?? error).split('\n')[0];
-              }
-              samples.push(sample);
-              appendFileSync(`${base}.ndjson`, `${JSON.stringify(sample)}\n`);
+          const order = sites.map((_, i) => sites[(i + run) % sites.length]).filter(site => site.steps[step]);
+          const opened = [];
+          try {
+            for (const site of order) {
+              if (!browser.isConnected()) { relaunches++; browser = await chromium.launch(); }
+              const open = await newMeasuredContext(browser, profile, step === 'detail' ? site.essential : null, guard);
+              opened.push({ site, open });
+              await measureOne(open, site, step, profileName, run, 'cold', site.steps[step]);
             }
-            await context.close().catch(() => {});
-            done++;
-            const last = samples.at(-2) ?? samples.at(-1);
-            process.stderr.write(`[${done}/${total}] run ${run} ${profileName} ${step} ${site.id} load ${last.host_load_1m} ${last.error ? `ERROR ${last.error}` : last.blocked ? `BLOCKED ${last.blocked}` : `LCP ${Math.round(last.lcp ?? -1)} TTFB ${Math.round(last.ttfb ?? -1)}${step === 'detail' ? ` ESS ${Math.round(last.essential_ms ?? -1)}` : ''}`}\n`);
+            for (const { site, open } of opened) {
+              await measureOne(open, site, step, profileName, run, 'warm', site.steps[step]);
+            }
+          } finally {
+            for (const { open } of opened) await open.context.close().catch(() => {});
           }
         }
       }
     }
+    if (guard) {
+      chunk.mielenosoitukset_build_sha_end = await buildSha(guard);
+      chunk.mielenosoitukset_home_end = await homeChallenge(guard);
+      guard.assertHealthy();
+    }
   } catch (error) {
-    chunk.error = String(error?.message ?? error).split('\n')[0];
-    throw error;
+    if (error instanceof Paused) paused = error;
+    else chunk.error = String(error?.message ?? error).split('\n')[0];
   } finally {
     chunk.finished_at = new Date().toISOString();
     chunk.browser_relaunches = relaunches;
     chunk.samples = samples.length;
     chunk.cpu_index_ms_end = browser.isConnected() ? await cpuIndex(browser).catch(() => null) : null;
-    chunk.mielenosoitukset_build_sha_end = await buildSha();
-    chunk.mielenosoitukset_home_end = await homeChallenge();
     Object.assign(chunk, Object.fromEntries(Object.entries(hostLoad()).map(([key, value]) => [`${key}_end`, value])));
+    if (guard) Object.assign(chunk, { production_requests: guard.requests, production_max_rpm: guard.maxRpm });
     await browser.close().catch(() => {});
-    appendFileSync(`${base}.chunks.ndjson`, `${JSON.stringify(chunk)}\n`);
-    process.stderr.write(`Chunk done: ${samples.length} samples appended to ${base}.ndjson\n`);
+    guard?.close(paused ? `paused:${paused.reason}` : chunk.error ? `error:${chunk.error}` : 'ok');
+    if (paused) {
+      chunk.paused = paused.reason;
+      appendFileSync(`${base}.aborted.ndjson`, `${JSON.stringify(chunk)}\n`);
+      process.stderr.write(`${paused.retry ? 'Chunk paused (will retry)' : 'PAUSED'}: ${paused.reason}; ${samples.length} samples discarded\n`);
+    } else {
+      if (samples.length) appendFileSync(`${base}.ndjson`, `${samples.map(sample => JSON.stringify(sample)).join('\n')}\n`);
+      appendFileSync(`${base}.chunks.ndjson`, `${JSON.stringify(chunk)}\n`);
+      process.stderr.write(`Chunk done: ${samples.length} samples appended to ${base}.ndjson${guard ? ` (${guard.requests} production requests, max ${guard.maxRpm} a minute)` : ''}\n`);
+    }
   }
+  if (paused) {
+    if (paused.retry) reportBusy(paused.reason);
+    process.exit(paused.retry ? EXIT_RETRY : EXIT_STOPPED);
+  }
+  if (chunk.error) throw new Error(chunk.error);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

@@ -3,13 +3,19 @@
 # so lab runs on the shared workstation never overlap (VELOCITY rule: one
 # browser at a time, /usr/bin/lockf on /tmp/moso-velocity-bench.lock).
 #
-#   scripts/perf/competitors/run-chunks.sh <output base path without extension>
+#   MOSO_PROD_GATE=... MOSO_PROD_WINDOWS=... MOSO_PROD_HOME_IP=... \
+#     scripts/perf/competitors/run-chunks.sh <output base path without extension>
+#
+# The three MOSO_PROD_* variables point at the private production-testing gate
+# file and test-window log and give the address production tests are allowed
+# from; journeys.mjs makes no production request without them (prod-guard.mjs).
 #
 # Each chunk takes the lock, then checks the one-minute load average. If the
 # load is at or above MAX_LOAD (default: the CPU count), the chunk releases the
-# lock without measuring and the driver tries again 15 s later, for as long as
-# it takes. There is no fallback that measures anyway. The lock is held only
-# while measuring. Every sample records the load regardless.
+# lock without measuring. journeys.mjs does the same when the production gate is
+# closed. Either way the driver tries the same chunk again 15 s later, for as
+# long as it takes. If production shows trouble (challenge, 403, 429, 5xx, slow
+# TTFB, changed address), journeys.mjs exits 82 and the driver stops for good.
 set -u
 self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 here="$(dirname "$self")"
@@ -17,6 +23,7 @@ lock="${MOSO_BENCH_LOCK:-/tmp/moso-velocity-bench.lock}"
 runs="${RUNS:-15}"
 max_load="${MAX_LOAD:-$(sysctl -n hw.ncpu)}"
 busy=80
+stopped=82
 
 one_minute_load() { sysctl -n vm.loadavg | awk '{print $2}'; }
 
@@ -26,12 +33,23 @@ if [ "${1:-}" = "__chunk" ]; then
   base="$1"
   shift
   load="$(one_minute_load)"
-  awk -v l="$load" -v m="$max_load" 'BEGIN { exit !(l < m) }' || exit "$busy"
+  if ! awk -v l="$load" -v m="$max_load" 'BEGIN { exit !(l < m) }'; then
+    [ -n "${MOSO_CHUNK_STATUS:-}" ] && echo "load ${load} >= ${max_load}" > "$MOSO_CHUNK_STATUS"
+    exit "$busy"
+  fi
   export MOSO_BENCH_LOCK="$lock" MOSO_BENCH_MAX_LOAD="$max_load"
   exec node "$here/journeys.mjs" --out "$base" "$@"
 fi
 
 base="${1:?output base path}"
+for name in MOSO_PROD_GATE MOSO_PROD_WINDOWS MOSO_PROD_HOME_IP; do
+  if [ -z "${!name:-}" ]; then
+    echo "${name} is not set; production steps would never run. See the header of this script." >&2
+    exit 2
+  fi
+done
+status_file="$(mktemp -t moso-chunk-status)"
+export MOSO_CHUNK_STATUS="$status_file"
 
 chunk() {
   local tries=0 rc
@@ -41,16 +59,21 @@ chunk() {
     [ "$rc" -eq "$busy" ] || break
     tries=$((tries + 1))
     if [ $((tries % 40)) -eq 1 ]; then
-      echo "$(date '+%H:%M:%S %Z') waiting: load $(one_minute_load) >= ${max_load} before chunk: $*" >&2
+      echo "$(date '+%H:%M:%S %Z') waiting ($(cat "$status_file" 2>/dev/null)) before chunk: $*" >&2
     fi
     sleep 15
   done
+  if [ "$rc" -eq "$stopped" ]; then
+    echo "$(date '+%H:%M:%S %Z') STOPPED: production auto-pause during chunk: $*" >&2
+    exit "$stopped"
+  fi
   [ "$rc" -eq 0 ] || echo "$(date '+%H:%M:%S %Z') chunk failed (exit ${rc}): $*" >&2
 }
 
 for ((run = 0; run < runs; run++)); do
-  chunk --run-offset "$run" --runs 1 --profiles mobile --steps home,list,detail
-  chunk --run-offset "$run" --runs 1 --profiles mobile --steps location,search
+  chunk --run-offset "$run" --runs 1 --profiles mobile --steps home,list
+  chunk --run-offset "$run" --runs 1 --profiles mobile --steps detail,location
+  chunk --run-offset "$run" --runs 1 --profiles mobile --steps search
   chunk --run-offset "$run" --runs 1 --profiles desktop
 done
 node "$here/journeys.mjs" --summarize "$base"

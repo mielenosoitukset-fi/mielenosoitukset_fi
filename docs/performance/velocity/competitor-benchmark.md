@@ -25,9 +25,11 @@ A service is included when all of these hold:
 4. The list can be filtered by location, and the filtered list is an ordinary
    page load (a URL), so it can be measured without filling in a form.
 5. It can be used without an account and without accepting terms or cookies.
-6. It serves an automated browser that identifies itself (the mission
-   harness's user agent ends in `moso-velocity-bench/1`). Bot protection is
-   never bypassed, and CAPTCHAs and challenges are never solved.
+6. It serves an automated browser that identifies itself (checked during
+   selection with the mission harness's user agent, which ended in
+   `moso-velocity-bench/1`; the lab run used the same string ending in
+   `moso-velocity-lab/velocity-competitors`). Bot protection is never
+   bypassed, and CAPTCHAs and challenges are never solved.
 
 Keyword search is measured where it is URL-addressable, but it is not an
 inclusion criterion. When several candidates run on the same software platform,
@@ -206,10 +208,14 @@ order, in one sitting.
   packet-level: added latency is applied per request, so TCP and TLS round
   trips are under-represented, and TTFB excludes the added latency (it shows in
   FCP and LCP).
-- **User agent:** the harness's, which ends in `moso-velocity-bench/1`, so each
-  site can see a benchmark is visiting. `navigator.webdriver` stays true.
-- **Cache:** *cold* is the first navigation in a fresh browser context; *warm*
-  is a second navigation to the same URL in the same context right after.
+- **User agent:** the harness's mobile or desktop Chrome string with the
+  mission's marker for authorised test traffic, `moso-velocity-lab/velocity-competitors`,
+  at the end, on every site, so each site can see a benchmark is visiting.
+  `navigator.webdriver` stays true.
+- **Cache:** *cold* is the first navigation in a fresh browser context. *warm*
+  is a second navigation to the same URL in the same context, made after the
+  other sites' cold loads of that step; in between, the tab shows a blank page
+  so it uses no CPU while other sites load.
 - **Consent:** nothing is clicked before the cold measurement. After it, if the
   page shows a button whose whole text is a "decline non-essential" choice
   ("Hylkää kaikki", "Kiellä", "Vain välttämättömät evästeet", "Hyväksy vain
@@ -228,13 +234,26 @@ order, in one sitting.
   favours mielenosoitukset.fi in transfer and request counts, by its analytics
   calls only.
 - **Runs and order:** <!--RUNS--> runs for every site, step, profile and cache
-  state. Each run is three locked chunks: mobile home, list and detail; mobile
-  location and search; desktop, all steps. Within a chunk, for each step, the
-  sites are visited in turn, starting from a different site each run, so drift
-  over the hours of the run spreads evenly across sites.
+  state. Each run is four locked chunks: mobile home and list; mobile detail
+  and location; mobile search; desktop, all steps. Within a chunk, for each
+  step, every site gets its cold load in turn, starting from a different site
+  each run, and then every site its warm load in the same order, so drift over
+  the hours of the run spreads evenly across sites. A chunk is all or nothing:
+  if it is paused, none of its samples are kept and it is run again.
+- **Production protocol:** mielenosoitukset.fi was loaded only under the
+  mission's production testing protocol, enforced in
+  `scripts/perf/competitors/prod-guard.mjs`. Production requests were made only
+  while the shared production gate was open (it is closed while the site's
+  shield has Under Attack mode on and when production health is in doubt),
+  only from the address production tests are allowed from (checked before every
+  chunk), and within a fleet-wide budget of requests a minute to the zone,
+  counted per request, subresources and service-worker requests included. Any
+  production response with `cf-mitigated`, HTTP 403, 429 or 5xx, or a document
+  TTFB above 3 s, stops the whole run. Every chunk wrote its start and end,
+  routes, request count and peak rate to the mission's shared test-window log,
+  so the site's traffic guard can match the traffic to this test.
 - **Politeness:** ordinary page loads only, never more than one navigation per
-  host every 2 s (in practice minutes apart, because the other sites are
-  visited in between), no forms, no accounts, no search typing: search and
+  host every 30 s, no forms, no accounts, no search typing: search and
   filter pages are opened by URL. Each site's `robots.txt` was read on
   2026-12-11: none sets a crawl delay and none disallows a journey path
   (kalenteri.turku.fi disallows map, account and legal pages; ticketmaster.fi
@@ -243,18 +262,19 @@ order, in one sitting.
   HTTP 404). mielenosoitukset.fi's own `robots.txt` was behind the same
   challenge as `/`.
 
-**Not measurable.** Three steps could not be measured, and none is counted as
+**Home page of mielenosoitukset.fi.** From 13:17:24 on 2026-12-11 the site's
+shield had Cloudflare's Under Attack mode on, and the rule that lets European
+visitors skip it excludes `/`, `/robots.txt` and `/sitemap.xml`, so `/`
+answered automated browsers with a challenge page (HTTP 403,
+`cf-mitigated: challenge`, "Pieni hetki..."). The challenge was never
+completed or bypassed. Lab loads of `/` were made only while the production
+gate was open, which is only while the shield is down, and the run stops on
+any challenge response, so no challenge page is in the results. Each chunk
+records the status of `/` at its start and end.
+
+**Not measurable.** Two steps could not be measured, and neither is counted as
 slow:
 
-- `mielenosoitukset.fi/` (home): from 13:17:24 on 2026-12-11 the site's shield
-  had Cloudflare's Under Attack mode on, and the rule that lets European
-  visitors skip it excludes `/`, `/robots.txt` and `/sitemap.xml`. So `/`
-  answered every automated browser and plain HTTP client with a challenge
-  (HTTP 403, `cf-mitigated: challenge`, "Pieni hetki..."), while every other
-  route answered normally. A lab load would measure the challenge page, and
-  completing the challenge would be bypassing bot protection, so the home step
-  is left out for this site. The result file records whether `/` was still
-  challenged at the start and end of the run.
 - `ticketmaster.fi` event pages (detail): HTTP 403 with an empty page.
 - tapahtumat.hel.fi and vasemmisto.fi search: no URL-addressable event search.
 
@@ -267,7 +287,7 @@ time until the event's heading text is visible.
 
 | Step | mielenosoitukset.fi | tapahtumat.hel.fi | kalenteri.turku.fi | vasemmisto.fi | ticketmaster.fi |
 | --- | --- | --- | --- | --- | --- |
-| home | not measurable | `/fi` | `/fi-FI` | `/` | `/` |
+| home | `/` | `/fi` | `/fi-FI` | `/` | `/` |
 | list | `/demonstrations` | `/fi/haku` | `/fi-FI/search` | `/tulevat-tapahtumat/` | `/discover/concerts` |
 | detail | `/demonstration/6b16f8371ccdfcdd7f4d0c2b` (18.12.2026) | `/fi/tapahtumat/helsinki:agptzkcwnu` (31.1.2027) | `/fi-FI/page/6b1152e1200dfc4d42014145` (8.3.2027) | helsinki.vasemmisto.fi `/tapahtumat/tiiminvetajakoulutus-ovelta-ovelle-kampanjointiin-2-2/` (14.1.2027) | not measurable |
 | location | `/city/helsinki` | `/fi/haku?places=tprek:7256` (venue) | `/fi-FI/topic/650166858a2afc5d69c7418c?mode=event&count=9` (Turun keskusta) | `/tulevat-tapahtumat/?f-events-municipalities=helsinki` | `/discover/helsinki` |
@@ -338,9 +358,12 @@ Read every number above with these limits in mind.
   heading is painted (see 3.3). It is comparable between sites here, not with
   other tools' numbers.
 - **No lab INP.** Responsiveness is only in the field data.
-- **Steps not measured** are not counted as slow: mielenosoitukset.fi home
-  (challenged), ticketmaster.fi event detail (HTTP 403), and search on
-  tapahtumat.hel.fi and vasemmisto.fi (no URL-addressable search).
+- **Steps not measured** are not counted as slow: ticketmaster.fi event
+  detail (HTTP 403) and search on tapahtumat.hel.fi and vasemmisto.fi (no
+  URL-addressable search).
+- **Production only while healthy.** mielenosoitukset.fi was measured only
+  while its shield was down and production was healthy (see 3.1), so its lab
+  numbers describe normal conditions, not the challenge windows.
 - **Beacon asymmetry.** mielenosoitukset.fi's analytics calls are blocked and
   most other sites' analytics are not (see 3.1).
 - **Field data.** CrUX covers Chrome users who share usage statistics, over the
@@ -370,8 +393,13 @@ node scripts/perf/competitors/journeys.mjs --verify
 ```
 
 ```bash
-scripts/perf/competitors/run-chunks.sh docs/performance/velocity/benchmark-results/competitors/lab-<date>
+MOSO_PROD_GATE=<gate file> MOSO_PROD_WINDOWS=<window log> MOSO_PROD_HOME_IP=<allowed address> scripts/perf/competitors/run-chunks.sh docs/performance/velocity/benchmark-results/competitors/lab-<date>
 ```
+
+The three `MOSO_PROD_*` values are the mission's private production-testing
+gate file, test-window log and allowed address on the maintainer's machine.
+Without them no production page is loaded; to run the competitor sites alone,
+call `journeys.mjs` with `--sites` that leaves out `mielenosoitukset`.
 
 ```bash
 node scripts/perf/competitors/report.mjs docs/performance/velocity/benchmark-results/competitors/<result>.json docs/performance/velocity/benchmark-results/competitors/field-crux-2026-12-11.json
@@ -406,5 +434,7 @@ Files:
 | `scripts/perf/competitors/sites.json` | Included sites, journey URLs, reasons for steps that are not measurable |
 | `scripts/perf/competitors/journeys.mjs` | Lab runner (one chunk per call; `--summarize` merges) |
 | `scripts/perf/competitors/run-chunks.sh` | Full run as locked chunks with a load gate |
+| `scripts/perf/competitors/prod-guard.mjs` | Production testing protocol: gate, address check, counted budget, auto-pause, test-window records |
+| `benchmark-results/competitors/<!--LAB_FILE-->.aborted.ndjson` | Chunks that were paused and run again, with the reason (present only if any were) |
 | `scripts/perf/competitors/report.mjs` | Tables in this document from a result file |
 | `scripts/perf/competitors/psi-field-extract.js` | Reads the CrUX panel of a PageSpeed Insights page |
