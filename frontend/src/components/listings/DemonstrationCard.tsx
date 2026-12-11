@@ -43,6 +43,11 @@ export type CardProps = Pick<ListingProps, 'seriesUrl' | 'detailUrl' | 'tagUrl' 
  * They replace that picture only; if a copy fails, the original is tried next,
  * then the remaining sources. `display: contents` keeps the img the flex item
  * the card styles size. */
+/** Originals whose card copy failed in this page. A card mounted again, for
+ * example after a filter, goes straight to the original instead of asking for
+ * the failed copy once more. Only the browser adds to it (on an image error). */
+const failedCopies = new Set<string>();
+
 export function CardImage({ sources, alt, priority = false, variants, variantsFor }: {
   sources: string[]; alt: string; priority?: boolean; variants?: unknown; variantsFor?: string;
 }) {
@@ -50,8 +55,11 @@ export function CardImage({ sources, alt, priority = false, variants, variantsFo
   const [variantFailed, setVariantFailed] = useState(false);
   const image = useRef<HTMLImageElement>(null);
   const src = sources[index];
-  const copies = !variantFailed && src !== undefined && src === variantsFor ? cardVariants(variants) : null;
-  const fail = () => { if (copies) setVariantFailed(true); else setIndex(current => current + 1); };
+  const copies = !variantFailed && src !== undefined && src === variantsFor && !failedCopies.has(src)
+    ? cardVariants(variants) : null;
+  const fail = () => {
+    if (copies) { failedCopies.add(src!); setVariantFailed(true); } else setIndex(current => current + 1);
+  };
   useEffect(() => {
     // A server-rendered image may already have failed before hydration.
     const element = image.current;

@@ -145,4 +145,16 @@ def test_a_failed_copy_falls_back_to_the_original_picture(listing_host, browser_
         " return img && img.complete && img.naturalWidth > 0; }")
     first = browser_page.eval_on_selector(".demo-card-image img", "img => [img.currentSrc, img.closest('picture') === null]")
     assert first == [ORIGINAL, True]
-    assert any("/DEM/v1/demo_pics-7/" in url for url in requested)
+    copies = [url for url in requested if "/DEM/v1/demo_pics-7/" in url]
+    assert copies
+
+    # A search renders the cards again; the card must not ask for the copy that already failed.
+    with browser_page.expect_response(lambda response: "/api/demonstrations" in response.url and "search=" in response.url):
+        browser_page.locator("#demo-search").fill("uusi")
+        browser_page.locator("#demo-search").press("Enter")
+    browser_page.wait_for_function(
+        "() => { const img = document.querySelector('.demo-card-image img');"
+        " return img && img.complete && img.naturalWidth > 0; }")
+    again = browser_page.eval_on_selector(".demo-card-image img", "img => [img.currentSrc, img.closest('picture') === null]")
+    assert again == [ORIGINAL, True]
+    assert [url for url in requested if "/DEM/v1/demo_pics-7/" in url] == copies
