@@ -1245,6 +1245,18 @@ def record_web_vital(payload, request=None, when=None):
         }
         parts = _web_vital_parts(metric, payload)
 
+        if metric == "TTFB" and record["n"] == "back-forward-cache":
+            # web-vitals reports a bfcache restore's TTFB as 0 by definition.
+            # Stored as samples, restores would lower the TTFB percentiles
+            # from the release that started recording them without any page
+            # getting faster, and the hourly marginals behind the rolling
+            # 24-hour window cannot separate them. Count restores instead.
+            if nonce is not None and seq != 1:
+                _web_vital_quality(dimensions, "replacement_unexpected", moment, expires_at)
+                return False
+            _web_vital_quality(dimensions, "bfcache_restore", moment, expires_at)
+            return True
+
         if nonce is None:
             # Definition 1 or a browser without crypto.getRandomValues: the
             # client sends each metric once, so count it once.

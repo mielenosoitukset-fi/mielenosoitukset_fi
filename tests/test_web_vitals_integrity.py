@@ -215,6 +215,33 @@ def test_replacement_into_and_out_of_overflow_keeps_the_counter_exact(
     assert document["quality"] == {"overflow": 0, "replaced": 1}
 
 
+def test_replacement_out_of_overflow_never_drives_the_counter_negative(
+    app, db, seeded_data, store
+):
+    assert _record(app, _beacon("INP", 70000))
+    db[site_analytics.WEB_VITALS_COLLECTION].update_one(
+        {"metric": "INP"}, {"$set": {"quality.overflow": 0}}
+    )
+
+    assert not _record(app, _beacon("INP", 300, seq=2))
+    document = _doc(db, "INP")
+    assert document["histogram"] == {"b123": 1}
+    assert document["quality"] == {"overflow": 0, "replacement_unmatched": 1}
+
+
+def test_replacement_within_one_bucket_changes_only_the_sum(app, db, seeded_data, store):
+    assert _record(app, _beacon("CLS", 0.052, nav="navigate", ect="4g"))
+    assert _record(app, _beacon("CLS", 0.058, seq=2, nav="navigate", ect="4g"))
+
+    document = _doc(db, "CLS")
+    assert document["count"] == 1
+    assert document["sum"] == pytest.approx(0.058)
+    assert document["histogram"] == {"b005": 1}
+    assert document["by"]["nav"] == {"navigate": {"b005": 1}}
+    assert document["by"]["def"] == {"v2": {"b005": 1}}
+    assert document["quality"] == {"replaced": 1}
+
+
 def test_untrusted_dimension_values_cannot_inject_field_paths(app, db, seeded_data, store):
     app.config["BUILD_SHA"] = "not-a-sha$.evil"
     assert _record(app, _beacon(
@@ -815,6 +842,21 @@ def test_admin_readers_use_definition_2_for_cls_and_flag_overflow(app, db, seede
     assert explorer["series"][""]["values"][-1] is None
 
 
+
+def test_withheld_mean_is_explained_to_screen_readers(app, admin_client, db, seeded_data, store, monkeypatch):
+    monkeypatch.setattr(site_analytics, "_helsinki_today", lambda: datetime(2026, 12, 11, 12, 30))
+    for index in range(12):
+        _record(app, {"metric": "CLS", "value": 0.02})  # definition 1
+    for index in range(10):
+        _record(app, _beacon("CLS", 0.3, nonce=f"{index:032x}"))
+    response = admin_client.get("/admin/analytics/?range=7&vitals_metric=CLS")
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    reason = "Keskiarvoa ei näytetä, koska osa aikavälin otoksista on kerätty vanhalla mittaustavalla."
+    assert f'aria-hidden="true">-</span><span class="visually-hidden">{reason}</span>' in html
+    assert "Vanhoja otoksia jätetty pois:\u00a012" in html
+    assert "Keskiarvo näkyy viivana, jos osa aikavälin CLS- tai INP-otoksista" in html
+
 def test_negative_cells_are_counted_not_hidden(app, db, seeded_data, store, monkeypatch):
     monkeypatch.setattr(site_analytics, "_helsinki_today", lambda: datetime(2026, 12, 11, 12, 30))
     _record(app, _beacon("CLS", 0.05, nav="navigate"))
@@ -874,3 +916,42 @@ def test_device_classification_stays_fast_on_a_hostile_user_agent():
     started = time.perf_counter()
     assert site_analytics.classify_device("android" * 20000) == "other"
     assert time.perf_counter() - started < 0.5
+
+
+def test_bfcache_restore_ttfb_is_counted_not_stored_as_a_sample(app, db, seeded_data, store, monkeypatch):
+    # A page load and its bfcache restore: the restore is a new visit (new
+    # nonce, seq 1) and web-vitals reports its TTFB as 0.
+    monkeypatch.setattr(site_analytics, "_helsinki_today", lambda: datetime(2026, 12, 11, 12, 30))
+    for index in range(10):
+        assert _record(app, _beacon("TTFB", 300, nonce=f"{index:032x}", nav="navigate"))
+    for index in range(5):
+        assert _record(app, _beacon("TTFB", 0, nonce=f"{index + 100:032x}", nav="back-forward-cache"))
+    document = _doc(db, "TTFB")
+    assert document["count"] == 10
+    assert set(document["histogram"]) == {"b005"}
+    assert set(document["by"]["nav"]) == {"navigate"}
+    assert document["quality"] == {"bfcache_restore": 5}
+    with app.app_context():
+        summary = {row["metric"]: row for row in site_analytics.get_web_vitals_summary(days=7)}
+        explorer = site_analytics.get_web_vitals_explorer(days=7, metric="TTFB")
+        report = web_vitals_report.field_report(now=datetime(2026, 12, 11, 12, 30))
+        quality = web_vitals_report.data_quality(days=7, now=datetime(2026, 12, 11, 12, 30))
+    # Headline TTFB: the ten page loads only.
+    assert (summary["TTFB"]["count"], summary["TTFB"]["p50"]) == (10, 300)
+    assert (explorer["rows"][0]["count"], explorer["rows"][0]["p50"]) == (10, 300)
+    for window in ("24h", "7d", "28d"):
+        assert report["windows"][window]["segments"]["mobile"]["TTFB"]["n"] == 10
+    # Restores stay visible as their own count.
+    assert quality["totals"]["bfcache_restore"] == 5
+    (row,) = [row for row in quality["rows"] if row["samples"]["TTFB"]]
+    assert row["samples"]["TTFB"] == 10 and row["quality"]["bfcache_restore"] == 5
+
+
+def test_bfcache_restore_rules_follow_the_other_ttfb_beacons(app, db, seeded_data, store):
+    # TTFB is not replaceable: a later sequence number is still unexpected.
+    assert not _record(app, _beacon("TTFB", 0, seq=2, nav="back-forward-cache"))
+    # A browser without crypto.getRandomValues (no nonce) is counted the same way.
+    assert _record(app, {"metric": "TTFB", "value": 0, "nav": "back-forward-cache"})
+    document = _doc(db, "TTFB")
+    assert document["quality"] == {"replacement_unexpected": 1, "bfcache_restore": 1}
+    assert "count" not in document and "histogram" not in document
