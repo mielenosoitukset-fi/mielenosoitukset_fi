@@ -10,6 +10,7 @@
 //
 // Usage:
 //   node scripts/perf/critpath_stack.mjs --store DIR --arm NAME=CHECKOUT:PORT [--arm ...]
+//     [--replay-port 28099] [--internal-port 28090]
 //
 // Each CHECKOUT must have run `npm run app:build`. The front server uses a
 // throwaway self-signed certificate; start Chromium with
@@ -28,6 +29,8 @@ const args = process.argv.slice(2);
 const option = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
 const store = resolve(option('--store') ?? join(tmpdir(), 'critpath-replay'));
 const replayPort = Number(option('--replay-port') ?? 28099);
+// Each arm's React host listens on internalBase + arm index.
+const internalBase = Number(option('--internal-port') ?? 28090);
 const arms = [];
 for (let i = 0; i < args.length; i += 1) {
   if (args[i] !== '--arm') continue;
@@ -134,7 +137,7 @@ function proxyTo(port, req, res, acceptsGzip, prefix = '') {
 
 const children = [];
 for (const [index, arm] of arms.entries()) {
-  const internal = 28090 + index;
+  const internal = internalBase + index;
   const origin = `https://127.0.0.1:${arm.port}`;
   const child = spawn(process.execPath, [join(arm.checkout, 'frontend', 'server.mjs')], {
     env: { ...process.env, APP_PORT: String(internal), APP_ORIGIN: origin,
