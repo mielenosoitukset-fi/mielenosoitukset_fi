@@ -226,7 +226,8 @@ def _latest_ai_precheck(case_obj):
             label, tone = _("Tekoäly ehdottaa hyväksyntää"), "success"
         else:
             label, tone = _("Tekoäly pyytää tarkistusta"), "warning"
-        return {"label": label, "tone": tone, "flags": flags, "reason": meta.get("reason") or "", "at": event.get("timestamp")}
+        detail = (_("Huomiot") + ": " + "; ".join(flags) + ". " if flags else "") + (meta.get("summary") or "")
+        return {"label": label, "tone": tone, "flags": flags, "reason": detail.strip() or meta.get("reason") or "", "at": event.get("timestamp")}
     return None
 
 

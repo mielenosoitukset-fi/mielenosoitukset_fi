@@ -425,6 +425,7 @@ def _write_case_note(db, case_id, run: Dict[str, Any], text: str, now: datetime)
         "mech_action": "ai_precheck",
         "metadata": {
             "reason": text,
+            "summary": run.get("summary_fi") or "",
             "verdict": run.get("verdict"),
             "confidence": run.get("confidence"),
             "flags": run.get("flags", []),
@@ -434,7 +435,7 @@ def _write_case_note(db, case_id, run: Dict[str, Any], text: str, now: datetime)
             "run_id": str(run["_id"]),
         },
         "meta_schema": {
-            "reason": "str", "verdict": "str", "confidence": "str", "flags": "list",
+            "reason": "str", "summary": "str", "verdict": "str", "confidence": "str", "flags": "list",
             "outcome": "str", "model": "str", "prompt_version": "str", "run_id": "str",
         },
     }
