@@ -5,29 +5,47 @@
 #
 #   scripts/perf/competitors/run-chunks.sh <output base path without extension>
 #
-# Before each chunk it waits (up to ten minutes) for the one-minute load average
-# to fall below MAX_LOAD; every sample records the load anyway.
+# Each chunk takes the lock, then checks the one-minute load average. If the
+# load is at or above MAX_LOAD (default: the CPU count), the chunk releases the
+# lock without measuring and the driver tries again 15 s later, for as long as
+# it takes. There is no fallback that measures anyway. The lock is held only
+# while measuring. Every sample records the load regardless.
 set -u
-here="$(cd "$(dirname "$0")" && pwd)"
-base="${1:?output base path}"
+self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
+here="$(dirname "$self")"
 lock="${MOSO_BENCH_LOCK:-/tmp/moso-velocity-bench.lock}"
 runs="${RUNS:-15}"
-max_load="${MAX_LOAD:-$(( $(sysctl -n hw.ncpu) / 2 ))}"
+max_load="${MAX_LOAD:-$(sysctl -n hw.ncpu)}"
+busy=80
 
-wait_for_load() {
-  local i load
-  for i in $(seq 1 40); do
-    load="$(sysctl -n vm.loadavg | awk '{print $2}')"
-    if awk -v l="$load" -v m="$max_load" 'BEGIN { exit !(l < m) }'; then return 0; fi
-    sleep 15
-  done
-  echo "load still ${load} after waiting; running anyway (recorded per sample)" >&2
-}
+one_minute_load() { sysctl -n vm.loadavg | awk '{print $2}'; }
+
+# Runs under the lock: measure only when the machine is quiet enough.
+if [ "${1:-}" = "__chunk" ]; then
+  shift
+  base="$1"
+  shift
+  load="$(one_minute_load)"
+  awk -v l="$load" -v m="$max_load" 'BEGIN { exit !(l < m) }' || exit "$busy"
+  export MOSO_BENCH_LOCK="$lock" MOSO_BENCH_MAX_LOAD="$max_load"
+  exec node "$here/journeys.mjs" --out "$base" "$@"
+fi
+
+base="${1:?output base path}"
 
 chunk() {
-  wait_for_load
-  MOSO_BENCH_LOCK="$lock" /usr/bin/lockf -k "$lock" node "$here/journeys.mjs" --out "$base" "$@" \
-    || echo "chunk failed: $*" >&2
+  local tries=0 rc
+  while :; do
+    /usr/bin/lockf -k "$lock" "$self" __chunk "$base" "$@"
+    rc=$?
+    [ "$rc" -eq "$busy" ] || break
+    tries=$((tries + 1))
+    if [ $((tries % 40)) -eq 1 ]; then
+      echo "$(date '+%H:%M:%S %Z') waiting: load $(one_minute_load) >= ${max_load} before chunk: $*" >&2
+    fi
+    sleep 15
+  done
+  [ "$rc" -eq 0 ] || echo "$(date '+%H:%M:%S %Z') chunk failed (exit ${rc}): $*" >&2
 }
 
 for ((run = 0; run < runs; run++)); do

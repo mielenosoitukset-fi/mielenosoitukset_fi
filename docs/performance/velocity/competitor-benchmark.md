@@ -152,11 +152,22 @@ URL level, p75, for the pages the lab journeys also open (phone / desktop):
 ### 3.1 Conditions
 
 Every site was measured with the same browser, machine, network emulation and
-order, in one session.
+order, in one sitting.
 
 - **Machine and place:** the maintainer's Mac in Helsinki on its usual
   connection. The network path from Helsinki to each site's servers is part of
   the result.
+- **Shared machine:** other work ran on the same Mac. Every lab timing run of
+  the mission takes the same lock (`/usr/bin/lockf -k
+  /tmp/moso-velocity-bench.lock`), so no two browser benchmarks ran at once.
+  The run was split into chunks of at most about ten minutes per lock. Each
+  chunk took the lock and then measured only if the one-minute load average
+  was below the CPU count (18), the point where the 4x-slowed mobile renderer
+  can still get a full core; otherwise it released the lock and tried again
+  15 s later, with no fallback that measures anyway. Every sample records the
+  host's one- and five-minute load average and CPU count, and every chunk
+  records a short CPU index (a fixed JavaScript loop timed in the browser), so
+  a reader can check or filter samples taken under load.
 - **Browser:** Playwright 1.58.0 with its Chromium 145 headless build, the
   web-vitals 6.2.2 attribution build that the site's own RUM uses, injected
   before any page script.
@@ -183,15 +194,29 @@ order, in one session.
   without requests, at most 15 s), then 3 s more; at most 45 s per load.
 - **Beacons:** requests matching `*/api/analytics/*`,
   `*static.cloudflareinsights.com/*` and `*/cdn-cgi/rum*` are blocked on every
-  site, as in the harness, so lab runs do not enter the site's own statistics.
+  site, as in the harness, so lab runs do not enter mielenosoitukset.fi's own
+  statistics. The patterns are the harness's, so they block mielenosoitukset.fi's
+  first-party analytics and Cloudflare Web Analytics on any site, but not other
+  analytics such as Google Analytics. The other sites' analytics load as they
+  would for a visitor who has not yet answered (cold) or has declined (warm),
+  and count in their transfer and request totals. This asymmetry slightly
+  favours mielenosoitukset.fi in transfer and request counts, by its analytics
+  calls only.
 - **Runs and order:** <!--RUNS--> runs for every site, step, profile and cache
-  state. Within each run, for each profile and step, the sites are visited in
-  turn, starting from a different site each run, so drift over the hours of the
-  run spreads evenly across sites.
+  state. Each run is three locked chunks: mobile home, list and detail; mobile
+  location and search; desktop, all steps. Within a chunk, for each step, the
+  sites are visited in turn, starting from a different site each run, so drift
+  over the hours of the run spreads evenly across sites.
 - **Politeness:** ordinary page loads only, never more than one navigation per
   host every 2 s (in practice minutes apart, because the other sites are
   visited in between), no forms, no accounts, no search typing: search and
-  filter pages are opened by URL.
+  filter pages are opened by URL. Each site's `robots.txt` was read on
+  2026-12-11: none sets a crawl delay and none disallows a journey path
+  (kalenteri.turku.fi disallows map, account and legal pages; ticketmaster.fi
+  disallows `/search.php`, `/browse` and checkout, not `/search` or
+  `/discover`; vasemmisto.fi disallows nothing; tapahtumat.hel.fi has none,
+  HTTP 404). mielenosoitukset.fi's own `robots.txt` was behind the same
+  challenge as `/`.
 
 **Not measurable.** Three steps could not be measured, and none is counted as
 slow:
@@ -252,7 +277,60 @@ measured are the same event (Kyiv Classic Ballet: Joutsenlampi, 31.1.2027).
 
 ## 4. Limitations
 
-<!--LIMITS-->
+Read every number above with these limits in mind.
+
+- **One machine, one place, one day.** All lab data comes from one Mac in
+  Helsinki on 2026-12-11. Visitors elsewhere in Finland, on other networks or
+  devices, can see a different order. Each site's distance from Helsinki is
+  part of its result.
+- **Shared and loaded machine.** Other mission work ran on the same Mac. The
+  lock kept browser benchmarks apart, but other processes still used the CPU,
+  and the mobile profile's 4x CPU slowdown is relative to whatever the host has
+  free. Load is recorded per sample; timings taken at high load are slower and
+  noisier for every site in that chunk. Interleaving spreads this across sites
+  but does not remove it.
+- **Emulated network.** The DevTools protocol throttles per request, not per
+  packet, so connection set-up is cheaper than on a real slow network, and TTFB
+  excludes the added latency. Sites that open many connections to many hosts
+  are favoured by this.
+- **Headless Chromium only.** No Safari or Firefox, no real phone. Headless
+  rendering can differ from a visible browser in paint timing.
+- **Small sample.** <!--RUNS--> runs per cell gives stable medians but wide
+  95th percentiles. Differences whose bootstrap interval contains 0 are
+  reported as no measured difference.
+- **Different pages, different content.** Each site shows its own events, so
+  the pages differ in length, images and number of items. Search for
+  "ilmasto" returns different numbers of results on each site. The benchmark
+  measures each site's real page for the same task, not the same document.
+- **Snapshot of live sites.** Sites can deploy during the run. The result
+  records mielenosoitukset.fi's build at the start and end of every chunk; for
+  the other sites, changes during the run cannot be seen.
+- **Consent.** Cold loads are visits that have not answered a consent banner.
+  Warm loads follow a "decline non-essential" click where a site offers one,
+  so warm differs from cold by both cache and consent state. Nothing was
+  accepted.
+- **Heading visible** is this benchmark's own approximation of when the event
+  heading is painted (see 3.3). It is comparable between sites here, not with
+  other tools' numbers.
+- **No lab INP.** Responsiveness is only in the field data.
+- **Steps not measured** are not counted as slow: mielenosoitukset.fi home
+  (challenged), ticketmaster.fi event detail (HTTP 403), and search on
+  tapahtumat.hel.fi and vasemmisto.fi (no URL-addressable search).
+- **Beacon asymmetry.** mielenosoitukset.fi's analytics calls are blocked and
+  most other sites' analytics are not (see 3.1).
+- **Field data.** CrUX covers Chrome users who share usage statistics, over the
+  28 days before 2026-12-11, and each site has its own audience: a site used
+  mostly on fast desktop connections looks faster than one used mostly on
+  phones. PageSpeed Insights rounds the values it shows. CrUX History and the
+  CrUX API need a key and were not used, so there is no trend. A missing value
+  means too few samples, never slow.
+- **Shield windows.** mielenosoitukset.fi's shield turns Cloudflare's Under
+  Attack mode on during traffic surges, about 5 hours per 28 days. During those
+  windows a first-time visitor to `/` gets a challenge page first, which this
+  benchmark does not measure. CrUX may count the challenge navigation, so the
+  field values for `/` can include it (see section 2).
+- **No claim beyond the sample.** "Fastest" below means fastest among these
+  five sites, for these pages, under these conditions, on this day.
 
 ## 5. Reproducing
 
@@ -267,7 +345,7 @@ node scripts/perf/competitors/journeys.mjs --verify
 ```
 
 ```bash
-node scripts/perf/competitors/journeys.mjs
+scripts/perf/competitors/run-chunks.sh docs/performance/velocity/benchmark-results/competitors/lab-<date>
 ```
 
 ```bash
@@ -276,8 +354,14 @@ node scripts/perf/competitors/report.mjs docs/performance/velocity/benchmark-res
 
 `--verify` loads every journey URL once without throttling and prints status,
 title and whether the event heading was found; run it first, because event
-pages expire. The full run takes about six hours. `--sites`, `--steps`,
-`--profiles` and `--runs` narrow it.
+pages expire. `run-chunks.sh` runs `journeys.mjs` once per chunk under the
+shared lock, appending samples to `<base>.ndjson` and one metadata line per
+chunk to `<base>.chunks.ndjson`, and finally merges them into `<base>.json`
+with `journeys.mjs --summarize <base>`. The full run takes four to six hours
+of measuring, plus any wait for the lock or for the load to fall below the
+gate. `RUNS` and `MAX_LOAD`
+override the run count and load gate; `journeys.mjs` alone takes `--sites`,
+`--steps`, `--profiles`, `--runs` and `--run-offset`.
 
 `journeys.mjs` takes its conditions, collector and statistics from the mission
 harness (`scripts/perf/bench.config.json`, `lib/collector.mjs`,
@@ -292,8 +376,10 @@ Files:
 | --- | --- |
 | `benchmark-results/competitors/field-crux-2026-12-11.json` | CrUX values for all 19 candidate URLs, raw strings and parsed numbers |
 | `benchmark-results/competitors/<!--LAB_FILE-->.json` | Lab run metadata and summary (percentiles, comparisons, outcome counts) |
-| `benchmark-results/competitors/<!--LAB_FILE-->.ndjson` | Every lab sample, one per line |
+| `benchmark-results/competitors/<!--LAB_FILE-->.ndjson` | Every lab sample, one per line, with the host load when it was taken |
+| `benchmark-results/competitors/<!--LAB_FILE-->.chunks.ndjson` | One line per locked chunk: start and end, browser, CPU index, file hashes, mielenosoitukset.fi build and `/` challenge state |
 | `scripts/perf/competitors/sites.json` | Included sites, journey URLs, reasons for steps that are not measurable |
-| `scripts/perf/competitors/journeys.mjs` | Lab runner |
+| `scripts/perf/competitors/journeys.mjs` | Lab runner (one chunk per call; `--summarize` merges) |
+| `scripts/perf/competitors/run-chunks.sh` | Full run as locked chunks with a load gate |
 | `scripts/perf/competitors/report.mjs` | Tables in this document from a result file |
 | `scripts/perf/competitors/psi-field-extract.js` | Reads the CrUX panel of a PageSpeed Insights page |

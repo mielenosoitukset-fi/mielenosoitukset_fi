@@ -336,7 +336,7 @@ function summarizeBase(base) {
     runs: new Set(samples.map(sample => sample.run)).size, profiles: [...new Set(samples.map(sample => sample.profile))],
     cache_states: first.cache_states, steps: sitesConfig.steps.filter(step => samples.some(sample => sample.step === step)),
     sites: sitesConfig.sites.map(site => site.id).filter(id => samples.some(sample => sample.site === id)),
-    order: first.order, lock: first.lock, min_navigation_interval_ms_per_host: first.min_navigation_interval_ms_per_host,
+    order: first.order, lock: first.lock, load_gate_1m: first.load_gate_1m ?? null, min_navigation_interval_ms_per_host: first.min_navigation_interval_ms_per_host,
     host_load_1m: describe(loads),
     cpu_index_ms: describe(chunks.map(c => c.cpu_index_ms_start)),
     mielenosoitukset_build_sha: [...new Set(chunks.flatMap(c => [c.mielenosoitukset_build_sha_start, c.mielenosoitukset_build_sha_end]))],
@@ -380,7 +380,7 @@ async function main() {
     stats_file: relative(repoRoot, statsFile), sites_sha256: sha(join(here, 'sites.json')), runner_sha256: sha(fileURLToPath(import.meta.url)),
     run_offset: offset, runs, profiles, cache_states: conditions.cache_states, steps, sites: sites.map(site => site.id),
     order: 'for run: for profile: for step: sites rotated by run index (interleaved)',
-    lock: process.env.MOSO_BENCH_LOCK ?? null,
+    lock: process.env.MOSO_BENCH_LOCK ?? null, load_gate_1m: Number(process.env.MOSO_BENCH_MAX_LOAD) || null,
     min_navigation_interval_ms_per_host: sitesConfig.min_navigation_interval_ms_per_host,
     mielenosoitukset_build_sha_start: await buildSha(), mielenosoitukset_home_start: await homeChallenge(),
   };
