@@ -664,6 +664,15 @@ try {
     'A series parent must be an ObjectId');
   assert.equal((await detailPage({ path: `/demonstration/${orphanParent}/children` })).status, 404,
     'A nonpublic series is 404');
+  // A cached card can still link an occurrence to a series that became private:
+  // the public occurrence stands alone instead of a 404.
+  const stalePrivateSeries = await detailPage({ path: `/demonstration/${orphanParent}/children`, search: '?occurrence=orphan-child' });
+  assert.equal(stalePrivateSeries.status, 302);
+  assert.equal(stalePrivateSeries.redirect, '/demonstration/orphan-child');
+  const standalone = await detailPage({ path: '/demonstration/orphan-child' });
+  assert.equal(standalone.status, 200, 'The occurrence of a private series renders on its own page, no redirect loop');
+  assert.equal((await detailPage({ path: `/demonstration/${orphanParent}/children`, search: '?occurrence=nonpublic' })).status, 404,
+    'A private occurrence of a private series stays 404');
   console.log('PASS: detail head metadata, canonical, JSON-LD, noindex header, preview redirect, bounded 503, local read base, head and home caching, series page and occurrence redirect, unowned sub-paths');
   const beforeListing = localReads.filter(read => read.startsWith('/api/demonstrations?')).length;
   const listings = await Promise.all(Array.from({ length: 8 }, () => detailPage({ path: '/demonstrations', search: '?utm_source=review' })));
