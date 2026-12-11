@@ -116,7 +116,11 @@ function assetTags(manifest) {
 
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
 const assets = assetTags(manifest);
-const { renderPage } = await import(new URL('./dist/server/render.js', import.meta.url));
+const { renderPage, edgeHeaders, sessionCookieHeader, clearServerCaches } = await import(new URL('./dist/server/render.js', import.meta.url));
+// Edge caching of anonymous public pages: off unless EDGE_HTML_CACHE=on, and
+// effective only with the reviewed Cloudflare rule (docs/performance/velocity/html-edge-cache.md).
+const edgeEnabled = process.env.EDGE_HTML_CACHE === 'on';
+const edgeTtlSetting = process.env.EDGE_HTML_TTL;
 
 const types = {
   '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -170,6 +174,10 @@ async function handle(request, response, timing) {
   catch {
     response.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
     response.end(headOnly ? undefined : 'invalid request URL');
+    return;
+  }
+  if (url.pathname === '/internal/cache/clear') {
+    clearCaches(request, response);
     return;
   }
   if (request.method !== 'GET' && !headOnly) {
@@ -227,7 +235,10 @@ async function handle(request, response, timing) {
       response.end();
       return;
     }
-    sendHTML(response, result.status, result.html, headOnly, { ...result.headers, 'Server-Timing': timing.header() });
+    const edge = edgeHeaders({ enabled: edgeEnabled, method: request.method, candidate: result.edge, status: result.status,
+      sessionCookie: Boolean(sessionCookieHeader(request.headers.cookie)), doNotTrack: request.headers.dnt === '1',
+      publicUnavailable, responseHeaders: result.headers, ttlSetting: edgeTtlSetting });
+    sendHTML(response, result.status, result.html, headOnly, { ...result.headers, ...edge, 'Server-Timing': timing.header() });
   } catch (error) {
     console.error('Page rendering failed', error);
     sendHTML(response, 503, '<!DOCTYPE html><html lang="fi"><meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -236,6 +247,25 @@ async function handle(request, response, timing) {
       + '<main><h1>Palvelu ei ole juuri nyt käytettävissä</h1>'
       + '<p>Yritä hetken kuluttua uudelleen.</p></main>', headOnly, { 'Server-Timing': timing.header() });
   }
+}
+
+// The Go API empties these in-process caches before it purges edge copies, so a
+// refill is never rendered from an older copy. Only a direct loopback call may
+// do it: anything that came through the web server carries forwarding headers
+// and gets the same 404 as an unknown path.
+function clearCaches(request, response) {
+  const peer = request.socket.remoteAddress;
+  const loopback = peer === '127.0.0.1' || peer === '::1' || peer === '::ffff:127.0.0.1';
+  const forwarded = ['x-forwarded-for', 'x-forwarded-host', 'forwarded', 'cf-connecting-ip', 'x-real-ip']
+    .some((name) => request.headers[name] !== undefined);
+  if (!loopback || forwarded || request.method !== 'POST') {
+    response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+    response.end('not found');
+    return;
+  }
+  const cleared = clearServerCaches();
+  response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  response.end(JSON.stringify({ status: 'success', cleared }));
 }
 
 server.listen(port, process.env.APP_ADDR || '127.0.0.1', () => {

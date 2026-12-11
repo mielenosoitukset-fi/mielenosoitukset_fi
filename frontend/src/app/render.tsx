@@ -84,6 +84,11 @@ import { campaignPath, loadCampaignPublication } from './campaign-route';
 import { routeForPath, routeMeta } from './routes';
 import type { RouteMeta } from './routes';
 import { fetchSession, sessionCookieHeader } from './session-server';
+import { edgeCandidate } from './edge-cache';
+import type { EdgeCandidate } from './edge-cache';
+export { sessionCookieHeader } from './session-server';
+export { edgeHeaders, edgeTtl } from './edge-cache';
+export { clearServerCaches } from './server-cache';
 import type { SessionSummary } from './session';
 
 /**
@@ -126,6 +131,8 @@ export type RenderResult = {
   headers?: Record<string, string | string[]>;
   /** Absolute or site-relative redirect target; the server sends Location. */
   redirect?: string;
+  /** Set only when the page is the same for every anonymous visitor (edge-cache.ts). */
+  edge?: EdgeCandidate;
 };
 
 const escapeHtml = (value: string) => value
@@ -1112,5 +1119,8 @@ ${noscript}
 ${assets.scripts}
 </body>
 </html>`;
-  return { status, html, headers };
+  const edge = edgeCandidate({ route, status, headers, session, sessionCookie: Boolean(sessionCookie),
+    privateRead: contactForm, doNotTrack: Boolean(input.doNotTrack), search: input.search,
+    headOnly: Boolean(input.headOnly), detailId: detail?.id });
+  return { status, html, headers, ...(edge ? { edge } : {}) };
 }

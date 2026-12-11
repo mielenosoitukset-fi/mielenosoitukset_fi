@@ -473,3 +473,38 @@ def test_cache_invalidation_token_matches_the_flask_helper_and_can_be_switched_o
         assert ("PUBLIC_CACHE_INVALIDATE_TOKEN" in values) is expected
         if expected:
             assert values["PUBLIC_CACHE_INVALIDATE_TOKEN"].strip(chr(34)) == invalidation_token(secret)
+
+
+def test_edge_purge_settings_are_written_only_when_switched_on_with_both_values(tmp_path):
+    path = Path(__file__).resolve().parents[1] / "deploy/go-api/configure_environment.py"
+    spec = importlib.util.spec_from_file_location("go_environment", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    base = {"MONGO_URI": "mongodb://127.0.0.1/isolated", "MONGO_DBNAME": "isolated"}
+    # Placeholders of the right shape only; never a real Cloudflare value.
+    zone, token = "0" * 32, "x" * 40
+
+    def run(name, extra):
+        source, target = tmp_path / f"{name}.yaml", tmp_path / name
+        source.write_text(yaml.safe_dump({**base, **extra}))
+        module.configure(source, target)
+        return dict(line.split("=", 1) for line in target.read_text().splitlines())
+
+    # Off by default, and the Cloudflare values alone do not switch it on.
+    for name, extra in (("absent", {}), ("values-only", {"CLOUDFLARE_ZONE_ID": zone, "CLOUDFLARE_PURGE_TOKEN": token}),
+                        ("false", {"EDGE_HTML_PURGE": False, "CLOUDFLARE_ZONE_ID": zone, "CLOUDFLARE_PURGE_TOKEN": token}),
+                        ("no-values", {"EDGE_HTML_PURGE": True})):
+        values = run(name, extra)
+        assert not {"EDGE_PURGE_ENABLED", "CLOUDFLARE_ZONE_ID", "CLOUDFLARE_PURGE_TOKEN"} & values.keys(), name
+
+    values = run("on", {"EDGE_HTML_PURGE": True, "CLOUDFLARE_ZONE_ID": zone, "CLOUDFLARE_PURGE_TOKEN": token})
+    assert json.loads(values["EDGE_PURGE_ENABLED"]) == "on"
+    assert json.loads(values["CLOUDFLARE_ZONE_ID"]) == zone
+    assert json.loads(values["CLOUDFLARE_PURGE_TOKEN"]) == token
+
+    # Half or malformed values are an error rather than a silent purge with the wrong zone.
+    for name, extra in (("token-only", {"CLOUDFLARE_PURGE_TOKEN": token}), ("zone-only", {"CLOUDFLARE_ZONE_ID": zone}),
+                        ("bad-zone", {"CLOUDFLARE_ZONE_ID": "example.com", "CLOUDFLARE_PURGE_TOKEN": token}),
+                        ("bad-token", {"CLOUDFLARE_ZONE_ID": zone, "CLOUDFLARE_PURGE_TOKEN": "short\nline"})):
+        with pytest.raises(ValueError):
+            run(name, {"EDGE_HTML_PURGE": True, **extra})

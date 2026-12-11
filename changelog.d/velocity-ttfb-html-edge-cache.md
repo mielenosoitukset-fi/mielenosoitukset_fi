@@ -1,0 +1,1 @@
+- Prepared edge caching of anonymous public pages (front page, lists, calendar, cities, tags, organizations, demonstration pages and info pages) at Cloudflare, with purges when a demonstration is published, edited, cancelled or moderated. It ships switched off and needs the maintainer's approval to turn on; signed-in visitors would never get a cached page.

@@ -1,0 +1,14 @@
+{
+  "description": "Anonymous public HTML: cache only responses the React host marks with Cloudflare-CDN-Cache-Control (docs/performance/velocity/html-edge-cache.md). Not active until the maintainer approves; replaces the INC-2026-0002 rule for GET / when enabled.",
+  "expression": "http.host eq \"mielenosoitukset.fi\" and http.request.method eq \"GET\" and not http.cookie contains \"session\" and not http.cookie contains \"remember\" and not any(http.request.headers[\"authorization\"][*] ne \"\") and not any(http.request.headers[\"dnt\"][*] eq \"1\") and not http.request.uri.query contains \"preview\" and (http.request.uri.path eq \"/\" or http.request.uri.path eq \"/demonstrations\" or http.request.uri.path eq \"/cities\" or http.request.uri.path eq \"/mielenosoitukset-tanaan\" or starts_with(http.request.uri.path, \"/mielenosoitukset-tanaan/\") or starts_with(http.request.uri.path, \"/city/\") or starts_with(http.request.uri.path, \"/tag/\") or starts_with(http.request.uri.path, \"/demonstration/\") or starts_with(http.request.uri.path, \"/organization/\") or starts_with(http.request.uri.path, \"/calendar/\") or http.request.uri.path in {\"/info\" \"/ohjeet\" \"/privacy\" \"/terms\"})",
+  "action": "set_cache_settings",
+  "action_parameters": {
+    "cache": true,
+    "edge_ttl": {"mode": "bypass_by_default"},
+    "browser_ttl": {"mode": "respect_origin"},
+    "serve_stale": {"disable_stale_while_updating": true},
+    "respect_strong_etags": false,
+    "origin_error_page_passthru": true
+  },
+  "enabled": false
+}

@@ -35,7 +35,14 @@ type namespaceClearer interface {
 	clear(context.Context) error
 }
 
-func cacheInvalidateHandler(next http.Handler, token string, detail cacheInvalidator, shared responseCache) http.Handler {
+// validCacheToken compares a loopback cache route's token in constant time.
+func validCacheToken(got, want string) bool {
+	return want != "" && subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
+}
+
+// onInvalidate hooks run after the local caches dropped the demonstration
+// (the edge purge, when it is on).
+func cacheInvalidateHandler(next http.Handler, token string, detail cacheInvalidator, shared responseCache, onInvalidate ...func(bson.ObjectID)) http.Handler {
 	clearer, _ := shared.(namespaceClearer)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != cacheInvalidatePath {
@@ -51,7 +58,7 @@ func cacheInvalidateHandler(next http.Handler, token string, detail cacheInvalid
 			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 			return
 		}
-		if subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Cache-Token")), []byte(token)) != 1 {
+		if !validCacheToken(r.Header.Get("X-Cache-Token"), token) {
 			writeError(w, http.StatusForbidden, "forbidden")
 			return
 		}
@@ -73,6 +80,9 @@ func cacheInvalidateHandler(next http.Handler, token string, detail cacheInvalid
 			ctx, cancel := context.WithTimeout(r.Context(), 500*time.Millisecond)
 			cleared = clearer.clear(ctx) == nil
 			cancel()
+		}
+		for _, hook := range onInvalidate {
+			hook(id)
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		writeJSON(w, http.StatusOK, map[string]any{"status": "success", "detail_dropped": true, "redis_cleared": cleared})

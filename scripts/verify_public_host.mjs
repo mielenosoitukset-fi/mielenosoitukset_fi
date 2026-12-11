@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // Run after npm run app:build. No MongoDB, credentials or external services required.
 const root = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
 const cityCatalog = JSON.parse(readFileSync(`${root}/go-api/city_catalog.json`, 'utf8'));
-const { renderPage } = await import(pathToFileURL(`${root}/frontend/dist/server/render.js`));
+const { renderPage, edgeHeaders, clearServerCaches } = await import(pathToFileURL(`${root}/frontend/dist/server/render.js`));
 let reads = 0;
 const sessionServer = createServer((req, res) => {
   reads++;
@@ -688,6 +688,66 @@ try {
   assert.equal(standalone.status, 200, 'The occurrence of a private series renders on its own page, no redirect loop');
   assert.equal((await detailPage({ path: `/demonstration/${orphanParent}/children`, search: '?occurrence=nonpublic' })).status, 404,
     'A private occurrence of a private series stays 404');
+  {
+    // Edge caching: a response is marked cacheable only when every condition
+    // holds, over every route kind x cookie x DNT x method x lockdown x flag.
+    const cacheable = ['/', '/demonstrations', '/city/helsinki', '/tag/rauha', '/demonstration/may-day-2026',
+      '/mielenosoitukset-tanaan', '/cities', '/info', '/privacy', `/organization/${organizationId}`, '/calendar/2028/2/'];
+    const never = ['/submit', '/contact', '/users/auth/login', '/users/auth/register', '/upcoming/translations/',
+      `/demonstration/${seriesParent}/children`, '/status', '/auth/god', '/demonstration/nonpublic',
+      '/demonstration/broken', '/kampanja/', '/developer', '/not-migrated'];
+    const queries = [['/demonstrations', '?utm_source=x&fbclid=y', true], ['/demonstrations', '?page=2', false],
+      ['/demonstration/may-day-2026', '?preview=1', false], ['/', '?lang=en', false]];
+    let marked = 0;
+    const cases = [...cacheable.map(path => [path, '', true]), ...never.map(path => [path, '', false]), ...queries];
+    for (const [path, search, eligible] of cases) {
+      for (const cookie of [undefined, 'session=alice', '_pk_id.1=abc; cf_clearance=x']) {
+        for (const dnt of [false, true]) {
+          for (const method of ['GET', 'HEAD']) {
+            for (const lockdown of [false, true]) {
+              const result = await detailPage({ path, search, cookie, doNotTrack: dnt, headOnly: method === 'HEAD', publicUnavailable: lockdown });
+              for (const enabled of [false, true]) {
+                const headers = edgeHeaders({ enabled, method, candidate: result.edge, status: result.status,
+                  sessionCookie: Boolean(cookie?.includes('session=')), doNotTrack: dnt, publicUnavailable: lockdown,
+                  responseHeaders: result.headers, ttlSetting: undefined, now: new Date('2026-12-11T10:00:00Z') });
+                const expected = enabled && eligible && method === 'GET' && !lockdown && !dnt && cookie !== 'session=alice';
+                const label = `${path}${search} cookie=${cookie} dnt=${dnt} ${method} lockdown=${lockdown} flag=${enabled}`;
+                assert.equal(Boolean(headers['Cloudflare-CDN-Cache-Control']), expected, label);
+                if (!expected) { assert.deepEqual(headers, {}, label); continue; }
+                marked++;
+                assert.equal(result.status, 200, label);
+                assert.equal(headers['Cloudflare-CDN-Cache-Control'], 'max-age=60', label);
+                assert.match(headers['Cache-Tag'], /^html,html-(events|info)(,html-demo-[a-f0-9]{24})?$/, label);
+                assert(!Object.keys(result.headers ?? {}).some(name => /^(set-cookie|cache-control)$/i.test(name)), label);
+                const shared = bootstrap(result.html).session;
+                assert.equal(shared.authenticated, false, label);
+                assert.equal(shared.name, null, label);
+                assert(!result.html.includes('logout_token'), label);
+              }
+            }
+          }
+        }
+      }
+    }
+    assert(marked >= cacheable.length * 2, `cacheable pages must be marked (${marked})`);
+    const detailTags = edgeHeaders({ enabled: true, method: 'GET', candidate: (await detailPage({ path: '/demonstration/may-day-2026' })).edge,
+      status: 200, sessionCookie: false, doNotTrack: false, publicUnavailable: false, responseHeaders: {}, ttlSetting: '300' });
+    assert.equal(detailTags['Cache-Tag'], `html,html-events,html-demo-${detailId}`, 'A detail page is tagged by its canonical id');
+    const { edgeTtl } = await import(pathToFileURL(`${root}/frontend/dist/server/render.js`)).then(module => ({ edgeTtl: module.edgeTtl }));
+    if (edgeTtl) {
+      assert.equal(edgeTtl('300', new Date('2026-12-11T21:59:30Z')), 30, 'Edge lifetime stops at Helsinki midnight');
+      assert.equal(edgeTtl('99999', new Date('2026-12-11T10:00:00Z')), 600);
+      assert.equal(edgeTtl('nonsense', new Date('2026-12-11T10:00:00Z')), 60);
+      assert.equal(edgeTtl('120', new Date('2026-07-01T20:59:00Z')), 60, 'Summer time midnight');
+    }
+    // The Go API empties every in-process page cache before an edge purge.
+    await detailPage({ path: '/demonstration/may-day-2026' });
+    const readsBeforeClear = localReads.length;
+    assert(clearServerCaches() > 0, 'there was something to clear');
+    await detailPage({ path: '/demonstration/may-day-2026' });
+    assert(localReads.length > readsBeforeClear, 'A cleared cache reads the API again');
+    console.log('PASS: edge caching marks only anonymous GET 200 pages of allowlisted routes without DNT, lockdown, session cookie, Set-Cookie or non-tracking query; TTL capped at Helsinki midnight; host caches clear');
+  }
   console.log('PASS: detail head metadata, canonical, JSON-LD, noindex header, preview redirect, bounded 503, local read base, head and home caching, series page and occurrence redirect, unowned sub-paths');
   const beforeListing = localReads.filter(read => read.startsWith('/api/demonstrations?')).length;
   const listings = await Promise.all(Array.from({ length: 8 }, () => detailPage({ path: '/demonstrations', search: '?utm_source=review' })));
@@ -1318,6 +1378,62 @@ try {
   assert.match(head.headers['cache-control'], /immutable/);
   const detail = await get('/demonstration/may-day-2026');
   assert.equal(detail.status, 200);
+  assert.equal(detail.headers['cloudflare-cdn-cache-control'], undefined, 'Edge caching is off by default');
+  assert.equal(detail.headers['cache-tag'], undefined);
+  assert.equal(detail.headers['cache-control'], 'no-store');
+  // Only a direct loopback POST may empty the host caches; a proxied call looks like an unknown path.
+  assert.equal((await get('/internal/cache/clear', 'POST')).status, 200);
+  assert.equal(JSON.parse((await get('/internal/cache/clear', 'POST')).body).status, 'success');
+  for (const headers of [{ 'X-Forwarded-For': '203.0.113.9' }, { Forwarded: 'for=203.0.113.9' }, { 'CF-Connecting-IP': '203.0.113.9' }]) {
+    assert.equal((await get('/internal/cache/clear', 'POST', headers)).status, 404);
+  }
+  assert.equal((await get('/internal/cache/clear')).status, 404);
+  {
+    const edgeListener = createServer();
+    await new Promise(resolve => edgeListener.listen(0, '127.0.0.1', resolve));
+    const edgePort = edgeListener.address().port;
+    await new Promise(resolve => edgeListener.close(resolve));
+    const edgeChild = spawn(process.execPath, ['frontend/server.mjs'], { cwd: root,
+      env: { ...process.env, APP_PORT: String(edgePort), EDGE_HTML_CACHE: 'on', EDGE_HTML_TTL: '45',
+        SESSION_URL: `http://127.0.0.1:${hostSession.address().port}/api/session`,
+        PUBLIC_API_BASE: `http://127.0.0.1:${hostApi.address().port}/api`,
+        APP_BUILD_SHA: 'verification-build', FLASK_SOCKET_PATH: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
+    try {
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('Edge host startup timeout')), 10_000);
+        edgeChild.stdout.on('data', data => { if (String(data).includes('Public app listening')) { clearTimeout(timer); resolve(); } });
+        let stderr = '';
+        edgeChild.stderr.on('data', data => { stderr += data; });
+        edgeChild.once('exit', code => reject(new Error(`Edge host exited ${code}: ${stderr.slice(0, 500)}`)));
+      });
+      const edgeGet = (path, method = 'GET', headers = {}) => new Promise((resolve, reject) => {
+        const req = request({ hostname: '127.0.0.1', port: edgePort, path, method, headers }, res => {
+          let body = ''; res.on('data', value => { body += value; });
+          res.on('end', () => resolve({ status: res.statusCode, body, headers: res.headers }));
+        });
+        req.on('error', reject); req.end();
+      });
+      const anonymous = await edgeGet('/demonstration/may-day-2026');
+      assert.equal(anonymous.status, 200);
+      assert.match(anonymous.headers['cloudflare-cdn-cache-control'], /^max-age=(4[0-5]|[1-3]?\d)$/);
+      assert.equal(anonymous.headers['cache-tag'], `html,html-events,html-demo-${detailId}`);
+      assert.equal(anonymous.headers['cache-control'], 'no-store', 'Browsers never store the page');
+      assert.equal(anonymous.headers.vary, 'Cookie');
+      for (const [method, headers] of [['HEAD', {}], ['GET', { Cookie: 'session=alice' }], ['GET', { DNT: '1' }]]) {
+        const response = await edgeGet('/demonstration/may-day-2026', method, headers);
+        assert.equal(response.headers['cloudflare-cdn-cache-control'], undefined, `${method} ${JSON.stringify(headers)}`);
+        assert.equal(response.headers['cache-tag'], undefined);
+      }
+      const analyticsCookie = await edgeGet('/demonstration/may-day-2026', 'GET', { Cookie: '_pk_id.1=abc' });
+      assert.match(analyticsCookie.headers['cloudflare-cdn-cache-control'], /^max-age=/, 'Non-session cookies are anonymous');
+      assert.equal((await edgeGet('/demonstration/nonpublic', 'GET', { Cookie: 'session=alice' })).headers['cloudflare-cdn-cache-control'], undefined,
+        'Redirects are never edge cached');
+      assert.equal((await edgeGet('/status')).headers['cloudflare-cdn-cache-control'], undefined);
+      console.log('PASS: with EDGE_HTML_CACHE=on the real server marks only anonymous GET pages, keeps no-store for browsers and Vary: Cookie');
+    } finally {
+      edgeChild.kill('SIGTERM');
+    }
+  }
   // Server-Timing names come from a fixed list and carry durations only.
   const serverTiming = detail.headers['server-timing'];
   assert.match(serverTiming, /(^|, )session;dur=\d+\.\d;desc=shared(,|$)/);
