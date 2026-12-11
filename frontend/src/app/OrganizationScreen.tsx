@@ -5,7 +5,7 @@ import type { AppConfig } from './config';
 import { listingProps } from './listing';
 import type { OrganizationBootstrap } from './organization';
 import type { SessionSummary } from './session';
-import { SuggestionNoticeBanner } from './suggestion-notice';
+import { SuggestionNoticeBanner } from './suggestion-notice-lazy';
 import { useSession } from './useSession';
 
 export default function OrganizationScreen({ organization, config, session: initialSession }: {

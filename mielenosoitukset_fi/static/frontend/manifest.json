@@ -53,6 +53,16 @@
     "file": "assets/server-messages-CT-WJgBn.js",
     "name": "server-messages"
   },
+  "src/app/suggestion-notice.tsx": {
+    "file": "assets/suggestion-notice-BAcyvpsp.js",
+    "name": "suggestion-notice",
+    "src": "src/app/suggestion-notice.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "_mount-island-Bd8CA551.js",
+      "_locale-JIM94lkT.js"
+    ]
+  },
   "src/components/detail/DetailMap.tsx": {
     "file": "assets/DetailMap-uKjRRwbO.js",
     "name": "DetailMap",
@@ -93,18 +103,18 @@
     ]
   },
   "src/entries/detail.tsx": {
-    "file": "assets/detail-BzLZaf8V.js",
+    "file": "assets/detail-15d6RFD8.js",
     "name": "detail",
     "src": "src/entries/detail.tsx",
     "isEntry": true,
     "imports": [
       "_mount-island-Bd8CA551.js",
       "_event-image-DblxPNLD.js",
-      "_preload-helper-DclECHGd.js",
-      "_locale-JIM94lkT.js"
+      "_preload-helper-DclECHGd.js"
     ],
     "dynamicImports": [
-      "src/components/detail/DetailMap.tsx"
+      "src/components/detail/DetailMap.tsx",
+      "src/app/suggestion-notice.tsx"
     ]
   },
   "src/entries/header.tsx": {
