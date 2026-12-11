@@ -211,6 +211,58 @@ class GuardTest(unittest.TestCase):
                 self.assertFails(f"{path}: protected harness file changed")
                 self.reset()
 
+    def test_every_file_under_the_harness_folder_is_protected(self) -> None:
+        for path in ("scripts/perf/.npmrc", "scripts/perf/lib/x.cjs", "scripts/perf/x.ts", "scripts/perf/x.sh",
+                     "scripts/perf/checks/notes.txt", "scripts/perf/fixtures/data.yaml", "scripts/perf/ä.sh"):
+            with self.subTest(path=path):
+                self.write(path, "changed\n")
+                self.assertFails(f"{path}: protected harness file changed")
+                self.add_entry()
+                self.assertPasses()
+                self.reset()
+
+    def test_a_mode_change_is_a_change(self) -> None:
+        (self.root / "scripts/perf/budgets.config.json").chmod(0o755)
+        self.assertFails("scripts/perf/budgets.config.json: protected harness file changed")
+
+    def test_symlinks_are_refused_even_with_a_decision_entry(self) -> None:
+        # A plug-in folder that points elsewhere: budgets.mjs would import whatever is there.
+        with self.subTest("checks folder"):
+            self.write("tools/pc/x.mjs", "export default () => ({results: []});\n")
+            os.symlink("../../tools/pc", self.root / "scripts/perf/checks")
+            self.add_entry()
+            self.assertFails("refused: scripts/perf/checks: a symlink")
+            self.reset()
+        with self.subTest("route-budgets.yaml"):
+            routes = self.root / ROUTES
+            self.write(f"{VELOCITY}/rb3.yaml", routes.read_text(encoding="utf-8"))
+            routes.unlink()
+            os.symlink("rb3.yaml", routes)
+            self.add_entry()
+            self.assertFails(f"refused: {ROUTES}: a symlink")
+            self.reset()
+        with self.subTest("acceptance-criteria.yaml"):
+            acceptance = self.root / ACCEPTANCE
+            self.write(f"{VELOCITY}/ac.yaml", acceptance.read_text(encoding="utf-8"))
+            acceptance.unlink()
+            os.symlink("ac.yaml", acceptance)
+            self.add_entry()
+            self.assertFails(f"refused: {ACCEPTANCE}: a symlink")
+            self.reset()
+        with self.subTest("the whole harness folder"):
+            shutil.copytree(self.root / "scripts/perf", self.root / "tools/perf")
+            shutil.rmtree(self.root / "scripts/perf")
+            os.symlink("../tools/perf", self.root / "scripts/perf")
+            self.add_entry()
+            self.assertFails("refused: scripts/perf: a symlink")
+            self.reset()
+        with self.subTest("a folder above the definitions"):
+            shutil.copytree(self.root / VELOCITY, self.root / "docs/v2")
+            shutil.rmtree(self.root / VELOCITY)
+            os.symlink("../v2", self.root / VELOCITY)
+            self.assertFails(f"refused: {VELOCITY}: a symlink")
+            self.reset()
+
     def test_the_readme_is_free(self) -> None:
         self.edit("scripts/perf/README.md", "notes", "more notes")
         self.assertPasses()

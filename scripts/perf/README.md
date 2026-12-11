@@ -111,22 +111,24 @@ commit a change before checking it.
   target, removing a target, metric, route or file, lowering `min_samples`,
   changing a route's `ssr` flag to anything but `true`, or changing
   `routes_file` (route targets are compared in the file the base names). Only
-  the maintainer
-  approves it (the header of `acceptance-criteria.yaml`), by merging past the
-  red check herself. Agents do not arm auto-merge on such a pull request.
+  the maintainer approves it (the header of `acceptance-criteria.yaml`), by
+  merging past the red check herself. Agents do not arm auto-merge on such a
+  pull request.
 - **Always fails, "refused":** a definition file in a form the guard (YAML
   1.1) and the harness (YAML 1.2) could read differently. A value either
   reads as a non-string must be a plain decimal, `true`, `false` or a null,
   with no anchors, aliases, tags, `<<` merge keys, directives or duplicate
-  keys. `lib/definitions.mjs` refuses the same forms.
+  keys. `lib/definitions.mjs` refuses the same forms. So is a symlink or
+  submodule at, under or above `scripts/perf/` or a definition file.
 - **Fails unless `docs/performance/velocity/decision-log.md` gains a new dated
   entry** (`- **YYYY-MM-DD: ...**`): any other change to the definitions (the
   measurement block, a route's `page_type`), or any change to a protected
-  harness file. That means every script, config and dependency file under
-  `scripts/perf/`, plug-ins and tests included (everything but this README),
-  the protocol and the workflow. Added, edited, deleted and renamed files all
-  count; a renamed file counts under its old path too. Rewording or replacing
-  an existing entry does not count.
+  harness file. That means every file under `scripts/perf/` except this
+  README, whatever its name or type (scripts, plug-ins, tests, configs,
+  dependency files, `.npmrc`), the protocol and the workflow. Added, edited,
+  deleted and renamed files and mode changes all count; a renamed file
+  counts under its old path too. Rewording or replacing an existing entry
+  does not count.
 
 CI runs the base commit's copy of the guard, so a change that edits the guard
 is still judged by the guard it replaces. It runs first in its job, before any

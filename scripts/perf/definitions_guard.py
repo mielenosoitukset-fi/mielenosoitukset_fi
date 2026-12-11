@@ -36,15 +36,19 @@ dated entry ("- **YYYY-MM-DD: ...") that is not in the base; rewording or
 replacing an entry adds none. They are:
 - a definition change that loosens nothing (a route's page_type, a
   non-numeric change to the measurement block, other keys);
-- any change to a harness file in PROTECTED_FILES (added, edited, deleted or
-  renamed), so the guard, its tests, its workflow, the harness and its
-  dependencies cannot change unrecorded.
+- any change to a protected harness file (added, edited, deleted, renamed or
+  its mode changed): everything under scripts/perf/ except its README.md, the
+  benchmark protocol and the workflow, so the guard, its tests, the harness,
+  its plug-ins and its dependencies cannot change unrecorded.
+
+A symlink or submodule at, under or above scripts/perf/ or a definition file
+always fails ("refused"): it would redirect what the harness or the guard
+reads past every comparison here.
 """
 
 from __future__ import annotations
 
 import argparse
-import fnmatch
 import posixpath
 import re
 import subprocess
@@ -57,18 +61,15 @@ ACCEPTANCE = f"{VELOCITY}/acceptance-criteria.yaml"
 DEFAULT_ROUTES_FILE = "route-budgets.yaml"
 ROUTES = f"{VELOCITY}/{DEFAULT_ROUTES_FILE}"
 DECISION_LOG = f"{VELOCITY}/decision-log.md"
-# fnmatch's * also matches "/", so each pattern covers subfolders too: every
-# script, config and dependency file of the harness, including plug-ins in
-# scripts/perf/checks/ and the guard's own tests. Only the README is free.
-PROTECTED_FILES = (
-    ".github/workflows/perf.yml",
-    f"{VELOCITY}/benchmark-protocol.md",
-    "scripts/perf/*.py",
-    "scripts/perf/*.mjs",
-    "scripts/perf/*.js",
-    "scripts/perf/*.json",
-    "scripts/perf/fixtures/*",
-)
+PROTOCOL = f"{VELOCITY}/benchmark-protocol.md"
+WORKFLOW = ".github/workflows/perf.yml"
+# Every file under the harness folder is protected, whatever its name or type
+# (scripts, plug-ins in checks/, tests, configs, dependency files, .npmrc),
+# except the README.
+HARNESS_DIR = "scripts/perf"
+FREE_FILES = {f"{HARNESS_DIR}/README.md"}
+PROTECTED_FILES = {WORKFLOW, PROTOCOL}
+LINK_MODES = {"120000": "a symlink", "160000": "a submodule"}
 # Keys where a higher value is stricter. Everything else is lower-is-better.
 HIGHER_IS_STRICTER = {"min_samples"}
 ROUTE_METRICS = ("TTFB", "LCP", "INP", "CLS")
@@ -236,11 +237,30 @@ def routes_path(acceptance: str | None) -> str:
     return posixpath.normpath(f"{VELOCITY}/{name}") if isinstance(name, str) and name else ROUTES
 
 
+def protected(path: str) -> bool:
+    return path in PROTECTED_FILES or (
+        (path == HARNESS_DIR or path.startswith(f"{HARNESS_DIR}/")) and path not in FREE_FILES)
+
+
+def link_findings(head: str, roots: tuple[str, ...]) -> list[Finding]:
+    """Refuse a symlink or submodule at, under or above any of roots in head."""
+    findings: list[Finding] = []
+    for record in git("ls-tree", "-r", "-z", head).split("\0"):
+        if not record:
+            continue
+        meta, path = record.split("\t", 1)
+        kind = LINK_MODES.get(meta.split(" ", 1)[0])
+        if kind and any(path == root or path.startswith(f"{root}/") or root.startswith(f"{path}/") for root in roots):
+            findings.append((REFUSED, f"{path}: {kind}"))
+    return findings
+
+
 def findings_for(base: str, head: str) -> list[Finding]:
     findings: list[Finding] = []
     # Route targets are compared in the file the base's acceptance criteria name
     # (a change to routes_file is itself loosened, so both sides use this one).
-    for path, check in ((ACCEPTANCE, check_acceptance), (routes_path(at_commit(base, ACCEPTANCE)), check_routes)):
+    routes = routes_path(at_commit(base, ACCEPTANCE))
+    for path, check in ((ACCEPTANCE, check_acceptance), (routes, check_routes)):
         old, new = at_commit(base, path), at_commit(head, path)
         if old is None:
             continue
@@ -262,11 +282,12 @@ def findings_for(base: str, head: str) -> list[Finding]:
             findings.append((LOOSENED, f"{path}: unexpected structure ({error!r})"))
     # --no-renames: a renamed or moved file is listed under its old path too, so
     # moving a protected file out of the protected set still counts. -z: paths
-    # come unquoted, so a non-ASCII name still matches its pattern.
+    # come unquoted, so a non-ASCII name is still recognised as protected.
     changed = [path for path in git("diff", "--no-renames", "--name-only", "-z", base, head, "--").split("\0") if path]
     for path in sorted(set(changed)):
-        if any(fnmatch.fnmatch(path, pattern) for pattern in PROTECTED_FILES):
+        if protected(path):
             findings.append((HARNESS, f"{path}: protected harness file changed"))
+    findings.extend(link_findings(head, (HARNESS_DIR, ACCEPTANCE, routes, DECISION_LOG, PROTOCOL, WORKFLOW)))
     return findings
 
 
