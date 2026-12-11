@@ -2,7 +2,7 @@
  "schema": "moso-perf-competitors-field/1",
  "source": "Chrome UX Report (CrUX) as shown by the PageSpeed Insights web page (pagespeed.web.dev), 'Discover what your real users are experiencing'.",
  "collected": "2026-12-11 13:33-13:41 EET (Europe/Helsinki), from the maintainer's Mac via the Claude desktop app's built-in browser",
- "window": "PageSpeed Insights' 'Latest 28-day period' (rolling CrUX window ending shortly before collection); PSI did not show exact dates on the page.",
+ "window": "CrUX collection period 2026-11-12 to 2026-12-09 (28 days), as shown by PageSpeed Insights' 'Latest 28-day period' tooltip on the mielenosoitukset.fi/ and tapahtumat.hel.fi/fi reports, re-read 2026-12-11 14:05 EET. All reports were read the same day from the same CrUX release.",
  "method": "One PSI analysis per URL. The page's field-data panel was read with scripts/perf/competitors/psi-field-extract.js. Each form factor has two sections: 'This URL' (URL-level CrUX) and 'Origin' (origin-level CrUX). Values are p75 as PSI displays them (TTFB, FCP and LCP rounded to 0.1 s, INP to 1 ms, CLS to 0.01) plus the share of page loads rated good / needs improvement / poor.",
  "why_not_api": "The keyless PageSpeed Insights API answered HTTP 429 'Quota exceeded for quota metric Queries per day' (shared anonymous quota) at 13:31 EET. The CrUX API and CrUX History API need an API key; none was created (agents do not create credentials). So no CrUX History series was collected.",
  "metric_names": {
@@ -3006,5 +3006,107 @@
     ]
    }
   }
- ]
+ ],
+ "crux_vis_history": {
+  "source": "CrUX Vis (cruxvis.withgoogle.com), Google's public viewer of the CrUX History API, 'Core Web Vitals' summary view, origin level.",
+  "read": "2026-12-11 14:10-14:15 EET (Europe/Helsinki), built-in browser; each view read twice with the device and 'as of' heading checked, both reads agreed.",
+  "first_period": "2026-02-08 to 2026-03-07",
+  "latest_period": "2026-11-08 to 2026-12-05",
+  "note": "The status (good / needs improvement / poor) and trend (improving / stable / regressing) words are CrUX Vis's own labels for LCP (loading), INP (interactivity) and CLS (visual stability) between the first and latest weekly 28-day periods shown. The p75 series behind them were not extracted. CrUX Vis's latest period ends 2026-12-05, PageSpeed Insights' 2026-12-09.",
+  "phone_share_seen": {
+   "https://mielenosoitukset.fi": "83.3% of Chrome page loads to this origin were from phones in the latest period (CrUX Vis control text)"
+  },
+  "entries": [
+   {
+    "origin": "https://mielenosoitukset.fi",
+    "form_factor": "phone",
+    "verdicts": [
+     "Loading Performance is good and improving",
+     "Interactivity is good and improving",
+     "Visual Stability is good and stable"
+    ]
+   },
+   {
+    "origin": "https://mielenosoitukset.fi",
+    "form_factor": "desktop",
+    "verdicts": [
+     "Loading Performance is good and stable",
+     "Interactivity is good and improving",
+     "Visual Stability needs improvement and is improving"
+    ]
+   },
+   {
+    "origin": "https://tapahtumat.hel.fi",
+    "form_factor": "phone",
+    "verdicts": [
+     "Loading Performance needs improvement but is regressing",
+     "Interactivity is good and stable",
+     "Visual Stability is poor but improving"
+    ]
+   },
+   {
+    "origin": "https://tapahtumat.hel.fi",
+    "form_factor": "desktop",
+    "verdicts": [
+     "Loading Performance is good but regressing",
+     "Interactivity is good and stable",
+     "Visual Stability is poor but improving"
+    ]
+   },
+   {
+    "origin": "https://kalenteri.turku.fi",
+    "form_factor": "phone",
+    "verdicts": [
+     "Loading Performance is good and improving",
+     "Interactivity is good and improving",
+     "Visual Stability is good and stable"
+    ]
+   },
+   {
+    "origin": "https://kalenteri.turku.fi",
+    "form_factor": "desktop",
+    "verdicts": [
+     "Loading Performance needs improvement and is stable",
+     "Interactivity is good and improving",
+     "Visual Stability is poor and stable"
+    ]
+   },
+   {
+    "origin": "https://vasemmisto.fi",
+    "form_factor": "phone",
+    "verdicts": [
+     "Loading Performance is good but regressing",
+     "Interactivity is good but regressing",
+     "Visual Stability is good and stable"
+    ]
+   },
+   {
+    "origin": "https://vasemmisto.fi",
+    "form_factor": "desktop",
+    "verdicts": [
+     "Loading Performance is good but regressing",
+     "Interactivity is good but regressing",
+     "Visual Stability is good and stable"
+    ]
+   },
+   {
+    "origin": "https://www.ticketmaster.fi",
+    "form_factor": "phone",
+    "verdicts": [
+     "Loading Performance is good and stable",
+     "Interactivity needs improvement but is regressing",
+     "Visual Stability is good and stable"
+    ]
+   },
+   {
+    "origin": "https://www.ticketmaster.fi",
+    "form_factor": "desktop",
+    "verdicts": [
+     "Loading Performance is good and stable",
+     "Interactivity is good and stable",
+     "Visual Stability is good and stable"
+    ]
+   }
+  ]
+ }
 }

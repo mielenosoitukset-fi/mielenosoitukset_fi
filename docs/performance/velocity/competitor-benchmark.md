@@ -72,7 +72,9 @@ No national calendar of demonstrations other than mielenosoitukset.fi was found.
 
 ## 2. Field data (Chrome UX Report)
 
-Field data describes real Chrome users over 28 days. Each site's users differ
+Field data describes real Chrome users over the 28 days from 12 November to
+9 December 2026 (the CrUX collection period PageSpeed Insights showed on
+2026-12-11). Each site's users differ
 (devices, networks, which pages they open), so these numbers say how each
 service performs for its own visitors, not how the sites would compare under
 identical conditions. That is what the lab section is for.
@@ -80,8 +82,9 @@ identical conditions. That is what the lab section is for.
 **Source and method.** The keyless PageSpeed Insights API was the planned
 source, but at 13:31 it answered HTTP 429 "Quota exceeded for quota metric
 'Queries per day'" (the shared anonymous quota). The CrUX API and CrUX History
-API need an API key, and none was created, so **no CrUX History series was
-collected**. Instead the public PageSpeed Insights page (pagespeed.web.dev) was
+API need an API key, and none was created, so **no CrUX History p75 series was
+collected**; only CrUX Vis's summary of the history was read (below). Instead
+the public PageSpeed Insights page (pagespeed.web.dev) was
 opened once per URL between 13:33 and 13:41 and its "Discover what your real
 users are experiencing" panel was read with
 `scripts/perf/competitors/psi-field-extract.js`. The page shows p75 values
@@ -130,6 +133,24 @@ URL level, p75, for the pages the lab journeys also open (phone / desktop):
 | vasemmisto.fi/tulevat-tapahtumat/ | n/a / n/a | n/a / n/a | n/a / n/a | n/a / n/a |
 | www.ticketmaster.fi/ | 1.4 s / 1.2 s | 324 ms / 153 ms | 0.00 / 0.02 | 0.7 s / 0.7 s |
 
+History, origin level (CrUX Vis, Google's public viewer of the CrUX History
+API, read 2026-12-11 14:10-14:15). The words are CrUX Vis's own labels: the
+status in the latest weekly 28-day period (2026-11-08 to 2026-12-05) and the
+trend since the first period it shows (2026-02-08 to 2026-03-07). The p75
+series behind them were not extracted, so this says direction, not size.
+
+| Origin | Phone LCP | Phone INP | Phone CLS | Desktop LCP | Desktop INP | Desktop CLS |
+| --- | --- | --- | --- | --- | --- | --- |
+| mielenosoitukset.fi | good, improving | good, improving | good, stable | good, stable | good, improving | needs improvement, improving |
+| tapahtumat.hel.fi | needs improvement, regressing | good, stable | poor, improving | good, regressing | good, stable | poor, improving |
+| kalenteri.turku.fi | good, improving | good, improving | good, stable | needs improvement, stable | good, improving | poor, stable |
+| vasemmisto.fi | good, regressing | good, regressing | good, stable | good, regressing | good, regressing | good, stable |
+| www.ticketmaster.fi | good, stable | needs improvement, regressing | good, stable | good, stable | good, stable | good, stable |
+
+CrUX Vis also showed that 83.3% of Chrome page loads to mielenosoitukset.fi in
+the latest period came from phones, so the phone rows describe most of its
+visitors.
+
 **Reading the field data.**
 
 - On phones, mielenosoitukset.fi has the lowest origin INP of the five (80 ms)
@@ -137,6 +158,10 @@ URL level, p75, for the pages the lab journeys also open (phone / desktop):
   the fastest origin in this sample on LCP, FCP or TTFB.
 - On desktop, mielenosoitukset.fi fails Core Web Vitals on CLS (0.18), as do
   the Helsinki and Turku calendars; vasemmisto.fi and ticketmaster.fi pass.
+  CrUX Vis rates mielenosoitukset.fi's desktop CLS as improving since March.
+- Since March, CrUX Vis rates no metric as regressing on either form factor
+  for two of the five origins, mielenosoitukset.fi and kalenteri.turku.fi; the
+  other three each have at least one regressing metric.
 - The origins are not like for like. vasemmisto.fi is a whole organisation
   website (mostly articles), ticketmaster.fi includes the ticket shop, and the
   city calendars and mielenosoitukset.fi are event services only.
@@ -319,7 +344,7 @@ Read every number above with these limits in mind.
 - **Beacon asymmetry.** mielenosoitukset.fi's analytics calls are blocked and
   most other sites' analytics are not (see 3.1).
 - **Field data.** CrUX covers Chrome users who share usage statistics, over the
-  28 days before 2026-12-11, and each site has its own audience: a site used
+  28 days from 2026-11-12 to 2026-12-09, and each site has its own audience: a site used
   mostly on fast desktop connections looks faster than one used mostly on
   phones. PageSpeed Insights rounds the values it shows. CrUX History and the
   CrUX API need a key and were not used, so there is no trend. A missing value
