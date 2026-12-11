@@ -35,7 +35,9 @@ at most 0.05 on `/` and the demonstration detail page.
 - Server: the React host built from the branch under test, on the local
   machine. The runs in this record read real event data from the public API.
   The trace tool no longer allows that: it now expects a fixture API (see
-  Reproduce). Anonymous loads matched production: `/calendar/` on mobile
+  Reproduce). These runs also loaded the real cdn2 Bootstrap 5.3.0 stylesheet;
+  the tool now serves the repository's vendor copy instead, which is 5.3.3
+  (same major and minor version). Anonymous loads matched production: `/calendar/` on mobile
   measured 0.030 locally and 0.028 on production.
 - Scenarios: cold load until the page is quiet for 3 s; optional filter typing
   with network latency raised to 800 ms; optional scrolling through the
@@ -232,7 +234,8 @@ deployed; the 7-day window needs about a week of new samples.
 
 ## Regression check
 
-`scripts/perf/checks/cls.mjs` is a plug-in for the velocity-bench harness
+`scripts/perf/checks/cls.mjs` (added in #1665, on top of the harness in #1628;
+not in this pull request) is a plug-in for the velocity-bench harness
 (`scripts/perf/budgets.mjs`). It loads `/`, the listing and the detail page
 on the fixture stack at 390 and 1440, with fixed API and image delays, blocks
 all third-party requests (so the font swap is not covered), and fails when the
@@ -243,10 +246,11 @@ request on top of the harness.
 
 Start each host with `PUBLIC_API_BASE` and `PUBLIC_API_LOCAL` pointing at a
 fixture API, such as the harness fixture stack in `scripts/perf/fixtures/`.
-The trace tool refuses production hosts. It serves the cdn2 Bootstrap
-stylesheet from the vendor copy, aborts every other request to a
-mielenosoitukset.fi host and every analytics beacon, and stops if a page calls
-the production API. Run it through the shared lab queue, one browser at a time.
+The trace tool runs against loopback hosts only. Its browser cannot resolve
+any mielenosoitukset.fi name and blocks service workers. It serves the cdn2
+Bootstrap stylesheet from the vendor copy (5.3.3), aborts every other request
+to a mielenosoitukset.fi host and every analytics beacon, and stops if a page
+calls the production API. Run it through the shared lab queue, one browser at a time.
 
 ```sh
 python scripts/perf/cls_trace.py --base http://127.0.0.1:8091 \

@@ -9,17 +9,23 @@ resources that finished just before it, and writes one JSON document.
         --routes /,/demonstrations --profiles mobile,desktop --runs 3 \
         --output /tmp/cls-trace.json
 
-This is a local lab tool. It refuses production hosts, and it sends no request
-to any mielenosoitukset.fi host: the cdn2 Bootstrap stylesheet is served from
-the repository's vendor copy, and every other request to those hosts, and every
-analytics beacon, is aborted. Start the local host with PUBLIC_API_BASE (and
-PUBLIC_API_LOCAL, if set) pointing at a fixture API, such as the benchmark
-harness fixture: the browser cannot stop the host's own server-side reads. The
-tool stops after the first load when the page calls the production API.
+This is a local lab tool. It runs against loopback hosts only, and it sends no
+request to any mielenosoitukset.fi host:
+- Chromium cannot resolve those names at all, so preconnect hints, WebSockets
+  and anything else outside the request router fail before they connect;
+- service workers are blocked;
+- the cdn2 Bootstrap stylesheet is served from the repository's vendor copy
+  (5.3.3, while the page asks for 5.3.0: the same major and minor version);
+- every other request to those hosts, and every analytics beacon, is aborted.
+Start the local host with PUBLIC_API_BASE (and PUBLIC_API_LOCAL, if set)
+pointing at a fixture API, such as the benchmark harness fixture: the browser
+cannot stop the host's own server-side reads. The tool stops after the first
+load when the page calls the production API.
 """
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import json
 import statistics
 import sys
@@ -36,11 +42,32 @@ VENDOR_BOOTSTRAP = (Path(__file__).resolve().parents[2]
                     / "mielenosoitukset_fi/static/vendor/bootstrap/5.3.3/bootstrap.min.css")
 BEACONS = ("/api/analytics/", "cloudflareinsights.com", "/cdn-cgi/rum")
 UA_MARKER = "moso-velocity-lab/velocity-cls"
+# No name under the production domain resolves inside the lab browser.
+RESOLVER_FENCE = (f"--host-resolver-rules=MAP *.{PRODUCTION_DOMAIN} ~NOTFOUND, "
+                  f"MAP {PRODUCTION_DOMAIN} ~NOTFOUND")
+
+
+def host_of(url: str) -> str:
+    """The URL's host, lower-cased and without a trailing dot ('' if none)."""
+    return (urlsplit(url).hostname or "").lower().rstrip(".")
 
 
 def is_production(url: str) -> bool:
-    host = (urlsplit(url).hostname or "").lower()
+    host = host_of(url)
     return host == PRODUCTION_DOMAIN or host.endswith("." + PRODUCTION_DOMAIN)
+
+
+def is_loopback(url: str) -> bool:
+    """True only for an http(s) URL on localhost or a loopback IP literal."""
+    if urlsplit(url).scheme not in ("http", "https"):
+        return False
+    host = host_of(url)
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
 
 PROFILES = {
     # benchmark-protocol.md: Moto G Power class phone and a desktop on a fast line.
@@ -157,6 +184,7 @@ def run_once(browser, base: str, route: str, profile_name: str, scroll: bool, bl
         viewport=profile["viewport"], device_scale_factor=profile["device_scale_factor"],
         is_mobile=profile["is_mobile"], has_touch=profile["has_touch"], locale="fi-FI",
         timezone_id="Europe/Helsinki", color_scheme="light", user_agent=user_agent,
+        service_workers="block",
     )
     bootstrap = VENDOR_BOOTSTRAP.read_bytes()
     stopped: list[str] = []
@@ -216,7 +244,7 @@ def run_once(browser, base: str, route: str, profile_name: str, scroll: bool, bl
     data["wall_ms"] = round((time.monotonic() - started) * 1000)
     context.close()
     data["production_requests_aborted"] = len(stopped)
-    if any(urlsplit(url).hostname == PRODUCTION_API_HOST for url in stopped):
+    if any(host_of(url) == PRODUCTION_API_HOST for url in stopped):
         raise SystemExit(f"{base} calls the production API. Restart it with PUBLIC_API_BASE (and "
                          "PUBLIC_API_LOCAL, if set) pointing at a fixture API, then run again.")
     for phase in ("load", "filter", "scroll"):
@@ -245,13 +273,14 @@ def main() -> int:
     block = [b for b in args.block.split(",") if b]
     builds = [("candidate", args.base)] + ([("baseline", args.baseline)] if args.baseline else [])
     for _, base in builds:
-        if is_production(base):
-            parser.error(f"{base} is a production host; this tool runs against local hosts only")
+        if not is_loopback(base):
+            parser.error(f"{base} is not a loopback host; this tool runs against "
+                         "http(s)://localhost, 127.0.0.0/8 or [::1] only")
     results = []
     partial = args.output.with_suffix(".partial.jsonl")
     partial.unlink(missing_ok=True)
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        browser = p.chromium.launch(args=[RESOLVER_FENCE])
         probe = browser.new_page()
         user_agent = f"{probe.evaluate('navigator.userAgent')} {UA_MARKER}"
         probe.close()
