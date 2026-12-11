@@ -122,6 +122,11 @@ func (s *cachedDetailStore) demonstrationsChanged(batch batchSource, hooks []fun
 	go s.warmAll()
 }
 
+// listsChanged marks every cached list stale and reloads the most-read ones,
+// as a detected change does. The invalidate route calls it for changes the
+// watch cannot see (writes that do not bump updated_at).
+func (s *cachedDetailStore) listsChanged() { s.demonstrationsChanged(nil, nil) }
+
 // kickBatch refreshes the detail entries that changed, at most once per
 // changeBatchSpacing and never two at a time.
 func (s *cachedDetailStore) kickBatch(batch batchSource) {

@@ -35,6 +35,14 @@ type namespaceClearer interface {
 	clear(context.Context) error
 }
 
+// listInvalidator is implemented by the detail store: the in-process lists
+// (home, listing, cities, calendar, series) are marked stale too, so a page
+// that lists the changed demonstration is rebuilt without waiting for its
+// cache lifetime.
+type listInvalidator interface {
+	listsChanged()
+}
+
 // validCacheToken compares a loopback cache route's token in constant time.
 func validCacheToken(got, want string) bool {
 	return want != "" && subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
@@ -75,6 +83,9 @@ func cacheInvalidateHandler(next http.Handler, token string, detail cacheInvalid
 			return
 		}
 		detail.Invalidate(id)
+		if lists, ok := detail.(listInvalidator); ok {
+			lists.listsChanged()
+		}
 		cleared := false
 		if clearer != nil {
 			ctx, cancel := context.WithTimeout(r.Context(), 500*time.Millisecond)
