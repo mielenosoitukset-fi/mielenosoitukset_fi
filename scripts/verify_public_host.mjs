@@ -1325,7 +1325,23 @@ await new Promise(resolve => listener.close(resolve));
 // The spawned host serves a detail page through the real HTTP server: headers,
 // the preview redirect and the query flag all have to survive that layer.
 let publicAvailable = true;
+// The Go API sends no-store on a list answer that may predate the latest change
+// (an old copy served while its reload runs); the edge test below flips this.
+let listNoStore = false;
+const helsinkiToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Helsinki' }).format(new Date());
 const hostApi = createServer((req, res) => {
+  const listAnswer = {
+    '/api/home': { events: [], recommended: false },
+    '/api/demonstrations': { page: 1, per_page: 20, total: 0, total_pages: 1, result_start: 0, result_end: 0, results: [] },
+    '/api/cities': { day: helsinkiToday, cities: [] },
+    '/api/calendar/2026/12': { year: 2026, month: 12, total: 0, days: [] },
+  }[new URL(req.url, 'http://api.test').pathname];
+  if (listAnswer) {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': listNoStore ? 'no-store' : 'public, max-age=60, s-maxage=300' });
+    res.end(JSON.stringify(listAnswer));
+    return;
+  }
   if (req.url === '/api/status') {
     res.writeHead(503); res.end('{}'); return;
   }
@@ -1442,7 +1458,24 @@ try {
       assert.equal((await edgeGet('/demonstration/nonpublic', 'GET', { Cookie: 'session=alice' })).headers['cloudflare-cdn-cache-control'], undefined,
         'Redirects are never edge cached');
       assert.equal((await edgeGet('/status')).headers['cloudflare-cdn-cache-control'], undefined);
+      // A page built from a list answer the API sent with no-store is never marked,
+      // and neither is the next one while the host would otherwise reuse it.
+      for (const path of ['/', '/demonstrations', '/cities', '/calendar/2026/12/']) {
+        assert.equal((await edgeGet('/internal/cache/clear', 'POST')).status, 200, 'Earlier requests may have cached a current answer');
+        listNoStore = true;
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          const outdated = await edgeGet(path);
+          assert.equal(outdated.status, 200, path);
+          assert.equal(outdated.headers['cloudflare-cdn-cache-control'], undefined, `${path} built from a no-store answer`);
+          assert.equal(outdated.headers['cache-tag'], undefined, path);
+          assert.equal(outdated.headers['cache-control'], 'no-store', path);
+        }
+        listNoStore = false;
+        const current = await edgeGet(path);
+        assert.match(current.headers['cloudflare-cdn-cache-control'] ?? '', /^max-age=/, `${path} built from a current answer`);
+      }
       console.log('PASS: with EDGE_HTML_CACHE=on the real server marks only anonymous GET pages, keeps no-store for browsers and Vary: Cookie');
+      console.log('PASS: pages built from a list answer the API sent with no-store are never edge marked or reused');
     } finally {
       edgeChild.kill('SIGTERM');
     }

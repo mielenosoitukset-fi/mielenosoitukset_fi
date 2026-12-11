@@ -14,7 +14,7 @@ import { detailPath } from './detail';
 import { loadDetailHead, loadSeries, selectOccurrence, seriesNavigation, seriesPath } from './detail-route';
 import type { DetailBootstrap, DetailSeries } from './detail-route';
 import { catalog } from './i18n';
-import { ttlCache } from './server-cache';
+import { noRead, sentNoStore, ttlCache, type ApiRead } from './server-cache';
 import { listingProps, listingQuery, loadCityAdminStatus, loadListingPage } from './listing';
 import type { ListingBootstrap } from './listing';
 import { loadOrganization } from './organization';
@@ -169,24 +169,26 @@ function validHomeData(value: unknown): value is HomeData {
   });
 }
 
-async function loadHomeBatch(readBase: string, locale: string): Promise<HomeData | null> {
+/** The home batch; `outdated` when the API answered with `no-store` (see ApiRead). */
+async function loadHomeBatch(readBase: string, locale: string): Promise<ApiRead<HomeData>> {
   const key = `${readBase}\n${locale}`;
   const cached = homeBatches.get(key);
-  if (cached) return cached;
+  if (cached) return { data: cached, outdated: false };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), HOME_TIMEOUT_MS);
   try {
     const response = await fetch(`${readBase}/home?lang=${encodeURIComponent(locale)}`, {
       signal: controller.signal, credentials: 'omit', headers: { Accept: 'application/json' },
     });
-    if (!response.ok) return null;
+    if (!response.ok) return noRead();
     const data = await response.json();
-    if (!validHomeData(data)) return null;
-    homeBatches.set(key, data);
-    return data;
+    if (!validHomeData(data)) return noRead();
+    const outdated = sentNoStore(response);
+    if (!outdated) homeBatches.set(key, data);
+    return { data, outdated };
   } catch {
     // The page still works: the browser retries its own request after hydration.
-    return null;
+    return noRead();
   } finally {
     clearTimeout(timer);
   }
@@ -319,6 +321,14 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     }
   }
   const readBase = input.apiReadBase ?? input.apiBase;
+  // A page built from an API answer that may predate the latest change (sent
+  // with no-store) gets no-store as well, so the edge never keeps it. Local to
+  // this render: renders interleave.
+  let outdatedRead = false;
+  const used = <T,>(read: ApiRead<T> | null): T | null => {
+    if (read?.outdated) outdatedRead = true;
+    return read?.data ?? null;
+  };
   if (route.name === 'today' && route.value && !findCity(route.value)) {
     return { status: 404, html: notFoundDocument(), headers: { 'X-Robots-Tag': 'noindex, follow' } };
   }
@@ -920,11 +930,11 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
   }
 
   if (route.name === 'home') {
-    home = await loadHomeBatch(readBase, config.locale);
+    home = used(await loadHomeBatch(readBase, config.locale));
     extraHead = (assets.home ?? '') + PAGE_TRANSITION_STYLESHEET;
   }
   if (calendarRoute) {
-    const data = await calendarRead;
+    const data = used(await calendarRead);
     const search = new URLSearchParams(input.search ?? '');
     const pageValue = search.get('page') ?? '1';
     if (!/^\d{1,4}$/.test(pageValue) || Number(pageValue) < 1 || Number(pageValue) > 5001) {
@@ -940,7 +950,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       const query = new URLSearchParams({ date_start: selectedDate,
         date_end: selectedDate, in_past: 'true', lang: config.locale, page: String(calendar.page), per_page: '20' });
       if (route.city) query.set('city', findCity(route.city)!.name);
-      calendar.events = await loadListingPage(readBase, query.toString());
+      calendar.events = used(await loadListingPage(readBase, query.toString()));
     }
     const label = route.month ? (config.locale === 'en' ? monthLabel(route, 'en') : monthName(route)) : String(route.year);
     const calendarPlaceLabel = config.locale === 'en' ? (route.city ? placePhrase(findCity(route.city), route.city, 'en') : 'in Finland') : calendarPlace(route);
@@ -958,7 +968,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     if (!data || calendar.events === null) { status = 503; headers['Retry-After'] = '30'; headers['X-Robots-Tag'] = 'noindex, follow'; }
   }
   if (route.name === 'cities') {
-    cities = await citiesRead;
+    cities = used(await citiesRead);
     const filters = new URLSearchParams(input.search ?? '');
     meta = citiesMeta(config, cities, Boolean(filters.get('q') || filters.get('today')));
     const items = cityItems(config, cities);
@@ -979,7 +989,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
   if (route.name === 'today') {
     const todayRoute = { name: 'listing', scope: route.value ? 'city-today' : 'today', value: route.value } as const;
     const query = listingQuery(todayRoute, input.search ?? '', config.locale);
-    listing = { query: input.search ?? '', page: await loadListingPage(readBase, query) };
+    listing = { query: input.search ?? '', page: used(await loadListingPage(readBase, query)) };
     meta = todayMeta(config, route.value);
     const items = todayItems(config, listing.page);
     jsonLd = discoveryStructuredData(meta, items);
@@ -998,11 +1008,11 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     const props = listingProps(route, config, session);
     const query = listingQuery(route, input.search ?? '', config.locale);
     const recruitingCity = route.scope === 'city' ? findCity(route.value!)?.key : undefined;
-    const [page, cityAdminStatus] = await Promise.all([
+    const [pageRead, cityAdminStatus] = await Promise.all([
       loadListingPage(readBase, query),
       recruitingCity ? loadCityAdminStatus(readBase, recruitingCity) : Promise.resolve(undefined),
     ]);
-    listing = { query: input.search ?? '', page, ...(cityAdminStatus ? { cityAdminStatus } : {}) };
+    listing = { query: input.search ?? '', page: used(pageRead), ...(cityAdminStatus ? { cityAdminStatus } : {}) };
     meta = { title: `${props.title} | Mielenosoitukset.fi`, description: props.title,
       canonical: `${config.origin}${input.path}`, robots: 'index, follow' };
     extraHead = '<link rel="stylesheet" href="/static/vendor/flatpickr/4.6.13/flatpickr.min.css">'
@@ -1018,7 +1028,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     const query = listingQuery(prideRoute, input.search ?? '', config.locale);
     const prideCopy = prideCopyFor(config.locale);
     const prideText = prideTextFor(config.locale);
-    listing = { query: input.search ?? '', page: await loadListingPage(readBase, query) };
+    listing = { query: input.search ?? '', page: used(await loadListingPage(readBase, query)) };
     meta = { title: `${prideCopy.title} | Mielenosoitukset.fi`, description: prideCopy.lead,
       canonical: `${config.origin}${config.urls.pride}`, robots: input.search ? 'noindex, follow' : 'index, follow' };
     extraHead = '<link rel="stylesheet" href="/static/vendor/flatpickr/4.6.13/flatpickr.min.css">'
@@ -1069,7 +1079,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     }
     const profile = loaded.profile;
     const query = listingQuery({ name: 'listing', scope: 'organization', value: route.id }, input.search ?? '', config.locale);
-    organization = { profile, listing: { query: input.search ?? '', page: await loadListingPage(readBase, query) } };
+    organization = { profile, listing: { query: input.search ?? '', page: used(await loadListingPage(readBase, query)) } };
     meta = { title: `${profile.name} - ${config.locale === 'en' ? 'Details' : 'Tiedot'} | Mielenosoitukset.fi`,
       description: profile.description.slice(0, 200) || (config.locale === 'en' ? `${profile.name}: organization details and demonstrations.` : `${profile.name}: organisaation tiedot ja mielenosoitukset.`),
       canonical: `${config.origin}/organization/${profile._id}`, robots: 'index, follow',
@@ -1119,6 +1129,7 @@ ${noscript}
 ${assets.scripts}
 </body>
 </html>`;
+  if (outdatedRead) headers['Cache-Control'] = 'no-store';
   const edge = edgeCandidate({ route, status, headers, session, sessionCookie: Boolean(sessionCookie),
     privateRead: contactForm, doNotTrack: Boolean(input.doNotTrack), search: input.search,
     headOnly: Boolean(input.headOnly), detailId: detail?.id });
