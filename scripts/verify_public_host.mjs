@@ -769,7 +769,16 @@ try {
   assert(todayRead && todayRead.includes('city=Helsinki') && !/date_start|in_past|parent_id/.test(todayRead));
   assert.equal((todayDocument.html.match(/rel="canonical"/g) ?? []).length, 1);
   assert.equal((await detailPage({ path: '/city/not-a-city/tanaan' })).status, 404);
-  assert.equal((await detailPage({ path: '/mielenosoitukset-tanaan' })).status, 200);
+  const todayPage = await detailPage({ path: '/mielenosoitukset-tanaan' });
+  assert.equal(todayPage.status, 200);
+  // Today's events are in the HTML, so the page paints before the bundle runs.
+  const todayApp = todayPage.html.replace(/<script[^]*?<\/script>/g, '').replace(/<noscript>[^]*?<\/noscript>/g, '');
+  assert.match(todayApp, /class="[^"]*demo-card[^"]*"/, 'Today results are server-rendered');
+  assert.match(todayApp, /Test listing event/);
+  assert.match(todayApp, /class="today-context"/);
+  assert.doesNotMatch(todayPage.html, /Ladataan mielenosoituksia/, 'Server-rendered today page must not show the loading placeholder');
+  assert.doesNotMatch(todayPage.html, /<noscript><article/, 'The no-JavaScript list is not repeated under server-rendered events');
+  assert.match(todayDocument.html, /class="[^"]*demo-card[^"]*"/, 'City today results are server-rendered');
   const unavailableCities = await detailPage({ path: '/cities', apiReadBase: `${apiReadBase}/missing-api` });
   assert.equal(unavailableCities.status, 503);
   assert.equal(bootstrap(unavailableCities.html).cities, null);

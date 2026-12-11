@@ -411,6 +411,13 @@ origin loader. The shared API tier permits five minutes, capped at midnight;
 these layers can add freshness delay. Only public counts and the generated
 city catalog reach the document. See [the contract](go-cities-api.md).
 
+The today pages are server-rendered like the listing pages: when the batch
+loaded, the host renders `TodayScreen` with `renderToString` and the client
+imports the screen's chunk and hydrates it, so the day's cards are in the first
+response. Their no-JavaScript list is then replaced by a one-line notice, since
+the cards themselves are in the HTML. A failed batch keeps the 503 with the
+browser-rendered retry.
+
 Navigation between pages uses normal links and browser document loads, including
 Back/Forward. React owns in-page search and filter history. The initial document
 contains canonical/title/description and collection structured data, with

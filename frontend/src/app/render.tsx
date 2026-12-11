@@ -29,6 +29,7 @@ import type { CalendarBootstrap } from './calendar';
 import type { HomeData } from '../pages/HomePage';
 import { PrideDetails, pageCopyFor as prideTextFor, prideCopyFor, prideRoute } from './PrideScreen';
 import ListingScreen from './ListingScreen';
+import TodayScreen from './TodayScreen';
 import CitiesPage from '../pages/CitiesPage';
 import CampaignScreen from './CampaignScreen';
 import FundraisingScreen from './FundraisingScreen';
@@ -986,6 +987,16 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       }).join('')
       + `</ul><a href="/demonstrations">${config.locale === 'en' ? 'All demonstrations' : 'Kaikki mielenosoitukset'}</a></article></noscript>`;
     if (!listing.page) { status = 503; meta.robots = 'noindex, follow'; headers['Retry-After'] = '30'; headers['X-Robots-Tag'] = 'noindex, follow'; }
+    else {
+      // Today's events render on the server like the listing pages, so they paint before the bundle runs.
+      // Card links resolve against the public origin; the render is synchronous, so setting it here cannot leak between requests.
+      (globalThis as { __MOSO_ORIGIN__?: string }).__MOSO_ORIGIN__ = config.origin;
+      appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path}
+        serverPage={<TodayScreen city={route.value} listing={listing} config={config} session={session} />} />);
+      // The events are already in the HTML, so the no-JavaScript list would repeat them.
+      noscript = `<noscript><p class="container-main-content">${config.locale === 'en' ? 'Search and filters need JavaScript.' : 'Haku ja suodattimet toimivat JavaScriptillä.'} `
+        + `<a href="/calendar/">${config.locale === 'en' ? 'Calendar' : 'Kalenteri'}</a></p></noscript>`;
+    }
   }
   if (route.name === 'listing') {
     const props = listingProps(route, config, session);
