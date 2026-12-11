@@ -16,7 +16,8 @@ request to any mielenosoitukset.fi host:
 - service workers are blocked;
 - the cdn2 Bootstrap stylesheet is served from the repository's vendor copy
   (5.3.3, while the page asks for 5.3.0: the same major and minor version);
-- every other request to those hosts, and every analytics beacon, is aborted.
+- every other request to those hosts, and every analytics beacon, is aborted
+  (the cdn2 Bootstrap script that Flask pages load stays aborted).
 Start the local host with PUBLIC_API_BASE (and PUBLIC_API_LOCAL, if set)
 pointing at a fixture API, such as the benchmark harness fixture: the browser
 cannot stop the host's own server-side reads. The tool stops after the first
@@ -42,9 +43,17 @@ VENDOR_BOOTSTRAP = (Path(__file__).resolve().parents[2]
                     / "mielenosoitukset_fi/static/vendor/bootstrap/5.3.3/bootstrap.min.css")
 BEACONS = ("/api/analytics/", "cloudflareinsights.com", "/cdn-cgi/rum")
 UA_MARKER = "moso-velocity-lab/velocity-cls"
+
+
+def resolver_fence(domain: str) -> str:
+    """A Chromium flag that makes the domain and every name under it, with or
+    without a trailing dot, fail to resolve."""
+    names = (f"*.{domain}", domain, f"*.{domain}.", f"{domain}.")
+    return "--host-resolver-rules=" + ", ".join(f"MAP {name} ~NOTFOUND" for name in names)
+
+
 # No name under the production domain resolves inside the lab browser.
-RESOLVER_FENCE = (f"--host-resolver-rules=MAP *.{PRODUCTION_DOMAIN} ~NOTFOUND, "
-                  f"MAP {PRODUCTION_DOMAIN} ~NOTFOUND")
+RESOLVER_FENCE = resolver_fence(PRODUCTION_DOMAIN)
 
 
 def host_of(url: str) -> str:
@@ -55,6 +64,29 @@ def host_of(url: str) -> str:
 def is_production(url: str) -> bool:
     host = host_of(url)
     return host == PRODUCTION_DOMAIN or host.endswith("." + PRODUCTION_DOMAIN)
+
+
+def install_fence(context, block=()) -> dict:
+    """Route every production and beacon request in the context: serve the cdn2
+    Bootstrap stylesheet from the vendor copy and abort the rest. Returns live
+    counts: how many stylesheets were served and which production URLs were
+    aborted."""
+    bootstrap = VENDOR_BOOTSTRAP.read_bytes()
+    fence = {"bootstrap_fulfilled": 0, "production_aborted": []}
+
+    def keep_local(request_route) -> None:
+        url = request_route.request.url
+        if url == BOOTSTRAP_URL:
+            request_route.fulfill(status=200, body=bootstrap, headers={
+                "content-type": "text/css; charset=utf-8", "access-control-allow-origin": "*"})
+            fence["bootstrap_fulfilled"] += 1
+            return
+        if is_production(url):
+            fence["production_aborted"].append(url)
+        request_route.abort()
+
+    context.route(lambda url: is_production(url) or any(b in url for b in BEACONS + tuple(block)), keep_local)
+    return fence
 
 
 def is_loopback(url: str) -> bool:
@@ -186,20 +218,8 @@ def run_once(browser, base: str, route: str, profile_name: str, scroll: bool, bl
         timezone_id="Europe/Helsinki", color_scheme="light", user_agent=user_agent,
         service_workers="block",
     )
-    bootstrap = VENDOR_BOOTSTRAP.read_bytes()
-    stopped: list[str] = []
-
-    def keep_local(request_route) -> None:
-        url = request_route.request.url
-        if url == BOOTSTRAP_URL:
-            request_route.fulfill(status=200, body=bootstrap, headers={
-                "content-type": "text/css; charset=utf-8", "access-control-allow-origin": "*"})
-            return
-        if is_production(url):
-            stopped.append(url)
-        request_route.abort()
-
-    context.route(lambda url: is_production(url) or any(b in url for b in BEACONS + tuple(block)), keep_local)
+    fence = install_fence(context, block)
+    stopped = fence["production_aborted"]
     page = context.new_page()
     page.add_init_script(OBSERVER)
     cdp = context.new_cdp_session(page)

@@ -130,7 +130,9 @@ In `mielenosoitukset_fi/static/css/public-detail.css`:
 1. The detail container keeps at least the viewport's height
    (`min-height: 100svh`) in every state, so the footer stays below the fold
    until the event arrives. Content is not hidden, and the page still grows
-   with its content. Embedded previews are excluded.
+   with its content. Embedded previews are excluded. Trade-off: a short event
+   now shows blank space above the footer on a tall screen; that is accepted
+   for the CLS gain.
 2. The gallery image reserves a 4:3 box (`aspect-ratio: auto 4 / 3`) until the
    browser knows the picture's real size, then uses the picture's own ratio.
    The existing height caps (530 px, 400 px on phones) still apply.
@@ -249,7 +251,8 @@ fixture API, such as the harness fixture stack in `scripts/perf/fixtures/`.
 The trace tool runs against loopback hosts only. Its browser cannot resolve
 any mielenosoitukset.fi name and blocks service workers. It serves the cdn2
 Bootstrap stylesheet from the vendor copy (5.3.3), aborts every other request
-to a mielenosoitukset.fi host and every analytics beacon, and stops if a page
+to a mielenosoitukset.fi host (the cdn2 Bootstrap script that Flask pages load
+stays aborted) and every analytics beacon, and stops if a page
 calls the production API. Run it through the shared lab queue, one browser at a time.
 
 ```sh
