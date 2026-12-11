@@ -255,6 +255,28 @@ unchanged.
   (observe-only, counters keep running; a quoted `"false"` works too), or
   `git revert -m 1 <merge commit of the pull request>` on `main`.
 
+### LCP sub-parts computed in the page, classes instead of URLs
+
+Chosen: the page computes the four LCP sub-parts with the attribution
+build's formulas from the standard build's LCP entry, the navigation entry
+and the LCP resource's timing entry, as for TTFB, so no second library is
+loaded. The resource is classified, never named: `lh` (host class) and `lc`
+(cache state) are bounded enums stored as LCP marginals. The cache state
+uses the transferred bytes: none with a body is a cache hit, fewer than the
+body a revalidation (a 304 carries headers only). A rule based on
+`encodedBodySize < decodedBodySize` was considered and rejected: that means
+compression, which most network responses use, not a cache. Cross-origin
+resources without `Timing-Allow-Origin` hide their sizes and request start
+(`opaque`); cdn2 sends the header since 11 December 2026 12:39:15 UTC, but
+browser-cached copies from before then stay `opaque` until they expire, so
+expect the cdn2 `opaque` share to fall over the first weeks; compare cdn2
+cache states only once it has.
+
+Limits: the resource timing buffer holds 250 entries by default; on a page
+that fills it the LCP resource is `missing` and its load delay and duration
+count as render delay. The attribution build keeps its own buffer and would
+find it; the `missing` share shows whether that matters.
+
 ## Coverage and known blind spots
 
 - CLS has no samples from Safari (no Layout Instability API), so CLS is a

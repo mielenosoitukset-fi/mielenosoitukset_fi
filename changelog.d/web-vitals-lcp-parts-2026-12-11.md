@@ -1,0 +1,1 @@
+- Web Vitals field data: the largest contentful paint is now split into time to first byte, the wait before the main image starts loading, its load time and the render delay, and recorded with whether that image came from the site, the image server or elsewhere and whether it was cached. Only these categories and bucketed times are stored, never the image address.

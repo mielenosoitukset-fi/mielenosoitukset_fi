@@ -507,7 +507,7 @@ _EXPORT_FIELDS = (
 # release and the TTFB sub-parts. The histogram and counts stay.
 EXPORT_K_THRESHOLD = 5
 _SMALL_CELL_FIELDS = ("min", "max", "parts", "release_seen")
-_SMALL_CELL_MARGINALS = ("hour", "release")
+_SMALL_CELL_MARGINALS = ("hour", "release", "lh", "lc")
 
 
 def _exportable(document):

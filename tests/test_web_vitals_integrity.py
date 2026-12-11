@@ -825,3 +825,49 @@ def test_export_leaves_out_fields_that_could_single_out_a_visit(
     assert set(small["by"]) == {"def", "nav", "ect"}
     assert small["histogram"] == {"b005": 1}
     assert "small_cell" not in rows["LCP"] and "hour" in rows["LCP"]["by"]
+
+
+# --- LCP sub-parts and element classes ---------------------------------------
+
+_LCP_PARTS = {"ttfb": 400, "load_delay": 500, "load_duration": 600, "render_delay": 500}
+
+
+def test_lcp_parts_and_classes_are_stored_as_bucketed_histograms(app, db, seeded_data, store):
+    assert _record(app, _beacon("LCP", 2000, parts=_LCP_PARTS, lh="cdn2", lc="network"))
+    doc = _doc(db, "LCP")
+    bucket = next(iter(doc["histogram"]))
+    assert doc["by"]["lh"] == {"cdn2": {bucket: 1}}
+    assert doc["by"]["lc"] == {"network": {bucket: 1}}
+    assert set(doc["parts"]) == set(site_analytics.WEB_VITAL_LCP_PARTS)
+    for histogram in doc["parts"].values():
+        assert sum(histogram.values()) == 1
+        assert all(key.startswith("b") for key in histogram)
+
+
+def test_lcp_classes_need_parts_and_unknown_values_are_bounded(app, db, seeded_data, store):
+    # Without parts (an older page or no navigation entry) no class marginal.
+    assert _record(app, _beacon("LCP", 1800, lh="cdn2", lc="hit"))
+    assert "lh" not in _doc(db, "LCP")["by"]
+    assert _record(app, _beacon("LCP", 1800, nonce=OTHER_NONCE, parts=_LCP_PARTS,
+                                lh="https://cdn2.mielenosoitukset.fi/x.jpg", lc=None))
+    doc = _doc(db, "LCP")
+    assert set(doc["by"]["lh"]) == {"other"}
+    assert set(doc["by"]["lc"]) == {"unknown"}
+    assert "https" not in repr(doc)
+
+
+def test_part_names_belong_to_their_metric(app, db, seeded_data, store):
+    _record(app, _beacon("LCP", 2000, parts={"dns": 10, "ttfb": 400}, lh="self", lc="hit"))
+    _record(app, _beacon("TTFB", 300, parts={"dns": 10, "ttfb": 400}))
+    assert set(_doc(db, "LCP")["parts"]) == {"ttfb"}
+    assert set(_doc(db, "TTFB")["parts"]) == {"dns"}
+
+
+def test_export_small_cells_leave_out_the_lcp_classes(app, db, seeded_data, store, monkeypatch):
+    monkeypatch.setattr(site_analytics, "_helsinki_today", lambda: datetime(2026, 12, 11, 12, 30))
+    _record(app, _beacon("LCP", 2000, parts=_LCP_PARTS, lh="cdn2", lc="network"))
+    with app.app_context():
+        (row,) = web_vitals_report.export(days=7, now=datetime(2026, 12, 11, 12, 30))["vitals"]
+    assert row["small_cell"] is True
+    assert not {"lh", "lc"} & set(row["by"])
+    assert "parts" not in row
