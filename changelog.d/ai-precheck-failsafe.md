@@ -1,0 +1,1 @@
+- AI precheck of new demonstrations is stricter: if the organiser/precedent block check fails, nothing is approved; a daily call cap that counts exactly; a demonstration held back by the cost cap is checked again later; the Finnish calendar day decides whether a demonstration is still in the future.
