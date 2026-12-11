@@ -56,3 +56,15 @@ def test_public_base_bundles_the_pinned_bootstrap_instead_of_the_cdn_copy():
     head = _head()
     assert "vendor/bootstrap/" not in head
     assert '<link rel="stylesheet" href="/static/css/public-base.css' in head
+
+
+def test_public_head_loads_one_shell_bundle_with_content_stamps():
+    builder = _builder()
+    head = _head()
+    for name in builder.SHELL_SOURCES:
+        assert f"/static/css/{name}" not in head, name
+    for name, build in builder.OUTPUTS.items():
+        assert f'href="/static/css/{name}?v={builder.stamp(build())}"' in head, (
+            f"{name} stamp is stale: run python scripts/build_public_css.py")
+    order = [head.index(f"/static/css/{name}") for name in ("public-base.css", "public-fonts.css", "public-shell.css")]
+    assert order == sorted(order) and head.index("/static/fa-subset/fa-subset.css") < order[2]

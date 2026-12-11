@@ -18,8 +18,17 @@ requests deep and from a third party. This script writes, for the React host:
   sources or the scripts the pages load. Element, attribute and `:root` rules
   always stay, and so do classes the code builds from parts (`page-${n}`).
 
-Flask templates keep `style.css`, Bootstrap from cdn2 and Google Fonts.
-`tests/test_public_css_build.py` fails when the output is stale.
+- `static/css/public-shell.css`: the shared stylesheets every public page then
+  loaded one by one (`home.css`, `product-tokens.css`, `user-workspace.css`,
+  `public-header.css`, `flash.css`, `public_hero.css`), in that order and
+  purged the same way, as one file.
+
+The script also stamps each of these links in the React head
+(`frontend/src/app/render.tsx`) with a hash of the file, so a changed file is
+never served from a stale cache. Run it after editing any source stylesheet.
+Flask templates keep `style.css`, the separate files, Bootstrap from cdn2 and
+Google Fonts. `tests/test_public_css_build.py` fails when an output or a
+stamp is stale.
 
 Usage: python scripts/build_public_css.py
 """
@@ -216,13 +225,44 @@ def base_css() -> str:
     return header + style + "\n" + vendor + "\n"
 
 
-OUTPUTS = {"public-fonts.css": fonts_css, "public-base.css": base_css}
+SHELL_SOURCES = ("home.css", "product-tokens.css", "user-workspace.css", "public-header.css", "flash.css",
+                 "public_hero.css")
+
+
+def shell_css() -> str:
+    tokens, prefixes = used_tokens()
+    header = ("/* Shared shell styles for the public React pages; built by scripts/build_public_css.py, do not edit.\n"
+              f"   Sources, in cascade order: {', '.join(SHELL_SOURCES)}; purged to rules the React pages can match. */\n")
+    parts = [purge(parse(strip_comments((CSS / name).read_text(encoding="utf-8")))[0], tokens, prefixes)
+             for name in SHELL_SOURCES]
+    return header + "\n".join(part for part in parts if part) + "\n"
+
+
+OUTPUTS = {"public-fonts.css": fonts_css, "public-base.css": base_css, "public-shell.css": shell_css}
+RENDER = ROOT / "frontend" / "src" / "app" / "render.tsx"
+
+
+def stamp(css: str) -> str:
+    return hashlib.sha256(css.encode("utf-8")).hexdigest()[:10]
+
+
+def stamp_head(render: str, built: dict[str, str]) -> str:
+    """Point every head link to a public stylesheet at its current content."""
+    for name, css in built.items():
+        pattern = re.compile(rf'(href="/static/css/{re.escape(name)})\?v=[^"]*"')
+        if len(pattern.findall(render)) != 1:
+            raise SystemExit(f"Expected one link to {name} in {RENDER}")
+        render = pattern.sub(rf'\g<1>?v={stamp(css)}"', render)
+    return render
 
 
 def main() -> int:
-    for name, build in OUTPUTS.items():
-        (CSS / name).write_text(build(), encoding="utf-8")
+    built = {name: build() for name, build in OUTPUTS.items()}
+    for name, css in built.items():
+        (CSS / name).write_text(css, encoding="utf-8")
         print(f"wrote {name}")
+    RENDER.write_text(stamp_head(RENDER.read_text(encoding="utf-8"), built), encoding="utf-8")
+    print(f"stamped {RENDER.relative_to(ROOT)}")
     return 0
 
 
