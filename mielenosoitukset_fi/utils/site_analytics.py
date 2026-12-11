@@ -107,7 +107,7 @@ _WEB_VITAL_CLS_BUCKETS = tuple(
     [round(value / 100, 2) for value in range(1, 101)]
     + [round(value / 10, 1) for value in range(11, 51)]
 )
-# TTFB sub-parts from the web-vitals attribution build use their own finer
+# TTFB sub-parts (computed in the page from its navigation entry) use finer
 # fixed buckets, because DNS and connection times are usually tens of ms.
 _WEB_VITAL_PART_BUCKETS = (
     5, 10, 20, 30, 50, 75, 100, 150, 200, 300, 500, 750,
@@ -948,7 +948,7 @@ def _web_vital_dimension(value, allowed, missing="unknown"):
 
 
 def _web_vital_parts(metric, payload):
-    """Validated TTFB sub-part durations from the attribution build, if any."""
+    """Validated TTFB sub-part durations sent by the page, if any."""
     raw = payload.get("parts")
     if metric != "TTFB" or not isinstance(raw, dict):
         return {}
@@ -1167,6 +1167,18 @@ def record_web_vital(payload, request=None, when=None):
             "f": f"v{definition}",
         }
         parts = _web_vital_parts(metric, payload)
+
+        if metric == "TTFB" and record["n"] == "back-forward-cache":
+            # web-vitals reports a bfcache restore's TTFB as 0 by definition.
+            # Stored as samples, restores would lower the TTFB percentiles
+            # from the release that started recording them without any page
+            # getting faster, and the hourly marginals behind the rolling
+            # 24-hour window cannot separate them. Count restores instead.
+            if nonce is not None and seq != 1:
+                _web_vital_quality(dimensions, "replacement_unexpected", moment, expires_at)
+                return False
+            _web_vital_quality(dimensions, "bfcache_restore", moment, expires_at)
+            return True
 
         if nonce is None:
             # Definition 1 or a browser without crypto.getRandomValues: the

@@ -715,3 +715,42 @@ def test_device_classification_stays_fast_on_a_hostile_user_agent():
     started = time.perf_counter()
     assert site_analytics.classify_device("android" * 20000) == "other"
     assert time.perf_counter() - started < 0.5
+
+
+def test_bfcache_restore_ttfb_is_counted_not_stored_as_a_sample(app, db, seeded_data, store, monkeypatch):
+    # A page load and its bfcache restore: the restore is a new visit (new
+    # nonce, seq 1) and web-vitals reports its TTFB as 0.
+    monkeypatch.setattr(site_analytics, "_helsinki_today", lambda: datetime(2026, 12, 11, 12, 30))
+    for index in range(10):
+        assert _record(app, _beacon("TTFB", 300, nonce=f"{index:032x}", nav="navigate"))
+    for index in range(5):
+        assert _record(app, _beacon("TTFB", 0, nonce=f"{index + 100:032x}", nav="back-forward-cache"))
+    document = _doc(db, "TTFB")
+    assert document["count"] == 10
+    assert set(document["histogram"]) == {"b005"}
+    assert set(document["by"]["nav"]) == {"navigate"}
+    assert document["quality"] == {"bfcache_restore": 5}
+    with app.app_context():
+        summary = {row["metric"]: row for row in site_analytics.get_web_vitals_summary(days=7)}
+        explorer = site_analytics.get_web_vitals_explorer(days=7, metric="TTFB")
+        report = web_vitals_report.field_report(now=datetime(2026, 12, 11, 12, 30))
+        quality = web_vitals_report.data_quality(days=7, now=datetime(2026, 12, 11, 12, 30))
+    # Headline TTFB: the ten page loads only.
+    assert (summary["TTFB"]["count"], summary["TTFB"]["p50"]) == (10, 300)
+    assert (explorer["rows"][0]["count"], explorer["rows"][0]["p50"]) == (10, 300)
+    for window in ("24h", "7d", "28d"):
+        assert report["windows"][window]["segments"]["mobile"]["TTFB"]["n"] == 10
+    # Restores stay visible as their own count.
+    assert quality["totals"]["bfcache_restore"] == 5
+    (row,) = [row for row in quality["rows"] if row["samples"]["TTFB"]]
+    assert row["samples"]["TTFB"] == 10 and row["quality"]["bfcache_restore"] == 5
+
+
+def test_bfcache_restore_rules_follow_the_other_ttfb_beacons(app, db, seeded_data, store):
+    # TTFB is not replaceable: a later sequence number is still unexpected.
+    assert not _record(app, _beacon("TTFB", 0, seq=2, nav="back-forward-cache"))
+    # A browser without crypto.getRandomValues (no nonce) is counted the same way.
+    assert _record(app, {"metric": "TTFB", "value": 0, "nav": "back-forward-cache"})
+    document = _doc(db, "TTFB")
+    assert document["quality"] == {"replacement_unexpected": 1, "bfcache_restore": 1}
+    assert "count" not in document and "histogram" not in document

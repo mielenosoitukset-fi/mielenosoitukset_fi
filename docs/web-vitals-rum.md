@@ -33,9 +33,16 @@ a later hide:
   is never stored in the browser and never reaches MongoDB.
 - `seq` counts the beacons of that metric in the visit.
 - A TTFB beacon also carries `parts` with the numeric `waiting`, `cache`,
-  `dns`, `connection` and `request` durations when the web-vitals attribution
-  build is loaded. No other attribution field (URLs, entries, elements,
-  selectors) is read.
+  `dns`, `connection` and `request` durations. The page computes them from
+  the navigation timing entry the standard web-vitals build reports with
+  TTFB, using the attribution build's formulas (web-vitals 6.2.2,
+  `src/attribution/onTTFB.ts`): times are measured from `activationStart`
+  for a prerendered page, the waiting part ends at `workerStart` or
+  `fetchStart`, and the request part runs from `connectEnd` to the TTFB
+  value. Every part is clamped at zero. A bfcache restore has no navigation
+  entry and sends no parts; its TTFB (always 0) is counted, not stored as a
+  sample (see `quality.bfcache_restore`). Only the five numbers leave the page, never the
+  entry, its URL or any other timing field.
 
 It does not send the library's metric ID, the page URL, a DOM selector, a
 user or session identifier, or any browser fingerprint. Without
@@ -90,6 +97,11 @@ maximum and fixed-bucket histogram, plus (since definition 2):
 - `quality.*`: data-quality counters (overflow, over_ceiling, replaced,
   replacement_stale, replacement_orphaned, replacement_unmatched,
   dedupe_unavailable).
+- `quality.bfcache_restore` on TTFB documents: bfcache restores. web-vitals
+  reports a restore's TTFB as 0, so restores are counted here and kept out of
+  `count`, `sum`, the histogram and every marginal: TTFB figures describe
+  page loads that reached the network or the HTTP cache. For a CrUX-style
+  TTFB that includes restores, add this many 0 ms samples.
 - `release_seen.<release>`: when the release first reported a sample, used
   as the deployment annotation.
 
