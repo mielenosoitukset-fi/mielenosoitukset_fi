@@ -53,6 +53,19 @@
     connectionType = "";
   }
 
+  function send(event, resourceId) {
+    try {
+      navigator.sendBeacon(
+        "/api/analytics/event",
+        new Blob([JSON.stringify({ event: event, resource_id: resourceId || "" })], {
+          type: "application/json",
+        })
+      );
+    } catch (err) {
+      /* analytics must never break the page */
+    }
+  }
+
   function newNonce() {
     try {
       var bytes = new Uint8Array(16);
