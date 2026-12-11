@@ -103,7 +103,9 @@ calibrate over at least 10 runs before turning one into a pass/fail check.
 ## Definitions guard
 
 `python scripts/perf/definitions_guard.py --base <commit>` (CI uses `HEAD^1`;
-its tests: `python -m unittest scripts/perf/test_definitions_guard.py`).
+its tests: `python -m unittest scripts/perf/test_definitions_guard.py`). It
+compares `HEAD` with the base commit and never reads the working tree, so
+commit a change before checking it.
 
 - **Always fails:** a change that loosens a target. That means raising a
   target, removing a target, metric, route or file, lowering `min_samples`, or
@@ -120,7 +122,10 @@ its tests: `python -m unittest scripts/perf/test_definitions_guard.py`).
   an existing entry does not count.
 
 CI runs the base commit's copy of the guard, so a change that edits the guard
-is still judged by the guard it replaces. The `status:` subtree is free to
+is still judged by the guard it replaces. It runs first in its job, before any
+code from the change, with the base, the parser version and the interpreter
+chosen inside that one step; the guard's own tests run in a separate job.
+The `status:` subtree is free to
 change. The repository has no CODEOWNERS file by maintainer decision, so this
 check is the protection.
 

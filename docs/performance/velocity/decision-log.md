@@ -2,6 +2,15 @@
 
 Newest first. Decision, evidence, main alternative.
 
+- **2026-12-11: The definitions guard judges commits, before any code from
+  the change runs.** An independent review showed that the change's own
+  guard tests ran before the base's guard in the same CI job, so they could
+  point the guard at another base or put the base's files back on disk and
+  turn it green. The guard now compares `HEAD` with the base commit and never
+  reads the working tree; its CI step runs first, chooses the base, the
+  interpreter and a pinned PyYAML itself, and the change's tests run in a
+  separate job. Alternative: keep one job and trust its earlier steps,
+  rejected because any of them could be code from the change.
 - **2026-12-11: Machine-enforced protection of definitions instead of
   CODEOWNERS.** The repository has no CODEOWNERS file by maintainer decision,
   and agents follow process rules only about half the time, so

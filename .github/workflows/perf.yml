@@ -1,6 +1,6 @@
 # VELOCITY performance checks (docs/performance/velocity, scripts/perf/README.md).
 #
-# Neither job is a required check yet. Making one required changes the
+# No job here is a required check yet. Making one required changes the
 # repository ruleset, which is the maintainer's decision. GitHub-hosted runners
 # on purpose: the AX41 runner group only runs allowlisted workflow revisions.
 #
@@ -31,13 +31,51 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
 
-      - name: Choose the comparison base
+      - uses: actions/setup-python@v5
+        id: python
+        with:
+          python-version: "3.12"
+
+      # No code from the change runs in this job before this step, and the step
+      # depends on nothing an earlier step could have written: it picks the base
+      # itself, resets PATH, calls Python by absolute path in isolated mode (-I:
+      # no current directory on sys.path, no PYTHON* variables), pins the parser
+      # here rather than reading the change's requirements.txt, and the guard
+      # compares two commits, never the files on disk. The change's own tests
+      # run in the separate perf-guard-tests job.
+      - name: Targets are not loosened, and other changes carry a decision-log entry
+        env:
+          GUARD_PYTHON: ${{ steps.python.outputs.python-path }}
         run: |
+          set -eu
+          export PATH=/usr/bin:/bin
           if [ "${{ github.event_name }}" = workflow_dispatch ]; then
-            git fetch --depth=1 origin main && echo "PERF_BASE=FETCH_HEAD" >> "$GITHUB_ENV"
+            git fetch --quiet --depth=1 origin main
+            base=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
           else
-            echo "PERF_BASE=HEAD^1" >> "$GITHUB_ENV"
+            base=$(git rev-parse --verify 'HEAD^1^{commit}')
           fi
+          "$GUARD_PYTHON" -I -m pip install --quiet --disable-pip-version-check --no-deps --only-binary=:all: PyYAML==6.0.3
+          # The base's copy of the guard judges the change, so a change cannot
+          # weaken the guard and loosen a target at once. The change's own copy
+          # runs only when the base has none (the change that adds the guard).
+          guard="$RUNNER_TEMP/definitions_guard.py"
+          if git cat-file -e "$base:scripts/perf/definitions_guard.py" 2>/dev/null; then
+            echo "Running the guard from $base"
+            git show "$base:scripts/perf/definitions_guard.py" > "$guard"
+          else
+            echo "The base has no guard; running this change's copy"
+            git show "HEAD:scripts/perf/definitions_guard.py" > "$guard"
+          fi
+          "$GUARD_PYTHON" -I "$guard" --base "$base"
+
+  perf-guard-tests:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@v5
         with:
@@ -45,21 +83,8 @@ jobs:
 
       - name: Guard unit tests
         run: |
-          python -m pip install --quiet "$(sed -n '/^PyYAML==/p' requirements.txt)"
+          python -m pip install --quiet --disable-pip-version-check --no-deps --only-binary=:all: PyYAML==6.0.3
           python -m unittest scripts/perf/test_definitions_guard.py
-
-      - name: Targets are not loosened, and other changes carry a decision-log entry
-        run: |
-          # The base's copy of the guard judges the change, so a change cannot
-          # weaken the guard and loosen a target at once. The change's own copy
-          # runs only when the base has none (the change that adds the guard).
-          if git show "$PERF_BASE:scripts/perf/definitions_guard.py" > "$RUNNER_TEMP/definitions_guard.py" 2>/dev/null; then
-            echo "Running the guard from $PERF_BASE"
-            python "$RUNNER_TEMP/definitions_guard.py" --base "$PERF_BASE"
-          else
-            echo "The base has no guard; running this change's copy"
-            python scripts/perf/definitions_guard.py --base "$PERF_BASE"
-          fi
 
   perf-budgets:
     runs-on: ubuntu-22.04

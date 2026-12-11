@@ -1,7 +1,7 @@
 """Tests for definitions_guard.py: python -m unittest scripts/perf/test_definitions_guard.py
 
-Each test builds a small git repository with the real definition files, makes
-one change and runs the guard against the base commit, as CI does.
+Each test builds a small git repository with the real definition files, commits
+one change and runs the guard on HEAD against the base commit, as CI does.
 """
 
 from __future__ import annotations
@@ -22,6 +22,10 @@ ACCEPTANCE = f"{VELOCITY}/acceptance-criteria.yaml"
 ROUTES = f"{VELOCITY}/route-budgets.yaml"
 LOG = f"{VELOCITY}/decision-log.md"
 ENTRY = "- **2030-01-01: A new decision.** Why it was taken.\n"
+# Only the test's own settings: no global or system git config (signing, hooks).
+GIT_ENV = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+GIT_SETTINGS = ("-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
+                "-c", f"core.hooksPath={os.devnull}")
 
 
 class GuardTest(unittest.TestCase):
@@ -36,12 +40,16 @@ class GuardTest(unittest.TestCase):
         self.write("scripts/perf/package.json", '{"dependencies": {}}\n')
         self.write("scripts/perf/README.md", "Harness notes.\n")
         self.git("init", "-q")
-        self.git("add", "-A")
-        self.git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "base")
+        self.commit()
         self.base = self.git("rev-parse", "HEAD").strip()
 
     def git(self, *args: str) -> str:
-        return subprocess.run(["git", *args], cwd=self.root, check=True, capture_output=True, text=True).stdout
+        return subprocess.run(["git", *GIT_SETTINGS, *args], cwd=self.root, check=True, capture_output=True,
+                              text=True, env=GIT_ENV).stdout
+
+    def commit(self) -> None:
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", "change")
 
     def write(self, path: str, text: str) -> None:
         target = self.root / path
@@ -57,9 +65,17 @@ class GuardTest(unittest.TestCase):
     def add_entry(self) -> None:
         self.edit(LOG, "\n- **", f"\n{ENTRY}- **")
 
-    def guard(self) -> tuple[int, str]:
+    def reset(self) -> None:
+        """Back to the base commit, with no stray files."""
+        self.git("reset", "-q", "--hard", self.base)
+        self.git("clean", "-qfdx")
+
+    def guard(self, commit: bool = True) -> tuple[int, str]:
+        """Commit the working tree (unless told not to), then run the guard on HEAD."""
+        if commit:
+            self.commit()
         result = subprocess.run([sys.executable, str(GUARD), "--base", self.base], cwd=self.root,
-                                capture_output=True, text=True, env={**os.environ, "GIT_CONFIG_NOSYSTEM": "1"})
+                                capture_output=True, text=True, env=GIT_ENV)
         return result.returncode, result.stdout + result.stderr
 
     def assertFails(self, needle: str | None = None) -> None:
@@ -81,6 +97,21 @@ class GuardTest(unittest.TestCase):
         self.edit(ACCEPTANCE, "p95: 350", "p95: 9000")
         self.add_entry()
         self.assertFails("loosened: acceptance.site_wide.TTFB.p95: loosened 350 -> 9000")
+
+    def test_only_commits_count_never_the_working_tree(self) -> None:
+        self.edit(ACCEPTANCE, "p95: 350", "p95: 9000")
+        self.add_entry()
+        self.assertFails("acceptance.site_wide.TTFB.p95: loosened 350 -> 9000")
+        # A job step that puts the base's files back on disk changes nothing.
+        self.git("checkout", "-q", self.base, "--", ".")
+        code, output = self.guard(commit=False)
+        self.assertEqual(code, 1, output)
+        self.assertIn("acceptance.site_wide.TTFB.p95: loosened 350 -> 9000", output)
+        # Nor does an uncommitted loosening on disk: it is not part of the change.
+        self.reset()
+        self.edit(ACCEPTANCE, "p95: 350", "p95: 9000")
+        code, output = self.guard(commit=False)
+        self.assertEqual(code, 0, output)
 
     def test_a_removed_route_or_route_target_fails_even_with_a_decision_entry(self) -> None:
         self.edit(ROUTES, '  - {route: "/submit"', '  # - {route: "/submit"')
@@ -122,8 +153,7 @@ class GuardTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.write(path, "changed\n")
                 self.assertFails(f"{path}: protected harness file changed")
-                (self.root / path).unlink()
-                self.git("checkout", "-q", "--", ".")
+                self.reset()
 
     def test_the_readme_is_free(self) -> None:
         self.edit("scripts/perf/README.md", "notes", "more notes")

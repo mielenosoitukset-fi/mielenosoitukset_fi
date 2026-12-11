@@ -2,9 +2,11 @@
 """Fail a change that loosens VELOCITY targets or edits the measurement harness
 without a new decision-log entry.
 
-Compares the working tree with a base commit (default: HEAD^1, which is the base
+Compares two commits: HEAD against a base (default: HEAD^1, which is the base
 branch for a pull request merge commit and the previous entry for a merge queue
-group commit). See scripts/perf/README.md.
+group commit). Only committed content counts; the working tree and untracked
+files are never read, so nothing a job writes to disk can change the verdict.
+See scripts/perf/README.md.
 
 Loosening (all current targets are "lower is better"):
 - any target value raised in acceptance-criteria.yaml (site_wide, resource_budgets)
@@ -64,17 +66,10 @@ def git(*args: str) -> str:
     return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
 
 
-def at_base(base: str, path: str) -> str | None:
-    result = subprocess.run(["git", "show", f"{base}:{path}"], capture_output=True, text=True)
+def at_commit(commit: str, path: str) -> str | None:
+    """The file at path in commit, or None if the commit has no such file."""
+    result = subprocess.run(["git", "show", f"{commit}:{path}"], capture_output=True, text=True)
     return result.stdout if result.returncode == 0 else None
-
-
-def in_tree(path: str) -> str | None:
-    try:
-        with open(path, encoding="utf-8") as handle:
-            return handle.read()
-    except FileNotFoundError:
-        return None
 
 
 LOOSENED, CHANGED, HARNESS = "loosened", "changed", "harness"
@@ -151,10 +146,10 @@ def check_routes(old: dict, new: dict, findings: list[Finding]) -> None:
                 findings.append((CHANGED, f"{label}: changed {value!r} -> {head[metric]!r}"))
 
 
-def findings_for(base: str) -> list[Finding]:
+def findings_for(base: str, head: str) -> list[Finding]:
     findings: list[Finding] = []
     for path, check in ((ACCEPTANCE, check_acceptance), (ROUTES, check_routes)):
-        old, new = at_base(base, path), in_tree(path)
+        old, new = at_commit(base, path), at_commit(head, path)
         if old is None:
             continue
         if new is None:
@@ -165,19 +160,19 @@ def findings_for(base: str) -> list[Finding]:
         except yaml.YAMLError as error:
             findings.append((LOOSENED, f"{path}: does not parse ({error})"))
     # --no-renames: a renamed or moved file is listed under its old path too, so
-    # moving a protected file out of the protected set still counts.
-    changed = [line for line in git("diff", "--no-renames", "--name-only", base, "--").splitlines() if line]
-    changed += [line for line in git("ls-files", "--others", "--exclude-standard").splitlines() if line]
+    # moving a protected file out of the protected set still counts. -z: paths
+    # come unquoted, so a non-ASCII name still matches its pattern.
+    changed = [path for path in git("diff", "--no-renames", "--name-only", "-z", base, head, "--").split("\0") if path]
     for path in sorted(set(changed)):
         if any(fnmatch.fnmatch(path, pattern) for pattern in PROTECTED_FILES):
             findings.append((HARNESS, f"{path}: protected harness file changed"))
     return findings
 
 
-def new_entries(base: str) -> list[str]:
+def new_entries(base: str, head: str) -> list[str]:
     """Headlines of dated entries added since base. Rewording an entry adds none."""
-    old = [" ".join(entry.split()) for entry in ENTRY.findall(at_base(base, DECISION_LOG) or "")]
-    new = [" ".join(entry.split()) for entry in ENTRY.findall(in_tree(DECISION_LOG) or "")]
+    old = [" ".join(entry.split()) for entry in ENTRY.findall(at_commit(base, DECISION_LOG) or "")]
+    new = [" ".join(entry.split()) for entry in ENTRY.findall(at_commit(head, DECISION_LOG) or "")]
     if len(new) <= len(old):
         return []
     return [entry for entry in new if entry not in set(old)]
@@ -185,10 +180,11 @@ def new_entries(base: str) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--base", default="HEAD^1", help="commit to compare against (default HEAD^1)")
+    parser.add_argument("--base", default="HEAD^1", help="commit to compare HEAD against (default HEAD^1)")
     args = parser.parse_args(argv)
     base = git("rev-parse", "--verify", f"{args.base}^{{commit}}").strip()
-    findings = findings_for(base)
+    head = git("rev-parse", "--verify", "HEAD^{commit}").strip()
+    findings = findings_for(base, head)
     if not findings:
         print(f"VELOCITY definitions unchanged or tightened against {base[:12]}.")
         return 0
@@ -199,7 +195,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"::error file={ACCEPTANCE}::A loosened VELOCITY target needs the maintainer's approval: this check "
               "stays red, and only the maintainer merges past it. Agents do not arm auto-merge on it.")
         return 1
-    entries = new_entries(base)
+    entries = new_entries(base, head)
     if entries:
         print("Accepted: decision-log.md adds")
         for entry in entries:
