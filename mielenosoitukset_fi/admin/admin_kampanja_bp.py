@@ -12,7 +12,7 @@ from mielenosoitukset_fi.utils.flashing import flash_message
 from mielenosoitukset_fi.utils.classes import RecurringDemonstration, Organizer
 from mielenosoitukset_fi.utils.variables import CITY_LIST
 from mielenosoitukset_fi.utils.wrappers import (
-    permission_required, admin_required, global_permission_required,
+    admin_required, global_permission_required,
     has_admin_access, has_global_permission,
 )
 from mielenosoitukset_fi.utils import volunteer_registry as registry
@@ -49,7 +49,8 @@ def private_admin_response(response):
 
 @admin_kampanja_bp.route("/")
 @login_required
-@permission_required("KAMPANJA")
+@admin_required
+@global_permission_required("KAMPANJA")
 def index():
     can_publish = has_admin_access(current_user) and has_global_permission(current_user, "KAMPANJA")
     token = None
@@ -130,7 +131,7 @@ def _source_or_404(key):
 @admin_kampanja_bp.route("/ilmoittautumiset")
 @login_required
 @admin_required
-@permission_required("KAMPANJA")
+@global_permission_required("KAMPANJA")
 def signups():
     """List one sign-up list (tab) with the same columns, status and actions for all."""
     all_sources = registry.sources()
@@ -151,7 +152,7 @@ def signups():
 @admin_kampanja_bp.route("/ilmoittautumiset/<source_key>.csv")
 @login_required
 @admin_required
-@permission_required("KAMPANJA")
+@global_permission_required("KAMPANJA")
 def signups_csv(source_key):
     """CSV export of one list. Personal data: every export leaves an action row."""
     source = _source_or_404(source_key)
@@ -168,7 +169,7 @@ def signups_csv(source_key):
 @admin_kampanja_bp.route("/ilmoittautumiset/<source_key>/<row_id>/poista")
 @login_required
 @admin_required
-@permission_required("KAMPANJA")
+@global_permission_required("KAMPANJA")
 def signup_delete_confirm(source_key, row_id):
     """Confirmation page: shows what is deleted and asks for the reason."""
     source = _source_or_404(source_key)
@@ -183,7 +184,7 @@ def signup_delete_confirm(source_key, row_id):
 @admin_kampanja_bp.route("/ilmoittautumiset/<source_key>/<row_id>/poista", methods=["POST"])
 @login_required
 @admin_required
-@permission_required("KAMPANJA")
+@global_permission_required("KAMPANJA")
 def signup_delete(source_key, row_id):
     """Delete one sign-up. A reason is required and recorded with who did it."""
     source = _source_or_404(source_key)
