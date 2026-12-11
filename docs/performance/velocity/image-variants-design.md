@@ -50,21 +50,28 @@ No code makes thumbnails, uses `srcset` or rewrites CDN URLs today.
 - Variants are uploaded with `Cache-Control: public, max-age=31536000,
   immutable` and the right `Content-Type`.
 - A new collection `media_variants`, one document per original key:
-  `{_id: "DEM/demo_pics-60809.jpg", width, height, bytes, version: 1,
-  variants: [{w, format, key, bytes}], created_at}`. It holds only facts
-  about stored files, so it can be dropped and rebuilt from storage. Pictures
-  shared between events (recurring demonstrations copy cover URLs) are
-  processed once.
+  `{_id: "DEM/demo_pics-60809.jpg", status: "done", version: 1, url, width,
+  height, bytes, variants: [{w, format, key, bytes}], built_at}`, where `url`
+  is the original's public address. Queued and failed originals have
+  `status: "pending"` or `"failed"` with `attempts` and `error`. It holds only
+  facts about stored files, so it can be dropped and rebuilt from storage.
+  Pictures shared between events (recurring demonstrations copy cover URLs)
+  are processed once.
+- No index is created: readers look documents up by `_id`, and the job's
+  query on `status` scans a collection of at most a few thousand documents.
+  An index on `status` would be an infrastructure change for the maintainer.
 
 ## Generation
 
 - New uploads: after `upload_image_fileobj` stores the original, it queues
-  the key (insert into `media_variants` with `status: "pending"`); a
-  background job (`background_jobs/definitions.py`, every 2 minutes) builds
-  the variants. The upload request does not wait for encoding, and a failed
-  job leaves the original in use.
-- Encoding: `ImageOps.exif_transpose`, convert to RGB, LANCZOS resize to
-  each width, WebP `method=4`. For the 4080×1718 upload, all five
+  the key (insert into `media_variants` with `status: "pending"`); the
+  background job `build_image_variants` (`background_jobs/definitions.py`,
+  every 2 minutes, at most 10 originals a run) builds the variants. The upload
+  request does not wait for encoding, a failure to queue is only logged, and
+  a failed build is retried up to three times while the original stays in
+  use. A document becomes `done` only after every object is stored.
+- Encoding: `ImageOps.exif_transpose`, convert to RGB, LANCZOS resize per
+  width, WebP `method=4`. For the 4080×1718 upload, all five
   files took about 0.4 s of CPU (Pillow 11.0): WebP 400/800/1200/1600
   = 19,442 / 64,644 / 130,400 / 213,422 bytes, JPEG 800 = 82,558 bytes.
 
@@ -76,34 +83,43 @@ No code makes thumbnails, uses `srcset` or rewrites CDN URLs today.
   `recu_demos` fields `img`, `cover_picture`, `cover_image`,
   `images`, `gallery_images` and `preview_image` (split on newlines, as the
   API does).
-- Skips a key when `media_variants` has the current version and every
-  variant object exists, so it can be stopped and rerun at any point.
-- `--dry-run` (default) prints: originals found, already done, to process,
-  counts by original size (under 200 KB, 200 KB-1 MB, over 1 MB), estimated
-  objects to write and estimated bytes. It writes nothing.
-- `--apply` writes only keys under `DEM/v1/` (the script refuses any other
-  prefix) and upserts `media_variants`. Options: `--limit`, `--upcoming-first`
-  (default: events not yet past first, then the rest), `--rate` (default 2
-  originals a second), and it runs under `nice`. Run at night, like other
-  heavy jobs.
+- Reads storage once: a paged listing of `DEM/` gives every original's
+  size and every stored variant.
+- Skips a key when `media_variants` records it as done for the current
+  version and every recorded variant is in the listing, so it can be stopped
+  and rerun at any point.
+- Without `--apply` (the default) it prints: originals referenced (and how
+  many by upcoming events), originals missing from storage, already done, to
+  process, counts by original size (under 200 KB, 200 KB-1 MB, over 1 MB),
+  original bytes to read and the most objects it would write. It writes
+  nothing.
+- `--apply` writes only keys under `DEM/v1/` (the single write helper refuses
+  any other key) and upserts `media_variants`. Upcoming events' pictures go
+  first. Options: `--limit` and `--rate` (default 2 originals a second); run
+  it under `nice` at night, like other heavy jobs.
 - Expected scale from a sample: of the first 100 upcoming listing cards on
   2026-12-11, 5 had uploads (1.79 MB, 428 KB, 236 KB, 153 KB and 178 KB) and 99 had generated previews. The real counts come from the dry
   run.
 
 ## Front end and API
 
-- The Go API adds, for each card and detail picture that has variants,
-  `image: {src, width, height, webp: [{url, w}], jpeg: url}`, from one `$in`
-  lookup on `media_variants` per page. Without a document the payload is as
-  today.
-- `CardImage` renders `<picture>` with a WebP `<source srcset sizes>` and an
-  `<img src=jpeg800 width height>`, keeping `loading`, `fetchPriority` and
-  the `onError` fallback to the next candidate. Card `sizes`:
+- The Go listing and home card endpoints add
+  `cover_variants: {width, height, webp: [{url, w}], jpeg: {url, w}}` to a
+  card, from one `$in` lookup on `media_variants` per page
+  (`go-api/card_variants.go`). Only a `done` document of the current version
+  whose `url` is exactly the card's `cover_image` counts, so a copy that is
+  not stored yet is never linked (cdn2 would cache the miss). Without one the
+  card is as today, and a failed lookup leaves the cards as they are.
+- `CardImage` renders `<picture style="display: contents">` (the img stays
+  the flex item the card styles size) with a WebP `<source srcset sizes>` of
+  the copies up to 800 px and an `<img src=jpeg800 width height>`, keeping
+  `loading` and `fetchPriority`. If a copy fails, the original is tried, then
+  the remaining candidates. Card `sizes`:
   `(min-width: 1200px) 370px, (min-width: 768px) calc(50vw - 3rem), calc(100vw - 2rem)`.
-- The detail cover does the same with widths up to 1600 and
-  `sizes="(min-width: 1100px) 760px, 100vw"` (to be checked against the final
-  detail layout), plus `fetchpriority="high"` once the detail page is
-  server-rendered.
+- The detail cover is not wired yet: its payload is assembled outside the
+  card endpoints and the SSR lane owns its markup. It can use the same record
+  with widths up to 1600 and `sizes="(min-width: 1100px) 760px, 100vw"` (to
+  be checked against the final detail layout), plus `fetchpriority="high"`.
 - `width` and `height` give the browser the aspect ratio before the file
   arrives, which also helps the CLS lane.
 - og:image keeps the original (crawlers expect JPEG at 1200 px or more).

@@ -328,6 +328,20 @@ def upload_image(bucket_name: str, image_path: str, image_type: str) -> str:
 
 
 @retry_with_graze()
+def _queue_image_variants(object_key: str) -> None:
+    """Queue smaller copies of a stored demonstration picture.
+
+    The upload has already succeeded; a failure here only means the page keeps
+    using the original, so it is logged and never raised.
+    """
+    try:
+        from mielenosoitukset_fi.utils import image_variants
+
+        image_variants.queue(mongo, object_key)
+    except Exception as e:
+        logger.warning(f"Could not queue image variants for {object_key}: {e}")
+
+
 def upload_image_fileobj(bucket_name: str, fileobj, filename: str, image_type: str) -> str:
     """
     Upload a file-like object (Flask FileStorage.stream or similar) to S3 after converting to JPEG in-memory.
@@ -359,6 +373,7 @@ def upload_image_fileobj(bucket_name: str, fileobj, filename: str, image_type: s
         cdn_base_url = Config.CDN_BASE_URL
         s3_file_path = f"{cdn_base_url}/{object_key}"
         logger.info(f"Uploaded in-memory file {filename} to s3://{bucket_name}/{object_key}")
+        _queue_image_variants(object_key)
         return s3_file_path
     except Exception as e:
         logger.error(f"Error uploading fileobj to S3: {e}")

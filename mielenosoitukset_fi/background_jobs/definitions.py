@@ -12,6 +12,7 @@ from mielenosoitukset_fi.scripts.update_demo_organizers import main as update_ma
 from mielenosoitukset_fi.scripts.in_past import hide_past
 from mielenosoitukset_fi.scripts.CL import main as cl_main
 from mielenosoitukset_fi.scripts.preview_image_creator import run as run_preview
+from mielenosoitukset_fi.utils.image_variants import run_job as build_image_variants
 from mielenosoitukset_fi.scripts.send_demo_reminders import main as demo_sche
 from mielenosoitukset_fi.scripts.process_submission_notifications import (
     run as process_submit_notifications,
@@ -398,6 +399,13 @@ JOB_DEFINITIONS: List[JobDefinition] = [
         description="Deletes unconfirmed follow signups after two weeks, expired waiting follows and subscriptions 24 months after their last confirmation.",
         func=purge_follow_subscriptions,
         default_trigger=_interval(days=1),
+    ),
+    JobDefinition(
+        key="build_image_variants",
+        name="Picture variants",
+        description="Makes smaller WebP and JPEG copies of up to 10 newly uploaded demonstration pictures under DEM/v1/. Originals are never changed.",
+        func=build_image_variants,
+        default_trigger=_interval(minutes=2),
     ),
 ]
 
