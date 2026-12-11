@@ -1,5 +1,6 @@
 """The React submission page is opt-in and keeps the legacy server contract."""
 import json
+import pathlib
 import re
 
 import pytest
@@ -50,6 +51,33 @@ def test_react_props_match_the_server_contract(app, client):
     # Behaviour messages the component renders are all translated strings.
     for key in ("errorGeneric", "errorTerms", "conflictConfirm", "submit", "next", "previous"):
         assert isinstance(props["messages"][key], str) and props["messages"][key]
+
+
+def test_editor_alert_copy_follows_the_visitors_language(app, client):
+    """The alert that offers a reload must not stay Finnish next to English buttons."""
+    app.config.update(
+        PUBLIC_SUBMIT_REACT_ENABLED=True,
+        BABEL_SUPPORTED_LOCALES=["fi", "en"],
+        BABEL_PUBLIC_LOCALES=["fi", "en"],
+    )
+
+    finnish = _props(client.get("/submit", headers={"Accept-Language": "fi"}).get_data(as_text=True))
+    english = _props(client.get("/submit", headers={"Accept-Language": "en"}).get_data(as_text=True))
+
+    for props in (finnish, english):
+        alert = props["messages"]["editorUnavailable"]
+        assert set(alert) == {"notice", "reload"}
+        assert all(isinstance(text, str) and text for text in alert.values())
+    assert finnish["messages"]["editorUnavailable"]["reload"] == "Lataa sivu uudelleen"
+    assert english["messages"]["editorUnavailable"] == {
+        "notice": "The description field did not load, but what you have typed comes back when you reload "
+                  "the page. If you had chosen an image, choose it again.",
+        "reload": "Reload the page",
+    }
+    # The same copy as the React catalog's English, so the two paths cannot drift apart.
+    catalog = (pathlib.Path(__file__).resolve().parents[1] / "frontend/src/app/submit-copy.ts").read_text(encoding="utf-8")
+    for text in english["messages"]["editorUnavailable"].values():
+        assert text in catalog
 
 
 def test_react_props_are_escaped_json_not_template_source(app, client):

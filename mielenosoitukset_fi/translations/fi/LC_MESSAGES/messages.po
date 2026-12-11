@@ -13785,3 +13785,11 @@ msgstr ""
 #: frontend/src/app/submit-copy.ts
 msgid "Luettelomerkitty lista"
 msgstr ""
+
+#: mielenosoitukset_fi/templates/submit_react.html
+msgid "Kuvaustekstin kenttä ei latautunut, mutta kirjoittamasi tiedot palautuvat, kun lataat sivun uudelleen. Jos olit valinnut kuvan, valitse se uudestaan."
+msgstr ""
+
+#: mielenosoitukset_fi/templates/submit_react.html
+msgid "Lataa sivu uudelleen"
+msgstr ""

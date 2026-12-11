@@ -39,13 +39,23 @@ def open_react_form(page, base):
     return island
 
 
+def wait_for_step(page, number):
+    """A step is ready when its heading has taken focus (SubmitPage.focusHeading runs a tick after it renders).
+
+    Filling a field before that moves focus back to the heading, which showed up as a lost Tab or a
+    calendar that did not open; `main` has the same race.
+    """
+    expect(page.locator(f"#page-{number}")).to_be_visible()
+    expect(page.locator(f"#page-{number} h2").first).to_be_focused()
+
+
 def fill_page_two(page):
     page.get_by_role("button", name="Lisää tiedot itse").click()
-    expect(page.locator("#page-2")).to_be_visible()
+    wait_for_step(page, 2)
     page.locator("#name").fill("React demonstration")
     page.locator("#tags").fill("test,rights")
     page.locator("#page-2").get_by_role("button", name=re.compile("Seuraava")).click()
-    expect(page.locator("#page-3")).to_be_visible()
+    wait_for_step(page, 3)
 
 
 def fill_page_three(page):
@@ -59,13 +69,13 @@ def fill_page_three(page):
     page.locator(".submit-city__option", has_text="Helsinki").first.click()
     page.locator("#address").fill("A public square")
     page.locator("#page-3").get_by_role("button", name=re.compile("Seuraava")).click()
-    expect(page.locator("#page-4")).to_be_visible()
+    wait_for_step(page, 4)
 
 
 def fill_page_four(page):
     page.locator("#organizer_name_1").fill("Example organizer")
     page.locator("#page-4").get_by_role("button", name=re.compile("Seuraava")).click()
-    expect(page.locator("#page-5")).to_be_visible()
+    wait_for_step(page, 5)
 
 
 def fill_contact(page):
@@ -78,7 +88,7 @@ def fill_contact(page):
 def test_wizard_validates_before_advancing_and_focuses_the_problem(app, page_one_ready):
     page = page_one_ready
     page.get_by_role("button", name="Lisää tiedot itse").click()
-    expect(page.locator("#page-2")).to_be_visible()
+    wait_for_step(page, 2)
 
     page.locator("#page-2").get_by_role("button", name=re.compile("Seuraava")).click()
     # Still on page 2, the invalid field is announced and focused.
@@ -90,7 +100,7 @@ def test_wizard_validates_before_advancing_and_focuses_the_problem(app, page_one
     page.locator("#name").fill("Retained title")
     page.locator("#tags").fill("rights")
     page.locator("#page-2").get_by_role("button", name=re.compile("Seuraava")).click()
-    expect(page.locator("#page-3")).to_be_visible()
+    wait_for_step(page, 3)
     expect(page.locator(".progress-step[aria-current='step']")).to_have_attribute("data-page", "3")
 
     page.locator("#page-3").get_by_role("button", name=re.compile("Seuraava")).click()
@@ -104,7 +114,7 @@ def test_wizard_validates_before_advancing_and_focuses_the_problem(app, page_one
     expect(page.locator("#city-trigger")).to_have_attribute("aria-invalid", "true")
 
     page.locator("#page-3").get_by_role("button", name=re.compile("Edellinen")).click()
-    expect(page.locator("#page-2")).to_be_visible()
+    wait_for_step(page, 2)
     expect(page.locator("#name")).to_have_value("Retained title")
 
 
@@ -433,7 +443,7 @@ def test_tab_leaves_the_description_editor(app, live_server, browser_page):
     open_react_form(page, live_server)
     fill_page_two(page)
     page.locator("#page-3").get_by_role("button", name=re.compile("Edellinen")).click()
-    expect(page.locator("#page-2")).to_be_visible()
+    wait_for_step(page, 2)
     # Quill loads after the form renders (deferred.ts); wait for the real editor, not its placeholder.
     editor = page.locator("#page-2 .ql-editor[contenteditable='true']")
     expect(editor).to_be_visible()
@@ -467,7 +477,7 @@ def test_past_date_and_bad_organizer_email_are_refused_on_their_own_step(app, li
 
     set_picker(page, "date", "01.01.2099")
     page.locator("#page-3").get_by_role("button", name=re.compile("Seuraava")).click()
-    expect(page.locator("#page-4")).to_be_visible()
+    wait_for_step(page, 4)
 
     # A malformed organiser e-mail is caught on step 4, not step 5.
     page.locator("#organizer_name_1").fill("Example organizer")
@@ -481,7 +491,7 @@ def test_past_date_and_bad_organizer_email_are_refused_on_their_own_step(app, li
     # Enter inside a field acts on the current step only, never on the final check.
     page.locator("#organizer_email_1").fill("organizer@example.test")
     page.locator("#organizer_email_1").press("Enter")
-    expect(page.locator("#page-5")).to_be_visible()
+    wait_for_step(page, 5)
 
 
 def test_refused_step_shows_a_sentence_under_each_wrong_field(app, live_server, browser_page):
@@ -555,7 +565,7 @@ def test_description_editor_that_fails_to_load_offers_a_reload(app, live_server,
     page.route("**/frontend/assets/DescriptionEditor-*.js", fail_first_download)
     open_react_form(page, live_server)
     page.get_by_role("button", name="Lisää tiedot itse").click()
-    expect(page.locator("#page-2")).to_be_visible()
+    wait_for_step(page, 2)
     notice = page.locator("#page-2 .cache-notice[role='alert']")
     page.locator("#name").fill("Reload keeps this")
     expect(notice).to_contain_text("Kuvaustekstin kenttä ei latautunut")
