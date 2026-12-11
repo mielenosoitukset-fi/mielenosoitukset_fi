@@ -25,7 +25,10 @@ export function isoDate(value: string): string | null {
   return date ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` : null;
 }
 
-/** The date picker is not needed to show results, so it loads only once the visitor starts using the search form. */
+/**
+ * The date picker is not needed to show results or to type a search, so the calendars are built only when a
+ * visitor points at or focuses a date field. Opening the filters fetches the module ahead of that.
+ */
 let pickerModule: Promise<typeof import('flatpickr')> | undefined;
 const loadPicker = () => pickerModule ??= import('flatpickr');
 
@@ -131,10 +134,11 @@ export function ReactSearchFilters({ props, values, change, submit, removeCity }
   // Start in the state the server rendered: the disclosure is collapsed by CSS (`.js`), so
   // hydration must not change the layout and shift the results (CLS).
   const [filtersOpen, setFiltersOpen] = useState(hasSecondaryValues);
-  // The date calendars load on first use of the form (focus, pointer, or opening the filters), not with the page.
+  // The date calendars are built when a date field is pointed at or focused, not with the page and not while
+  // the visitor types a search; opening the filters only fetches the module.
   const [pickerWanted, setPickerWanted] = useState(false);
   useEffect(() => {
-    if (filtersOpen) setPickerWanted(true);
+    if (filtersOpen) void loadPicker().catch(() => undefined);
   }, [filtersOpen]);
   useEffect(() => {
     if (hasSecondaryValues) setFiltersOpen(true);
@@ -161,7 +165,6 @@ export function ReactSearchFilters({ props, values, change, submit, removeCity }
     if (props.fixed.tag) validSubmit(next);
   }
   return <form method="GET" className="search-form public-search-form" id="search-form"
-    onFocus={() => setPickerWanted(true)} onPointerEnter={() => setPickerWanted(true)}
     onSubmit={event => { event.preventDefault(); validSubmit(values); }}>
     <div className="public-search-field"><label htmlFor="demo-search">{text.search}</label>
       <input type="text" id="demo-search" name="search" value={values.search}
@@ -199,7 +202,8 @@ export function ReactSearchFilters({ props, values, change, submit, removeCity }
       <input type="text" id="demo-location" name="location" value={values.location}
         onChange={event => change({ ...values, location: event.target.value })} placeholder={text.location} />
     </div>
-    {!props.fixed.today && <div className="date-range public-search-dates">
+    {!props.fixed.today && <div className="date-range public-search-dates"
+      onFocus={() => setPickerWanted(true)} onPointerEnter={() => setPickerWanted(true)}>
       <DateField edge="start" value={values.date_start} change={value => change({ ...values, date_start: value })} props={props} invalid={invalid} pickerWanted={pickerWanted} />
       <DateField edge="end" value={values.date_end} change={value => change({ ...values, date_end: value })} props={props} invalid={invalid} pickerWanted={pickerWanted} />
     </div>}

@@ -115,9 +115,10 @@ session) and the shared catalog only. Each page's screen is its own chunk:
   `preloadRouteScreen(route)` before `createRoot`, so the first render paints
   the page, not a loading placeholder. A screen added this way needs both the
   preload and the `routeAssets` entry.
-- Optional heavy code loads on use: the listing date picker (flatpickr) loads
-  when a visitor first focuses or points at the search form or opens its
-  filters, and opens the calendar if the date field still has focus.
+- Optional heavy code loads on use: the listing date picker (flatpickr) is
+  fetched when the filters open and builds its calendars when a visitor first
+  points at or focuses a date field, so typing a search does no calendar work.
+  It opens the calendar if the date field still has focus.
 
 `node scripts/perf/bundle_budget.mjs` (run in CI by `.github/workflows/bundle-budget.yml` after the app client build)
 sums the entry and route chunk closure from the build manifest, using the
