@@ -64,6 +64,8 @@ def test_public_head_loads_one_shell_bundle_with_content_stamps():
     for name in builder.SHELL_SOURCES:
         assert f"/static/css/{name}" not in head, name
     for name, build in builder.OUTPUTS.items():
+        if name == "public-error.css":
+            continue  # the 404 page's stylesheet, checked in test_not_found_page_has_no_google_fonts_and_no_bootstrap
         assert f'href="/static/css/{name}?v={builder.stamp(build())}"' in head, (
             f"{name} stamp is stale: run python scripts/build_public_css.py")
     order = [head.index(f"/static/css/{name}") for name in ("public-base.css", "public-fonts.css", "public-shell.css")]
@@ -108,15 +110,20 @@ def test_route_stylesheet_links_carry_content_stamps():
             f"{name} links are not stamped with its content: run python scripts/build_public_css.py")
 
 
-def test_not_found_page_uses_the_first_party_base_not_style_css():
-    """style.css @imports Google Fonts; the 404 page uses the same purged base and fonts as the other pages."""
+def test_not_found_page_has_no_google_fonts_and_no_bootstrap():
+    """style.css @imports Google Fonts, and public-base.css ends with Bootstrap's reboot, which the 404 page
+    never had (it would change the heading, spacing and link colours). The page links the self-hosted fonts
+    and public-error.css: style.css without Google Fonts or Bootstrap, purged to the 404 markup."""
     build = _builder()
     render = (ROOT / "frontend" / "src" / "app" / "render.tsx").read_text(encoding="utf-8")
     page = render[render.index("function notFoundDocument"):]
     page = page[:page.index("</head>")]
     assert "/static/css/style.css" not in page and "fonts.googleapis.com" not in page
-    for name in ("public-base.css", "public-fonts.css"):
+    assert "public-base.css" not in page
+    for name in ("public-fonts.css", "public-error.css"):
         assert f'href="/static/css/{name}?v={build.stamp(build.OUTPUTS[name]())}"' in page
+    error = (STATIC / "css" / "public-error.css").read_text(encoding="utf-8")
+    assert "@import" not in error and "--bs-" not in error and ".container-main-content" in error
 
 
 def test_cdn2_preconnect_has_no_crossorigin():

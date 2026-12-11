@@ -277,7 +277,33 @@ def shell_css() -> str:
     return with_fallback(header + "\n".join(part for part in parts if part) + "\n")
 
 
-OUTPUTS = {"public-fonts.css": fonts_css, "public-base.css": base_css, "public-shell.css": shell_css}
+def not_found_tokens() -> set[str]:
+    """Class and id names in the 404 document's markup (notFoundDocument in render.tsx)."""
+    render = RENDER.read_text(encoding="utf-8")
+    markup = render[render.index("function notFoundDocument"):]
+    markup = markup[:markup.index("\n}\n")]
+    names = set()
+    for attribute in re.findall(r'(?:class|id)="([^"$]*)"', markup):
+        names.update(attribute.split())
+    return names
+
+
+def error_css() -> str:
+    """style.css for the 404 page: no Bootstrap and no Google Fonts.
+
+    The 404 page never loaded Bootstrap, so public-base.css (which ends with
+    Bootstrap's reboot) would change its heading, spacing and link colours.
+    This keeps style.css and its local imports, purged to the 404 markup; the
+    fonts come from public-fonts.css.
+    """
+    header = ("/* Styles for the public 404 page; built by scripts/build_public_css.py, do not edit.\n"
+              "   style.css and its local imports, without Google Fonts, purged to the 404 markup. */\n")
+    style = purge(parse(strip_comments(style_bundle()))[0], not_found_tokens(), ())
+    return with_fallback(header + style + "\n")
+
+
+OUTPUTS = {"public-fonts.css": fonts_css, "public-base.css": base_css, "public-shell.css": shell_css,
+           "public-error.css": error_css}
 RENDER = ROOT / "frontend" / "src" / "app" / "render.tsx"
 
 

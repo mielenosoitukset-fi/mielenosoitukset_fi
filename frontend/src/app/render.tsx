@@ -256,7 +256,7 @@ function notFoundDocument(locale: AppLocale = 'fi') {
   return `<!DOCTYPE html><html lang="${locale === 'en' ? 'en' : 'fi'}"><head>
 <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="robots" content="noindex, follow" /><title>404 | Mielenosoitukset.fi</title>
-<link rel="stylesheet" href="/static/css/public-base.css?v=d72b2e6af8"><link rel="stylesheet" href="/static/css/public-fonts.css?v=665ee46844"></head>
+<link rel="stylesheet" href="/static/css/public-fonts.css?v=665ee46844"><link rel="stylesheet" href="/static/css/public-error.css?v=ca0643fded"></head>
 <body><main id="main-content" class="container-main-content"><h1>404</h1>
 ${locale === 'en' ? '<p>The page you were looking for was not found.</p>' : ''}<p><a href="/">${locale === 'en' ? 'Back to the front page' : 'Mielenosoitukset.fi'}</a></p></main></body></html>`;
 }
