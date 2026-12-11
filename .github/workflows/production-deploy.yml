@@ -94,7 +94,7 @@ jobs:
         if: steps.target.outputs.eligible == 'true' && steps.existing.outputs.reusable != 'true'
         run: |
           set -euo pipefail
-          tar -czf "$RUNNER_TEMP/app.tar.gz" frontend/server.mjs frontend/public-availability.mjs frontend/dist
+          tar -czf "$RUNNER_TEMP/app.tar.gz" frontend/server.mjs frontend/public-availability.mjs frontend/server-timing.mjs frontend/dist
 
       - name: Build the Go public API
         if: steps.target.outputs.eligible == 'true' && steps.existing.outputs.reusable != 'true'

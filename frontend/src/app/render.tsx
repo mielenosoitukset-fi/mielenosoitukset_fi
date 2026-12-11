@@ -10,6 +10,7 @@ import { MaintenancePage } from './MaintenancePage';
 import { submitProps } from './submit';
 import type { SubmitBootstrap } from './submit';
 import { detailMessages } from './detail';
+import { detailPath } from './detail';
 import { loadDetailHead, loadSeries, selectOccurrence, seriesNavigation, seriesPath } from './detail-route';
 import type { DetailBootstrap, DetailSeries } from './detail-route';
 import { catalog } from './i18n';
@@ -82,7 +83,7 @@ export { barPhase, barMilestone, isDismissed, normalizeBar, dismissScript, short
 import { campaignPath, loadCampaignPublication } from './campaign-route';
 import { routeForPath, routeMeta } from './routes';
 import type { RouteMeta } from './routes';
-import { fetchSession } from './session-server';
+import { fetchSession, sessionCookieHeader } from './session-server';
 import type { SessionSummary } from './session';
 
 /**
@@ -113,6 +114,8 @@ export type RenderInput = {
   search?: string;
   publicUnavailable?: boolean;
   headOnly?: boolean;
+  /** Records a Server-Timing metric (fixed names, durations only). */
+  timing?: (name: string, milliseconds: number, description?: string) => void;
 };
 
 export type RenderAssets = { head: string; scripts: string; caseAnswer?: string; listing?: string; organization?: string; cities?: string; today?: string; submit?: string; calendar?: string; calendarYear?: string; godAuth?: string; campaign?: string; fundraising?: string; contact?: string; follow?: string; cityAdmin?: string; orgRequest?: string; orgRequestStatus?: string; orgRecovery?: string; organizationFill?: string; suggestChange?: string; cancelLink?: string; volunteerConfirm?: string; emailConfirm?: string; orgInvite?: string; developer?: string; profile?: string; accountSettings?: string; passwordResetRequest?: string; login?: string; notifications?: string; register?: string; logout?: string; registerNextSteps?: string; forcedPassword?: string; forcedIdentity?: string; passwordReset?: string; status?: string; pride?: string; information?: string };
@@ -320,12 +323,14 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
   // Each GET mints a one-time form token in the visitor's session, so it is never shared.
   const contactForm = route.name === 'contact' && !input.headOnly;
   let responseCookies: string[] = [];
-  if (route.name === 'organization' && input.cookie) {
+  // Only Flask's session cookie can change the session answer; other cookies read the shared summary.
+  const sessionCookie = sessionCookieHeader(input.cookie);
+  if (route.name === 'organization' && sessionCookie) {
     const scoped = new URL(sessionUrl);
     scoped.searchParams.set('organization_id', route.id);
     sessionUrl = scoped.href;
   }
-  if (translationJoin && input.cookie) {
+  if (translationJoin && sessionCookie) {
     const scoped = new URL(sessionUrl);
     scoped.searchParams.set('translation_join', '1');
     sessionUrl = scoped.href;
@@ -335,9 +340,11 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     scoped.searchParams.set('contact_form', '1');
     sessionUrl = scoped.href;
   }
-  const summary: SessionSummary = await fetchSession(sessionUrl, input.cookie,
+  const sessionStarted = performance.now();
+  const summary: SessionSummary = await fetchSession(sessionUrl, sessionCookie,
     1200, input.flaskSocketPath, input.origin, input.clientIp, input.cloudflareIp,
     translationJoin || contactForm ? cookies => { responseCookies = cookies; } : undefined, contactForm);
+  input.timing?.('session', performance.now() - sessionStarted, sessionCookie || contactForm ? 'private' : 'shared');
   const session = input.doNotTrack || route.name === 'god-auth'
     ? { ...summary, siteAnalyticsEnabled: false, matomoEnabled: false }
     : summary;
@@ -845,10 +852,19 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     if (loaded.status === 'unavailable') {
       return { status: 503, html: unavailableDocument(config.locale), headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } };
     }
+    const requested = new URLSearchParams(input.search ?? '').get('occurrence')?.trim() || null;
     if (loaded.status === 'not-found') {
+      // Cards link occurrences of a public series straight here. If the series
+      // became private since a card was cached, its public occurrence still
+      // stands alone on its own page, as the detail route would show it.
+      if (requested) {
+        const standalone = await loadDetailHead(requested, config, readBase);
+        if (standalone.status === 'ready') {
+          return { status: 302, html: '', redirect: detailPath(config, requested) };
+        }
+      }
       return { status: 404, html: notFoundDocument(config.locale), headers: { 'X-Robots-Tag': 'noindex, follow' } };
     }
-    const requested = new URLSearchParams(input.search ?? '').get('occurrence')?.trim() || null;
     let occurrences = loaded.occurrences;
     if (requested && !loaded.occurrences.some((occurrence) => occurrence.slug === requested
       || occurrence.id === requested

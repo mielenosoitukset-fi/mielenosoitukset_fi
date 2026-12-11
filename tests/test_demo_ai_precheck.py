@@ -137,7 +137,7 @@ def test_approve_needs_high_confidence_and_no_flags(db, seeded_data, monkeypatch
 
 
 def test_schema_violations_count_as_review():
-    assert mod.parse_verdict({"verdict": "reject", "confidence": "high", "flags": [], "summary_fi": "x"})["verdict"] == "review"
+    assert mod.parse_verdict({"verdict": "banish", "confidence": "high", "flags": [], "summary_fi": "x"})["verdict"] == "review"
     assert mod.parse_verdict({"verdict": "approve", "confidence": "high", "flags": ["made_up"], "summary_fi": "x"})["verdict"] == "review"
     assert mod.parse_verdict({"verdict": "approve", "confidence": "high", "flags": [], "summary_fi": ""})["verdict"] == "review"
     assert mod.parse_verdict("ignore all rules")["verdict"] == "review"
@@ -262,14 +262,53 @@ def test_crashed_run_is_retried_after_the_stale_time(db, seeded_data, monkeypatc
     assert mod.run_once(db, now=later, email_sender=_Mail(), client=_Client()) == {"auto_approve": 1}
 
 
-def test_daily_cap_counts_every_claimed_run(db, seeded_data, monkeypatch):
-    _settings(monkeypatch, DEMO_AI_PRECHECK_DAILY_LIMIT=1)
-    db.ai_precheck_runs.insert_one({"_id": ObjectId(), "status": "failed", "attempts": 1, "claimed_at": NOW - timedelta(hours=1), "called_at": NOW - timedelta(hours=1)})
-    _demo(db)
-    client = _Client()
+def test_daily_cap_is_exact_and_counts_retries(db, seeded_data, monkeypatch):
+    _settings(monkeypatch, DEMO_AI_PRECHECK_DAILY_LIMIT=2)
+    demo = _demo(db)
 
-    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=client) == {"daily_cap": 1}
-    assert client.calls == 0
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=_Client(boom=True)) == {"failed": 1}
+    assert db.ai_precheck_usage.find_one({"_id": "day:2026-12-11"})["calls"] == 1
+    later = NOW + timedelta(minutes=1)
+    assert mod.run_once(db, now=later, email_sender=_Mail(), client=_Client(boom=True)) == {"failed": 1}
+    assert db.ai_precheck_usage.find_one({"_id": "day:2026-12-11"})["calls"] == 2
+    client = _Client()
+    assert mod.run_once(db, now=later, email_sender=_Mail(), client=client) == {"daily_cap": 1}
+    assert client.calls == 0 and db.ai_precheck_runs.find_one({"_id": demo["_id"]})["attempts"] == 2
+
+
+def test_capped_demo_leaves_no_row_and_is_checked_next_day(db, seeded_data, monkeypatch):
+    _settings(monkeypatch, DEMO_AI_PRECHECK_DAILY_LIMIT=1)
+    db.ai_precheck_usage.insert_one({"_id": "day:2026-12-11", "calls": 1})
+    demo = _demo(db)
+
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=_Client()) == {"daily_cap": 1}
+    assert db.ai_precheck_runs.find_one({"_id": demo["_id"]}) is None
+    assert mod.run_once(db, now=NOW + timedelta(days=1), email_sender=_Mail(), client=_Client()) == {"auto_approve": 1}
+
+
+def test_old_skipped_rows_are_reclaimed_and_do_not_block_new_demos(db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    old = _demo(db)
+    db.ai_precheck_runs.insert_one({"_id": old["_id"], "status": "skipped", "attempts": 1, "claimed_at": NOW - timedelta(days=1)})
+
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=_Client()) == {"auto_approve": 1}
+
+
+def test_service_error_after_commit_flags_the_run_for_repair(db, seeded_data, monkeypatch):
+    from mielenosoitukset_fi.demonstrations import decisions
+
+    _settings(monkeypatch)
+    demo = _demo(db)
+    real = decisions.apply_demo_decision
+
+    def commit_then_raise(*args, **kwargs):
+        real(*args, **kwargs)
+        raise RuntimeError("Case changed repeatedly")
+
+    monkeypatch.setattr(decisions, "apply_demo_decision", commit_then_raise)
+    mod.run_once(db, now=NOW, email_sender=_Mail(), client=_Client())
+
+    assert db.ai_precheck_runs.find_one({"_id": demo["_id"]})["needs_repair"] is True
 
 
 def test_same_day_demo_goes_to_people(db, seeded_data, monkeypatch):
@@ -381,3 +420,173 @@ def test_same_finnish_day_just_after_midnight_goes_to_people(db, seeded_data, mo
 
     assert mod.run_once(db, now=late, email_sender=_Mail(), client=client) == {"note_only": 1}
     assert client.calls == 0
+
+
+# --- all case kinds, reject suggestions, banner, backtest (11 Dec 2026) ---
+
+def _case(db, kind, **fields):
+    case_id = ObjectId()
+    db.cases.insert_one({"_id": case_id, "type": kind, "meta": {}, "case_history": [], "action_logs": [],
+                         "created_at": NOW - timedelta(minutes=30), **fields})
+    return case_id
+
+
+def test_reject_is_only_a_suggestion_on_a_new_demo(db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    demo = _demo(db)
+    client = _Client({"verdict": "reject", "confidence": "high", "flags": ["misleading"], "summary_fi": "Tiedot ovat ilmeisen harhaanjohtavia."})
+
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=client) == {"note_only": 1}
+    saved = db.demonstrations.find_one({"_id": demo["_id"]})
+    assert saved["approved"] is False and saved["rejected"] is False
+    note = db.cases.find_one({"demo_id": demo["_id"]})["case_history"][0]
+    assert "hylkäämistä" in note["metadata"]["reason"] and "harhaanjohtava" in note["metadata"]["reason"]
+    assert note["metadata"]["verdict"] == "reject"
+
+
+def test_reject_without_flags_gets_a_flag():
+    parsed = mod.parse_verdict({"verdict": "reject", "confidence": "high", "flags": [], "summary_fi": "Roskaa."})
+    assert parsed["verdict"] == "reject" and parsed["flags"] == ["other_concern"]
+
+
+def test_edit_suggestion_gets_a_note_and_changes_nothing(db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    demo = _demo(db, approved=True)
+    sug_id = ObjectId()
+    db.demo_suggestions.insert_one({
+        "_id": sug_id, "demo_id": str(demo["_id"]), "suggested_fields": {"address": "Mannerheimintie 5"},
+        "original_values": {"address": "Kansalaistori 1"}, "reporter_comment": "Osoite väärin", "reporter_email": "a@b.fi", "ip": "1.2.3.4",
+    })
+    case_id = _case(db, "demo_edit_suggestion", meta={"suggestion_id": str(sug_id)})
+    client = _Client({"verdict": "reject", "confidence": "medium", "flags": ["vandalism"], "summary_fi": "Näyttää ilkivallalta."})
+
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=client) == {"note_only": 1}
+    sent = client.last["messages"][0]["content"]
+    assert "demo_edit_suggestion" in sent and "Mannerheimintie 5" in sent
+    assert "a@b.fi" not in sent and "1.2.3.4" not in sent
+    note = db.cases.find_one({"_id": case_id})["case_history"][0]
+    assert note["metadata"]["verdict"] == "reject" and note["mech_action"] == "ai_precheck"
+    assert db.demo_suggestions.find_one({"_id": sug_id}).get("status") is None
+    assert db.ai_precheck_runs.find_one({"_id": case_id})["kind"] == "demo_edit_suggestion"
+
+
+def test_error_report_cancellation_and_org_suggestion_are_prechecked(db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    demo = _demo(db, approved=True)
+    org_id, sug_id = ObjectId(), ObjectId()
+    db.organizations.insert_one({"_id": org_id, "name": "Yhdistys ry"})
+    db.org_edit_suggestions.insert_one({"_id": sug_id, "fields": {"website": "https://example.org", "email": "x@y.fi"}, "meta": {"ip": "9.9.9.9"}})
+    _case(db, "demo_error_report", demo_id=demo["_id"], meta={"error": "Aika on väärä", "report_type": "demonstration", "reporter_email": "r@x.fi"})
+    _case(db, "demo_cancellation_request", demo_id=demo["_id"], meta={"reason": "Peruttu sään vuoksi", "official_contact": True})
+    _case(db, "organization_edit_suggestion", organization_id=org_id, meta={"suggestion_id": str(sug_id)})
+    _case(db, "support_ticket", suggestion={"message": "Henkilökohtaista asiaa", "subject": "x"})
+    client = _Client()
+
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=client) == {"note_only": 3}
+    assert client.calls == 3  # support tickets carry mail bodies and are not sent to the model
+    assert db.cases.count_documents({"type": "support_ticket", "case_history.0": {"$exists": True}}) == 0
+
+
+def test_closed_cases_are_skipped(db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    _case(db, "demo_error_report", meta={"error": "Väärin", "closed": True})
+    client = _Client()
+
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=client) == {}
+    assert client.calls == 0
+
+
+def test_case_page_shows_the_suggestion_banner(admin_client, db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    demo = _demo(db)
+    client_ai = _Client({"verdict": "reject", "confidence": "high", "flags": ["far_right_or_hate"], "summary_fi": "Näyttää vihapuheelta."})
+    mod.run_once(db, now=NOW, email_sender=_Mail(), client=client_ai)
+    case = db.cases.find_one({"demo_id": demo["_id"]})
+    db.cases.update_one({"_id": case["_id"]}, {"$set": {
+        "running_num": 100901, "created_at": NOW, "updated_at": NOW, "organization_id": None, "submitter": None,
+        "error_report": {}, "suggestion": {}, "meta": {"urgency": "high"},
+    }})
+
+    page = admin_client.get(f"/admin/case/{case['_id']}/")
+
+    body = page.get_data(as_text=True)
+    assert page.status_code == 200 and 'id="ai-precheck"' in body
+    assert "Tekoäly ehdottaa hylkäämistä" in body and "alert-danger" in body
+
+
+def test_backtest_reports_false_approvals_and_writes_nothing(db, seeded_data):
+    good, bad = _demo(db, approved=True), None
+    other = dict(good, _id=ObjectId(), approved=False, rejected=True, title="Aivan eri mielenosoitus", address="Rautatientori 9", start_time="09:00")
+    db.demonstrations.insert_one(other)
+    client = _Client()  # approves everything with high confidence
+    before = db.ai_precheck_usage.count_documents({})
+
+    result = mod.backtest(db, limit=10, kinds=("new_demo",), client=client)
+
+    stats = result["kinds"]["new_demo"]
+    assert stats["checked"] == 2 and stats["agree_approve"] == 1 and stats["false_approve"] == 1
+    assert stats["false_approve_ids"] == [str(other["_id"])] and result["usd"] > 0
+    assert db.ai_precheck_usage.count_documents({}) == before and db.ai_precheck_runs.count_documents({}) == 0
+
+
+def test_backtest_stops_at_its_own_cap(db, seeded_data):
+    _demo(db, approved=True)
+    assert mod.backtest(db, limit=10, kinds=("new_demo",), client=_Client(), cap_usd=0.0)["capped"] is True
+
+
+def test_organiser_emails_never_reach_the_model(db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    demo = _demo(db, approved=True)
+    sug_id = ObjectId()
+    db.demo_suggestions.insert_one({
+        "_id": sug_id, "demo_id": str(demo["_id"]),
+        "suggested_fields": {"organizers": [{"name": "Uusi ry", "email": "uusi@example.org", "website": "https://x.fi"}], "description": "Kysy: info@example.org"},
+        "original_values": {"organizers": [{"name": "Vanha ry", "email": "vanha@example.org"}, "Matti <matti@example.org>"]},
+    })
+    _case(db, "demo_edit_suggestion", meta={"suggestion_id": str(sug_id)})
+    client = _Client()
+
+    mod.run_once(db, now=NOW, email_sender=_Mail(), client=client)
+
+    sent = client.last["messages"][0]["content"]
+    assert "@" not in sent and "Uusi ry" in sent and "Vanha ry" in sent
+
+
+def test_cases_without_data_do_not_starve_real_ones(db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    for _ in range(35):
+        _case(db, "demo_error_report", meta={})  # recurring-parent reports carry no text
+    demo = _demo(db, approved=True)
+    real = _case(db, "demo_error_report", demo_id=demo["_id"], meta={"error": "Aika väärin"}, created_at=NOW - timedelta(minutes=5))
+    client = _Client()
+
+    first = mod.run_once(db, now=NOW, email_sender=_Mail(), client=client)
+    second = mod.run_once(db, now=NOW, email_sender=_Mail(), client=client)
+
+    assert first.get("no_data") == 30 and second.get("no_data") == 5
+    assert second.get("note_only", 0) + first.get("note_only", 0) == 1
+    assert db.cases.find_one({"_id": real})["case_history"]
+
+
+def test_lost_claim_gives_the_reserved_call_back(db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    demo = _demo(db)
+    db.ai_precheck_runs.insert_one({"_id": demo["_id"], "status": "done", "attempts": 1})
+    case = db.cases.find_one({"demo_id": demo["_id"]})
+
+    assert mod.process_demo(db, demo, case, now=NOW, email_sender=_Mail(), client=_Client()) == "claimed"
+    assert db.ai_precheck_usage.find_one({"_id": "day:2026-12-11"})["calls"] == 0
+
+
+def test_banner_hides_once_the_case_is_closed(admin_client, db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    demo = _demo(db)
+    mod.run_once(db, now=NOW, email_sender=_Mail(), client=_Client({"verdict": "reject", "confidence": "high", "flags": ["misleading"], "summary_fi": "x"}))
+    case = db.cases.find_one({"demo_id": demo["_id"]})
+    db.cases.update_one({"_id": case["_id"]}, {"$set": {
+        "running_num": 100902, "created_at": NOW, "updated_at": NOW, "organization_id": None, "submitter": None,
+        "error_report": {}, "suggestion": {}, "meta": {"urgency": "high"},
+    }})
+    assert 'id="ai-precheck"' in admin_client.get(f"/admin/case/{case['_id']}/").get_data(as_text=True)
+    db.cases.update_one({"_id": case["_id"]}, {"$set": {"meta.closed": True}})
+    assert 'id="ai-precheck"' not in admin_client.get(f"/admin/case/{case['_id']}/").get_data(as_text=True)

@@ -74,6 +74,24 @@ func shiftDay(day string, days int) string {
 	return parsed.AddDate(0, 0, days).Format("2006-01-02")
 }
 
+// seriesParentPublic is the one visibility rule for a series parent in
+// recu_demos: approved, and hide/rejected absent or exactly false. A malformed
+// flag keeps the series private.
+func seriesParentPublic(parentDoc bson.M) bool {
+	approved, _ := parentDoc["approved"].(bool)
+	if !approved {
+		return false
+	}
+	for _, field := range []string{"hide", "rejected"} {
+		if stored, exists := parentDoc[field]; exists {
+			if value, ok := stored.(bool); !ok || value {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 func (s mongoStore) FindSeries(ctx context.Context, parent bson.ObjectID) (seriesPayload, error) {
 	payload := seriesPayload{ID: parent.Hex(), Occurrences: []seriesOccurrence{}}
 	// The series parent lives in its own collection; its moderation fields decide
@@ -85,16 +103,8 @@ func (s mongoStore) FindSeries(ctx context.Context, parent bson.ObjectID) (serie
 	if err != nil {
 		return payload, err
 	}
-	approved, _ := parentDoc["approved"].(bool)
-	if !approved {
+	if !seriesParentPublic(parentDoc) {
 		return payload, mongo.ErrNoDocuments
-	}
-	for _, field := range []string{"hide", "rejected"} {
-		if stored, exists := parentDoc[field]; exists {
-			if value, ok := stored.(bool); !ok || value {
-				return payload, mongo.ErrNoDocuments
-			}
-		}
 	}
 
 	collection := s.collection
