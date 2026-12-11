@@ -44,6 +44,9 @@ const { values: args } = parseArgs({ options: {
   steps: { type: 'string', default: sitesConfig.steps.join(',') },
   'out-dir': { type: 'string', default: join(repoRoot, 'docs/performance/velocity/benchmark-results/competitors') },
   label: { type: 'string', default: 'lab' },
+  out: { type: 'string' },
+  'run-offset': { type: 'string', default: '0' },
+  summarize: { type: 'string' },
   verify: { type: 'boolean', default: false },
 } });
 
@@ -312,7 +315,43 @@ async function verify(browser, sites, steps) {
   await context.close();
 }
 
+const hostLoad = () => { const [l1, l5] = os.loadavg(); return { host_load_1m: Math.round(l1 * 100) / 100, host_load_5m: Math.round(l5 * 100) / 100, host_cpus: os.cpus().length }; };
+
+/** Merge every chunk of a run (<base>.ndjson + <base>.chunks.ndjson) into <base>.json. */
+function summarizeBase(base) {
+  const lines = file => (existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line)) : []);
+  const samples = lines(`${base}.ndjson`);
+  const chunks = lines(`${base}.chunks.ndjson`);
+  if (!chunks.length) throw new Error(`No chunks in ${base}.chunks.ndjson`);
+  const first = chunks[0];
+  const loads = samples.map(sample => sample.host_load_1m).filter(Number.isFinite);
+  const meta = {
+    schema: 'moso-perf-competitors/1',
+    started_at: chunks.map(c => c.started_at).sort()[0], finished_at: chunks.map(c => c.finished_at).filter(Boolean).sort().at(-1),
+    browser: first.browser, playwright: first.playwright, web_vitals: first.web_vitals, os: first.os, host_cpus: first.host_cpus,
+    machine_location: first.machine_location,
+    conditions_file: first.conditions_file, conditions_sha256: first.conditions_sha256,
+    collector_file: first.collector_file, collector_sha256: first.collector_sha256, stats_file: first.stats_file,
+    sites_sha256: [...new Set(chunks.map(c => c.sites_sha256))], runner_sha256: [...new Set(chunks.map(c => c.runner_sha256))],
+    runs: new Set(samples.map(sample => sample.run)).size, profiles: [...new Set(samples.map(sample => sample.profile))],
+    cache_states: first.cache_states, steps: sitesConfig.steps.filter(step => samples.some(sample => sample.step === step)),
+    sites: sitesConfig.sites.map(site => site.id).filter(id => samples.some(sample => sample.site === id)),
+    order: first.order, lock: first.lock, min_navigation_interval_ms_per_host: first.min_navigation_interval_ms_per_host,
+    host_load_1m: describe(loads),
+    cpu_index_ms: describe(chunks.map(c => c.cpu_index_ms_start)),
+    mielenosoitukset_build_sha: [...new Set(chunks.flatMap(c => [c.mielenosoitukset_build_sha_start, c.mielenosoitukset_build_sha_end]))],
+    mielenosoitukset_home: chunks.flatMap(c => [c.mielenosoitukset_home_start, c.mielenosoitukset_home_end]).filter(Boolean),
+    chunks: chunks.length, chunk_errors: chunks.filter(c => c.error).map(c => ({ started_at: c.started_at, error: c.error })),
+  };
+  meta.started_helsinki = helsinki(meta.started_at);
+  meta.finished_helsinki = meta.finished_at ? helsinki(meta.finished_at) : null;
+  const summary = summarize(samples);
+  writeFileSync(`${base}.json`, `${JSON.stringify({ meta, summary }, null, 1)}\n`);
+  process.stderr.write(`Wrote ${base}.json (${samples.length} samples from ${chunks.length} chunks, ${summary.errors} errors, ${summary.blocked} blocked)\n`);
+}
+
 async function main() {
+  if (args.summarize) { summarizeBase(args.summarize.replace(/\.(json|ndjson)$/, '')); return; }
   const sites = args.sites.split(',').map(id => {
     const site = sitesConfig.sites.find(entry => entry.id === id);
     if (!site) throw new Error(`Unknown site ${id}`);
@@ -324,32 +363,33 @@ async function main() {
   let browser = await chromium.launch();
   if (args.verify) { await verify(browser, sites, steps); await browser.close(); return; }
 
+  // One invocation is one chunk: runs [offset, offset + runs). Chunks of one
+  // benchmark share --out and are merged by --summarize.
   const runs = Number(args.runs);
+  const offset = Number(args['run-offset']);
   const started = new Date().toISOString();
-  const stamp = started.replace(/[:.]/g, '').slice(0, 15) + 'Z';
-  mkdirSync(args['out-dir'], { recursive: true });
-  const base = join(args['out-dir'], `${args.label}-${stamp}`);
-  const meta = {
-    schema: 'moso-perf-competitors/1', started_at: started, started_helsinki: helsinki(started),
-    browser: browser.version(), playwright: JSON.parse(readFileSync(join(here, 'node_modules/playwright-core/package.json'), 'utf8')).version,
+  const base = args.out ? args.out.replace(/\.(json|ndjson)$/, '') : join(args['out-dir'], `${args.label}-${started.replace(/[:.]/g, '').slice(0, 15)}Z`);
+  mkdirSync(dirname(base), { recursive: true });
+  const chunk = {
+    started_at: started, browser: browser.version(),
+    playwright: JSON.parse(readFileSync(join(here, 'node_modules/playwright-core/package.json'), 'utf8')).version,
     web_vitals: webVitalsVersion, os: `${os.type()} ${os.release()} ${os.arch()}`, machine_location: 'Helsinki, Finland (maintainer workstation)',
-    cpu_index_ms_start: await cpuIndex(browser),
+    ...hostLoad(), cpu_index_ms_start: await cpuIndex(browser),
     conditions_file: relative(repoRoot, conditionsFile), conditions_sha256: sha(conditionsFile),
     collector_file: relative(repoRoot, collectorFile), collector_sha256: sha(collectorFile),
     stats_file: relative(repoRoot, statsFile), sites_sha256: sha(join(here, 'sites.json')), runner_sha256: sha(fileURLToPath(import.meta.url)),
-    runs, profiles, cache_states: conditions.cache_states, steps, sites: sites.map(site => site.id),
+    run_offset: offset, runs, profiles, cache_states: conditions.cache_states, steps, sites: sites.map(site => site.id),
     order: 'for run: for profile: for step: sites rotated by run index (interleaved)',
+    lock: process.env.MOSO_BENCH_LOCK ?? null,
     min_navigation_interval_ms_per_host: sitesConfig.min_navigation_interval_ms_per_host,
-    mielenosoitukset_build_sha_start: await buildSha(),
-    mielenosoitukset_home_start: await homeChallenge(),
+    mielenosoitukset_build_sha_start: await buildSha(), mielenosoitukset_home_start: await homeChallenge(),
   };
-  writeFileSync(`${base}.ndjson`, '');
   const samples = [];
   const total = runs * profiles.length * steps.reduce((sum, step) => sum + sites.filter(site => site.steps[step]).length, 0);
   let done = 0;
   let relaunches = 0;
   try {
-    for (let run = 0; run < runs; run++) {
+    for (let run = offset; run < offset + runs; run++) {
       for (const profileName of profiles) {
         const profile = conditions.profiles[profileName];
         for (const step of steps) {
@@ -361,7 +401,7 @@ async function main() {
             const { context, page, tracker } = await newMeasuredContext(browser, profile, step === 'detail' ? site.essential : null);
             let declined = null;
             for (const cache of conditions.cache_states) {
-              const sample = { run, site: site.id, step, profile: profileName, cache, url, at: new Date().toISOString() };
+              const sample = { run, site: site.id, step, profile: profileName, cache, url, at: new Date().toISOString(), ...hostLoad() };
               try {
                 Object.assign(sample, await measure(page, tracker, url));
                 if (cache === 'cold') declined = await declineConsent(page);
@@ -375,22 +415,25 @@ async function main() {
             await context.close().catch(() => {});
             done++;
             const last = samples.at(-2) ?? samples.at(-1);
-            process.stderr.write(`[${done}/${total}] run ${run} ${profileName} ${step} ${site.id} ${last.error ? `ERROR ${last.error}` : last.blocked ? `BLOCKED ${last.blocked}` : `LCP ${Math.round(last.lcp ?? -1)} TTFB ${Math.round(last.ttfb ?? -1)}${step === 'detail' ? ` ESS ${Math.round(last.essential_ms ?? -1)}` : ''}`}\n`);
+            process.stderr.write(`[${done}/${total}] run ${run} ${profileName} ${step} ${site.id} load ${last.host_load_1m} ${last.error ? `ERROR ${last.error}` : last.blocked ? `BLOCKED ${last.blocked}` : `LCP ${Math.round(last.lcp ?? -1)} TTFB ${Math.round(last.ttfb ?? -1)}${step === 'detail' ? ` ESS ${Math.round(last.essential_ms ?? -1)}` : ''}`}\n`);
           }
         }
       }
     }
+  } catch (error) {
+    chunk.error = String(error?.message ?? error).split('\n')[0];
+    throw error;
   } finally {
-    meta.finished_at = new Date().toISOString();
-    meta.finished_helsinki = helsinki(meta.finished_at);
-    meta.browser_relaunches = relaunches;
-    meta.cpu_index_ms_end = browser.isConnected() ? await cpuIndex(browser).catch(() => null) : null;
-    meta.mielenosoitukset_build_sha_end = await buildSha();
-    meta.mielenosoitukset_home_end = await homeChallenge();
+    chunk.finished_at = new Date().toISOString();
+    chunk.browser_relaunches = relaunches;
+    chunk.samples = samples.length;
+    chunk.cpu_index_ms_end = browser.isConnected() ? await cpuIndex(browser).catch(() => null) : null;
+    chunk.mielenosoitukset_build_sha_end = await buildSha();
+    chunk.mielenosoitukset_home_end = await homeChallenge();
+    Object.assign(chunk, Object.fromEntries(Object.entries(hostLoad()).map(([key, value]) => [`${key}_end`, value])));
     await browser.close().catch(() => {});
-    const summary = summarize(samples);
-    writeFileSync(`${base}.json`, `${JSON.stringify({ meta, summary }, null, 1)}\n`);
-    process.stderr.write(`Wrote ${base}.json and .ndjson (${samples.length} samples, ${summary.errors} errors, ${summary.blocked} blocked)\n`);
+    appendFileSync(`${base}.chunks.ndjson`, `${JSON.stringify(chunk)}\n`);
+    process.stderr.write(`Chunk done: ${samples.length} samples appended to ${base}.ndjson\n`);
   }
 }
 
