@@ -57,6 +57,8 @@ if [[ "$(git -C "$repo_dir" rev-parse origin/main)" != "$commit_sha" ]]; then
   echo "Refusing a stale deployment: ${commit_sha} is not the current origin/main." >&2
   # Exit 3 plus this marker is the contract with the workflow: a neutral skip
   # (nothing was touched), not a failure to roll back.
+  # CONTRACT with deploy/classify_deploy_result.py: print this line only
+  # immediately before a pre-effect stale exit, never on any failure path.
   echo "deploy_skipped=stale ${commit_sha}" >&2
   exit 3
 fi
