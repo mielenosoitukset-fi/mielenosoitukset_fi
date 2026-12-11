@@ -48,7 +48,7 @@ def _event(index, **extra):
 ROWS = [
     _event(1, cover_image=ORIGINAL, cover_variants=VARIANTS),
     _event(2, cover_image=f"{CDN}/DEM/demo_pics-8.jpg"),
-    # Variants that describe another picture are ignored.
+    # An unusable payload is ignored. Whether copies belong to the picture is checked in Go (card_variants.go).
     _event(3, cover_image=f"{CDN}/DEM/demo_pics-9.jpg", cover_variants={**VARIANTS, "webp": "broken"}),
 ]
 
