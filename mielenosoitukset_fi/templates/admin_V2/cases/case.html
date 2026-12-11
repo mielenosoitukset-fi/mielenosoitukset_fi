@@ -37,6 +37,13 @@
     {% endif %}
   </div>
 
+  {% if ai_precheck %}
+  <div class="alert alert-{{ ai_precheck.tone }}" role="status" id="ai-precheck">
+    <strong><i class="fa-solid fa-wand-magic-sparkles me-1" aria-hidden="true"></i>{{ ai_precheck.label }}</strong>
+    {% if ai_precheck.reason %}<div>{{ ai_precheck.reason }}</div>{% endif %}
+  </div>
+  {% endif %}
+
   <div class="admin-detail-layout">
     <div class="admin-stack">
       <section class="admin-section-card">

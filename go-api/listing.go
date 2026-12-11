@@ -284,8 +284,9 @@ func listingCard(doc bson.M, lang string) bson.M {
 		identifier = strconv.FormatInt(running.(int64), 10)
 	}
 	card["detail_url"] = "/demonstration/" + url.PathEscape(identifier)
-	// The detail host decides whether this occurrence has a public series.
-	// A hidden parent must leave its public occurrence independently reachable.
+	// FindListing points occurrences of a public series at the series page
+	// (series_links.go). A hidden parent leaves its public occurrence
+	// independently reachable at this path.
 	return card
 }
 
@@ -311,16 +312,19 @@ func (s mongoStore) FindListing(ctx context.Context, q listingQuery) (listingPag
 		return result, err
 	}
 	defer cursor.Close(ctx)
+	docs := []bson.M{}
 	for cursor.Next(ctx) {
 		var doc bson.M
 		if err := cursor.Decode(&doc); err != nil {
 			return result, err
 		}
+		docs = append(docs, doc)
 		result.Results = append(result.Results, listingCard(doc, q.Lang))
 	}
 	if err := cursor.Err(); err != nil {
 		return result, err
 	}
+	s.linkSeriesCards(ctx, docs, result.Results)
 	if len(result.Results) > 0 {
 		result.ResultStart = int64(q.Page-1)*int64(q.PerPage) + 1
 		result.ResultEnd = result.ResultStart + int64(len(result.Results)) - 1

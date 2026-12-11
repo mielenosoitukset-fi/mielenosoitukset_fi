@@ -427,8 +427,11 @@ Response: `{ "events": [...], "recommended": true|false }`. Each card contains
 only `_id`, `title`, `date`, `date_display`, `start_time_display`,
 `end_time_display`, `city`, `address`, `tags`, `cover_image`, `cancelled` and
 `detail_url`. Title/tags use the existing supported-language field fallback.
-Missing covers are empty strings. URLs use `/demonstration/<ObjectId>`, which
-loads the selected public event directly, including a recurring occurrence.
+Missing covers are empty strings. URLs use `/demonstration/<ObjectId>`, except
+an occurrence of a public series, which links straight to its series page
+`/demonstration/<parent>/children?occurrence=<slug or id>` (the target the
+detail route would redirect to; one batched `recu_demos` read per page, see
+`series_links.go`). Listing cards follow the same rule.
 No descriptions, organizer/contact records, translations object, accounts or
 moderation fields cross the projection/response boundary.
 

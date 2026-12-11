@@ -9,6 +9,7 @@ import { readFile, realpath, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { availabilityReader } from './public-availability.mjs';
+import { createTiming, timedFetch, timingStore } from './server-timing.mjs';
 
 const root = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const clientDir = join(root, 'dist', 'client');
@@ -20,6 +21,9 @@ const apiBase = (process.env.PUBLIC_API_BASE || 'https://api.mielenosoitukset.fi
 // Server-side reads prefer a local API address, so the host does not pay a
 // public round trip to itself. Browsers keep using PUBLIC_API_BASE.
 const apiReadBase = (process.env.PUBLIC_API_LOCAL || apiBase).replace(/\/+$/, '');
+// Reads made while a request is served are timed for its Server-Timing header.
+const timings = timingStore();
+globalThis.fetch = timedFetch(globalThis.fetch, timings, apiReadBase);
 const publicAvailable = availabilityReader(apiReadBase);
 // Served during a lockdown: god sign-in, the status page and the campaign the
 // maintenance page links to.
@@ -154,7 +158,12 @@ async function serveAsset(pathname, response, headOnly, prefix = '/app-assets/',
   }
 }
 
-const server = createServer(async (request, response) => {
+const server = createServer((request, response) => {
+  const timing = createTiming();
+  return timings.run(timing, () => handle(request, response, timing));
+});
+
+async function handle(request, response, timing) {
   const headOnly = request.method === 'HEAD';
   let url;
   try { url = new URL(request.url ?? '/', 'http://localhost'); }
@@ -193,6 +202,8 @@ const server = createServer(async (request, response) => {
     const cfCandidate = request.headers['cf-connecting-ipv6'] ?? request.headers['cf-connecting-ip'];
     const cloudflareIp = localProxy && typeof cfCandidate === 'string' && isIP(cfCandidate)
       ? cfCandidate : undefined;
+    const publicUnavailable = lockdownExempt(url.pathname) ? false : !await publicAvailable();
+    const renderStarted = timing.now();
     const result = await renderPage({
       path: url.pathname, search: url.search, origin, apiBase, apiReadBase, sessionUrl, flaskSocketPath,
       cookie: request.headers.cookie,
@@ -200,8 +211,10 @@ const server = createServer(async (request, response) => {
       clientIp,
       cloudflareIp,
       doNotTrack: request.headers.dnt === '1',
-      publicUnavailable: lockdownExempt(url.pathname) ? false : !await publicAvailable(),
+      publicUnavailable,
+      timing: (name, milliseconds, description) => timing.add(name, milliseconds, description),
     }, assets);
+    timing.finishRender(renderStarted);
     if (result.redirect) {
       // A site-relative preview target stays on the same public origin; the web
       // server decides which handler owns the flagged request.
@@ -209,20 +222,21 @@ const server = createServer(async (request, response) => {
       response.writeHead(result.status, {
         ...(result.headers ?? {}),
         Location: result.redirect, 'Content-Length': '0', 'Cache-Control': 'no-store', Vary: 'Cookie',
+        'Server-Timing': timing.header(),
       });
       response.end();
       return;
     }
-    sendHTML(response, result.status, result.html, headOnly, result.headers);
+    sendHTML(response, result.status, result.html, headOnly, { ...result.headers, 'Server-Timing': timing.header() });
   } catch (error) {
     console.error('Page rendering failed', error);
     sendHTML(response, 503, '<!DOCTYPE html><html lang="fi"><meta name="viewport" content="width=device-width, initial-scale=1">'
       + '<title>Palvelu ei ole juuri nyt käytettävissä</title>'
       + '<style>body{margin:0;font:1rem/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f5f7fb;color:#1a2233}main{max-width:36rem;margin:12vh auto 0;padding:0 1.25rem}h1{font-size:1.6rem;line-height:1.25;margin:0 0 1rem}p{margin:0 0 1rem}a{color:#0a3a9f;font-weight:600}a:focus-visible{outline:3px solid #0a3a9f;outline-offset:3px}@media (prefers-color-scheme:dark){body{background:#12151c;color:#e8ecf4}a{color:#9db8ff}a:focus-visible{outline-color:#9db8ff}}</style>'
       + '<main><h1>Palvelu ei ole juuri nyt käytettävissä</h1>'
-      + '<p>Yritä hetken kuluttua uudelleen.</p></main>', headOnly);
+      + '<p>Yritä hetken kuluttua uudelleen.</p></main>', headOnly, { 'Server-Timing': timing.header() });
   }
-});
+}
 
 server.listen(port, process.env.APP_ADDR || '127.0.0.1', () => {
   console.log(`Public app listening on ${process.env.APP_ADDR || '127.0.0.1'}:${port} for ${origin}`);

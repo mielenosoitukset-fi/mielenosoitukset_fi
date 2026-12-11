@@ -257,14 +257,17 @@
       "sha256": "d5d4a68f963352953846e94710797fcc4078f1d562af8ef0faf2e0dcc7dbecf2"
     },
     "mielenosoitukset_fi/admin/admin_site_analytics_bp.py": {
-      "count": 2,
+      "count": 3,
       "coverage": [
         "tests/test_site_analytics.py::test_admin_overview_returns_200_and_numbers",
         "tests/test_site_analytics.py::test_admin_demo_analytics_page",
         "tests/test_site_analytics.py::test_analytics_requires_login",
-        "tests/test_site_analytics.py::test_analytics_requires_permission"
+        "tests/test_site_analytics.py::test_analytics_requires_permission",
+        "tests/test_web_vitals_integrity.py::test_export_requires_analytics_permission",
+        "tests/test_web_vitals_integrity.py::test_export_returns_aggregates_and_bucket_definitions",
+        "tests/test_web_vitals_integrity.py::test_export_window_is_capped"
       ],
-      "sha256": "98f83d6f8ddfe59bd710561e2c75ddf9cbf514b366de27e5304de00ceb0d9330"
+      "sha256": "bd671d1028fb36366ee4a9972d618690e6c4e4aba4bf9e136dafc11e204653ca"
     },
     "mielenosoitukset_fi/admin/admin_user_bp.py": {
       "count": 10,

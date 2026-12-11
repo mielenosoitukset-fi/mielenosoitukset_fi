@@ -1,0 +1,1 @@
+- Clicking a recurring demonstration in a list, today's page, a calendar day or the homepage now opens its series page directly instead of going through a redirect first, which saves a round trip before the page starts loading.

@@ -76,6 +76,19 @@ func homeClock(value any) string {
 	return clock
 }
 
+// homeCardDocs returns the docs homeCards keeps, in card order, so per-card
+// work can pair each card with its source document.
+func homeCardDocs(docs []bson.M) []bson.M {
+	kept := []bson.M{}
+	for _, doc := range docs {
+		payload := publicPayload(doc, "fi")
+		if _, valid := cardDateRange(payload["date"], payload["end_date"]); valid {
+			kept = append(kept, doc)
+		}
+	}
+	return kept
+}
+
 func homeCards(docs []bson.M, lang string) []bson.M {
 	events := []bson.M{}
 	for _, doc := range docs {
