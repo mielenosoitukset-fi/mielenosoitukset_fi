@@ -12,7 +12,7 @@
 .pride-page .pride-information,
 .pride-page .pride-guidelines {
   min-width: 0;
-  font-family: Roboto, sans-serif;
+  font-family: Roboto, 'Inter Fallback', sans-serif;
   line-height: 1.6;
 }
 .pride-page .pride-intro {
@@ -207,7 +207,7 @@
 .pride-noscript__links a { min-width: 0; padding-inline: .5rem; margin-inline: -.5rem; }
 
 /* Call for banner carriers (shown only behind the pride_banner.json switch). */
-.pride-page .pride-volunteer { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 2rem; align-items: start; min-width: 0; font-family: Roboto, sans-serif; line-height: 1.6; scroll-margin-top: 5rem; }
+.pride-page .pride-volunteer { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 2rem; align-items: start; min-width: 0; font-family: Roboto, 'Inter Fallback', sans-serif; line-height: 1.6; scroll-margin-top: 5rem; }
 .pride-page .pride-volunteer h2 { margin: 0 0 .75rem; color: var(--product-text); font: 700 1.4rem/1.35 Montserrat, sans-serif; text-align: start; }
 .pride-page .pride-volunteer__intro > p { max-width: 52ch; margin: 0 0 1rem; }
 .pride-page .pride-volunteer__terms { margin: 1.25rem 0 0; padding: 0; }

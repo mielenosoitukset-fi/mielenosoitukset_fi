@@ -79,8 +79,19 @@ def test_purge_keeps_rules_for_classes_libraries_add_at_runtime():
 def test_inter_has_a_local_metric_matched_fallback():
     fonts = (STATIC / "css" / "public-fonts.css").read_text(encoding="utf-8")
     faces = re.findall(r"@font-face\{font-family:'Inter Fallback';[^}]*\}", fonts)
-    assert len(faces) == 2
+    assert len(faces) == 5
     for face in faces:
         assert "url(" not in face and "local(" in face and "size-adjust" in face
+        # Only the characters Inter has: the arrows and other symbols keep the next family in the stack.
+        assert "unicode-range:U+" in face and "U+2192" not in face
     shell = (STATIC / "css" / "public-shell.css").read_text(encoding="utf-8")
     assert "font-family: Inter, 'Inter Fallback', " in shell
+
+
+def test_route_stylesheets_put_the_fallback_after_inter_families():
+    build = _builder()
+    stack = re.compile(r"font-family\s*:\s*['\"]?(?:Inter|Montserrat|Roboto)['\"]?\s*(,\s*[^;}]*)?[;}]")
+    for name in build.ROUTE_CSS:
+        css = (STATIC / "css" / name).read_text(encoding="utf-8")
+        for match in stack.finditer(css):
+            assert (match.group(1) or "").lstrip(", ").startswith("'Inter Fallback'"), (name, match.group(0))

@@ -243,7 +243,7 @@ ${options.canonical ? `<link rel="canonical" href="${escapeHtml(options.canonica
 <meta name="twitter:image:alt" content="${options.locale === 'en' ? 'Demonstration image' : 'Mielenosoituksen kuva'}" />
 ${options.jsonLd ? `<script type="application/ld+json">${serialize(options.jsonLd)}</script>` : ''}
 <link rel="stylesheet" href="/static/css/public-base.css?v=d72b2e6af8">
-<link rel="stylesheet" href="/static/css/public-fonts.css?v=5cd347fd0d">
+<link rel="stylesheet" href="/static/css/public-fonts.css?v=665ee46844">
 <link rel="stylesheet" href="/static/fa-subset/fa-subset.css?v=6.7.1-subset-1">
 <link rel="stylesheet" href="/static/css/public-shell.css?v=1526cb87d5">
 ${options.extraHead ?? ''}
