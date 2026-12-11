@@ -138,7 +138,7 @@ const TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; char
 const COMPRESSIBLE = new Set(['.js', '.css', '.json', '.svg', '.map', '.ttf']);
 const gzipCache = new Map();
 
-async function sendFile(res, base, relative, cacheControl, acceptsGzip) {
+async function sendFile(res, base, relative, cacheControl, acceptsGzip, ifNoneMatch) {
   const root = await realpath(base);
   const file = await realpath(resolve(base, decodeURIComponent(relative))).catch(() => null);
   if (!file || !file.startsWith(`${root}/`)) { res.writeHead(404); res.end(); return; }
@@ -154,7 +154,15 @@ async function sendFile(res, base, relative, cacheControl, acceptsGzip) {
   }
   const ext = extname(file);
   const headers = { 'Content-Type': TYPES[ext] ?? 'application/octet-stream', 'Cache-Control': cacheControl };
-  if (acceptsGzip && COMPRESSIBLE.has(ext)) {
+  // A validator, as Apache sends in production: a no-cache file is revalidated with a 304, not downloaded again.
+  const gzipped = acceptsGzip && COMPRESSIBLE.has(ext);
+  headers.ETag = `"${createHash('sha1').update(body).digest('hex').slice(0, 16)}${gzipped ? '-gzip' : ''}"`;
+  if (ifNoneMatch && ifNoneMatch.split(',').map((tag) => tag.trim()).includes(headers.ETag)) {
+    res.writeHead(304, { 'Cache-Control': cacheControl, ETag: headers.ETag });
+    res.end();
+    return;
+  }
+  if (gzipped) {
     if (!gzipCache.has(file)) gzipCache.set(file, gzipSync(body, { level: 6 }));
     body = gzipCache.get(file);
     headers['Content-Encoding'] = 'gzip';
@@ -235,10 +243,11 @@ for (const [index, arm] of arms.entries()) {
     try {
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(204); res.end(); return; }
       if (url.pathname.startsWith('/static/')) {
-        await sendFile(res, staticDir, url.pathname.slice('/static/'.length), 'no-cache', acceptsGzip); return;
+        await sendFile(res, staticDir, url.pathname.slice('/static/'.length), 'no-cache', acceptsGzip, req.headers['if-none-match']); return;
       }
       if (url.pathname.startsWith('/app-assets/')) {
-        await sendFile(res, assetsDir, url.pathname.slice('/app-assets/'.length), 'public, max-age=31536000, immutable', acceptsGzip); return;
+        await sendFile(res, assetsDir, url.pathname.slice('/app-assets/'.length), 'public, max-age=31536000, immutable', acceptsGzip,
+          req.headers['if-none-match']); return;
       }
       if (url.pathname.startsWith('/goapi/')) { proxyTo(replayPort, req, res, acceptsGzip); return; }
       if (url.pathname.startsWith('/api/')) { proxyTo(replayPort, req, res, acceptsGzip, '/site'); return; }
