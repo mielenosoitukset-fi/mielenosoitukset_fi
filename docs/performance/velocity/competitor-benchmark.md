@@ -200,11 +200,10 @@ order, in one sitting.
   the 4x-slowed mobile renderer may not get a full core. A provisional chunk's
   samples are kept apart, in `<base>.provisional.samples.ndjson`, and are not
   in any table. After every chunk had been taken once, each provisional chunk
-  was taken again on the Mac at most once, and only if the one-minute load
-  was 18 or lower when the retake would start; otherwise the retake was
-  skipped and recorded. Chunks still provisional after that are left for the
-  mission's second lab machine; section 3.4 says which, if any, were taken
-  there. Only chunks below the threshold count. The warm-up run is not taken
+  was taken again on the Mac at most once, starting only while the one-minute
+  load was 18 or lower and outside the night stop (the driver waited for
+  that, into the next day if need be). Chunks still provisional after their
+  retake stay provisional and are listed in section 3.4. Only chunks below the threshold count. The warm-up run is not taken
   again, as its samples are left out anyway. Every sample records the host's
   one- and five-minute load average and CPU count, and every chunk records a
   short CPU index (a fixed JavaScript loop timed in the browser), so a reader

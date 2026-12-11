@@ -28,12 +28,17 @@
 # A chunk whose samples ran on a busy machine (1-minute load p50 above the CPU
 # count) is provisional: journeys.mjs keeps its samples apart. After every
 # chunk has been taken once, each provisional chunk is taken again at most
-# RETAKE_ROUNDS times (default 1), and only if the 1-minute load when it would
-# start is RETAKE_MAX_LOAD or lower (default the CPU count). Otherwise the
-# retake is skipped and recorded in <base>.retake-skipped.ndjson, and the chunk
-# is left for the mission's second lab machine (CT 1003); the driver lists
-# those chunks when it finishes. Provisional chunks of the warm-up run are not
-# taken again; its samples are left out of the statistics anyway.
+# RETAKE_ROUNDS times (default 1), on this Mac, and only while the 1-minute
+# load is RETAKE_MAX_LOAD or lower (default the CPU count): until then the
+# driver waits outside the queue, through the night stop if need be. Chunks
+# still provisional after their retake stay provisional in the results.
+# Provisional chunks of the warm-up run are not taken again; its samples are
+# left out of the statistics anyway.
+#
+# Before it queues for a turn, the driver also waits outside the queue while
+# it is night in Helsinki (or the night stop would begin within a chunk's
+# planned length) and while the production gate is closed, so it does not take
+# queue turns that could not measure.
 # MAX_LOAD, when set, also keeps a chunk from starting at or above that
 # 1-minute load.
 #
@@ -95,9 +100,8 @@ if [ "${1:-}" = "__batch" ]; then
     if [ "$mode" = retake ]; then
       load="$(sysctl -n vm.loadavg | awk '{print $2}')"
       if ! awk -v l="$load" -v m="$retake_max_load" 'BEGIN { exit !(l <= m) }'; then
-        printf '{"chunk":"%s","at":"%s","load_1m":%s,"max_load":%s}\n' "$spec" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$load" "$retake_max_load" >> "$base.retake-skipped.ndjson"
-        echo "$(date '+%H:%M:%S %Z') retake skipped at load ${load} > ${retake_max_load}, left for the second lab: run ${run} ${profiles} ${steps}" >&2
-        continue
+        [ -n "${MOSO_CHUNK_STATUS:-}" ] && echo "load ${load} > ${retake_max_load} before a retake" > "$MOSO_CHUNK_STATUS"
+        exit "$busy"
       fi
     fi
     MOSO_BENCH_LOCK="$lock" "$self" __chunk "$base" --run-offset "$run" --runs 1 --profiles "$profiles" --steps "$steps"
@@ -143,24 +147,43 @@ next_chunks() {
     const tries = new Map();
     const provisional = read(`${base}.provisional.ndjson`).map(key);
     for (const k of provisional) tries.set(k, (tries.get(k) ?? 0) + 1);
-    const skippedLines = read(`${base}.retake-skipped.ndjson`);
-    const skipped = new Set(skippedLines.map(s => s.chunk));
     const all = [];
     for (let run = Number(startRun); run < Number(runs); run++) for (const [profiles, steps] of SPECS) all.push(`${run} ${profiles} ${steps}`);
     let kind = "todo";
     let list = all.filter(k => !done.has(k) && !tries.has(k));
     if (!list.length) {
       kind = "retake";
-      list = all.filter(k => !done.has(k) && tries.has(k) && !skipped.has(k) && Number(k.split(" ")[0]) >= Number(warmup) && tries.get(k) <= Number(rounds));
+      list = all.filter(k => !done.has(k) && tries.has(k) && Number(k.split(" ")[0]) >= Number(warmup) && tries.get(k) <= Number(rounds));
     }
     if (!list.length) kind = "finished";
     const left = all.filter(k => !done.has(k) && tries.has(k) && Number(k.split(" ")[0]) >= Number(warmup));
-    fs.writeFileSync(out, [`${kind} ${accepted.length + provisional.length + skippedLines.length}`, ...(kind === "finished" ? left.map(k => `still provisional, for the second lab (CT 1003): ${k}`) : list.slice(0, Number(limit)))].join("\n") + "\n");
+    fs.writeFileSync(out, [`${kind} ${accepted.length + provisional.length}`, ...(kind === "finished" ? left.map(k => `still provisional after its retake: ${k}`) : list.slice(0, Number(limit)))].join("\n") + "\n");
   ' "$base" "$start_run" "$runs" "$warmup_runs" "$retake_rounds" "$batch_chunks" "$list_file"
+}
+
+# "<seconds> <reason>": how long to wait outside the queue before a turn, 0 when
+# a turn can measure now.
+ready_check() {
+  node --input-type=module -e '
+    import { readFileSync } from "node:fs";
+    import { loadavg } from "node:os";
+    import { pathToFileURL } from "node:url";
+    const [guardFile, gateFile, kind, maxLoad] = process.argv.slice(1);
+    const { nightInHelsinki, PLANNED_CHUNK_MS, RUN_OVER_MS } = await import(pathToFileURL(guardFile));
+    const now = Date.now();
+    if (nightInHelsinki(new Date(now)) || nightInHelsinki(new Date(now + PLANNED_CHUNK_MS + RUN_OVER_MS))) { console.log("300 night in Helsinki"); process.exit(0); }
+    let gate = {};
+    try { gate = JSON.parse(readFileSync(gateFile, "utf8")); } catch {}
+    if (gate.open !== true) { console.log("60 production gate closed"); process.exit(0); }
+    const load = loadavg()[0];
+    if (kind === "retake" && load > Number(maxLoad)) { console.log(`300 load ${load.toFixed(2)} > ${maxLoad}, retakes wait for a quieter Mac`); process.exit(0); }
+    console.log("0 ok");
+  ' "$here/prod-guard.mjs" "$MOSO_PROD_GATE" "$1" "$retake_max_load" 2>/dev/null || echo "60 readiness check failed"
 }
 
 stalls=0
 tries=0
+last_hold=""
 while :; do
   next_chunks || { echo "could not read the results" >&2; exit 2; }
   read -r kind progress < "$list_file"
@@ -168,6 +191,14 @@ while :; do
     tail -n +2 "$list_file" >&2
     break
   fi
+  read -r pause why <<< "$(ready_check "$kind")"
+  if [ "${pause:-60}" -gt 0 ]; then
+    [ "$why" != "$last_hold" ] && echo "$(date '+%H:%M:%S %Z') holding outside the queue: ${why}" >&2
+    last_hold="$why"
+    sleep "${pause:-60}"
+    continue
+  fi
+  last_hold=""
   specs=()
   while IFS= read -r line; do specs+=("$line"); done < <(tail -n +2 "$list_file")
   [ "$kind" = retake ] && [ "$tries" -eq 0 ] && echo "$(date '+%H:%M:%S %Z') retaking provisional chunks: ${specs[*]}" >&2
@@ -186,7 +217,7 @@ while :; do
       echo "$(date '+%H:%M:%S %Z') waiting (${reason}) before: ${specs[*]}" >&2
     fi
     case "$reason" in
-      night*) sleep 300 ;;
+      night*|load*) sleep 300 ;;
       *) sleep 15 ;;
     esac
     continue
