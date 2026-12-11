@@ -149,9 +149,24 @@ export async function startStack({ appRoot, repoRoot = appRoot }) {
   child.stdout.on('data', chunk => { output += chunk; });
   child.stderr.on('data', chunk => { output += chunk; });
   const baseUrl = `http://127.0.0.1:${port}`;
+  const running = () => child.exitCode === null && child.signalCode === null;
+  // If the harness exits without calling stop (process.exit, an uncaught
+  // error), the host must not outlive it. An exit handler cannot wait, so it kills.
+  const orphanGuard = () => { if (running()) child.kill('SIGKILL'); };
+  process.once('exit', orphanGuard);
   // Only the processes and servers started here are stopped, by handle, never by pattern.
   const stop = async () => {
-    if (child.exitCode === null) child.kill('SIGTERM');
+    process.off('exit', orphanGuard);
+    if (running()) {
+      // The host's graceful close waits for open requests; give it 5 s, then kill it.
+      const exited = new Promise(resolve => child.once('exit', () => resolve('exited')));
+      child.kill('SIGTERM');
+      if (await Promise.race([exited, new Promise(resolve => setTimeout(resolve, 5000, 'timeout'))]) === 'timeout') {
+        child.kill('SIGKILL');
+        await exited;
+      }
+    }
+    api.closeAllConnections?.();
     await new Promise(resolve => api.close(resolve));
     rmSync(scratch, { recursive: true, force: true });
   };

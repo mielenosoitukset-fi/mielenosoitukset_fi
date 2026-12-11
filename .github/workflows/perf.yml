@@ -87,6 +87,9 @@ jobs:
           npm run app:build
           npm ci --prefix scripts/perf --no-audit --no-fund --ignore-scripts
 
+      - name: Harness unit tests
+        run: node --test 'scripts/perf/test/*.test.mjs'
+
       - name: Install Chromium if a plug-in check needs it
         run: |
           if node scripts/perf/budgets.mjs --needs-browser; then
