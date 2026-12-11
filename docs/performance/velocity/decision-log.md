@@ -39,7 +39,11 @@ Newest first. Decision, evidence, main alternative.
   agent marker, and a stop at the first challenged, 403, 429 or 5xx response
   from any of the site's hosts, slow HTML TTFB, gate change, address change,
   planned end or night window. Other remote hosts are refused, because the
-  harness counts requests only to the site's hosts. Alternative: Lighthouse, rejected because it cannot interleave two
+  harness counts requests only to the site's hosts. The ledger's source address
+  is rebuilt from the numbers of a valid IPv4 address in the trace answer, so the
+  answer's own text never reaches the ledger. A stop reason in the end record can
+  still name a response header value or a request path, cut to 300 characters.
+  Alternative: Lighthouse, rejected because it cannot interleave two
   targets or report the LCP subparts and CLS sources per run in one file.
 - **2026-12-11: Local runs never reach the live site.** After another lab
   sent unmarked requests to production, the lead accepted the fixture safety

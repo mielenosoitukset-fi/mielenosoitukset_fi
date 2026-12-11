@@ -50,6 +50,6 @@ test('--prod without a live target, and local targets mixed with the live site, 
   for (const local of ['a=local:.', 'a=http://127.0.0.1:9']) {
     result = run('--target', local, '--target', 'p=https://mielenosoitukset.fi', '--prod');
     assert.equal(result.code, 2, result.output);
-    assert.match(result.output, new RegExp(`${local.replace(/[.:/]/g, '\\$&')}: a loopback or fixture target cannot share a run with the live site`));
+    assert.ok(result.output.includes(`${local}: a loopback or fixture target cannot share a run with the live site`), result.output);
   }
 });

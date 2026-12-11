@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { STOP_REASON_MAX, createLiveGuard, domainMatcher, insideWindow, isStopStatus, readGate, requestBudget } from '../lib/live-guard.mjs';
+import { STOP_REASON_MAX, addressFromTrace, createLiveGuard, domainMatcher, insideWindow, isStopStatus, readGate, requestBudget } from '../lib/live-guard.mjs';
 
 test('the domain matcher takes the domain and its subdomains only', () => {
   const live = domainMatcher(['mielenosoitukset.fi']);
@@ -18,6 +18,14 @@ test('the domain matcher takes the domain and its subdomains only', () => {
 test('403, 429 and 5xx stop a live run; other statuses do not', () => {
   for (const status of [403, 429, 500, 503, 504]) assert.equal(isStopStatus(status), true, String(status));
   for (const status of [200, 204, 301, 304, 404]) assert.equal(isStopStatus(status), false, String(status));
+});
+
+test('the source address is an IPv4 address from the trace, rebuilt from its numbers', () => {
+  assert.equal(addressFromTrace('fl=1f1\nh=1.1.1.1\nip=192.0.2.44\r\nts=1.5\n'), '192.0.2.44');
+  assert.throws(() => addressFromTrace('h=1.1.1.1\nts=1.5\n'), /no ip= line/);
+  for (const bad of ['ip=2001:db8::1', 'ip=192.0.2.44<script>', 'ip=192.0.2', 'ip=256.0.2.1', 'ip=01.0.2.1']) {
+    assert.throws(() => addressFromTrace(bad), /not an IPv4 address/, bad);
+  }
 });
 
 test('the night window is read in Helsinki time and wraps midnight', () => {

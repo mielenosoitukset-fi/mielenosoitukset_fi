@@ -9,6 +9,7 @@
 // The budget, the night window and the ledger location all come from the gate
 // file, so this repository holds no private values.
 import { appendFileSync, readFileSync } from 'node:fs';
+import { isIP } from 'node:net';
 import { dirname, isAbsolute, join } from 'node:path';
 
 export const STOP_CONDITIONS = [
@@ -89,12 +90,22 @@ export function requestBudget(cap, windowMs = 60000, clock = Date.now) {
   };
 }
 
+/**
+ * The address in a cdn-cgi/trace body, rebuilt from its four numbers. The
+ * trace is fetched from 1.1.1.1 over IPv4, so only an IPv4 address passes, and
+ * none of the response's own text reaches the ledger.
+ */
+export function addressFromTrace(body) {
+  const text = /^ip=(.+)$/m.exec(body)?.[1]?.trim();
+  if (!text) throw new Error('the trace gave no ip= line');
+  if (isIP(text) !== 4) throw new Error('the trace ip= line is not an IPv4 address');
+  return text.split('.').map(octet => Number.parseInt(octet, 10)).join('.');
+}
+
 /** The address Cloudflare sees for this machine, from 1.1.1.1/cdn-cgi/trace. */
 export async function sourceAddress(timeoutMs = 10000) {
   const response = await fetch('https://1.1.1.1/cdn-cgi/trace', { signal: AbortSignal.timeout(timeoutMs) });
-  const address = /^ip=(.+)$/m.exec(await response.text())?.[1]?.trim();
-  if (!address) throw new Error('the trace gave no ip= line');
-  return address;
+  return addressFromTrace(await response.text());
 }
 
 const sleep = ms => new Promise(done => setTimeout(done, ms));
