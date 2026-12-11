@@ -462,6 +462,40 @@ public URL paths. Roll back via the existing atomic Go release switch and
 frontend source revert. Endpoint implementation alone is not a production
 deployment or evidence of improved response latency.
 
+### Card picture copies: `cover_variants`
+
+Home cards and listing cards (`GET /api/demonstrations`) may carry one more
+field, `cover_variants`, when smaller copies of the card picture exist:
+
+```json
+{
+  "width": 2000,
+  "height": 900,
+  "webp": [{"url": "https://<cdn>/DEM/v1/demo_pics-7/w400.webp", "w": 400}],
+  "jpeg": {"url": "https://<cdn>/DEM/v1/demo_pics-7/w800.jpg", "w": 800}
+}
+```
+
+`width` and `height` are the original picture's, upright. `webp` lists one
+entry for each stored width, in the record's order (the job writes them
+narrowest first); `jpeg` is a single fallback copy.
+The field is left out, and the card keeps only `cover_image`, unless all of
+these hold (`go-api/card_variants.go`):
+
+- `cover_image` is a CDN original, `https://<cdn>/DEM/<type>-<N>.jpg`, with no
+  query or fragment;
+- its `media_variants` record is `done` for version 1 and records exactly
+  that `cover_image` address;
+- every copy key is `DEM/v1/<type>-<N>/w<width>.<webp|jpg>` for this record's
+  own `<type>-<N>`, with the width and format the record states, and there is
+  at least one WebP copy and the JPEG copy.
+
+A failed `media_variants` read leaves every card without the field; the
+listing and home responses still succeed. Clients must treat the field as
+optional and fall back to `cover_image` when a copy does not load. How the
+copies are built, and how to take one picture's copies down, is in
+[the image variants design](performance/velocity/image-variants-design.md).
+
 ## Upcoming-event horizon
 
 Open-ended "upcoming" reads stop two years ahead (`upcomingHorizonDays` in

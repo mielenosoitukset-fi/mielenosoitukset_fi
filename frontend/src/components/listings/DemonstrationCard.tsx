@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { clockLabel } from '../detail/content';
 import { formatIsoDate } from '../../app/format-date';
 import type { Demonstration, Friend, ListingProps } from './types';
-import { imageCandidates } from '../../lib/event-image';
+import { CARD_SIZES, cardVariants, imageCandidates } from '../../lib/event-image';
 
 /** Server rendering has no location; the render entry supplies the public origin. */
 function pageOrigin() {
@@ -37,20 +37,46 @@ export type CardProps = Pick<ListingProps, 'seriesUrl' | 'detailUrl' | 'tagUrl' 
  * largest contentful paint. A lazy image is requested only after the
  * stylesheets have loaded and the page has been laid out; on a slow mobile
  * connection that wait, plus competing downloads at the default low priority,
- * delayed the first picture by several seconds (docs/performance/velocity/lcp-tail.md). */
-export function CardImage({ sources, alt, priority = false }: { sources: string[]; alt: string; priority?: boolean }) {
+ * delayed the first picture by several seconds (docs/performance/velocity/lcp-tail.md).
+ *
+ * `variants` are smaller copies of `variantsFor` (the card API's cover_image).
+ * They replace that picture only; if a copy fails, the original is tried next,
+ * then the remaining sources. `display: contents` keeps the img the flex item
+ * the card styles size. */
+/** Originals whose card copy failed in this page. A card mounted again, for
+ * example after a filter, goes straight to the original instead of asking for
+ * the failed copy once more. Only the browser adds to it (on an image error). */
+const failedCopies = new Set<string>();
+
+export function CardImage({ sources, alt, priority = false, variants, variantsFor }: {
+  sources: string[]; alt: string; priority?: boolean; variants?: unknown; variantsFor?: string;
+}) {
   const [index, setIndex] = useState(0);
+  const [variantFailed, setVariantFailed] = useState(false);
   const image = useRef<HTMLImageElement>(null);
   const src = sources[index];
+  const copies = !variantFailed && src !== undefined && src === variantsFor && !failedCopies.has(src)
+    ? cardVariants(variants) : null;
+  const fail = () => {
+    if (copies) { failedCopies.add(src!); setVariantFailed(true); } else setIndex(current => current + 1);
+  };
   useEffect(() => {
     // A server-rendered image may already have failed before hydration.
     const element = image.current;
-    if (element && element.complete && element.naturalWidth === 0) setIndex(current => current + 1);
-  }, [src]);
+    if (element && element.complete && element.naturalWidth === 0) fail();
+  }, [src, copies?.src]);
   if (!src) return null;
+  const loading = priority ? 'eager' : 'lazy';
+  const fetchPriority = priority ? 'high' : undefined;
+  if (copies) {
+    return <div className="demo-card-image"><picture style={{ display: 'contents' }}>
+      <source type="image/webp" srcSet={copies.srcSet} sizes={CARD_SIZES} />
+      <img ref={image} src={copies.src} width={copies.width} height={copies.height} alt={alt}
+        loading={loading} fetchPriority={fetchPriority} onError={fail} />
+    </picture></div>;
+  }
   return <div className="demo-card-image"><img ref={image} src={src} alt={alt}
-    loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined}
-    onError={() => setIndex(current => current + 1)} /></div>;
+    loading={loading} fetchPriority={fetchPriority} onError={fail} /></div>;
 }
 
 export function DemonstrationCard({ event, props, friends, priority = false }: {
@@ -79,7 +105,8 @@ export function DemonstrationCard({ event, props, friends, priority = false }: {
       {event.date === localDate && <span className="demo-badge today-badge">{text.today}</span>}
       {pride && <span className="demo-badge pride-badge">Pride</span>}
     </div>
-    {covers.length > 0 && <CardImage key={covers.join('\n')} sources={covers} alt={event.title || ''} priority={priority} />}
+    {covers.length > 0 && <CardImage key={covers.join('\n')} sources={covers} alt={event.title || ''} priority={priority}
+      variants={event.cover_variants} variantsFor={event.cover_image} />}
     <div className="demo-card-title"><a href={href}><span>{event.title}</span></a></div>
     <div className="demo-card-details">
       <div className="demo-card-date-time">
