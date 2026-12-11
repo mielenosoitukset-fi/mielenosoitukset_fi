@@ -1,0 +1,108 @@
+{
+  "_comment": "Journeys for the VELOCITY competitor benchmark. Selection and the reason for every candidate: docs/performance/velocity/competitor-benchmark.md. URLs were chosen on 2026-12-11; detail pages point at events dated after the run window so they stay live while it runs. A step that a site cannot serve as an ordinary page load is null, with the reason in not_measurable.",
+  "steps": [
+    "home",
+    "list",
+    "detail",
+    "location",
+    "search"
+  ],
+  "step_definitions": {
+    "home": "The service's front page.",
+    "list": "The page that lists upcoming events (how a visitor finds an upcoming event).",
+    "detail": "One upcoming event's own page. essential = text from the event's main heading; essential_ms is when that text is first visible.",
+    "location": "The event list filtered to one place, as the site's own location filter produces it.",
+    "search": "The site's event search results for the keyword ilmasto."
+  },
+  "search_keyword": "ilmasto",
+  "min_navigation_interval_ms_per_host": 30000,
+  "sites": [
+    {
+      "id": "mielenosoitukset",
+      "name": "mielenosoitukset.fi",
+      "kind": "demonstration listings (this project)",
+      "steps": {
+        "home": "https://mielenosoitukset.fi/",
+        "list": "https://mielenosoitukset.fi/demonstrations",
+        "detail": "https://mielenosoitukset.fi/demonstration/6b16f8371ccdfcdd7f4d0c2b",
+        "location": "https://mielenosoitukset.fi/city/helsinki",
+        "search": "https://mielenosoitukset.fi/demonstrations?search=ilmasto"
+      },
+      "essential": "Ilmastoisovanhemmat Eduskuntatalon portailla",
+      "event_date": "2026-12-18",
+      "location_filter": "city page Helsinki",
+      "production_note": "Production. Loaded only under the VELOCITY production testing protocol (prod-guard.mjs): while the shared gate is open, which it is never while the site challenges visitors, within the counted request budget, with the marker user agent. While the site challenges visitors, / shows a Cloudflare challenge page; that page is not measured."
+    },
+    {
+      "id": "hel",
+      "name": "tapahtumat.hel.fi",
+      "kind": "City of Helsinki event calendar (Linked Events)",
+      "steps": {
+        "home": "https://tapahtumat.hel.fi/fi",
+        "list": "https://tapahtumat.hel.fi/fi/haku",
+        "detail": "https://tapahtumat.hel.fi/fi/tapahtumat/helsinki:agptzkcwnu",
+        "location": "https://tapahtumat.hel.fi/fi/haku?places=tprek%3A7256",
+        "search": null
+      },
+      "not_measurable": {
+        "search": "Keyword search is not URL-addressable: text=, q= and search= query parameters are ignored (8016-8021 results either way, search box left empty); typing into the form would be a form submission."
+      },
+      "essential": "Kyiv Classic Ballet",
+      "event_date": "2027-01-31",
+      "location_filter": "venue filter (Caisa); the site has no district parameter"
+    },
+    {
+      "id": "turku",
+      "name": "kalenteri.turku.fi",
+      "kind": "City of Turku event calendar; represents the shared platform also used by Tampere, Vantaa, Oulu and the Menoinfo regional calendars",
+      "steps": {
+        "home": "https://kalenteri.turku.fi/fi-FI",
+        "list": "https://kalenteri.turku.fi/fi-FI/search",
+        "detail": "https://kalenteri.turku.fi/fi-FI/page/6b1152e1200dfc4d42014145",
+        "location": "https://kalenteri.turku.fi/fi-FI/topic/650166858a2afc5d69c7418c?mode=event&count=9",
+        "search": "https://kalenteri.turku.fi/fi-FI/search?q=ilmasto"
+      },
+      "essential": "Turun konservatorion workshop",
+      "event_date": "2027-03-08",
+      "location_filter": "area topic Turun keskusta"
+    },
+    {
+      "id": "vasemmisto",
+      "name": "vasemmisto.fi",
+      "kind": "political organisation event calendar (Vasemmistoliitto)",
+      "steps": {
+        "home": "https://vasemmisto.fi/",
+        "list": "https://vasemmisto.fi/tulevat-tapahtumat/",
+        "detail": "https://helsinki.vasemmisto.fi/tapahtumat/tiiminvetajakoulutus-ovelta-ovelle-kampanjointiin-2-2/",
+        "location": "https://vasemmisto.fi/tulevat-tapahtumat/?f-events-municipalities=helsinki",
+        "search": null
+      },
+      "not_measurable": {
+        "search": "The calendar has no keyword search, only type and municipality filters; the site search covers the whole site."
+      },
+      "essential": "Tiiminvetäjäkoulutus ovelta ovelle",
+      "event_date": "2027-01-14",
+      "location_filter": "municipality Helsinki"
+    },
+    {
+      "id": "ticketmaster",
+      "name": "ticketmaster.fi",
+      "kind": "ticketing and event listing",
+      "steps": {
+        "home": "https://www.ticketmaster.fi/",
+        "list": "https://www.ticketmaster.fi/discover/concerts",
+        "detail": null,
+        "location": "https://www.ticketmaster.fi/discover/helsinki",
+        "search": "https://www.ticketmaster.fi/search?q=ilmasto"
+      },
+      "essential": "Kyiv Classic Ballet",
+      "event_date": "2027-01-31",
+      "location_filter": "city page Helsinki",
+      "not_measurable": {
+        "detail": "Event pages answer HTTP 403 with an empty page to an automated browser that identifies itself (checked 2026-12-11 on /event/kyiv-classic-ballet-joutsenlampi-lippuja/2012260624 and /event/hifk-pelicans-lippuja/717568380); getting past it would be bypassing bot protection."
+      },
+      "detail_checked": "https://www.ticketmaster.fi/event/kyiv-classic-ballet-joutsenlampi-lippuja/2012260624",
+      "list_note": "/discover returns 404; /discover/concerts (Musiikki) is the largest category list."
+    }
+  ]
+}
