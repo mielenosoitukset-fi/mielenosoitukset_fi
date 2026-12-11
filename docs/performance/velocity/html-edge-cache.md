@@ -105,7 +105,7 @@ otherwise every hook is a no-op.
 | --- | --- | --- |
 | Flask cancels or restores a demonstration, saves it (`Demonstration.save()`, used by the admin edit form and the MCP admin tools), or records a moderation decision or its undo (`/internal/cache/demonstration`) | `html-demo-<id>`, `html-events` | 2 s debounce, plus up to 30 s broad-purge spacing |
 | Go's change watcher sees a new data fingerprint (document count or newest `updated_at`: a new or deleted demonstration, a Go submission) | `html-events` | watcher poll (~10 s) + the same |
-| Public availability gate closes (lockdown) | everything | the same |
+| Public availability gate closes (lockdown) | tag `html` and the front page by URL (`EDGE_PURGE_FRONT_URLS`, default the apex and `www` front page); never the whole zone | the same |
 | Public app deploy (`deploy/public-app/deploy.sh`, `/internal/cache/edge-purge`) | `html` | the same |
 
 Other writers change demonstrations directly in the database without
@@ -114,6 +114,11 @@ content version rollback, related-demonstration links, editor lists, account
 erasure, city assignment and maintenance scripts. They trigger no purge: their pages refresh when the edge copy expires and the host and Go
 caches have expired (see the bounds below). Moving such a writer to
 `Demonstration.save()` or calling `invalidate_public_demo` from it removes the gap.
+
+The front page is also purged by URL because a cache rule that predates this
+design may store it without the host's `Cache-Tag`. A whole-zone purge is never
+sent: it would also empty other hosts' long-lived caches in the zone, such as
+images.
 
 Each flush first empties the React host's own short caches
 (`/internal/cache/clear`, loopback only), then purges, and then schedules one
@@ -141,7 +146,7 @@ purge lands within about 32 s.
 | Cancel, restore, save, moderation decision or undo | ≤ ~32 s, repeated at 65 s | ≤ T + H |
 | Other change the watcher sees (new or deleted demonstration) | ≤ ~42 s (watcher poll + purge), repeated at 65 s | ≤ T + H + ~10 s |
 | Direct database write that bumps only `last_modified` | not purged: ≤ T + H + the Go cache lifetime (details up to 15 min) | same |
-| Lockdown | host stops marking at once; edge emptied in ≤ ~32 s | cached pages may answer for ≤ T |
+| Lockdown | host stops marking at once; marked pages and the front page emptied in ≤ ~32 s | cached pages may answer for ≤ T |
 | Deploy | old pages gone ≤ ~32 s after the host is warm | old pages (old asset names) for ≤ T |
 | Midnight | entries never live past Helsinki midnight | same |
 
@@ -191,8 +196,8 @@ page stale for at most about two minutes; with `T` at its 600 s maximum, about
   the clear route's loopback and forwarding checks.
 - `go-api/edge_purge_test.go`: off or incomplete config sends nothing; coalescing,
   host clear before purge and one repeat; retries and failure reporting; broad purge
-  spacing; tag chunking; invalidate route hook; deploy trigger route; lockdown purges
-  once; the repeat outlasts every host cache; the API base must be HTTPS or exactly
+  spacing; tag and URL chunking; invalidate route hook; deploy trigger route;
+  lockdown purges once, by tag `html` and front page URL, never the whole zone; the repeat outlasts every host cache; the API base must be HTTPS or exactly
   `127.0.0.1`.
 - `tests/test_public_cache_hooks.py`: a save, a moderation decision and its undo
   each ask the Go API to drop the demonstration, after the write; failed decisions
