@@ -855,3 +855,22 @@ def test_export_leaves_out_fields_that_could_single_out_a_visit(
     assert set(small["by"]) == {"def", "nav", "ect"}
     assert small["histogram"] == {"b005": 1}
     assert "small_cell" not in rows["LCP"] and "hour" in rows["LCP"]["by"]
+
+
+@pytest.mark.parametrize("user_agent,expected", [
+    ("Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Chrome/124 Mobile Safari/537.36", "mobile"),
+    ("Mozilla/5.0 (Mobile; rv:120.0; Android) Gecko/120.0 Firefox/120.0", "mobile"),
+    ("Mozilla/5.0 (Linux; Android 13; SM-X710) AppleWebKit/537.36 Chrome/124 Safari/537.36", "tablet"),
+    ("Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/124 Safari/537.36", "desktop"),
+    ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) Mobile/15E148", "mobile"),
+])
+def test_device_classification_is_unchanged_without_the_quadratic_regex(user_agent, expected):
+    assert site_analytics.classify_device(user_agent) == expected
+
+
+def test_device_classification_stays_fast_on_a_hostile_user_agent():
+    import time
+
+    started = time.perf_counter()
+    assert site_analytics.classify_device("android" * 20000) == "other"
+    assert time.perf_counter() - started < 0.5
