@@ -148,6 +148,14 @@ class Config:
         cls.DEMO_AUTO_TRANSLATE_GRACE_HOURS = config.get("DEMO_AUTO_TRANSLATE_GRACE_HOURS", 24)
         cls.DEMO_AUTO_TRANSLATE_DAILY_LIMIT = config.get("DEMO_AUTO_TRANSLATE_DAILY_LIMIT", 30)
         cls.DEMO_AUTO_TRANSLATE_BATCH = config.get("DEMO_AUTO_TRANSLATE_BATCH", 5)
+        # AI precheck of new demonstrations (Claude). Notes on by default; no-op without the key.
+        cls.DEMO_AI_PRECHECK_MODE = config.get("DEMO_AI_PRECHECK_MODE", "notes")
+        cls.DEMO_AI_PRECHECK_MODEL = config.get("DEMO_AI_PRECHECK_MODEL", "claude-sonnet-5-5")
+        cls.DEMO_AI_PRECHECK_AUTO_CITIES = config.get("DEMO_AI_PRECHECK_AUTO_CITIES", ["helsinki"])
+        cls.DEMO_AI_PRECHECK_MONTHLY_CAP_USD = config.get("DEMO_AI_PRECHECK_MONTHLY_CAP_USD", 40)
+        cls.DEMO_AI_PRECHECK_DAILY_LIMIT = config.get("DEMO_AI_PRECHECK_DAILY_LIMIT", 80)
+        cls.DEMO_AI_PRECHECK_PRICE_INPUT = config.get("DEMO_AI_PRECHECK_PRICE_INPUT", 3.0)
+        cls.DEMO_AI_PRECHECK_PRICE_OUTPUT = config.get("DEMO_AI_PRECHECK_PRICE_OUTPUT", 15.0)
         # Free geocoding API used to resolve demonstration address coordinates.
         # No default: set GEOCODE_API_KEY in config.yaml. Without it, lookups run
         # keyless (geocode.maps.co may rate-limit or refuse them).

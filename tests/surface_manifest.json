@@ -118,7 +118,7 @@
     ]
   },
   "background_jobs": {
-    "count": 42,
+    "count": 43,
     "coverage": [
       "jobs",
       "tests/test_urgent_review_delivery.py",
@@ -139,9 +139,10 @@
       "tests/test_sms_gateway.py",
       "tests/test_follow_subscriptions.py",
       "tests/test_demo_auto_translate.py",
-      "tests/test_touch_cancelled_demos.py"
+      "tests/test_touch_cancelled_demos.py",
+      "tests/test_demo_ai_precheck.py"
     ],
-    "sha256": "a30b2915e747cb278d21a0a0a71e44896d1abc988f4ffb45dfcfea655b2d41fc"
+    "sha256": "fc4c1c2e64eda0d0cc42c5e04ce26b908021530b0c92e01e122739a93762ec66"
   },
   "routes": {
     "mielenosoitukset_fi/access_review_reply_bp.py": {

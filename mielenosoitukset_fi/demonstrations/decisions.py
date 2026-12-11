@@ -339,6 +339,7 @@ def apply_demo_decision(
     reason: str | None = None,
     reason_details: dict | None = None,
     notify_submitter: bool = True,
+    only_if: dict | None = None,
 ) -> DemoDecisionResult:
     """Apply one terminal moderation decision and reconcile its side effects.
 
@@ -377,6 +378,10 @@ def apply_demo_decision(
             {"moderation_decision.status": {"$ne": decision}},
         ],
     }
+    if only_if:
+        # Extra preconditions of the caller, checked in the same atomic transition
+        # (the AI precheck approves only a demonstration nobody has decided).
+        transition_filter.update(only_if)
     extra_fields = {}
     if decision == "expired":
         # Only an undecided demo expires; a decided one keeps its decision.
