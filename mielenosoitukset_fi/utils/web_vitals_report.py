@@ -270,12 +270,19 @@ def field_report(page_type=None, now=None):
     now = now or sa._helsinki_today()
     start, end = _window_bounds("28d", now)
     base = {"date": 1, "device": 1, "metric": 1, "count": 1, "sum": 1, "histogram": 1,
-            "by.def": 1, "defs": 1}
+            "by.def": 1, "defs": 1, "pop": 1}
     documents = _documents(start, end, page_type, projection=base)
     # The first day with definition-2 samples (from this page family's view).
     marker = min((document.get("date") for document in documents
                   if int((document.get("defs") or {}).get(f"v{sa.WEB_VITALS_DEFINITION}", 0) or 0) > 0),
                  default=None)
+    # The first day with field-population-2 samples: before it, automated
+    # browsers were still counted, so a window spanning it is no clean
+    # before/after comparison (a change there is not a speed change).
+    population_marker = min(
+        (document.get("date") for document in documents
+         if int((document.get("pop") or {}).get(f"v{sa.WEB_VITALS_POPULATION}", 0) or 0) > 0),
+        default=None)
     recent_start, _recent_end = _window_bounds("24h", now)
     hourly = _documents(recent_start, end, page_type, projection={**base, "by.hour": 1})
     current_hour = now.hour
@@ -294,11 +301,13 @@ def field_report(page_type=None, now=None):
                 continue
             target = combined.setdefault((device, metric), {
                 "count": 0, "sum": 0.0, "histogram": {}, "excluded": 0, "mixed": False,
-                "before_marker": False,
+                "before_marker": False, "before_population": False,
             })
             count = int(document.get("count", 0) or 0)
             if marker and count > 0 and document.get("date") < marker:
                 target["before_marker"] = True
+            if population_marker and count > 0 and document.get("date") < population_marker:
+                target["before_population"] = True
             older = 0
             if metric in DEFINITION_SENSITIVE:
                 older = max(0, count - _histogram_total(_definition_histogram(document)))
@@ -338,9 +347,10 @@ def field_report(page_type=None, now=None):
             for metric in METRICS:
                 values = combined.get((device, metric), {
                     "count": 0, "sum": 0.0, "histogram": {}, "excluded": 0, "mixed": False,
-                    "before_marker": False,
+                    "before_marker": False, "before_population": False,
                 })
                 row = summarize(metric, values["histogram"], values["count"], values["sum"])
+                row["crosses_population_marker"] = values["before_population"]
                 if metric in DEFINITION_SENSITIVE:
                     row["definition"] = sa.WEB_VITALS_DEFINITION
                     row["excluded_samples"] = values["excluded"]

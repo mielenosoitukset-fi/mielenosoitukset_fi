@@ -233,7 +233,8 @@ unchanged.
 - **Not a user-agent rule.** The crawler behind the desktop anomaly sends
   `Chrome/145.0.0.0` on `X11; Linux x86_64`, which real Linux users share.
 - **Weak signals are counted only.** User-agent and client-hint mismatches also
-  come from real people with user-agent switchers.
+  come from real people: user-agent switchers, Android Chrome's "Desktop
+  site" mode (Linux user agent, Android hints) and older in-app WebViews.
 - **Unverified reach.** The crawler already strips "Headless" from its user
   agent and may hide the other signals as well. Beacon bodies and client
   hints are not logged, so this cannot be checked before release. Success
@@ -243,6 +244,13 @@ unchanged.
   mark Cloudflare challenge periods, which keep most crawlers out of both. If
   the automated share stays near zero while the logs still
   show the crawler, the filter does not reach it and the anomaly stays open.
+  Read `automation_nd` on the same documents too: a crawler that overrides
+  its user agent through automation tools usually leaves empty brands and
+  trips only `nd`, and that count decides whether `nd` should become strong.
+- **No before/after claim across the population marker.** The field report
+  flags windows that start before the first population-2 day
+  (`crosses_population_marker`): desktop percentiles on crawled families will
+  move when crawler samples leave, which is not a speed gain.
 - **Known limits of the counters.** Only a visit's first beacon of a metric
   is counted, so a visit whose first beacon was lost is not counted, and a
   first beacon delivered twice is counted twice (rare: `sendBeacon` does not

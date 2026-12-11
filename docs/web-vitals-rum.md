@@ -178,8 +178,10 @@ or the `Sec-CH-UA` value.
 
 The page computes the codes once per page load and sends only the codes in
 `auto`, never the user agent or the hints themselves. Two weaker signals are
-counted but never exclude a sample, because people with user-agent switchers
-trip them too: `nd` (the user agent claims Chrome 90 or later but the browser
+counted but never exclude a sample, because real browsers trip them too
+(user-agent switchers, Android Chrome's "Desktop site" mode, which sends a
+Linux desktop user agent while the hints say Android, and older in-app
+WebViews without client hints): `nd` (the user agent claims Chrome 90 or later but the browser
 has no client hints, or hints without brands) and `pm` (the user agent names a
 different platform than the client hints; "Chromium OS" counts as
 "Chrome OS"). A plain user-agent string never decides on its own: the
@@ -202,8 +204,14 @@ it appears. Older documents are not rewritten.
 `"0"`, `"no"` or `"off"` too) switches to observe-only mode: the counters keep
 running, samples are recorded as before and add `pop.v1` instead of `pop.v2`,
 and the export's `population` is 1. An excluded visit is counted as
-`automated` even when its value is above the sanity ceiling. Pageviews are not filtered, so samples per pageview on families that
-crawlers visit drop after the change; that drop is not survivorship loss.
+`automated` even when its value is above the sanity ceiling. Pageviews are
+not filtered, so samples per pageview on families that crawlers visit drop
+after the change; that drop is not survivorship loss.
+
+The field report flags every row whose window starts before the first
+population-2 day (`crosses_population_marker`): percentiles there mix samples
+with and without automated browsers, so a change across the marker is not a
+speed change.
 
 ## Percentiles and interpretation
 
