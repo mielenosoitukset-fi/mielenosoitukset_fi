@@ -1,0 +1,121 @@
+# VELOCITY performance checks (docs/performance/velocity, scripts/perf/README.md).
+#
+# Neither job is a required check yet. Making one required changes the
+# repository ruleset, which is the maintainer's decision. GitHub-hosted runners
+# on purpose: the AX41 runner group only runs allowlisted workflow revisions.
+#
+# The base for a comparison is HEAD^1: the base branch tip for a pull request
+# merge commit, the previous queue entry for a merge group commit, origin/main
+# for a manual run.
+name: Performance
+
+on:
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: perf-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  perf-definitions:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Choose the comparison base
+        run: |
+          if [ "${{ github.event_name }}" = workflow_dispatch ]; then
+            git fetch --depth=1 origin main && echo "PERF_BASE=FETCH_HEAD" >> "$GITHUB_ENV"
+          else
+            echo "PERF_BASE=HEAD^1" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Targets are not loosened without a decision-log entry
+        run: |
+          python -m pip install --quiet "$(sed -n '/^PyYAML==/p' requirements.txt)"
+          python scripts/perf/definitions_guard.py --base "$PERF_BASE"
+
+  perf-budgets:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Choose the comparison base
+        run: |
+          if [ "${{ github.event_name }}" = workflow_dispatch ]; then
+            git fetch --depth=1 origin main && echo "PERF_BASE=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_ENV"
+          else
+            echo "PERF_BASE=$(git rev-parse HEAD^1)" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: |
+            package-lock.json
+            scripts/perf/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build the candidate
+        run: |
+          python -m pip install --quiet "$(sed -n '/^Markdown==/p' requirements.txt)"
+          npm ci --no-audit --no-fund
+          npm run app:build
+          npm ci --prefix scripts/perf --no-audit --no-fund --ignore-scripts
+
+      - name: Install Chromium if a plug-in check needs it
+        run: |
+          if node scripts/perf/budgets.mjs --needs-browser; then
+            npx --prefix scripts/perf playwright-core install --with-deps chromium
+          fi
+
+      - name: Build the base
+        # The candidate's harness measures both builds, so a change to the
+        # harness cannot make only one side look better.
+        continue-on-error: true
+        run: |
+          git worktree add --detach ../perf-base "$PERF_BASE"
+          cd ../perf-base
+          npm ci --no-audit --no-fund
+          npm run app:build
+
+      - name: Measure the base
+        continue-on-error: true
+        run: node scripts/perf/budgets.mjs --app-root ../perf-base --out perf-base.json > /dev/null
+
+      - name: Measure the candidate and compare
+        run: |
+          compare=""
+          if [ -s perf-base.json ]; then compare="--compare perf-base.json"; fi
+          node scripts/perf/budgets.mjs $compare --out perf-budgets.json --summary "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-budgets
+          path: |
+            perf-budgets.json
+            perf-base.json
+          if-no-files-found: ignore
+          retention-days: 30

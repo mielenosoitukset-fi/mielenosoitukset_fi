@@ -1,7 +1,7 @@
 # Benchmark protocol
 
-Owned by the verification lane. Until the harness lands, any lab claim states
-its own conditions in full.
+Owned by the verification lane. Any lab claim states its own conditions in
+full or names the harness profile and results file it used.
 
 Required for every lab comparison:
 
@@ -19,3 +19,8 @@ Required for every lab comparison:
 - Production runs: ordinary page loads only, rate-limited (at most one
   navigation per second), never load testing. Load tests run on preview or a
   local stack only.
+
+Deterministic checks need none of the above: `scripts/perf/budgets.mjs` sizes
+each route's initial resources from a build on a local stack, with no network
+or timing noise (see `scripts/perf/README.md`). Use it for byte, request and
+server-rendering claims; use timing runs only for timing claims.
