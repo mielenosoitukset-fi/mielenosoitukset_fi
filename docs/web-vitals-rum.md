@@ -124,6 +124,41 @@ in `quality.overflow`. A percentile that lands there is reported as an
 overflow (`> 60 000 ms`), never as a clipped number. Only values above the
 sanity ceiling are rejected, and those are counted in `quality.over_ceiling`.
 
+### Automated browsers (field population 2)
+
+Since December 2026 a sample is kept out of the histograms when the browser
+announces automation:
+
+- `navigator.webdriver` is set (client code `wd`);
+- the browser's own client hints name a HeadlessChrome brand (`hb`);
+- the `Sec-CH-UA` request header names one (`hh`, checked by the server).
+
+The page computes the codes once per page load and sends only the codes in
+`auto`, never the user agent or the hints themselves. Two weaker signals are
+counted but never exclude a sample, because people with user-agent switchers
+trip them too: `nd` (the user agent claims Chrome 90 or later but the browser
+has no client hints) and `pm` (the user agent names a different platform than
+the client hints). A plain user-agent string never decides on its own: the
+crawler found in December 2026 sends the same string as real Linux desktops.
+
+Counters, per page family, device and metric, only on a visit's first beacon
+of the metric:
+
+- `quality.automated`: samples kept out (or, in observe-only mode, recorded)
+  because of a strong signal;
+- `quality.automation_<code>`: each signal, weak ones included, so their reach
+  can be compared with the volume found in the logs.
+
+The check runs before the replacement claim, so an excluded visit never holds
+a dedupe key. Every new sample of the filtered population adds `pop.v2`; the
+report and export derive a dated `population_markers` entry from the first day
+it appears. Older documents are not rewritten.
+
+`WEB_VITALS_EXCLUDE_AUTOMATED: false` in `config.yaml` switches to observe-only
+mode: the counters keep running, samples are recorded as before and do not add
+`pop.v2`. Pageviews are not filtered, so samples per pageview on families that
+crawlers visit drop after the change; that drop is not survivorship loss.
+
 ## Percentiles and interpretation
 
 The admin analytics page combines the selected date range and shows percentiles

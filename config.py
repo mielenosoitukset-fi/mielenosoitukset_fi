@@ -410,6 +410,14 @@ class Config:
             config.get("SITE_ANALYTICS_VISITORS_ENABLED", True)
         )
 
+        # Web Vitals from browsers that announce automation (webdriver or a
+        # headless client hint) are kept out of the field histograms and only
+        # counted. Set to false to observe without excluding: the counters keep
+        # running and the samples are recorded as before (field population 1).
+        cls.WEB_VITALS_EXCLUDE_AUTOMATED = bool(
+            config.get("WEB_VITALS_EXCLUDE_AUTOMATED", True)
+        )
+
         # ---- Matomo (optional, client-side) ----------------------------------
         # The legacy client-side Matomo tracker in base.html can be turned off
         # now that built-in analytics cover basic pageviews. It is enabled by

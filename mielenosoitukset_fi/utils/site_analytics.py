@@ -134,6 +134,24 @@ WEB_VITAL_CONNECTION_TYPES = ("slow-2g", "2g", "3g", "4g")
 WEB_VITAL_TTFB_PARTS = ("waiting", "cache", "dns", "connection", "request")
 _RELEASE_PATTERN = re.compile(r"[0-9a-f]{12}")
 
+# Field population 2 (December 2026): samples from browsers that announce
+# automation are kept out of the field histograms and counted per page family
+# and device instead. Population 1 was every browser not classified as a bot.
+# The population number is independent of the measurement definition above.
+#
+# Strong signals are set only by automation: ``navigator.webdriver`` ("wd"),
+# a HeadlessChrome brand in the browser's own client hints ("hb") or in the
+# ``Sec-CH-UA`` request header ("hh", server-side only). Weak signals, a
+# user agent that contradicts the browser's client hints ("nd": claims Chrome
+# without client hints, "pm": platform mismatch), also come from real people
+# with user-agent switchers, so they are only counted. A plain user-agent
+# string never decides: real Linux desktops send the same one as crawlers.
+WEB_VITALS_POPULATION = 2
+WEB_VITAL_AUTOMATION_STRONG = ("wd", "hb", "hh")
+WEB_VITAL_AUTOMATION_WEAK = ("nd", "pm")
+_WEB_VITAL_CLIENT_SIGNALS = frozenset({"wd", "hb", "nd", "pm"})
+_HEADLESS_HINT = re.compile(r"headless", re.IGNORECASE)
+
 # Maximum stored length for resource identifiers (demo ids, search terms,
 # external hostnames). Anything longer is truncated — analytics counters do
 # not need (and should not keep) long free-form values.
@@ -971,13 +989,35 @@ def _web_vital_sequence(payload):
     return nonce, seq
 
 
+def _web_vital_automation(payload, request):
+    """Return the automation signal codes of one beacon (a set of short codes)."""
+    signals = set()
+    raw = payload.get("auto")
+    if isinstance(raw, str) and len(raw) <= 32:
+        signals.update(code for code in raw.split(",") if code in _WEB_VITAL_CLIENT_SIGNALS)
+    hint = request.headers.get("Sec-CH-UA") or ""
+    if len(hint) <= 512 and _HEADLESS_HINT.search(hint):
+        signals.add("hh")
+    return signals
+
+
+def _web_vitals_exclude_automated():
+    try:
+        from flask import current_app
+
+        return bool(current_app.config.get("WEB_VITALS_EXCLUDE_AUTOMATED", True))
+    except RuntimeError:
+        return True
+
+
 def _web_vital_quality(dimensions, counter, moment, expires_at):
-    """Count a data-quality event without adding a sample."""
+    """Count data-quality events (one name or several) without adding a sample."""
+    counters = [counter] if isinstance(counter, str) else list(counter)
     try:
         _web_vitals_collection().update_one(
             dimensions,
             {
-                "$inc": {f"quality.{counter}": 1},
+                "$inc": {f"quality.{name}": 1 for name in counters},
                 "$setOnInsert": {**dimensions, "expires_at": expires_at},
             },
             upsert=True,
@@ -998,11 +1038,13 @@ def _web_vital_marginal_keys(record, bucket):
 
 
 def _record_new_web_vital(dimensions, record, value, parts, definition, moment, expires_at,
-                          quality=None):
+                          quality=None, population=None):
     boundaries = _web_vital_buckets(dimensions["metric"])
     increments = {"count": 1, "sum": value, f"defs.v{definition}": 1}
-    if quality:
-        increments[f"quality.{quality}"] = 1
+    for name in ([quality] if isinstance(quality, str) else (quality or ())):
+        increments[f"quality.{name}"] = 1
+    if population:
+        increments[f"pop.v{population}"] = 1
     for key in _web_vital_marginal_keys(record, record["b"]):
         increments[key] = 1
     if value > boundaries[-1]:
@@ -1126,6 +1168,24 @@ def record_web_vital(payload, request=None, when=None):
         boundaries = _web_vital_buckets(metric)
         nonce, seq = _web_vital_sequence(payload)
         definition = WEB_VITALS_DEFINITION if nonce else 1
+
+        # Automation is decided before the replacement claim, so an excluded
+        # visit never holds a dedupe key. Only a visit's first beacon of a
+        # metric is counted, so the counters stay comparable to sample counts.
+        signals = _web_vital_automation(payload, request)
+        strong = [code for code in WEB_VITAL_AUTOMATION_STRONG if code in signals]
+        weak = [code for code in WEB_VITAL_AUTOMATION_WEAK if code in signals]
+        first_beacon = nonce is None or seq == 1
+        signal_counters = (
+            (["automated"] if strong else []) + [f"automation_{code}" for code in strong + weak]
+            if first_beacon else []
+        )
+        exclude = _web_vitals_exclude_automated()
+        if strong and exclude:
+            if signal_counters:
+                _web_vital_quality(dimensions, signal_counters, moment, expires_at)
+            return False
+        population = WEB_VITALS_POPULATION if exclude else None
         record = {
             "d": dimensions["date"], "p": dimensions["page_type"],
             "v": device, "m": metric,
@@ -1141,7 +1201,8 @@ def record_web_vital(payload, request=None, when=None):
         if nonce is None:
             # Definition 1 or a browser without crypto.getRandomValues: the
             # client sends each metric once, so count it once.
-            _record_new_web_vital(dimensions, record, value, parts, definition, moment, expires_at)
+            _record_new_web_vital(dimensions, record, value, parts, definition, moment, expires_at,
+                                  quality=signal_counters, population=population)
             return True
 
         from mielenosoitukset_fi.utils import web_vitals_dedupe
@@ -1162,14 +1223,15 @@ def record_web_vital(payload, request=None, when=None):
             if seq == 1:
                 _record_new_web_vital(
                     dimensions, record, value, parts, WEB_VITALS_DEFINITION, moment, expires_at,
-                    quality="dedupe_unavailable",
+                    quality=["dedupe_unavailable", *signal_counters], population=population,
                 )
                 return True
             _web_vital_quality(dimensions, "dedupe_unavailable", moment, expires_at)
             return False
         if status == "new":
             _record_new_web_vital(
-                dimensions, record, value, parts, WEB_VITALS_DEFINITION, moment, expires_at
+                dimensions, record, value, parts, WEB_VITALS_DEFINITION, moment, expires_at,
+                quality=signal_counters, population=population,
             )
             return True
         if status == "replace" and previous:

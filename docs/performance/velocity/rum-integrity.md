@@ -146,6 +146,31 @@ clips overflow silently. The report section of the export already handles
 this; `scripts/perf/field_report.py` needs the same treatment and must use
 `by.def.v2` for CLS and INP.
 
+### Automated browsers: exclude on strong signals, count everything
+
+Chosen: field population 2 keeps samples out when the browser announces
+automation (`navigator.webdriver`, a HeadlessChrome client-hint brand, or the
+same brand in `Sec-CH-UA`) and counts each signal per page family and device.
+On 11 December 2026 the VELOCITY lead decided, under the maintainer's rules,
+to filter in RUM only and to block nothing: robots.txt and Cloudflare stay
+unchanged.
+
+- **Not a user-agent rule.** The crawler behind the desktop anomaly sends
+  `Chrome/145.0.0.0` on `X11; Linux x86_64`, which real Linux users share.
+- **Weak signals are counted only.** User-agent and client-hint mismatches also
+  come from real people with user-agent switchers.
+- **Unverified reach.** The crawler already strips "Headless" from its user
+  agent and may hide the other signals as well. Beacon bodies and client
+  hints are not logged, so this cannot be checked before release. Success
+  check after release: the `automated` share of tag and organization desktop
+  beacons should approach the 93 % and 81 % found in the logs. If it stays near
+  zero, the filter does not reach this crawler and the anomaly stays open.
+- **No definition bump.** CLS/INP readers select `by.def.v2`; bumping the
+  measurement definition would silently drop new samples from them. The
+  population has its own counter (`pop.v2`) and dated marker.
+- **Revert.** `WEB_VITALS_EXCLUDE_AUTOMATED: false` (observe-only, counters
+  keep running) or a revert of the pull request's commit.
+
 ## Coverage and known blind spots
 
 - CLS has no samples from Safari (no Layout Instability API), so CLS is a

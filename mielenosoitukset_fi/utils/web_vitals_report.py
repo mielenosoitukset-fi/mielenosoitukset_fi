@@ -55,6 +55,15 @@ QUALITY_COUNTERS = (
     "replacement_orphaned",
     "replacement_unmatched",
     "dedupe_unavailable",
+    # Field population 2: "automated" counts excluded first beacons (or, with
+    # WEB_VITALS_EXCLUDE_AUTOMATED off, recorded ones); the automation_* names
+    # count each signal, weak ones included, so their reach can be checked.
+    "automated",
+    "automation_wd",
+    "automation_hb",
+    "automation_hh",
+    "automation_nd",
+    "automation_pm",
 )
 
 
@@ -347,18 +356,23 @@ def releases(documents):
     ]
 
 
-def definition_markers(documents):
-    """First date with samples of each measurement definition."""
+def definition_markers(documents, field="defs"):
+    """First date with samples of each measurement definition.
+
+    With ``field="pop"`` the same is done for field-population versions; the
+    entries then name ``population`` instead of ``definition``.
+    """
+    label = "population" if field == "pop" else "definition"
     first = {}
     for document in documents:
-        for definition, number in (document.get("defs") or {}).items():
+        for definition, number in (document.get(field) or {}).items():
             if int(number or 0) <= 0:
                 continue
             date = document.get("date")
             if definition not in first or date < first[definition]:
                 first[definition] = date
     return [
-        {"definition": int(definition.lstrip("v")), "first_date": date}
+        {label: int(definition.lstrip("v")), "first_date": date}
         for definition, date in sorted(first.items(), key=lambda item: item[1])
         if definition.lstrip("v").isdigit()
     ]
@@ -376,7 +390,7 @@ def data_quality(days=28, now=None):
     start = now - timedelta(days=days - 1)
     documents = _documents(start, now, projection={
         "page_type": 1, "device": 1, "metric": 1, "count": 1, "date": 1,
-        "quality": 1, "defs": 1, "release_seen": 1,
+        "quality": 1, "defs": 1, "pop": 1, "release_seen": 1,
     })
     pageviews = {}
     for row in _pageviews(start, now):
@@ -422,13 +436,14 @@ def data_quality(days=28, now=None):
         "totals": totals,
         "definitions": definitions,
         "definition_markers": definition_markers(documents),
+        "population_markers": definition_markers(documents, field="pop"),
         "releases": releases(documents),
     }
 
 
 _EXPORT_FIELDS = (
     "date", "page_type", "device", "metric", "count", "sum", "min", "max",
-    "histogram", "by", "parts", "quality", "defs", "release_seen",
+    "histogram", "by", "parts", "quality", "defs", "pop", "release_seen",
 )
 
 
@@ -464,6 +479,7 @@ def export(days=28, now=None):
     return {
         "schema": REPORT_SCHEMA,
         "definition": sa.WEB_VITALS_DEFINITION,
+        "population": sa.WEB_VITALS_POPULATION,
         "generated_at": sa.utcnow().replace(microsecond=0).isoformat() + "Z",
         "window": {"start": start.strftime("%Y-%m-%d"), "end": now.strftime("%Y-%m-%d"),
                    "timezone": "Europe/Helsinki"},
@@ -480,6 +496,7 @@ def export(days=28, now=None):
         "pageviews": _pageviews(start, now),
         "releases": releases(documents),
         "definition_markers": definition_markers(documents),
+        "population_markers": definition_markers(documents, field="pop"),
         "report": field_report(now=now),
         "data_quality": data_quality(days=days, now=now),
     }

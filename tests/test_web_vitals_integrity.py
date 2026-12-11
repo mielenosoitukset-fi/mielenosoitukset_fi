@@ -1,8 +1,9 @@
 """Measurement-definition-2 integrity of first-party Web Vitals.
 
 Covers final-value replacement with a per-visit nonce, the bounded marginal
-dimensions, the explicit overflow bucket, the field report and the admin
-export used by ``scripts/perf/field_report.py``.
+dimensions, the explicit overflow bucket, the field report, the admin
+export used by ``scripts/perf/field_report.py`` and field population 2
+(automated browsers kept out of the histograms and counted instead).
 """
 
 from datetime import datetime, timedelta, timezone
@@ -21,8 +22,10 @@ NOON = datetime(2026, 12, 11, 10, 30, tzinfo=timezone.utc)
 
 
 class _Request:
-    def __init__(self, path="/tag/example", user_agent=MOBILE_UA):
+    def __init__(self, path="/tag/example", user_agent=MOBILE_UA, sec_ch_ua=None):
         self.headers = {"Referer": f"http://localhost{path}", "User-Agent": user_agent}
+        if sec_ch_ua is not None:
+            self.headers["Sec-CH-UA"] = sec_ch_ua
         self.host = "localhost"
 
 
@@ -428,3 +431,99 @@ def test_redis_claim_script_against_a_real_server_when_configured():
         assert not client.exists(orphan)
     finally:
         client.delete(key)
+
+
+# --- Field population 2: automated browsers ---------------------------------
+
+# The exact user agent of the crawler found in December 2026. Real Linux
+# desktops send the same string, so it alone must never exclude a sample.
+LINUX_CHROME_UA = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/145.0.0.0 Safari/537.36"
+)
+
+
+def _quality(db, metric="TTFB", device="mobile"):
+    return (_doc(db, metric, device=device) or {}).get("quality", {})
+
+
+def test_a_plain_linux_chrome_user_agent_is_not_treated_as_automation(app, db, seeded_data, store):
+    assert _record(app, _beacon("TTFB", 300), user_agent=LINUX_CHROME_UA)
+    doc = _doc(db, "TTFB", device="desktop")
+    assert doc["count"] == 1
+    assert doc["pop"] == {"v2": 1}
+    assert "automated" not in doc.get("quality", {})
+
+
+@pytest.mark.parametrize("payload_extra,request_extra,counter", [
+    ({"auto": "wd"}, {}, "automation_wd"),
+    ({"auto": "hb"}, {}, "automation_hb"),
+    ({}, {"sec_ch_ua": '"Chromium";v="145", "HeadlessChrome";v="145", "Not.A/Brand";v="99"'},
+     "automation_hh"),
+])
+def test_strong_automation_signals_keep_the_visit_out_and_count_it_once(
+    app, db, seeded_data, store, payload_extra, request_extra, counter
+):
+    assert not _record(app, _beacon("CLS", 0.2, **payload_extra), **request_extra)
+    # The visit's later replacement is excluded too and not counted again.
+    assert not _record(app, _beacon("CLS", 0.4, seq=2, **payload_extra), **request_extra)
+    doc = _doc(db, "CLS")
+    assert doc.get("count", 0) == 0
+    assert not doc.get("histogram")
+    assert doc["quality"] == {"automated": 1, counter: 1}
+    # An excluded visit never claims a dedupe key, so nothing can be replaced.
+    assert store.claim(web_vitals_dedupe.dedupe_key(NONCE, "CLS"), 1, "b001", 0.0, {})[0] == "new"
+
+
+def test_definition_1_beacons_from_automation_are_excluded_and_counted(app, db, seeded_data, store):
+    assert not _record(app, {"metric": "LCP", "value": 1800, "auto": "wd"})
+    assert _quality(db, "LCP") == {"automated": 1, "automation_wd": 1}
+
+
+def test_weak_signals_are_counted_but_the_sample_is_kept(app, db, seeded_data, store):
+    assert _record(app, _beacon("TTFB", 250, auto="nd,pm"))
+    doc = _doc(db, "TTFB")
+    assert doc["count"] == 1
+    assert doc["quality"] == {"automation_nd": 1, "automation_pm": 1}
+    # A replacement of the same visit does not count the signals again.
+    assert _record(app, _beacon("TTFB", 260, seq=2, auto="nd,pm"))
+    assert _doc(db, "TTFB")["quality"] == {"automation_nd": 1, "automation_pm": 1, "replaced": 1}
+
+
+def test_observe_only_mode_records_automation_and_still_counts_it(app, db, seeded_data, store):
+    app.config["WEB_VITALS_EXCLUDE_AUTOMATED"] = False
+    assert _record(app, _beacon("TTFB", 300, auto="wd"))
+    doc = _doc(db, "TTFB")
+    assert doc["count"] == 1
+    assert doc["quality"] == {"automated": 1, "automation_wd": 1}
+    # Without the filter the sample belongs to the older field population.
+    assert "pop" not in doc
+
+
+@pytest.mark.parametrize("auto", ["hh", "wd;hb", "x" * 40, 7, ["wd"], "WD"])
+def test_unknown_or_malformed_signal_codes_are_ignored(app, db, seeded_data, store, auto):
+    assert _record(app, _beacon("TTFB", 300, auto=auto))
+    doc = _doc(db, "TTFB")
+    assert doc["count"] == 1
+    assert "quality" not in doc
+
+
+def test_report_and_export_carry_automation_counts_and_the_population_marker(
+    app, db, seeded_data, store, monkeypatch
+):
+    monkeypatch.setattr(site_analytics, "_helsinki_today", lambda: datetime(2026, 12, 11, 12, 30))
+    _record(app, _beacon("TTFB", 300))
+    _record(app, _beacon("TTFB", 900, nonce=OTHER_NONCE, auto="wd"), user_agent=DESKTOP_UA)
+    quality = web_vitals_report.data_quality(days=7)
+    desktop = next(r for r in quality["rows"] if (r["page_type"], r["device"]) == ("tag", "desktop"))
+    assert desktop["samples"]["TTFB"] == 0
+    assert desktop["quality"]["automated"] == 1
+    assert desktop["quality"]["automation_wd"] == 1
+    assert quality["totals"]["automated"] == 1
+    assert quality["population_markers"] == [{"population": 2, "first_date": "2026-12-11"}]
+    with app.app_context():
+        payload = web_vitals_report.export(days=7, now=datetime(2026, 12, 11, 12, 30))
+    assert payload["population"] == site_analytics.WEB_VITALS_POPULATION == 2
+    assert payload["population_markers"] == [{"population": 2, "first_date": "2026-12-11"}]
+    mobile = next(row for row in payload["vitals"] if row["device"] == "mobile")
+    assert mobile["pop"] == {"v2": 1}
