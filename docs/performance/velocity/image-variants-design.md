@@ -52,11 +52,23 @@ No code makes thumbnails, uses `srcset` or rewrites CDN URLs today.
 - A new collection `media_variants`, one document per original key:
   `{_id: "DEM/demo_pics-60809.jpg", status: "done", version: 1, url, width,
   height, bytes, variants: [{w, format, key, bytes}], built_at}`, where `url`
-  is the original's public address. Queued and failed originals have
-  `status: "pending"` or `"failed"` with `attempts` and `error`. It holds only
-  facts about stored files, so it can be dropped and rebuilt from storage.
+  is the original's public address. Other statuses: `pending` (queued),
+  `building` (claimed, with `claimed_at`), `failed` (with `error`) and
+  `removed` (taken down, see below). `attempts` counts claims, so a build
+  that crashes the process still uses up an attempt. It holds only facts
+  about stored files, so it can be dropped and rebuilt from storage.
   Pictures shared between events (recurring demonstrations copy cover URLs)
   are processed once.
+- Keys are checked whole, with ASCII character classes, everywhere they are
+  written or linked: originals `DEM/<type>-<N>.jpg` and copies
+  `DEM/v1/<type>-<N>/w<width>.<webp|jpg>`. The single write helper refuses
+  any other key, so no dot segment, empty segment, encoded character or
+  trailing newline can reach storage.
+- An upload queues its key even when a record exists: a key used again (for
+  example after the id counter was restored) belongs to a new picture, so the
+  old record is reset to `pending` and its copies are no longer linked until
+  they are rebuilt. If the old copies were already cached by the CDN, purge
+  that picture's `DEM/v1/<type>-<N>/` addresses after the rebuild.
 - No index is created: readers look documents up by `_id`, and the job's
   query on `status` scans a collection of at most a few thousand documents.
   An index on `status` would be an infrastructure change for the maintainer.
@@ -64,39 +76,60 @@ No code makes thumbnails, uses `srcset` or rewrites CDN URLs today.
 ## Generation
 
 - New uploads: after `upload_image_fileobj` stores the original, it queues
-  the key (insert into `media_variants` with `status: "pending"`); the
-  background job `build_image_variants` (`background_jobs/definitions.py`,
-  every 2 minutes, at most 10 originals a run) builds the variants. The upload
-  request does not wait for encoding, a failure to queue is only logged, and
-  a failed build is retried up to three times while the original stays in
-  use. A document becomes `done` only after every object is stored.
-- Encoding: `ImageOps.exif_transpose`, convert to RGB, LANCZOS resize per
-  width, WebP `method=4`. For the 4080×1718 upload, all five
-  files took about 0.4 s of CPU (Pillow 11.0): WebP 400/800/1200/1600
-  = 19,442 / 64,644 / 130,400 / 213,422 bytes, JPEG 800 = 82,558 bytes.
+  the key (`media_variants` set to `status: "pending"`); the background job
+  `build_image_variants` (`background_jobs/definitions.py`, every 2 minutes,
+  at most 10 originals a run) builds the variants. The upload request does
+  not wait for encoding, a failure to queue is only logged and never retried
+  (the upload itself keeps its storage retries), and the original stays in
+  use until the copies are done.
+- Each build first claims the record (`status: "building"`, `attempts` + 1).
+  The job claims queued records, failed ones with attempts left and claims
+  older than 30 minutes (a crashed build), at most three attempts in all. A
+  document becomes `done` only after every object is stored, and only while
+  the claim is still held, so a takedown during a build wins.
+- Encoding: JPEG originals are decoded at the smallest 1/2, 1/4 or 1/8
+  scale that still covers the widest copy. The pixel count to be decoded is
+  checked before decoding; over 40 megapixels (the public submission cap)
+  the original gets no copies, is marked failed and is never retried. Then `ImageOps.exif_transpose`, convert to RGB, and
+  LANCZOS resizes from the widest copy down, each from the previous one;
+  WebP `method=4`. The recorded `width` and `height` are the original's,
+  upright. The copies carry no metadata: EXIF (location included), XMP and
+  the colour profile are dropped. For the 4080×1718 upload, all five files
+  took about 0.4 s of CPU (Pillow 11.0) before these changes: WebP
+  400/800/1200/1600 = 19,442 / 64,644 / 130,400 / 213,422 bytes, JPEG 800 =
+  82,558 bytes.
 
 ## Backfill
 
 `scripts/backfill_image_variants.py`, dry run by default:
 
-- Collects distinct cdn2 `DEM/*.jpg` URLs from `demonstrations` and
+- Runs only between 23:00 and 06:00 Helsinki time, the dry run included,
+  because it reads every public event. It prints the database, bucket and
+  CDN it uses before reading anything. It does not start the web app, so no
+  email worker, scheduler or rate limiter runs in its process, and it exits
+  when done.
+- Collects distinct cdn2 `DEM/*.jpg` URLs of public events only (approved,
+  not hidden, not rejected: the API's rule) from `demonstrations` and
   `recu_demos` fields `img`, `cover_picture`, `cover_image`,
   `images`, `gallery_images` and `preview_image` (split on newlines, as the
   API does).
 - Reads storage once: a paged listing of `DEM/` gives every original's
   size and every stored variant.
 - Skips a key when `media_variants` records it as done for the current
-  version and every recorded variant is in the listing, so it can be stopped
-  and rerun at any point.
+  version and every recorded variant is in the listing, or as removed, so it
+  can be stopped and rerun at any point.
 - Without `--apply` (the default) it prints: originals referenced (and how
   many by upcoming events), originals missing from storage, already done, to
   process, counts by original size (under 200 KB, 200 KB-1 MB, over 1 MB),
   original bytes to read and the most objects it would write. It writes
   nothing.
-- `--apply` writes only keys under `DEM/v1/` (the single write helper refuses
-  any other key) and upserts `media_variants`. Upcoming events' pictures go
-  first. Options: `--limit` and `--rate` (default 2 originals a second); run
-  it under `nice` at night, like other heavy jobs.
+- `--apply` asks for the database name to be typed, then writes only keys
+  under `DEM/v1/` (the single write helper refuses any other key) and upserts
+  `media_variants`. Upcoming events' pictures go first. It lowers its own
+  priority, and stops at 06:00 or as soon as the stop file exists
+  (`--stop-file`, by default `backfill_image_variants.stop` in the system
+  temporary directory). Options: `--limit` and `--rate` (default 0.5
+  originals a second).
 - Expected scale from a sample: of the first 100 upcoming listing cards on
   2026-12-11, 5 had uploads (1.79 MB, 428 KB, 236 KB, 153 KB and 178 KB) and 99 had generated previews. The real counts come from the dry
   run.
@@ -108,8 +141,11 @@ No code makes thumbnails, uses `srcset` or rewrites CDN URLs today.
   card, from one `$in` lookup on `media_variants` per page
   (`go-api/card_variants.go`). Only a `done` document of the current version
   whose `url` is exactly the card's `cover_image` counts, so a copy that is
-  not stored yet is never linked (cdn2 would cache the miss). Without one the
-  card is as today, and a failed lookup leaves the cards as they are.
+  not stored yet is never linked (cdn2 would cache the miss), and only copy
+  keys of that same picture, with the recorded width and format, are linked.
+  Without one the card is as today, and a failed lookup leaves the cards as
+  they are. The field is documented in
+  [the public API notes](../../go-public-api.md).
 - `CardImage` renders `<picture style="display: contents">` (the img stays
   the flex item the card styles size) with a WebP `<source srcset sizes>` of
   the copies up to 800 px and an `<img src=jpeg800 width height>`, keeping
@@ -168,7 +204,44 @@ No code makes thumbnails, uses `srcset` or rewrites CDN URLs today.
   `media_variants`); originals are never touched, so there is nothing to
   restore.
 - Database: `media_variants` is a new collection; dropping it restores the
-  previous state. No existing document is modified.
+  previous state. No existing document is modified. Dropping it also forgets
+  which pictures were taken down, so a later backfill would build their
+  copies again: keep the `removed` records (export them first) or take those
+  pictures down again before any backfill.
+
+## Taking down one picture's copies
+
+For a picture whose copies must stop being served (a takedown request, a
+wrong or broken copy). This removes the copies only; removing the original is
+a separate decision.
+
+1. Dry run on the app host, at any time; it changes nothing:
+   `sudo -u www-data env PYTHONPATH=. python3 scripts/remove_image_variants.py <key or CDN address>`.
+   It prints the database, the bucket, the record's status and the copies
+   stored under `DEM/v1/<type>-<N>/`. Anything else under that prefix is
+   listed as left alone.
+2. Run it again with `--apply` and type the database name. It sets the
+   record to `removed`, so the API stops linking the copies and neither the
+   job nor the backfill rebuilds them, then deletes each listed copy (each
+   one checked again to be a copy of this picture, never the original), and
+   prints the copy addresses.
+3. Purge those addresses from the CDN.
+4. Wait about 30 minutes for the API's caches to stop linking the copies: in
+   the Go process up to 2 minutes for lists and the home page (10 and 15
+   minutes only while the database is failing), then 5 minutes in Redis and
+   Cloudflare, then 60 seconds in browsers. The `media_variants` change does
+   not clear these caches early. Meanwhile a card that still links a
+   deleted copy falls back to the original.
+5. Run the dry run again: it should show the record as `removed` and no
+   copies. A build that was already running when the record changed can
+   still store its copies (it cannot mark them done, so they are not
+   linked); if copies are listed, run step 2 again.
+
+The copies are deleted right away rather than after the wait, so a takedown
+does not keep them served for half an hour; the card fallback covers the
+pages still cached. A new upload under the same key resets the record and
+builds new copies; purge the picture's `DEM/v1/<type>-<N>/` addresses again
+after that.
 
 ## Found while reading, not part of this design
 
