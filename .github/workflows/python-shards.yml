@@ -73,6 +73,14 @@ jobs:
           bash deploy/bootstrap_python_trust.sh python
           python -m pip install -r requirements-dev.txt
 
+      - name: Build the React public host for browser tests
+        # The React host browser tests start frontend/server.mjs on this build
+        # and skip themselves without frontend/dist. Any shard may run them.
+        if: inputs.browser
+        run: |
+          npm ci
+          npm run app:build
+
       - name: Compile translation catalogs
         run: python scripts/compile_translations.py
 
