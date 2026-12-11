@@ -14,7 +14,7 @@
 # production request without them (prod-guard.mjs).
 #
 # One queue turn (BATCH_MAX_MINUTES, default 45, the queue's limit) runs up to
-# BATCH_CHUNKS chunks (default 5) one after another. A chunk starts only while
+# BATCH_CHUNKS chunks (default 10) one after another. A chunk starts only while
 # at least 16 minutes of the turn remain: chunks take about 6 to 9 minutes and
 # the production guard ends a chunk itself at 15. Each chunk keeps its own
 # production gate check and its own start and end records in the ledger.
@@ -60,7 +60,7 @@ retake_max_load="${RETAKE_MAX_LOAD:-$(sysctl -n hw.ncpu)}"
 max_load="${MAX_LOAD:-}"
 lab_queue="${LAB_QUEUE:-velocity-lab-run}"
 batch_max_minutes="${BATCH_MAX_MINUTES:-45}"
-batch_chunks="${BATCH_CHUNKS:-5}"
+batch_chunks="${BATCH_CHUNKS:-10}"
 chunk_need_minutes=16
 busy=80
 stopped=82

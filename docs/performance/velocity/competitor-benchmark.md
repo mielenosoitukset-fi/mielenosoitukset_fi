@@ -190,9 +190,9 @@ order, in one sitting.
   a job that runs past its declared limit), so no two browser benchmarks ran
   at once. The first chunks of this run took the lock with a plain `lockf`,
   before the queue existed.
-  The run was split into chunks of about 6 to 9 minutes, each its own
+  The run was split into chunks of about 3 to 9 minutes, each its own
   production test window. One turn in the queue (at most 45 minutes) ran up
-  to five chunks back to back, starting a chunk only while 16 minutes of the
+  to ten chunks back to back (five in the first turns), starting a chunk only while 16 minutes of the
   turn remained. Work
   that does not take the lock (builds, other sessions) still loaded the
   machine, so under the mission's rule a chunk whose samples ran at a
