@@ -9,7 +9,11 @@
 // not initial and are not counted.
 //
 // Sizes are gzip level 9 of the built files, which is deterministic for the
-// same bytes; Brotli quality 11 is reported alongside. The budget unit is KiB
+// same bytes and the same zlib; Brotli quality 11 is reported alongside.
+// Node's bundled zlib changes between major versions, and the same files can
+// compress a few hundred bytes differently, so the ceilings below are measured
+// with the Node major in .nvmrc, as CI runs it. The script warns on another
+// major. The budget unit is KiB
 // (1024 bytes), the unit of `initial_js_compressed_kib` in
 // docs/performance/velocity/acceptance-criteria.yaml.
 //
@@ -51,15 +55,17 @@ const ESSENTIAL = [
   { route: '/submit', key: 'submit' },
 ];
 
-// Routes still over budget, with the gzip ceiling in KiB they may not exceed
-// (their size when recorded, rounded up by at most 0.2 KiB). The target stays
-// BUDGET_KIB; this only stops a known gap from growing. Lower a ceiling when a
-// route shrinks, and delete the entry once the route passes.
+// Routes still over budget, with the gzip ceiling in KiB they may not exceed:
+// their size in CI when recorded plus about 0.3 KiB, so that a small change to
+// the shared entry from another change does not fail the check. The target
+// stays BUDGET_KIB; this only stops a known gap from growing. Lower a ceiling
+// when a route shrinks, and delete the entry once the route passes. Raising one
+// is a deliberate decision: say why in the pull request.
 const KNOWN_OVER = {
-  listing: 100.3,
-  today: 100.5,
-  organization: 107.7,
-  submit: 182.5,
+  listing: 100.5,
+  today: 100.7,
+  organization: 108.0,
+  submit: 182.9,
 };
 
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
@@ -118,8 +124,21 @@ if (args.includes('--all')) {
   }
 }
 
+const nodeMajor = process.versions.node.split('.')[0];
+let pinnedMajor;
+try {
+  pinnedMajor = readFileSync(join(root, '.nvmrc'), 'utf8').trim().replace(/^v/, '').split('.')[0];
+} catch {
+  pinnedMajor = undefined;
+}
+
 let failed = false;
 console.log(`Initial JS per route, budget ${BUDGET_KIB} KiB gzip (manifest: ${manifestPath})`);
+console.log(`Node ${process.versions.node}, zlib ${process.versions.zlib}`);
+if (pinnedMajor && pinnedMajor !== nodeMajor) {
+  console.log(`Note: the ceilings are measured with Node ${pinnedMajor} (.nvmrc), as in CI. Node ${nodeMajor}`
+    + ' compresses with another zlib, so sizes here can differ by a few hundred bytes.');
+}
 console.log('route'.padEnd(42) + 'gzip KiB'.padStart(10) + 'br KiB'.padStart(9) + 'raw KiB'.padStart(10) + '  status');
 for (const row of rows) {
   let status = 'ok';
@@ -140,6 +159,7 @@ console.log('Not counted: page scripts outside the app bundle (web-vitals and si
 const jsonPath = option('--json');
 if (jsonPath) {
   writeFileSync(jsonPath, `${JSON.stringify({ budget_kib: BUDGET_KIB, unit: 'KiB gzip -9', manifest: manifestPath,
+    node: process.versions.node, zlib: process.versions.zlib,
     routes: rows.map(({ route, key, enforced, chunk, files, raw, gzip, brotli, status }) => ({
       route, key, enforced, chunk, files, raw, gzip, brotli, status })) }, null, 2)}\n`);
 }

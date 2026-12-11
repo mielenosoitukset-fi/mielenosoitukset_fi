@@ -125,7 +125,9 @@ sums the entry and route chunk closure from the build manifest, using the
 route keys from `server.mjs`, and fails when an essential page exceeds
 100 KiB gzip or a page listed as still over the budget grows past its
 recorded ceiling. `--all` also lists the other routes; `--json <file>` writes
-the numbers for the benchmark harness.
+the numbers for the benchmark harness. The ceilings are measured with the Node
+major in `.nvmrc`, as CI runs it: another major bundles another zlib, and the
+same files can compress a few hundred bytes differently.
 
 ### Information pages
 
