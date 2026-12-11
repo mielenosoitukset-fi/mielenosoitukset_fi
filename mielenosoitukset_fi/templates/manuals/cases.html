@@ -56,10 +56,22 @@
   {% call m.task('kasittele-uusi', _('Käsittele uusi mielenosoitus'), _('Tarkista ilmoitus ja julkaise se tai hylkää se syyn kanssa.'), cases_url, _('Avaa tapaukset')) %}
     {% call m.step() %}<p>{{ _('Avaa') }} {{ m.ui(_('Tapaukset')) }} {{ _('ja valitse') }} {{ m.ui(_('Avoimet')) }}. {{ _('Avaa tapaus, jonka tyyppi on') }} {{ m.ui(_('Uusi mielenosoitus')) }}.</p>{% endcall %}
     {% call m.step() %}<p>{{ _('Tarkista tiedot: otsikko, aika, paikka, järjestäjät ja kuvaus. Avaa tarvittaessa') }} {{ m.ui(_('Avaa julkinen sivu')) }} {{ _('tai') }} {{ m.ui(_('Avaa hallintapaneelissa')) }}.</p>{% endcall %}
+    {% call m.step() %}<p>{{ _('Tapahtumahistoriassa on usein merkintä') }} {{ m.ui(_('Tekoälyn esitarkastus')) }}. {{ _('Se kertoo, mitä tekoäly huomasi ja miksi se pyytää tarkistusta. Se on apu, ei päätös: tee oma arvio.') }}</p>{% endcall %}
     {% call m.step() %}<p>{{ _('Jos kaikki on kunnossa, valitse') }} {{ m.ui(_('Hyväksy mielenosoitus')) }}. {{ _('Mielenosoitus julkaistaan ja tapaus sulkeutuu itsestään.') }}</p>{% endcall %}
     {% call m.step() %}<p>{{ _('Jos ilmoitusta ei voi julkaista, valitse') }} {{ m.ui(_('Hylkää mielenosoitus')) }} {{ _('ja valitse syy listasta. Katso') }} <a href="#syyt">{{ _('syyt') }}</a>.</p>{% endcall %}
     {% call m.step() %}<p>{{ _('Jos et ole varma, valitse') }} {{ m.ui(_('Siirrä eteenpäin')) }}. {{ _('Eskaloidun tapauksen hyväksyy tai hylkää superkäyttäjä.') }}</p>{% endcall %}
   {% endcall %}
+</section>
+
+<section id="tekoaly-osio">
+  <h2>{{ _('Tekoälyn esitarkastus') }}</h2>
+  <p>{{ _('Jokainen uusi mielenosoitus käy läpi tekoälyn esitarkastuksen. Tekoäly ei koskaan hylkää. Se joko ehdottaa hyväksyntää tai pyytää ihmistä tarkistamaan ilmoituksen, ja perustelu näkyy tapauksen tapahtumahistoriassa.') }}</p>
+  <ul>
+    <li>{{ _('Selvät Helsingin mielenosoitukset voi hyväksyä automaattisesti. Hyväksyntä näkyy päätöksessä tekoälyn tekemänä, ja sen voi perua tavallisessa peruutusajassa.') }}</li>
+    <li>{{ _('Muiden kaupunkien ilmoituksista tekoäly kirjoittaa vain huomion.') }}</li>
+    <li>{{ _('Jos tekoäly on poissa käytöstä tai kuukauden kustannusraja täyttyy, ilmoitukset odottavat ihmistä kuten ennenkin.') }}</li>
+    <li>{{ _('Huomaatko tekoälyn hyväksyneen jotain, mitä ei olisi pitänyt? Valitse') }} {{ m.ui(_('Poista julkaisusta')) }} {{ _('ja kerro asiasta, jotta esitarkastusta voi parantaa.') }}</li>
+  </ul>
 </section>
 
 <section id="kaksoiskappale-osio">

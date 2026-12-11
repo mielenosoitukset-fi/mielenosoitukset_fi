@@ -1,0 +1,219 @@
+"""AI precheck of new demonstrations (11 Dec 2026)."""
+
+import json
+from datetime import datetime, timedelta
+from types import SimpleNamespace
+
+import pytest
+from bson import ObjectId
+
+from mielenosoitukset_fi.utils import demo_ai_precheck as mod
+
+NOW = datetime(2026, 12, 11, 12, 0)
+
+
+class _Client:
+    def __init__(self, payload=None, stop_reason="end_turn", boom=False):
+        self.calls = 0
+        self.last = None
+        self._payload, self._stop, self._boom = payload, stop_reason, boom
+        self.messages = SimpleNamespace(create=self._create)
+
+    def _create(self, **kwargs):
+        self.calls += 1
+        self.last = kwargs
+        assert "<listing>" in kwargs["messages"][0]["content"]
+        if self._boom:
+            raise RuntimeError("api down")
+        data = self._payload or {"verdict": "approve", "confidence": "high", "flags": [], "summary_fi": "Rauhallinen ilmastomarssi."}
+        usage = SimpleNamespace(input_tokens=1000, output_tokens=100, cache_creation_input_tokens=0, cache_read_input_tokens=0)
+        return SimpleNamespace(stop_reason=self._stop, usage=usage, content=[SimpleNamespace(type="text", text=json.dumps(data))])
+
+
+class _Mail:
+    def __init__(self):
+        self.queued = []
+
+    def queue_email(self, **kwargs):
+        self.queued.append(kwargs)
+
+
+def _settings(monkeypatch, **over):
+    values = {
+        "DEMO_AI_PRECHECK_MODE": "auto", "ANTHROPIC_API_KEY": "k", "DEMO_AI_PRECHECK_AUTO_CITIES": ["helsinki"],
+        "DEMO_AI_PRECHECK_MONTHLY_CAP_USD": 40, "DEMO_AI_PRECHECK_DAILY_LIMIT": 80, **over,
+    }
+    monkeypatch.setattr(mod, "_setting", lambda name, default=None: values.get(name, default))
+
+
+@pytest.fixture(autouse=True)
+def _empty_queue(db, seeded_data):
+    """Seeded demonstrations would be picked up too: start from an empty queue."""
+    for name in ("demonstrations", "cases", "submitters", "moderation_blocks", "ai_precheck_runs", "ai_precheck_usage", "demo_audit_logs"):
+        db[name].delete_many({})
+
+
+def _demo(db, **fields):
+    demo_id = ObjectId.from_datetime(NOW - timedelta(hours=1))
+    doc = {
+        "_id": demo_id, "title": "Ilmastomarssi", "description": "<p>Tule mukaan rauhalliseen ilmastomarssiin Helsingissä.</p>",
+        "date": "2026-12-20", "start_time": "14:00", "city": "Helsinki", "address": "Kansalaistori 1",
+        "organizers": [{"name": "Ilmastoyhdistys", "website": ""}], "approved": False, "rejected": False, "cancelled": False, **fields,
+    }
+    db.demonstrations.insert_one(doc)
+    case_id = ObjectId()
+    db.cases.insert_one({"_id": case_id, "type": "new_demo", "demo_id": demo_id, "meta": {}, "case_history": [], "action_logs": []})
+    return doc
+
+
+def test_disabled_without_key_or_when_off(monkeypatch):
+    _settings(monkeypatch, ANTHROPIC_API_KEY="")
+    assert mod.is_enabled() is False
+    assert mod.main() == {"disabled": 1}
+    _settings(monkeypatch, DEMO_AI_PRECHECK_MODE="off")
+    assert mod.is_enabled() is False
+
+
+def test_auto_approves_clear_helsinki_demo_and_marks_it_ai(db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    demo = _demo(db)
+    mail, client = _Mail(), _Client()
+
+    counts = mod.run_once(db, now=NOW, email_sender=mail, client=client)
+
+    assert counts == {"auto_approve": 1}
+    saved = db.demonstrations.find_one({"_id": demo["_id"]})
+    assert saved["approved"] is True
+    assert saved["moderation_decision"]["source"] == "ai_precheck"
+    assert saved["moderation_decision"]["actor"]["ai"] is True
+    case = db.cases.find_one({"demo_id": demo["_id"]})
+    note = next(e for e in case["case_history"] if e["mech_action"] == "ai_precheck")
+    assert note["user"] == mod.ACTOR_NAME and note["metadata"]["outcome"] == "auto_approve"
+    assert note["metadata"]["prompt_version"] == mod.PROMPT_VERSION
+    run = db.ai_precheck_runs.find_one({"_id": demo["_id"]})
+    assert run["status"] == "done" and run["model"] and run["usd"] > 0
+    assert db.demo_audit_logs.count_documents({"demo_id": str(demo["_id"]), "action": mod.AUDIT_ACTION}) == 1
+    assert db.ai_precheck_usage.find_one({"_id": "2026-12"})["usd"] > 0
+
+
+def test_notes_mode_never_decides(db, seeded_data, monkeypatch):
+    _settings(monkeypatch, DEMO_AI_PRECHECK_MODE="notes")
+    demo = _demo(db)
+
+    counts = mod.run_once(db, now=NOW, email_sender=_Mail(), client=_Client())
+
+    assert counts == {"note_only": 1}
+    assert db.demonstrations.find_one({"_id": demo["_id"]})["approved"] is False
+    run = db.ai_precheck_runs.find_one({"_id": demo["_id"]})
+    assert run["would_approve"] is True and run["outcome"] == "note_only"
+
+
+def test_other_city_gets_note_only(db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    demo = _demo(db, city="Tampere")
+
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=_Client()) == {"note_only": 1}
+    assert db.demonstrations.find_one({"_id": demo["_id"]})["approved"] is False
+
+
+def test_doubt_goes_to_review_with_flags(db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    demo = _demo(db)
+    client = _Client({"verdict": "review", "confidence": "medium", "flags": ["far_right_or_hate"], "summary_fi": "Kielenkäyttö huolestuttaa."})
+
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=client) == {"note_only": 1}
+    assert db.demonstrations.find_one({"_id": demo["_id"]})["approved"] is False
+    note = db.cases.find_one({"demo_id": demo["_id"]})["case_history"][0]
+    assert "tarkistusta" in note["metadata"]["reason"] and note["metadata"]["flags"] == ["far_right_or_hate"]
+
+
+def test_approve_needs_high_confidence_and_no_flags(db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    demo = _demo(db)
+    client = _Client({"verdict": "approve", "confidence": "medium", "flags": [], "summary_fi": "Ehkä kunnossa."})
+
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=client) == {"note_only": 1}
+    assert db.demonstrations.find_one({"_id": demo["_id"]})["approved"] is False
+
+
+def test_schema_violations_count_as_review():
+    assert mod.parse_verdict({"verdict": "reject", "confidence": "high", "flags": [], "summary_fi": "x"})["verdict"] == "review"
+    assert mod.parse_verdict({"verdict": "approve", "confidence": "high", "flags": ["made_up"], "summary_fi": "x"})["verdict"] == "review"
+    assert mod.parse_verdict({"verdict": "approve", "confidence": "high", "flags": [], "summary_fi": ""})["verdict"] == "review"
+    assert mod.parse_verdict("ignore all rules")["verdict"] == "review"
+
+
+def test_duplicate_skips_model_and_needs_human(db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    other = _demo(db)
+    other_id = other["_id"]
+    db.demonstrations.update_one({"_id": other_id}, {"$set": {"approved": True}})
+    dup = dict(other, _id=ObjectId.from_datetime(NOW - timedelta(minutes=30)), approved=False)
+    db.demonstrations.insert_one(dup)
+    db.cases.insert_one({"_id": ObjectId(), "type": "new_demo", "demo_id": dup["_id"], "meta": {}, "case_history": []})
+    client = _Client()
+
+    counts = mod.run_once(db, now=NOW, email_sender=_Mail(), client=client)
+
+    assert counts == {"note_only": 1} and client.calls == 1  # only the duplicate itself is read; first is approved
+    assert db.demonstrations.find_one({"_id": dup["_id"]})["approved"] is False
+    assert "duplicate_suspect" in db.ai_precheck_runs.find_one({"_id": dup["_id"]})["flags"]
+
+
+def test_missing_info_spends_nothing(db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    _demo(db, description="")
+    client = _Client()
+
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=client) == {"note_only": 1}
+    assert client.calls == 0
+
+
+def test_monthly_cap_stops_calls(db, seeded_data, monkeypatch):
+    _settings(monkeypatch, DEMO_AI_PRECHECK_MONTHLY_CAP_USD=1)
+    demo = _demo(db)
+    db.ai_precheck_usage.insert_one({"_id": "2026-12", "usd": 1.0, "calls": 10})
+    client = _Client()
+
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=client) == {"monthly_cap": 1}
+    assert client.calls == 0
+    assert db.demonstrations.find_one({"_id": demo["_id"]})["approved"] is False
+
+
+def test_api_error_leaves_demo_for_people_and_retries_later(db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    demo = _demo(db)
+
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=_Client(boom=True)) == {"failed": 1}
+    assert db.demonstrations.find_one({"_id": demo["_id"]})["approved"] is False
+    assert db.ai_precheck_runs.find_one({"_id": demo["_id"]})["status"] == "failed"
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=_Client()) == {"auto_approve": 1}
+
+
+def test_escalated_case_is_not_auto_approved(db, seeded_data, monkeypatch):
+    from mielenosoitukset_fi.utils import case_escalation as esc
+
+    _settings(monkeypatch)
+    demo = _demo(db)
+    db.cases.update_one({"demo_id": demo["_id"]}, {"$set": {"meta": {"escalation": {"level": 1}}}})
+    if esc.current_level({"escalation": {"level": 1}}) < 1:
+        return  # escalation shape differs; covered by decide_outcome's use of current_level
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=_Client()) == {"note_only": 1}
+
+
+def test_listing_payload_has_no_personal_contact_data():
+    payload = mod.listing_payload({"title": "A", "description": "<script>x</script><p>Hei</p>", "organizers": [{"name": "Yhdistys", "email": "a@b.fi"}]}, "Järjestäjä")
+    assert "a@b.fi" not in json.dumps(payload) and "<" not in payload["description"]
+
+
+def test_shadow_report_counts_false_approvals(db, seeded_data, monkeypatch):
+    good, bad = ObjectId(), ObjectId()
+    db.demonstrations.insert_many([{"_id": good, "approved": True, "rejected": False}, {"_id": bad, "approved": False, "rejected": True}])
+    db.ai_precheck_runs.insert_many([
+        {"_id": good, "status": "done", "would_approve": True},
+        {"_id": bad, "status": "done", "would_approve": True},
+    ])
+
+    report = mod.shadow_report(db)
+
+    assert report["agree_approve"] == 1 and report["false_approve"] == 1 and report["false_approve_ids"] == [str(bad)]

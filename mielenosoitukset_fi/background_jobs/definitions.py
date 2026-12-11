@@ -20,6 +20,7 @@ from mielenosoitukset_fi.scripts.process_ui_translation_sync import (
     run as process_ui_translation_sync,
 )
 from mielenosoitukset_fi.utils.demo_auto_translate import main as auto_translate_demos
+from mielenosoitukset_fi.utils.demo_ai_precheck import main as ai_precheck_demos
 from mielenosoitukset_fi.utils.analytics import prep
 from mielenosoitukset_fi.utils.aggregate_analytics import rebuild_demo_analytics
 from mielenosoitukset_fi.scripts.auto_close_cases import main as auto_close_cases
@@ -173,6 +174,13 @@ JOB_DEFINITIONS: List[JobDefinition] = [
         description="Machine-translates upcoming demonstrations nobody translated after a grace period; keeps them in the translation queue for review. Needs DEMO_AUTO_TRANSLATE_ENABLED and ANTHROPIC_API_KEY.",
         func=auto_translate_demos,
         default_trigger=_interval(minutes=30),
+    ),
+    JobDefinition(
+        key="ai_precheck_demos",
+        name="AI precheck of new demonstrations (Claude)",
+        description="Checks new demonstrations awaiting a decision, writes the reasoning to the case and, in auto mode, approves clear Helsinki cases. Needs ANTHROPIC_API_KEY; DEMO_AI_PRECHECK_MODE=off stops it.",
+        func=ai_precheck_demos,
+        default_trigger=_interval(minutes=3),
     ),
     JobDefinition(
         key="auto_close_cases",

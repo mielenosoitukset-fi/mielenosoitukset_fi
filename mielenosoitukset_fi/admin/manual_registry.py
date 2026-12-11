@@ -122,6 +122,7 @@ PAGES = {
             ("lista", "Tapauslista ja suodattimet", "avoimet suljetut kriittiset eskaloinnit suodata"),
             ("ilmoitukset", "Ilmoitukset uusista tapauksista", "kello ilmoitus sähköposti tilaa lopeta notification bell"),
             ("kasittele-uusi", "Käsittele uusi mielenosoitus", "hyväksy hylkää uusi ilmoitus moderointi"),
+            ("tekoaly-osio", "Tekoälyn esitarkastus", "tekoäly ai esitarkastus claude automaattinen hyväksyntä helsinki kustannus"),
             ("kaksoiskappale", "Hylkää kaksoiskappale", "duplikaatti kaksoiskappale tupla sama alkuperäinen duplicate"),
             ("syyt", "Hylkäämisen ja sulkemisen syyt", "syy roskaposti ei kuulu palveluun puutteelliset tiedot muu syy käsitelty"),
             ("muutosehdotus", "Käsittele muutosehdotus", "ehdotus muutosehdotus korjaus suggestion"),

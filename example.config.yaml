@@ -137,3 +137,14 @@ BABEL:
 # DEMO_AUTO_TRANSLATE_LANGUAGES: ["en"]
 # DEMO_AUTO_TRANSLATE_GRACE_HOURS: 24   # translators get this long first
 # DEMO_AUTO_TRANSLATE_DAILY_LIMIT: 30   # demonstrations per UTC day (cost cap)
+
+# AI precheck of new demonstrations (Claude). Needs ANTHROPIC_API_KEY (above).
+# off: nothing runs. notes (default): a note with the reasoning goes to the case.
+# auto: also approves clear cases in DEMO_AI_PRECHECK_AUTO_CITIES (undo window applies).
+# DEMO_AI_PRECHECK_MODE: notes
+# DEMO_AI_PRECHECK_MODEL: "claude-sonnet-5-5"
+# DEMO_AI_PRECHECK_AUTO_CITIES: ["helsinki"]
+# DEMO_AI_PRECHECK_MONTHLY_CAP_USD: 40   # hard stop; people take over at the cap
+# DEMO_AI_PRECHECK_DAILY_LIMIT: 80       # model calls per UTC day
+# DEMO_AI_PRECHECK_PRICE_INPUT: 3.0      # USD per million tokens, for the cap
+# DEMO_AI_PRECHECK_PRICE_OUTPUT: 15.0
