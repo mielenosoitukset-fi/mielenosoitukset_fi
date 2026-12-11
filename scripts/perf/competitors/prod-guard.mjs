@@ -28,6 +28,11 @@ export const MARKER = `moso-velocity-lab/${LANE}`;
 const TTFB_LIMIT_MS = 3000;
 const ADDRESS_RECHECK_MS = 60000;
 export const PLANNED_CHUNK_MS = 15 * 60000;
+// A page load that starts just before the planned end can run on for its
+// timeout, network idle and quiet period (about a minute), and the end checks
+// follow. The night stop is a hard edge, so a chunk starts only if its planned
+// end plus this margin is still before 22:00 in Helsinki.
+export const RUN_OVER_MS = 2 * 60000;
 export const STOP_CONDITIONS = [
   'any production response with cf-mitigated, HTTP 403, 429 or 5xx', 'a failed or timed-out production page load',
   'HTML TTFB above 3 s', 'gate closed', 'source IP changed', 'planned end reached', 'Helsinki time 22:00-10:00',
@@ -104,7 +109,7 @@ export function createGuard() {
       if (!gateFile || !windowsFile || !owner) throw new Paused('production gate, ledger or owner session not configured', true);
       const now = Date.now();
       if (plannedEnd && now >= plannedEnd) throw new Paused('planned end reached', false);
-      if (nightInHelsinki(new Date(now)) || nightInHelsinki(new Date(plannedEnd ?? now + PLANNED_CHUNK_MS))) throw new Paused('night hours in Helsinki (22:00-10:00)', true);
+      if (nightInHelsinki(new Date(now)) || nightInHelsinki(new Date((plannedEnd ?? now + PLANNED_CHUNK_MS) + RUN_OVER_MS))) throw new Paused('night hours in Helsinki (22:00-10:00)', true);
       if (!existsSync(gateFile)) throw new Paused('gate file missing', true);
       let state;
       try { state = JSON.parse(readFileSync(gateFile, 'utf8')); } catch { throw new Paused('gate file unreadable', true); }

@@ -200,7 +200,9 @@ order, in one sitting.
   the 4x-slowed mobile renderer may not get a full core. A provisional chunk's
   samples are kept apart, in `<base>.provisional.samples.ndjson`, and are not
   in any table; after every chunk had been taken once, each provisional
-  chunk was taken again up to three more times. Only chunks below the threshold count. The warm-up run is not taken
+  chunk was taken again up to three more times. Chunks still provisional after
+  that are to be taken again on the mission's second lab machine once it is
+  available; section 3.4 says which, if any, were. Only chunks below the threshold count. The warm-up run is not taken
   again, as its samples are left out anyway. Every sample records the host's
   one- and five-minute load average and CPU count, and every chunk records a
   short CPU index (a fixed JavaScript loop timed in the browser), so a reader
@@ -274,7 +276,9 @@ order, in one sitting.
   `scripts/perf/competitors/prod-guard.mjs`. Production requests were made
   only while the shared production gate was open (it is closed while the
   site's shield has Under Attack mode on and when production health is in
-  doubt), never between 22:00 and 10:00 Helsinki time, and within the
+  doubt), never between 22:00 and 10:00 Helsinki time (a chunk started only
+  if its 15-minute planned end plus two minutes for a last page load still
+  fell before 22:00), and within the
   fleet-wide budget of requests a minute to all `*.mielenosoitukset.fi` hosts
   set in the gate (60 until 13:02 UTC on 11 December 2026, 120 after that,
   agreed with the site's traffic guard). The budget is shared: this run used
