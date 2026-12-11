@@ -309,6 +309,25 @@ def test_upload_still_succeeds_when_queueing_fails_and_never_retries_it(variants
     assert variants_db[iv.COLLECTION].count_documents({}) == 0
 
 
+def test_the_registered_job_builds_what_an_upload_queued_and_nothing_else(variants_db, monkeypatch):
+    """The job is scheduled every 2 minutes; an upload only queues, the job encodes and stores."""
+    from mielenosoitukset_fi.background_jobs.definitions import JOB_DEFINITION_MAP
+
+    job = JOB_DEFINITION_MAP["build_image_variants"]
+    assert job.func is iv.run_job
+    assert job.default_trigger == {"trigger": "interval", "trigger_args": {"hours": 0, "minutes": 2, "days": 0}}
+    storage = FakeStorage({"DEM/demo_pics-3.jpg": _jpeg()})  # an original nobody queued
+    _patch_upload(monkeypatch, variants_db, storage)
+    s3_module.upload_image_fileobj("bucket", io.BytesIO(_jpeg()), "a.jpg", "demo_pics")  # queues DEM/demo_pics-41.jpg
+    assert variants_db[iv.COLLECTION].find_one({"_id": "DEM/demo_pics-41.jpg"})["status"] == "pending"
+    puts_before = len(storage.puts)
+    assert job.func() == {"built": 1, "failed": 0}
+    assert iv.is_done(variants_db[iv.COLLECTION].find_one({"_id": "DEM/demo_pics-41.jpg"}), set(storage.objects))
+    assert {put["Key"].split("/")[1] for put in storage.puts[puts_before:]} == {"v1"}  # only copies are written
+    assert variants_db[iv.COLLECTION].find_one({"_id": "DEM/demo_pics-3.jpg"}) is None
+    assert job.func() == {"built": 0, "failed": 0}
+
+
 def _seed_backfill(db):
     base = Config.CDN_BASE_URL
     db["demonstrations"].insert_many([
