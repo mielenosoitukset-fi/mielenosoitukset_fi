@@ -1,12 +1,10 @@
 #!/bin/bash
-# Full competitor benchmark as chunks of about ten minutes, each run through the
-# mission's first-come-first-served lab queue (`velocity-lab-run`, which takes
-# /tmp/moso-velocity-bench.lock), so lab runs on the shared workstation never
-# overlap (VELOCITY rule: one browser at a time, no direct lockf on the lab
-# lock). On a machine without the queue, LAB_QUEUE=lockf runs each chunk under
-# a plain `lockf -k` on the lock instead. CHUNK_MAX_MINUTES (default 16) is the
-# queue's hard limit for one chunk: chunks take about 6 to 9 minutes, and the
-# production guard ends a chunk itself at 15 minutes.
+# Full competitor benchmark as chunks of about ten minutes, run in batches
+# through the mission's first-come-first-served lab queue (`velocity-lab-run`,
+# which takes /tmp/moso-velocity-bench.lock), so lab runs on the shared
+# workstation never overlap (VELOCITY rule: one browser at a time, no direct
+# lockf on the lab lock). On a machine without the queue, LAB_QUEUE=lockf runs
+# each batch under a plain `lockf -k` on the lock instead.
 #
 #   MOSO_PROD_GATE=... MOSO_PROD_WINDOWS=... MOSO_OWNER_SESSION=... \
 #     scripts/perf/competitors/run-chunks.sh <output base path without extension>
@@ -15,25 +13,31 @@
 # test-window ledger and the session that owns the run; journeys.mjs makes no
 # production request without them (prod-guard.mjs).
 #
-# Each chunk takes the lock and runs. journeys.mjs releases the lock without
-# measuring when the production gate is closed or it is night in Helsinki
-# (22:00-10:00); the driver then tries the same chunk again later (15 s, or
-# 5 minutes at night), for as long as it takes. If production shows trouble
-# (challenge, 403, 429, 5xx, failed load, slow TTFB, changed address,
-# overrun), journeys.mjs exits 82 and the driver stops for good.
+# One queue turn (BATCH_MAX_MINUTES, default 45, the queue's limit) runs up to
+# BATCH_CHUNKS chunks (default 5) one after another. A chunk starts only while
+# at least 16 minutes of the turn remain: chunks take about 6 to 9 minutes and
+# the production guard ends a chunk itself at 15. Each chunk keeps its own
+# production gate check and its own start and end records in the ledger.
+#
+# journeys.mjs releases the lock without measuring when the production gate is
+# closed or it is night in Helsinki (22:00-10:00); the driver then tries again
+# later (15 s, or 5 minutes at night), for as long as it takes. If production
+# shows trouble (challenge, 403, 429, 5xx, failed load, slow TTFB, changed
+# address, overrun), journeys.mjs exits 82 and the driver stops for good.
 #
 # A chunk whose samples ran on a busy machine (1-minute load p50 above the CPU
-# count) is provisional: journeys.mjs keeps its samples apart and the driver
-# takes the chunk again after the main pass, in up to RETAKE_ROUNDS rounds
-# (default 3). Provisional chunks of the warm-up run are not taken again; its
-# samples are left out of the statistics anyway. MAX_LOAD, when set, also keeps
-# a chunk from starting at or above that 1-minute load.
+# count) is provisional: journeys.mjs keeps its samples apart. After every
+# chunk has been taken once, provisional chunks are taken again, each up to
+# RETAKE_ROUNDS more times (default 3). Provisional chunks of the warm-up run
+# are not taken again; its samples are left out of the statistics anyway.
+# MAX_LOAD, when set, also keeps a chunk from starting at or above that
+# 1-minute load.
 #
-# The driver skips chunks already in the results, so after a stop it can be
-# started again with the same arguments. The lock is not fair, so after every
-# chunk the driver waits GAP seconds (default 10) outside the lock. RUNS
-# (default 16: the first run is the warm-up the mission harness leaves out of
-# the statistics) and START_RUN (default 0) choose the runs.
+# The driver decides what to run from the result files alone, so after a stop
+# it is started again with the same arguments. RUNS (default 16: the first run
+# is the warm-up the mission harness leaves out of the statistics) and
+# START_RUN (default 0) choose the runs; GAP (default 10) is the pause outside
+# the queue between turns.
 set -u
 self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 here="$(dirname "$self")"
@@ -45,12 +49,13 @@ warmup_runs="${WARMUP_RUNS:-1}"
 retake_rounds="${RETAKE_ROUNDS:-3}"
 max_load="${MAX_LOAD:-}"
 lab_queue="${LAB_QUEUE:-velocity-lab-run}"
-chunk_max_minutes="${CHUNK_MAX_MINUTES:-16}"
+batch_max_minutes="${BATCH_MAX_MINUTES:-45}"
+batch_chunks="${BATCH_CHUNKS:-5}"
+chunk_need_minutes=16
 busy=80
-provisional=81
 stopped=82
 
-# Runs under the lab lock (taken by the queue or by lockf).
+# One chunk under the lab lock. Kept for single chunks run by hand.
 if [ "${1:-}" = "__chunk" ]; then
   shift
   base="$1"
@@ -65,6 +70,30 @@ if [ "${1:-}" = "__chunk" ]; then
   fi
   export MOSO_BENCH_LOCK="$lock"
   exec node "$here/journeys.mjs" --out "$base" "$@"
+fi
+
+# Several chunks ("run profiles steps") under one hold of the lab lock.
+if [ "${1:-}" = "__batch" ]; then
+  shift
+  base="$1"
+  limit_minutes="$2"
+  shift 2
+  started="$(date +%s)"
+  for spec in "$@"; do
+    if [ $(( $(date +%s) - started + chunk_need_minutes * 60 )) -gt $(( limit_minutes * 60 )) ]; then
+      echo "$(date '+%H:%M:%S %Z') turn nearly used up; the next chunk waits for the next turn" >&2
+      break
+    fi
+    read -r run profiles steps <<< "$spec"
+    MOSO_BENCH_LOCK="$lock" "$self" __chunk "$base" --run-offset "$run" --runs 1 --profiles "$profiles" --steps "$steps"
+    rc=$?
+    case "$rc" in
+      "$busy"|"$stopped") exit "$rc" ;;
+      0|81) ;;
+      *) echo "$(date '+%H:%M:%S %Z') chunk failed (exit ${rc}): run ${run} ${profiles} ${steps}" >&2 ;;
+    esac
+  done
+  exit 0
 fi
 
 base="${1:?output base path}"
@@ -83,80 +112,85 @@ case "$lab_queue" in
 esac
 status_file="$(mktemp -t moso-chunk-status)"
 export MOSO_CHUNK_STATUS="$status_file"
-requeue=()
+list_file="$(mktemp -t moso-chunk-list)"
 
-# done, provisional or todo for one chunk (run, profiles, steps).
-chunk_state() {
+# Writes to list_file: a first line "todo", "retake" or "finished" and a
+# progress count, then up to batch_chunks chunks ("run profiles steps").
+next_chunks() {
   node -e '
     const fs = require("fs");
-    const [base, run, profiles, steps] = process.argv.slice(1);
-    const has = file => fs.existsSync(file) && fs.readFileSync(file, "utf8").split("\n").filter(Boolean).map(JSON.parse)
-      .some(c => c.run_offset === Number(run) && c.profiles.join(",") === profiles && c.steps.join(",") === steps);
-    console.log(has(`${base}.chunks.ndjson`) ? "done" : has(`${base}.provisional.ndjson`) ? "provisional" : "todo");
-  ' "$base" "$1" "$2" "$3"
+    const [base, startRun, runs, warmup, rounds, limit, out] = process.argv.slice(1);
+    const SPECS = [["mobile", "home,list"], ["mobile", "detail,location"], ["mobile", "search"], ["desktop", "home,list,detail"], ["desktop", "location,search"]];
+    const read = file => (fs.existsSync(file) ? fs.readFileSync(file, "utf8").split("\n").filter(Boolean).map(JSON.parse) : []);
+    const key = c => `${c.run_offset} ${c.profiles.join(",")} ${c.steps.join(",")}`;
+    const accepted = read(`${base}.chunks.ndjson`).map(key);
+    const done = new Set(accepted);
+    const tries = new Map();
+    const provisional = read(`${base}.provisional.ndjson`).map(key);
+    for (const k of provisional) tries.set(k, (tries.get(k) ?? 0) + 1);
+    const all = [];
+    for (let run = Number(startRun); run < Number(runs); run++) for (const [profiles, steps] of SPECS) all.push(`${run} ${profiles} ${steps}`);
+    let kind = "todo";
+    let list = all.filter(k => !done.has(k) && !tries.has(k));
+    if (!list.length) {
+      kind = "retake";
+      list = all.filter(k => !done.has(k) && tries.has(k) && Number(k.split(" ")[0]) >= Number(warmup) && tries.get(k) <= Number(rounds));
+    }
+    if (!list.length) kind = "finished";
+    const left = all.filter(k => !done.has(k) && tries.has(k) && Number(k.split(" ")[0]) >= Number(warmup));
+    fs.writeFileSync(out, [`${kind} ${accepted.length + provisional.length}`, ...(kind === "finished" ? left.map(k => `still provisional: ${k}`) : list.slice(0, Number(limit)))].join("\n") + "\n");
+  ' "$base" "$start_run" "$runs" "$warmup_runs" "$retake_rounds" "$batch_chunks" "$list_file"
 }
 
-# chunk RUN PROFILES STEPS [retake]
-chunk() {
-  local run="$1" profiles="$2" steps="$3" mode="${4:-main}" tries=0 rc state reason
-  state="$(chunk_state "$run" "$profiles" "$steps")"
-  [ "$state" = done ] && return
-  if [ "$state" = provisional ] && [ "$mode" = main ]; then
-    [ "$run" -ge "$warmup_runs" ] && requeue+=("$run $profiles $steps")
-    return
+stalls=0
+tries=0
+while :; do
+  next_chunks || { echo "could not read the results" >&2; exit 2; }
+  read -r kind progress < "$list_file"
+  if [ "$kind" = finished ]; then
+    tail -n +2 "$list_file" >&2
+    break
   fi
-  while :; do
-    if [ "$lab_queue" = lockf ]; then
-      /usr/bin/lockf -k "$lock" "$self" __chunk "$base" --run-offset "$run" --runs 1 --profiles "$profiles" --steps "$steps"
-    else
-      "$lab_queue" competitors "$chunk_max_minutes" -- "$self" __chunk "$base" --run-offset "$run" --runs 1 --profiles "$profiles" --steps "$steps"
-    fi
-    rc=$?
-    [ "$rc" -eq "$busy" ] || break
+  specs=()
+  while IFS= read -r line; do specs+=("$line"); done < <(tail -n +2 "$list_file")
+  [ "$kind" = retake ] && [ "$tries" -eq 0 ] && echo "$(date '+%H:%M:%S %Z') retaking provisional chunks: ${specs[*]}" >&2
+  if [ "$lab_queue" = lockf ]; then
+    /usr/bin/lockf -k "$lock" "$self" __batch "$base" "$batch_max_minutes" "${specs[@]}"
+  else
+    "$lab_queue" competitors "$batch_max_minutes" -- "$self" __batch "$base" "$batch_max_minutes" "${specs[@]}"
+  fi
+  rc=$?
+  if [ "$rc" -eq "$busy" ]; then
+    # Gate closed, night or high load: look at the results again (a chunk may
+    # have finished earlier in this turn) and try again later.
     tries=$((tries + 1))
     reason="$(cat "$status_file" 2>/dev/null)"
     if [ $((tries % 40)) -eq 1 ]; then
-      echo "$(date '+%H:%M:%S %Z') waiting (${reason}) before chunk: run ${run} ${profiles} ${steps}" >&2
+      echo "$(date '+%H:%M:%S %Z') waiting (${reason}) before: ${specs[*]}" >&2
     fi
     case "$reason" in
       night*) sleep 300 ;;
       *) sleep 15 ;;
     esac
-  done
-  case "$rc" in
-    0) ;;
-    "$provisional")
-      if [ "$run" -ge "$warmup_runs" ]; then
-        requeue+=("$run $profiles $steps")
-        echo "$(date '+%H:%M:%S %Z') PROVISIONAL, queued for a retake: run ${run} ${profiles} ${steps}" >&2
-      fi ;;
-    "$stopped")
-      echo "$(date '+%H:%M:%S %Z') STOPPED: production auto-pause during chunk: run ${run} ${profiles} ${steps}" >&2
-      exit "$stopped" ;;
-    *) echo "$(date '+%H:%M:%S %Z') chunk failed (exit ${rc}): run ${run} ${profiles} ${steps}" >&2 ;;
-  esac
+    continue
+  fi
+  tries=0
+  if [ "$rc" -eq "$stopped" ]; then
+    echo "$(date '+%H:%M:%S %Z') STOPPED: production auto-pause" >&2
+    exit "$stopped"
+  fi
+  [ "$rc" -eq 0 ] || echo "$(date '+%H:%M:%S %Z') turn failed (exit ${rc})" >&2
+  next_chunks || { echo "could not read the results" >&2; exit 2; }
+  read -r _ after < "$list_file"
+  if [ "$after" -eq "$progress" ]; then
+    stalls=$((stalls + 1))
+    if [ "$stalls" -ge 3 ]; then
+      echo "$(date '+%H:%M:%S %Z') chunk failed: three turns in a row recorded no chunk; stopping" >&2
+      exit 3
+    fi
+  else
+    stalls=0
+  fi
   sleep "$gap"
-}
-
-for ((run = start_run; run < runs; run++)); do
-  chunk "$run" mobile home,list
-  chunk "$run" mobile detail,location
-  chunk "$run" mobile search
-  chunk "$run" desktop home,list,detail
-  chunk "$run" desktop location,search
 done
-
-for ((round = 1; round <= retake_rounds; round++)); do
-  [ "${#requeue[@]}" -eq 0 ] && break
-  pending=("${requeue[@]}")
-  requeue=()
-  echo "$(date '+%H:%M:%S %Z') retake round ${round}: ${#pending[@]} provisional chunks" >&2
-  for spec in "${pending[@]}"; do
-    # shellcheck disable=SC2086
-    chunk $spec retake
-  done
-done
-if [ "${#requeue[@]}" -gt 0 ]; then
-  echo "$(date '+%H:%M:%S %Z') still provisional after ${retake_rounds} retake rounds: ${requeue[*]}" >&2
-fi
 node "$here/journeys.mjs" --summarize "$base"

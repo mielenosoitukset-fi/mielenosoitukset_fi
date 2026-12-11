@@ -190,14 +190,17 @@ order, in one sitting.
   a job that runs past its declared limit), so no two browser benchmarks ran
   at once. The first chunks of this run took the lock with a plain `lockf`,
   before the queue existed.
-  The run was split into chunks of at most about ten minutes per lock. Work
+  The run was split into chunks of about 6 to 9 minutes, each its own
+  production test window. One turn in the queue (at most 45 minutes) ran up
+  to five chunks back to back, starting a chunk only while 16 minutes of the
+  turn remained. Work
   that does not take the lock (builds, other sessions) still loaded the
   machine, so under the mission's rule a chunk whose samples ran at a
   one-minute load average above the CPU count (18) is provisional: above that
   the 4x-slowed mobile renderer may not get a full core. A provisional chunk's
   samples are kept apart, in `<base>.provisional.samples.ndjson`, and are not
-  in any table; the chunk was taken again after the main pass, in up to three
-  rounds. Only chunks below the threshold count. The warm-up run is not taken
+  in any table; after every chunk had been taken once, each provisional
+  chunk was taken again up to three more times. Only chunks below the threshold count. The warm-up run is not taken
   again, as its samples are left out anyway. Every sample records the host's
   one- and five-minute load average and CPU count, and every chunk records a
   short CPU index (a fixed JavaScript loop timed in the browser), so a reader
@@ -482,7 +485,7 @@ Files:
 | `benchmark-results/competitors/<!--LAB_FILE-->.chunks.ndjson` | One line per locked chunk: start and end, browser, CPU index, file hashes, mielenosoitukset.fi build and `/` challenge state |
 | `scripts/perf/competitors/sites.json` | Included sites, journey URLs, reasons for steps that are not measurable |
 | `scripts/perf/competitors/journeys.mjs` | Lab runner (one chunk per call; `--summarize` merges) |
-| `scripts/perf/competitors/run-chunks.sh` | Full run as locked chunks, with retakes of provisional chunks |
+| `scripts/perf/competitors/run-chunks.sh` | Full run as chunks in turns of the lab queue, with retakes of provisional chunks |
 | `scripts/perf/competitors/prod-guard.mjs` | Production testing protocol: gate, address check, counted budget, auto-pause, test-window records |
 | `benchmark-results/competitors/<!--LAB_FILE-->.aborted.ndjson` | Chunks that were paused and run again, with the reason (present only if any were) |
 | `benchmark-results/competitors/<!--LAB_FILE-->.provisional.ndjson`, `.provisional.samples.ndjson` | Chunks taken at a load above the CPU count and their samples, kept apart from the results |
