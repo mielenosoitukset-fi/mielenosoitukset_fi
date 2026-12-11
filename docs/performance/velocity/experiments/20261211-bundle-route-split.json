@@ -18,7 +18,7 @@
    "listing": "/demonstrations"
   },
   "interaction": "listing only: tap #demo-search, type \"mie\" with 200 ms between keys; lab INP = worst Event Timing duration per load (16 ms threshold)",
-  "location": "maintainer workstation, Helsinki; other sessions were running local jobs, so absolute times carry noise; compare the paired differences",
+  "location": "local lab; absolute times are noisy, so compare the paired differences",
   "overlaps": "Mobile: runs 13-14 overlapped a 4x-CPU INP probe against the baseline host, and a screenshot script loaded the candidate host once during the mobile lab. results.lab_mobile_runs_0_12 repeats the comparison without runs 13-14. Desktop: runs 0-6 were re-run with nothing else loading the hosts after the first attempt overlapped the INP probe; runs 7-14 ran alongside light local work (git, a 1 s Node microbenchmark)."
  },
  "n": {
