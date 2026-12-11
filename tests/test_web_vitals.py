@@ -239,6 +239,9 @@ def test_public_pages_load_pinned_first_party_vitals_without_identifiers():
     # Beacon fields are written in one place each; lh and lc are classes.
     assert set(re.findall(r"\bpayload\.(\w+) =", script)) == {
         "nonce", "seq", "parts", "lh", "lc", "auto"}
+    # ...and through no other route the pin above would miss.
+    assert "Object.assign(payload" not in script
+    assert "payload[" not in script
     for attribution_field in (
         "lcpEntry", "lcpResourceEntry", "url", "target", "largestShiftTarget",
         "interactionTarget", "navigationEntry", "longAnimationFrameEntries",
@@ -612,6 +615,7 @@ def test_map_and_external_link_events_are_still_sent(browser_page):
 _LCP_NAV = {"activationStart": 0, "responseStart": 400}
 _CDN_IMAGE = "https://cdn2.mielenosoitukset.fi/uploads/private-name.jpg?v=1"
 _OTHER_IMAGE = "https://images.example.invalid/private-name.jpg"
+_CDN_VIDEO = "https://cdn2.mielenosoitukset.fi/uploads/private-name.mp4"
 
 # LCP entry, resource entry, navigation entry, value, and the parts and
 # classes the web-vitals 6.2.2 attribution formulas (src/attribution/onLCP.ts)
@@ -663,6 +667,16 @@ _LCP_FIXTURES = {
         {"url": "data:image/png;base64,AAAA"}, None, _LCP_NAV, 700,
         {"ttfb": 400, "load_delay": 0, "load_duration": 0, "render_delay": 300},
         "inline", "none",
+    ),
+    # A video's first frame paints before the file has finished loading, so
+    # the load duration ends at the LCP value and nothing is left to render.
+    "video still loading at LCP": (
+        {"url": _CDN_VIDEO},
+        {"name": _CDN_VIDEO, "requestStart": 900, "startTime": 850, "responseEnd": 5000,
+         "transferSize": 900000, "encodedBodySize": 899700, "decodedBodySize": 899700},
+        _LCP_NAV, 2000,
+        {"ttfb": 400, "load_delay": 500, "load_duration": 1100, "render_delay": 0},
+        "cdn2", "network",
     ),
 }
 

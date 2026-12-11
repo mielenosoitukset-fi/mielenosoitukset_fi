@@ -50,15 +50,15 @@ a later hide:
   `activationStart` and clamped at zero. Each is rounded to 0.1 ms, and they
   add up to the LCP value except when the resource entry found starts after
   the LCP value: its load duration is then clamped to zero and the sum is
-  larger. The
-  page finds the LCP element's resource timing entry by its URL, but sends
-  only two classes: `lh`, where the resource came from (`self` the page's
-  host, `cdn2` the image host, `other`, `inline` for data: and blob: URLs,
+  larger. The page finds the LCP element's resource timing entry by its URL,
+  but sends only two classes: `lh`, where the resource came from (`self` the
+  page's host, `cdn2` the image host, `other`, `inline` for data: and blob: URLs,
   `text` for an element without a resource), and `lc`, how it was fetched
   (`hit` no bytes transferred but a body, `revalidated` fewer bytes than the
   body, `network`, `opaque` a cross-origin resource without
   Timing-Allow-Origin, `missing` no resource entry, `none` no resource). A
-  bfcache restore, or a page without a valid navigation entry (its
+  response from a service worker reports a `transferSize` of 0 and counts as
+  `hit`. A bfcache restore, or a page without a valid navigation entry (its
   `responseStart` must be above zero and in the past, the library's own
   check), sends neither. The server stores a class value outside these lists
   as `unknown`.

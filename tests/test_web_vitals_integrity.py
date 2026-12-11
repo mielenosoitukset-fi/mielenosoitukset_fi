@@ -929,6 +929,15 @@ def test_lcp_classes_need_parts_and_unknown_values_are_bounded(app, db, seeded_d
     assert "https" not in repr(doc)
 
 
+def test_missing_lcp_classes_next_to_parts_are_unknown(app, db, seeded_data, store):
+    assert _record(app, _beacon("LCP", 1800, parts=_LCP_PARTS))
+    assert _record(app, _beacon("LCP", 1800, nonce=OTHER_NONCE, parts=_LCP_PARTS, lh="", lc=""))
+    doc = _doc(db, "LCP")
+    assert set(doc["by"]["lh"]) == {"unknown"}
+    assert set(doc["by"]["lc"]) == {"unknown"}
+    assert sum(doc["by"]["lh"]["unknown"].values()) == 2
+
+
 def test_part_names_belong_to_their_metric(app, db, seeded_data, store):
     _record(app, _beacon("LCP", 2000, parts={"dns": 10, "ttfb": 400}, lh="self", lc="hit"))
     _record(app, _beacon("TTFB", 300, parts={"dns": 10, "ttfb": 400}))
