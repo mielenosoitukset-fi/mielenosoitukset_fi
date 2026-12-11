@@ -1,0 +1,3010 @@
+{
+ "schema": "moso-perf-competitors-field/1",
+ "source": "Chrome UX Report (CrUX) as shown by the PageSpeed Insights web page (pagespeed.web.dev), 'Discover what your real users are experiencing'.",
+ "collected": "2026-12-11 13:33-13:41 EET (Europe/Helsinki), from the maintainer's Mac via the Claude desktop app's built-in browser",
+ "window": "PageSpeed Insights' 'Latest 28-day period' (rolling CrUX window ending shortly before collection); PSI did not show exact dates on the page.",
+ "method": "One PSI analysis per URL. The page's field-data panel was read with scripts/perf/competitors/psi-field-extract.js. Each form factor has two sections: 'This URL' (URL-level CrUX) and 'Origin' (origin-level CrUX). Values are p75 as PSI displays them (TTFB, FCP and LCP rounded to 0.1 s, INP to 1 ms, CLS to 0.01) plus the share of page loads rated good / needs improvement / poor.",
+ "why_not_api": "The keyless PageSpeed Insights API answered HTTP 429 'Quota exceeded for quota metric Queries per day' (shared anonymous quota) at 13:31 EET. The CrUX API and CrUX History API need an API key; none was created (agents do not create credentials). So no CrUX History series was collected.",
+ "metric_names": {
+  "LCP": "Largest Contentful Paint",
+  "INP": "Interaction to Next Paint",
+  "CLS": "Cumulative Layout Shift",
+  "FCP": "First Contentful Paint",
+  "TTFB": "Time to First Byte (CrUX: experimental)"
+ },
+ "phone_vs_desktop": "PSI 'Mobile' tab = CrUX phone form factor; 'Desktop' tab = CrUX desktop form factor.",
+ "missing_data_rule": "insufficient_data means CrUX had too few samples for that URL or origin and form factor. It says nothing about speed.",
+ "entries": [
+  {
+   "input_url": "https://tapahtumat.hel.fi/fi",
+   "psi_report": "https://pagespeed.web.dev/analysis/https-tapahtumat-hel-fi-fi/g8hfc5iadrv8rc3vhaf7p2",
+   "report_time_helsinki": "2026-12-11 13:33:48 EET",
+   "phone": {
+    "this_url": {
+     "status": "ok",
+     "cwv_assessment": "Failed",
+     "metrics": {
+      "LCP": {
+       "p75": 2700.0,
+       "p75_as_displayed": "2.7s",
+       "unit": "ms",
+       "good_pct": 69,
+       "needs_improvement_pct": 25,
+       "poor_pct": 6
+      },
+      "INP": {
+       "p75": 207.0,
+       "p75_as_displayed": "207ms",
+       "unit": "ms",
+       "good_pct": 73,
+       "needs_improvement_pct": 19,
+       "poor_pct": 8
+      },
+      "CLS": {
+       "p75": 0.67,
+       "p75_as_displayed": "0.67",
+       "unit": "unitless",
+       "good_pct": 32,
+       "needs_improvement_pct": 2,
+       "poor_pct": 66
+      },
+      "FCP": {
+       "p75": 2100.0,
+       "p75_as_displayed": "2.1s",
+       "unit": "ms",
+       "good_pct": 63,
+       "needs_improvement_pct": 30,
+       "poor_pct": 7
+      },
+      "TTFB": {
+       "p75": 500.0,
+       "p75_as_displayed": "0.5s",
+       "unit": "ms",
+       "good_pct": 92,
+       "needs_improvement_pct": 6,
+       "poor_pct": 1
+      }
+     }
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Failed",
+     "metrics": {
+      "LCP": {
+       "p75": 2800.0,
+       "p75_as_displayed": "2.8s",
+       "unit": "ms",
+       "good_pct": 69,
+       "needs_improvement_pct": 20,
+       "poor_pct": 11
+      },
+      "INP": {
+       "p75": 151.0,
+       "p75_as_displayed": "151ms",
+       "unit": "ms",
+       "good_pct": 84,
+       "needs_improvement_pct": 12,
+       "poor_pct": 4
+      },
+      "CLS": {
+       "p75": 0.44,
+       "p75_as_displayed": "0.44",
+       "unit": "unitless",
+       "good_pct": 46,
+       "needs_improvement_pct": 3,
+       "poor_pct": 51
+      },
+      "FCP": {
+       "p75": 2200.0,
+       "p75_as_displayed": "2.2s",
+       "unit": "ms",
+       "good_pct": 62,
+       "needs_improvement_pct": 25,
+       "poor_pct": 13
+      },
+      "TTFB": {
+       "p75": 600.0,
+       "p75_as_displayed": "0.6s",
+       "unit": "ms",
+       "good_pct": 85,
+       "needs_improvement_pct": 7,
+       "poor_pct": 8
+      }
+     }
+    }
+   },
+   "desktop": {
+    "this_url": {
+     "status": "ok",
+     "cwv_assessment": "Failed",
+     "metrics": {
+      "LCP": {
+       "p75": 2000.0,
+       "p75_as_displayed": "2s",
+       "unit": "ms",
+       "good_pct": 88,
+       "needs_improvement_pct": 9,
+       "poor_pct": 3
+      },
+      "INP": {
+       "p75": 116.0,
+       "p75_as_displayed": "116ms",
+       "unit": "ms",
+       "good_pct": 84,
+       "needs_improvement_pct": 8,
+       "poor_pct": 8
+      },
+      "CLS": {
+       "p75": 0.33,
+       "p75_as_displayed": "0.33",
+       "unit": "unitless",
+       "good_pct": 9,
+       "needs_improvement_pct": 28,
+       "poor_pct": 63
+      },
+      "FCP": {
+       "p75": 1400.0,
+       "p75_as_displayed": "1.4s",
+       "unit": "ms",
+       "good_pct": 87,
+       "needs_improvement_pct": 10,
+       "poor_pct": 3
+      },
+      "TTFB": {
+       "p75": 400.0,
+       "p75_as_displayed": "0.4s",
+       "unit": "ms",
+       "good_pct": 94,
+       "needs_improvement_pct": 4,
+       "poor_pct": 2
+      }
+     }
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Failed",
+     "metrics": {
+      "LCP": {
+       "p75": 2200.0,
+       "p75_as_displayed": "2.2s",
+       "unit": "ms",
+       "good_pct": 81,
+       "needs_improvement_pct": 9,
+       "poor_pct": 10
+      },
+      "INP": {
+       "p75": 77.0,
+       "p75_as_displayed": "77ms",
+       "unit": "ms",
+       "good_pct": 93,
+       "needs_improvement_pct": 4,
+       "poor_pct": 3
+      },
+      "CLS": {
+       "p75": 0.33,
+       "p75_as_displayed": "0.33",
+       "unit": "unitless",
+       "good_pct": 7,
+       "needs_improvement_pct": 51,
+       "poor_pct": 42
+      },
+      "FCP": {
+       "p75": 1600.0,
+       "p75_as_displayed": "1.6s",
+       "unit": "ms",
+       "good_pct": 80,
+       "needs_improvement_pct": 9,
+       "poor_pct": 11
+      },
+      "TTFB": {
+       "p75": 500.0,
+       "p75_as_displayed": "0.5s",
+       "unit": "ms",
+       "good_pct": 84,
+       "needs_improvement_pct": 4,
+       "poor_pct": 11
+      }
+     }
+    }
+   },
+   "raw": {
+    "phone": [
+     "Failed LCP:2.7s/69/25/6 INP:207ms/73/19/8 CLS:0.67/32/2/66 FCP:2.1s/63/30/7 TTFB:0.5s/92/6/1",
+     "Failed LCP:2.8s/69/20/11 INP:151ms/84/12/4 CLS:0.44/46/3/51 FCP:2.2s/62/25/13 TTFB:0.6s/85/7/8"
+    ],
+    "desktop": [
+     "Failed LCP:2s/88/9/3 INP:116ms/84/8/8 CLS:0.33/9/28/63 FCP:1.4s/87/10/3 TTFB:0.4s/94/4/2",
+     "Failed LCP:2.2s/81/9/10 INP:77ms/93/4/3 CLS:0.33/7/51/42 FCP:1.6s/80/9/11 TTFB:0.5s/84/4/11"
+    ]
+   }
+  },
+  {
+   "input_url": "https://mielenosoitukset.fi/",
+   "psi_report": "https://pagespeed.web.dev/analysis/https-mielenosoitukset-fi/ns8oixph62qev7cu5mbcee",
+   "report_time_helsinki": "2026-12-11 13:35:26 EET",
+   "phone": {
+    "this_url": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 1200.0,
+       "p75_as_displayed": "1.2s",
+       "unit": "ms",
+       "good_pct": 94,
+       "needs_improvement_pct": 3,
+       "poor_pct": 3
+      },
+      "INP": {
+       "p75": 79.0,
+       "p75_as_displayed": "79ms",
+       "unit": "ms",
+       "good_pct": 99,
+       "needs_improvement_pct": 1,
+       "poor_pct": 0
+      },
+      "CLS": {
+       "p75": 0.0,
+       "p75_as_displayed": "0",
+       "unit": "unitless",
+       "good_pct": 98,
+       "needs_improvement_pct": 2,
+       "poor_pct": 0
+      },
+      "FCP": {
+       "p75": 1200.0,
+       "p75_as_displayed": "1.2s",
+       "unit": "ms",
+       "good_pct": 88,
+       "needs_improvement_pct": 8,
+       "poor_pct": 5
+      },
+      "TTFB": {
+       "p75": 400.0,
+       "p75_as_displayed": "0.4s",
+       "unit": "ms",
+       "good_pct": 93,
+       "needs_improvement_pct": 4,
+       "poor_pct": 3
+      }
+     }
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 1300.0,
+       "p75_as_displayed": "1.3s",
+       "unit": "ms",
+       "good_pct": 93,
+       "needs_improvement_pct": 5,
+       "poor_pct": 2
+      },
+      "INP": {
+       "p75": 80.0,
+       "p75_as_displayed": "80ms",
+       "unit": "ms",
+       "good_pct": 98,
+       "needs_improvement_pct": 2,
+       "poor_pct": 0
+      },
+      "CLS": {
+       "p75": 0.0,
+       "p75_as_displayed": "0",
+       "unit": "unitless",
+       "good_pct": 85,
+       "needs_improvement_pct": 4,
+       "poor_pct": 11
+      },
+      "FCP": {
+       "p75": 1000.0,
+       "p75_as_displayed": "1s",
+       "unit": "ms",
+       "good_pct": 90,
+       "needs_improvement_pct": 7,
+       "poor_pct": 3
+      },
+      "TTFB": {
+       "p75": 400.0,
+       "p75_as_displayed": "0.4s",
+       "unit": "ms",
+       "good_pct": 92,
+       "needs_improvement_pct": 6,
+       "poor_pct": 2
+      }
+     }
+    }
+   },
+   "desktop": {
+    "this_url": {
+     "status": "insufficient_data"
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Failed",
+     "metrics": {
+      "LCP": {
+       "p75": 1100.0,
+       "p75_as_displayed": "1.1s",
+       "unit": "ms",
+       "good_pct": 93,
+       "needs_improvement_pct": 5,
+       "poor_pct": 3
+      },
+      "INP": {
+       "p75": 29.0,
+       "p75_as_displayed": "29ms",
+       "unit": "ms",
+       "good_pct": 100,
+       "needs_improvement_pct": 0,
+       "poor_pct": 0
+      },
+      "CLS": {
+       "p75": 0.18,
+       "p75_as_displayed": "0.18",
+       "unit": "unitless",
+       "good_pct": 62,
+       "needs_improvement_pct": 21,
+       "poor_pct": 17
+      },
+      "FCP": {
+       "p75": 900.0,
+       "p75_as_displayed": "0.9s",
+       "unit": "ms",
+       "good_pct": 93,
+       "needs_improvement_pct": 4,
+       "poor_pct": 3
+      },
+      "TTFB": {
+       "p75": 400.0,
+       "p75_as_displayed": "0.4s",
+       "unit": "ms",
+       "good_pct": 92,
+       "needs_improvement_pct": 4,
+       "poor_pct": 4
+      }
+     }
+    }
+   },
+   "raw": {
+    "phone": [
+     "Passed LCP:1.2s/94/3/3 INP:79ms/99/1/0 CLS:0/98/2/0 FCP:1.2s/88/8/5 TTFB:0.4s/93/4/3",
+     "Passed LCP:1.3s/93/5/2 INP:80ms/98/2/0 CLS:0/85/4/11 FCP:1s/90/7/3 TTFB:0.4s/92/6/2"
+    ],
+    "desktop": [
+     "NODATA",
+     "Failed LCP:1.1s/93/5/3 INP:29ms/100/0/0 CLS:0.18/62/21/17 FCP:0.9s/93/4/3 TTFB:0.4s/92/4/4"
+    ]
+   }
+  },
+  {
+   "input_url": "https://mielenosoitukset.fi/demonstrations",
+   "psi_report": "https://pagespeed.web.dev/analysis/https-mielenosoitukset-fi-demonstrations/m34uq6bqskyjpuqlmkffsk",
+   "report_time_helsinki": "2026-12-11 13:37:04 EET",
+   "phone": {
+    "this_url": {
+     "status": "ok",
+     "cwv_assessment": "Failed",
+     "metrics": {
+      "LCP": {
+       "p75": 1300.0,
+       "p75_as_displayed": "1.3s",
+       "unit": "ms",
+       "good_pct": 94,
+       "needs_improvement_pct": 4,
+       "poor_pct": 2
+      },
+      "INP": {
+       "status": "insufficient_data"
+      },
+      "CLS": {
+       "p75": 0.14,
+       "p75_as_displayed": "0.14",
+       "unit": "unitless",
+       "good_pct": 70,
+       "needs_improvement_pct": 13,
+       "poor_pct": 17
+      },
+      "FCP": {
+       "p75": 1000.0,
+       "p75_as_displayed": "1s",
+       "unit": "ms",
+       "good_pct": 92,
+       "needs_improvement_pct": 5,
+       "poor_pct": 3
+      },
+      "TTFB": {
+       "p75": 400.0,
+       "p75_as_displayed": "0.4s",
+       "unit": "ms",
+       "good_pct": 91,
+       "needs_improvement_pct": 6,
+       "poor_pct": 3
+      }
+     }
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 1300.0,
+       "p75_as_displayed": "1.3s",
+       "unit": "ms",
+       "good_pct": 93,
+       "needs_improvement_pct": 5,
+       "poor_pct": 2
+      },
+      "INP": {
+       "p75": 80.0,
+       "p75_as_displayed": "80ms",
+       "unit": "ms",
+       "good_pct": 98,
+       "needs_improvement_pct": 2,
+       "poor_pct": 0
+      },
+      "CLS": {
+       "p75": 0.0,
+       "p75_as_displayed": "0",
+       "unit": "unitless",
+       "good_pct": 85,
+       "needs_improvement_pct": 4,
+       "poor_pct": 11
+      },
+      "FCP": {
+       "p75": 1000.0,
+       "p75_as_displayed": "1s",
+       "unit": "ms",
+       "good_pct": 90,
+       "needs_improvement_pct": 7,
+       "poor_pct": 3
+      },
+      "TTFB": {
+       "p75": 400.0,
+       "p75_as_displayed": "0.4s",
+       "unit": "ms",
+       "good_pct": 92,
+       "needs_improvement_pct": 6,
+       "poor_pct": 2
+      }
+     }
+    }
+   },
+   "desktop": {
+    "this_url": {
+     "status": "insufficient_data"
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Failed",
+     "metrics": {
+      "LCP": {
+       "p75": 1100.0,
+       "p75_as_displayed": "1.1s",
+       "unit": "ms",
+       "good_pct": 93,
+       "needs_improvement_pct": 5,
+       "poor_pct": 3
+      },
+      "INP": {
+       "p75": 29.0,
+       "p75_as_displayed": "29ms",
+       "unit": "ms",
+       "good_pct": 100,
+       "needs_improvement_pct": 0,
+       "poor_pct": 0
+      },
+      "CLS": {
+       "p75": 0.18,
+       "p75_as_displayed": "0.18",
+       "unit": "unitless",
+       "good_pct": 62,
+       "needs_improvement_pct": 21,
+       "poor_pct": 17
+      },
+      "FCP": {
+       "p75": 900.0,
+       "p75_as_displayed": "0.9s",
+       "unit": "ms",
+       "good_pct": 93,
+       "needs_improvement_pct": 4,
+       "poor_pct": 3
+      },
+      "TTFB": {
+       "p75": 400.0,
+       "p75_as_displayed": "0.4s",
+       "unit": "ms",
+       "good_pct": 92,
+       "needs_improvement_pct": 4,
+       "poor_pct": 4
+      }
+     }
+    }
+   },
+   "raw": {
+    "phone": [
+     "Failed LCP:1.3s/94/4/2 INP:- CLS:0.14/70/13/17 FCP:1s/92/5/3 TTFB:0.4s/91/6/3",
+     "Passed LCP:1.3s/93/5/2 INP:80ms/98/2/0 CLS:0/85/4/11 FCP:1s/90/7/3 TTFB:0.4s/92/6/2"
+    ],
+    "desktop": [
+     "NODATA",
+     "Failed LCP:1.1s/93/5/3 INP:29ms/100/0/0 CLS:0.18/62/21/17 FCP:0.9s/93/4/3 TTFB:0.4s/92/4/4"
+    ]
+   }
+  },
+  {
+   "input_url": "https://www.myhelsinki.fi/fi/tapahtumat/",
+   "psi_report": "https://pagespeed.web.dev/analysis/https-www-myhelsinki-fi-fi-tapahtumat/ws44v7ojzzohjaxwmyax7x",
+   "report_time_helsinki": "2026-12-11 13:36:23 EET",
+   "phone": {
+    "this_url": {
+     "status": "ok",
+     "cwv_assessment": "Failed",
+     "metrics": {
+      "LCP": {
+       "p75": 1400.0,
+       "p75_as_displayed": "1.4s",
+       "unit": "ms",
+       "good_pct": 95,
+       "needs_improvement_pct": 4,
+       "poor_pct": 1
+      },
+      "INP": {
+       "p75": 186.0,
+       "p75_as_displayed": "186ms",
+       "unit": "ms",
+       "good_pct": 78,
+       "needs_improvement_pct": 20,
+       "poor_pct": 1
+      },
+      "CLS": {
+       "p75": 0.42,
+       "p75_as_displayed": "0.42",
+       "unit": "unitless",
+       "good_pct": 45,
+       "needs_improvement_pct": 6,
+       "poor_pct": 49
+      },
+      "FCP": {
+       "p75": 700.0,
+       "p75_as_displayed": "0.7s",
+       "unit": "ms",
+       "good_pct": 98,
+       "needs_improvement_pct": 2,
+       "poor_pct": 1
+      },
+      "TTFB": {
+       "p75": 300.0,
+       "p75_as_displayed": "0.3s",
+       "unit": "ms",
+       "good_pct": 91,
+       "needs_improvement_pct": 8,
+       "poor_pct": 1
+      }
+     }
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 1200.0,
+       "p75_as_displayed": "1.2s",
+       "unit": "ms",
+       "good_pct": 94,
+       "needs_improvement_pct": 4,
+       "poor_pct": 2
+      },
+      "INP": {
+       "p75": 157.0,
+       "p75_as_displayed": "157ms",
+       "unit": "ms",
+       "good_pct": 82,
+       "needs_improvement_pct": 15,
+       "poor_pct": 2
+      },
+      "CLS": {
+       "p75": 0.01,
+       "p75_as_displayed": "0.01",
+       "unit": "unitless",
+       "good_pct": 81,
+       "needs_improvement_pct": 4,
+       "poor_pct": 15
+      },
+      "FCP": {
+       "p75": 1000.0,
+       "p75_as_displayed": "1s",
+       "unit": "ms",
+       "good_pct": 91,
+       "needs_improvement_pct": 6,
+       "poor_pct": 3
+      },
+      "TTFB": {
+       "p75": 700.0,
+       "p75_as_displayed": "0.7s",
+       "unit": "ms",
+       "good_pct": 79,
+       "needs_improvement_pct": 17,
+       "poor_pct": 5
+      }
+     }
+    }
+   },
+   "desktop": {
+    "this_url": {
+     "status": "ok",
+     "cwv_assessment": "Failed",
+     "metrics": {
+      "LCP": {
+       "p75": 1000.0,
+       "p75_as_displayed": "1s",
+       "unit": "ms",
+       "good_pct": 96,
+       "needs_improvement_pct": 3,
+       "poor_pct": 1
+      },
+      "INP": {
+       "p75": 91.0,
+       "p75_as_displayed": "91ms",
+       "unit": "ms",
+       "good_pct": 92,
+       "needs_improvement_pct": 6,
+       "poor_pct": 2
+      },
+      "CLS": {
+       "p75": 0.78,
+       "p75_as_displayed": "0.78",
+       "unit": "unitless",
+       "good_pct": 29,
+       "needs_improvement_pct": 6,
+       "poor_pct": 65
+      },
+      "FCP": {
+       "p75": 500.0,
+       "p75_as_displayed": "0.5s",
+       "unit": "ms",
+       "good_pct": 99,
+       "needs_improvement_pct": 1,
+       "poor_pct": 0
+      },
+      "TTFB": {
+       "p75": 300.0,
+       "p75_as_displayed": "0.3s",
+       "unit": "ms",
+       "good_pct": 90,
+       "needs_improvement_pct": 9,
+       "poor_pct": 1
+      }
+     }
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 1300.0,
+       "p75_as_displayed": "1.3s",
+       "unit": "ms",
+       "good_pct": 93,
+       "needs_improvement_pct": 5,
+       "poor_pct": 2
+      },
+      "INP": {
+       "p75": 83.0,
+       "p75_as_displayed": "83ms",
+       "unit": "ms",
+       "good_pct": 93,
+       "needs_improvement_pct": 6,
+       "poor_pct": 1
+      },
+      "CLS": {
+       "p75": 0.07,
+       "p75_as_displayed": "0.07",
+       "unit": "unitless",
+       "good_pct": 76,
+       "needs_improvement_pct": 12,
+       "poor_pct": 12
+      },
+      "FCP": {
+       "p75": 1000.0,
+       "p75_as_displayed": "1s",
+       "unit": "ms",
+       "good_pct": 92,
+       "needs_improvement_pct": 6,
+       "poor_pct": 2
+      },
+      "TTFB": {
+       "p75": 1000.0,
+       "p75_as_displayed": "1s",
+       "unit": "ms",
+       "good_pct": 68,
+       "needs_improvement_pct": 27,
+       "poor_pct": 5
+      }
+     }
+    }
+   },
+   "raw": {
+    "phone": [
+     "Failed LCP:1.4s/95/4/1 INP:186ms/78/20/1 CLS:0.42/45/6/49 FCP:0.7s/98/2/1 TTFB:0.3s/91/8/1",
+     "Passed LCP:1.2s/94/4/2 INP:157ms/82/15/2 CLS:0.01/81/4/15 FCP:1s/91/6/3 TTFB:0.7s/79/17/5"
+    ],
+    "desktop": [
+     "Failed LCP:1s/96/3/1 INP:91ms/92/6/2 CLS:0.78/29/6/65 FCP:0.5s/99/1/0 TTFB:0.3s/90/9/1",
+     "Passed LCP:1.3s/93/5/2 INP:83ms/93/6/1 CLS:0.07/76/12/12 FCP:1s/92/6/2 TTFB:1s/68/27/5"
+    ]
+   }
+  },
+  {
+   "input_url": "https://www.menoinfo.fi/",
+   "psi_report": "https://pagespeed.web.dev/analysis/https-www-menoinfo-fi/2shahjltfcwu3ala4vmooe",
+   "report_time_helsinki": "2026-12-11 13:36:36 EET",
+   "phone": {
+    "this_url": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 700.0,
+       "p75_as_displayed": "0.7s",
+       "unit": "ms",
+       "good_pct": 99,
+       "needs_improvement_pct": 1,
+       "poor_pct": 0
+      },
+      "INP": {
+       "p75": 79.0,
+       "p75_as_displayed": "79ms",
+       "unit": "ms",
+       "good_pct": 96,
+       "needs_improvement_pct": 4,
+       "poor_pct": 0
+      },
+      "CLS": {
+       "p75": 0.0,
+       "p75_as_displayed": "0",
+       "unit": "unitless",
+       "good_pct": 100,
+       "needs_improvement_pct": 0,
+       "poor_pct": 0
+      },
+      "FCP": {
+       "p75": 700.0,
+       "p75_as_displayed": "0.7s",
+       "unit": "ms",
+       "good_pct": 97,
+       "needs_improvement_pct": 3,
+       "poor_pct": 1
+      },
+      "TTFB": {
+       "p75": 300.0,
+       "p75_as_displayed": "0.3s",
+       "unit": "ms",
+       "good_pct": 98,
+       "needs_improvement_pct": 2,
+       "poor_pct": 0
+      }
+     }
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 700.0,
+       "p75_as_displayed": "0.7s",
+       "unit": "ms",
+       "good_pct": 99,
+       "needs_improvement_pct": 1,
+       "poor_pct": 0
+      },
+      "INP": {
+       "p75": 79.0,
+       "p75_as_displayed": "79ms",
+       "unit": "ms",
+       "good_pct": 96,
+       "needs_improvement_pct": 4,
+       "poor_pct": 0
+      },
+      "CLS": {
+       "p75": 0.0,
+       "p75_as_displayed": "0",
+       "unit": "unitless",
+       "good_pct": 100,
+       "needs_improvement_pct": 0,
+       "poor_pct": 0
+      },
+      "FCP": {
+       "p75": 700.0,
+       "p75_as_displayed": "0.7s",
+       "unit": "ms",
+       "good_pct": 97,
+       "needs_improvement_pct": 3,
+       "poor_pct": 1
+      },
+      "TTFB": {
+       "p75": 300.0,
+       "p75_as_displayed": "0.3s",
+       "unit": "ms",
+       "good_pct": 98,
+       "needs_improvement_pct": 2,
+       "poor_pct": 0
+      }
+     }
+    }
+   },
+   "desktop": {
+    "this_url": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 700.0,
+       "p75_as_displayed": "0.7s",
+       "unit": "ms",
+       "good_pct": 97,
+       "needs_improvement_pct": 1,
+       "poor_pct": 1
+      },
+      "INP": {
+       "p75": 33.0,
+       "p75_as_displayed": "33ms",
+       "unit": "ms",
+       "good_pct": 100,
+       "needs_improvement_pct": 0,
+       "poor_pct": 0
+      },
+      "CLS": {
+       "p75": 0.0,
+       "p75_as_displayed": "0",
+       "unit": "unitless",
+       "good_pct": 97,
+       "needs_improvement_pct": 0,
+       "poor_pct": 3
+      },
+      "FCP": {
+       "p75": 600.0,
+       "p75_as_displayed": "0.6s",
+       "unit": "ms",
+       "good_pct": 97,
+       "needs_improvement_pct": 1,
+       "poor_pct": 2
+      },
+      "TTFB": {
+       "p75": 300.0,
+       "p75_as_displayed": "0.3s",
+       "unit": "ms",
+       "good_pct": 94,
+       "needs_improvement_pct": 4,
+       "poor_pct": 2
+      }
+     }
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 700.0,
+       "p75_as_displayed": "0.7s",
+       "unit": "ms",
+       "good_pct": 98,
+       "needs_improvement_pct": 1,
+       "poor_pct": 2
+      },
+      "INP": {
+       "p75": 33.0,
+       "p75_as_displayed": "33ms",
+       "unit": "ms",
+       "good_pct": 100,
+       "needs_improvement_pct": 0,
+       "poor_pct": 0
+      },
+      "CLS": {
+       "p75": 0.0,
+       "p75_as_displayed": "0",
+       "unit": "unitless",
+       "good_pct": 97,
+       "needs_improvement_pct": 0,
+       "poor_pct": 3
+      },
+      "FCP": {
+       "p75": 600.0,
+       "p75_as_displayed": "0.6s",
+       "unit": "ms",
+       "good_pct": 97,
+       "needs_improvement_pct": 1,
+       "poor_pct": 2
+      },
+      "TTFB": {
+       "p75": 300.0,
+       "p75_as_displayed": "0.3s",
+       "unit": "ms",
+       "good_pct": 95,
+       "needs_improvement_pct": 4,
+       "poor_pct": 2
+      }
+     }
+    }
+   },
+   "raw": {
+    "phone": [
+     "Passed LCP:0.7s/99/1/0 INP:79ms/96/4/0 CLS:0/100/0/0 FCP:0.7s/97/3/1 TTFB:0.3s/98/2/0",
+     "Passed LCP:0.7s/99/1/0 INP:79ms/96/4/0 CLS:0/100/0/0 FCP:0.7s/97/3/1 TTFB:0.3s/98/2/0"
+    ],
+    "desktop": [
+     "Passed LCP:0.7s/97/1/1 INP:33ms/100/0/0 CLS:0/97/0/3 FCP:0.6s/97/1/2 TTFB:0.3s/94/4/2",
+     "Passed LCP:0.7s/98/1/2 INP:33ms/100/0/0 CLS:0/97/0/3 FCP:0.6s/97/1/2 TTFB:0.3s/95/4/2"
+    ]
+   }
+  },
+  {
+   "input_url": "https://tapahtumat.tampere.fi/fi-FI",
+   "psi_report": "https://pagespeed.web.dev/analysis/https-tapahtumat-tampere-fi-fi-FI/62wcyqq5dsv3ko5ksqun4r",
+   "report_time_helsinki": "2026-12-11 13:37:16 EET",
+   "phone": {
+    "this_url": {
+     "status": "ok",
+     "cwv_assessment": "Failed",
+     "metrics": {
+      "LCP": {
+       "p75": 2200.0,
+       "p75_as_displayed": "2.2s",
+       "unit": "ms",
+       "good_pct": 82,
+       "needs_improvement_pct": 13,
+       "poor_pct": 5
+      },
+      "INP": {
+       "p75": 172.0,
+       "p75_as_displayed": "172ms",
+       "unit": "ms",
+       "good_pct": 83,
+       "needs_improvement_pct": 15,
+       "poor_pct": 1
+      },
+      "CLS": {
+       "p75": 0.42,
+       "p75_as_displayed": "0.42",
+       "unit": "unitless",
+       "good_pct": 46,
+       "needs_improvement_pct": 18,
+       "poor_pct": 36
+      },
+      "FCP": {
+       "p75": 700.0,
+       "p75_as_displayed": "0.7s",
+       "unit": "ms",
+       "good_pct": 96,
+       "needs_improvement_pct": 2,
+       "poor_pct": 2
+      },
+      "TTFB": {
+       "p75": 500.0,
+       "p75_as_displayed": "0.5s",
+       "unit": "ms",
+       "good_pct": 91,
+       "needs_improvement_pct": 7,
+       "poor_pct": 2
+      }
+     }
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Failed",
+     "metrics": {
+      "LCP": {
+       "p75": 2000.0,
+       "p75_as_displayed": "2s",
+       "unit": "ms",
+       "good_pct": 84,
+       "needs_improvement_pct": 11,
+       "poor_pct": 4
+      },
+      "INP": {
+       "p75": 148.0,
+       "p75_as_displayed": "148ms",
+       "unit": "ms",
+       "good_pct": 88,
+       "needs_improvement_pct": 11,
+       "poor_pct": 1
+      },
+      "CLS": {
+       "p75": 0.11,
+       "p75_as_displayed": "0.11",
+       "unit": "unitless",
+       "good_pct": 73,
+       "needs_improvement_pct": 11,
+       "poor_pct": 16
+      },
+      "FCP": {
+       "p75": 700.0,
+       "p75_as_displayed": "0.7s",
+       "unit": "ms",
+       "good_pct": 97,
+       "needs_improvement_pct": 2,
+       "poor_pct": 1
+      },
+      "TTFB": {
+       "p75": 400.0,
+       "p75_as_displayed": "0.4s",
+       "unit": "ms",
+       "good_pct": 94,
+       "needs_improvement_pct": 5,
+       "poor_pct": 1
+      }
+     }
+    }
+   },
+   "desktop": {
+    "this_url": {
+     "status": "ok",
+     "cwv_assessment": "Failed",
+     "metrics": {
+      "LCP": {
+       "p75": 1700.0,
+       "p75_as_displayed": "1.7s",
+       "unit": "ms",
+       "good_pct": 88,
+       "needs_improvement_pct": 8,
+       "poor_pct": 4
+      },
+      "INP": {
+       "p75": 99.0,
+       "p75_as_displayed": "99ms",
+       "unit": "ms",
+       "good_pct": 93,
+       "needs_improvement_pct": 6,
+       "poor_pct": 1
+      },
+      "CLS": {
+       "p75": 0.26,
+       "p75_as_displayed": "0.26",
+       "unit": "unitless",
+       "good_pct": 65,
+       "needs_improvement_pct": 9,
+       "poor_pct": 26
+      },
+      "FCP": {
+       "p75": 400.0,
+       "p75_as_displayed": "0.4s",
+       "unit": "ms",
+       "good_pct": 99,
+       "needs_improvement_pct": 0,
+       "poor_pct": 1
+      },
+      "TTFB": {
+       "p75": 400.0,
+       "p75_as_displayed": "0.4s",
+       "unit": "ms",
+       "good_pct": 96,
+       "needs_improvement_pct": 3,
+       "poor_pct": 1
+      }
+     }
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 1800.0,
+       "p75_as_displayed": "1.8s",
+       "unit": "ms",
+       "good_pct": 89,
+       "needs_improvement_pct": 8,
+       "poor_pct": 3
+      },
+      "INP": {
+       "p75": 78.0,
+       "p75_as_displayed": "78ms",
+       "unit": "ms",
+       "good_pct": 95,
+       "needs_improvement_pct": 4,
+       "poor_pct": 1
+      },
+      "CLS": {
+       "p75": 0.08,
+       "p75_as_displayed": "0.08",
+       "unit": "unitless",
+       "good_pct": 76,
+       "needs_improvement_pct": 9,
+       "poor_pct": 15
+      },
+      "FCP": {
+       "p75": 400.0,
+       "p75_as_displayed": "0.4s",
+       "unit": "ms",
+       "good_pct": 99,
+       "needs_improvement_pct": 0,
+       "poor_pct": 0
+      },
+      "TTFB": {
+       "p75": 300.0,
+       "p75_as_displayed": "0.3s",
+       "unit": "ms",
+       "good_pct": 96,
+       "needs_improvement_pct": 3,
+       "poor_pct": 1
+      }
+     }
+    }
+   },
+   "raw": {
+    "phone": [
+     "Failed LCP:2.2s/82/13/5 INP:172ms/83/15/1 CLS:0.42/46/18/36 FCP:0.7s/96/2/2 TTFB:0.5s/91/7/2",
+     "Failed LCP:2s/84/11/4 INP:148ms/88/11/1 CLS:0.11/73/11/16 FCP:0.7s/97/2/1 TTFB:0.4s/94/5/1"
+    ],
+    "desktop": [
+     "Failed LCP:1.7s/88/8/4 INP:99ms/93/6/1 CLS:0.26/65/9/26 FCP:0.4s/99/0/1 TTFB:0.4s/96/3/1",
+     "Passed LCP:1.8s/89/8/3 INP:78ms/95/4/1 CLS:0.08/76/9/15 FCP:0.4s/99/0/0 TTFB:0.3s/96/3/1"
+    ]
+   }
+  },
+  {
+   "input_url": "https://kalenteri.turku.fi/fi-FI",
+   "psi_report": "https://pagespeed.web.dev/analysis/https-kalenteri-turku-fi-fi-FI/xdqnpha19eiywau7w7c6tx",
+   "report_time_helsinki": "2026-12-11 13:37:28 EET",
+   "phone": {
+    "this_url": {
+     "status": "ok",
+     "cwv_assessment": "Failed",
+     "metrics": {
+      "LCP": {
+       "p75": 3500.0,
+       "p75_as_displayed": "3.5s",
+       "unit": "ms",
+       "good_pct": 37,
+       "needs_improvement_pct": 48,
+       "poor_pct": 15
+      },
+      "INP": {
+       "p75": 221.0,
+       "p75_as_displayed": "221ms",
+       "unit": "ms",
+       "good_pct": 68,
+       "needs_improvement_pct": 29,
+       "poor_pct": 2
+      },
+      "CLS": {
+       "p75": 0.0,
+       "p75_as_displayed": "0",
+       "unit": "unitless",
+       "good_pct": 89,
+       "needs_improvement_pct": 3,
+       "poor_pct": 8
+      },
+      "FCP": {
+       "p75": 800.0,
+       "p75_as_displayed": "0.8s",
+       "unit": "ms",
+       "good_pct": 95,
+       "needs_improvement_pct": 4,
+       "poor_pct": 1
+      },
+      "TTFB": {
+       "p75": 500.0,
+       "p75_as_displayed": "0.5s",
+       "unit": "ms",
+       "good_pct": 91,
+       "needs_improvement_pct": 7,
+       "poor_pct": 1
+      }
+     }
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 2500.0,
+       "p75_as_displayed": "2.5s",
+       "unit": "ms",
+       "good_pct": 76,
+       "needs_improvement_pct": 19,
+       "poor_pct": 6
+      },
+      "INP": {
+       "p75": 176.0,
+       "p75_as_displayed": "176ms",
+       "unit": "ms",
+       "good_pct": 81,
+       "needs_improvement_pct": 18,
+       "poor_pct": 2
+      },
+      "CLS": {
+       "p75": 0.0,
+       "p75_as_displayed": "0",
+       "unit": "unitless",
+       "good_pct": 94,
+       "needs_improvement_pct": 1,
+       "poor_pct": 5
+      },
+      "FCP": {
+       "p75": 800.0,
+       "p75_as_displayed": "0.8s",
+       "unit": "ms",
+       "good_pct": 96,
+       "needs_improvement_pct": 3,
+       "poor_pct": 1
+      },
+      "TTFB": {
+       "p75": 400.0,
+       "p75_as_displayed": "0.4s",
+       "unit": "ms",
+       "good_pct": 95,
+       "needs_improvement_pct": 4,
+       "poor_pct": 1
+      }
+     }
+    }
+   },
+   "desktop": {
+    "this_url": {
+     "status": "ok",
+     "cwv_assessment": "Failed",
+     "metrics": {
+      "LCP": {
+       "p75": 3300.0,
+       "p75_as_displayed": "3.3s",
+       "unit": "ms",
+       "good_pct": 44,
+       "needs_improvement_pct": 46,
+       "poor_pct": 10
+      },
+      "INP": {
+       "p75": 111.0,
+       "p75_as_displayed": "111ms",
+       "unit": "ms",
+       "good_pct": 90,
+       "needs_improvement_pct": 9,
+       "poor_pct": 1
+      },
+      "CLS": {
+       "p75": 0.96,
+       "p75_as_displayed": "0.96",
+       "unit": "unitless",
+       "good_pct": 19,
+       "needs_improvement_pct": 1,
+       "poor_pct": 80
+      },
+      "FCP": {
+       "p75": 600.0,
+       "p75_as_displayed": "0.6s",
+       "unit": "ms",
+       "good_pct": 99,
+       "needs_improvement_pct": 0,
+       "poor_pct": 1
+      },
+      "TTFB": {
+       "p75": 400.0,
+       "p75_as_displayed": "0.4s",
+       "unit": "ms",
+       "good_pct": 95,
+       "needs_improvement_pct": 4,
+       "poor_pct": 1
+      }
+     }
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Failed",
+     "metrics": {
+      "LCP": {
+       "p75": 2500.0,
+       "p75_as_displayed": "2.5s",
+       "unit": "ms",
+       "good_pct": 74,
+       "needs_improvement_pct": 20,
+       "poor_pct": 6
+      },
+      "INP": {
+       "p75": 84.0,
+       "p75_as_displayed": "84ms",
+       "unit": "ms",
+       "good_pct": 95,
+       "needs_improvement_pct": 4,
+       "poor_pct": 1
+      },
+      "CLS": {
+       "p75": 0.96,
+       "p75_as_displayed": "0.96",
+       "unit": "unitless",
+       "good_pct": 18,
+       "needs_improvement_pct": 0,
+       "poor_pct": 82
+      },
+      "FCP": {
+       "p75": 600.0,
+       "p75_as_displayed": "0.6s",
+       "unit": "ms",
+       "good_pct": 98,
+       "needs_improvement_pct": 1,
+       "poor_pct": 1
+      },
+      "TTFB": {
+       "p75": 300.0,
+       "p75_as_displayed": "0.3s",
+       "unit": "ms",
+       "good_pct": 96,
+       "needs_improvement_pct": 3,
+       "poor_pct": 1
+      }
+     }
+    }
+   },
+   "raw": {
+    "phone": [
+     "Failed LCP:3.5s/37/48/15 INP:221ms/68/29/2 CLS:0/89/3/8 FCP:0.8s/95/4/1 TTFB:0.5s/91/7/1",
+     "Passed LCP:2.5s/76/19/6 INP:176ms/81/18/2 CLS:0/94/1/5 FCP:0.8s/96/3/1 TTFB:0.4s/95/4/1"
+    ],
+    "desktop": [
+     "Failed LCP:3.3s/44/46/10 INP:111ms/90/9/1 CLS:0.96/19/1/80 FCP:0.6s/99/0/1 TTFB:0.4s/95/4/1",
+     "Failed LCP:2.5s/74/20/6 INP:84ms/95/4/1 CLS:0.96/18/0/82 FCP:0.6s/98/1/1 TTFB:0.3s/96/3/1"
+    ]
+   }
+  },
+  {
+   "input_url": "https://www.espoo.fi/fi/tapahtumat-espoossa",
+   "psi_report": "https://pagespeed.web.dev/analysis/https-www-espoo-fi-fi-tapahtumat-espoossa/i5l5h9bato4a57imhwuyy0",
+   "report_time_helsinki": "2026-12-11 13:37:40 EET",
+   "phone": {
+    "this_url": {
+     "status": "insufficient_data"
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 1300.0,
+       "p75_as_displayed": "1.3s",
+       "unit": "ms",
+       "good_pct": 95,
+       "needs_improvement_pct": 3,
+       "poor_pct": 1
+      },
+      "INP": {
+       "p75": 115.0,
+       "p75_as_displayed": "115ms",
+       "unit": "ms",
+       "good_pct": 93,
+       "needs_improvement_pct": 6,
+       "poor_pct": 1
+      },
+      "CLS": {
+       "p75": 0.0,
+       "p75_as_displayed": "0",
+       "unit": "unitless",
+       "good_pct": 85,
+       "needs_improvement_pct": 2,
+       "poor_pct": 13
+      },
+      "FCP": {
+       "p75": 1000.0,
+       "p75_as_displayed": "1s",
+       "unit": "ms",
+       "good_pct": 93,
+       "needs_improvement_pct": 5,
+       "poor_pct": 2
+      },
+      "TTFB": {
+       "p75": 600.0,
+       "p75_as_displayed": "0.6s",
+       "unit": "ms",
+       "good_pct": 88,
+       "needs_improvement_pct": 10,
+       "poor_pct": 2
+      }
+     }
+    }
+   },
+   "desktop": {
+    "this_url": {
+     "status": "insufficient_data"
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 1000.0,
+       "p75_as_displayed": "1s",
+       "unit": "ms",
+       "good_pct": 97,
+       "needs_improvement_pct": 2,
+       "poor_pct": 1
+      },
+      "INP": {
+       "p75": 64.0,
+       "p75_as_displayed": "64ms",
+       "unit": "ms",
+       "good_pct": 98,
+       "needs_improvement_pct": 1,
+       "poor_pct": 1
+      },
+      "CLS": {
+       "p75": 0.06,
+       "p75_as_displayed": "0.06",
+       "unit": "unitless",
+       "good_pct": 81,
+       "needs_improvement_pct": 8,
+       "poor_pct": 11
+      },
+      "FCP": {
+       "p75": 700.0,
+       "p75_as_displayed": "0.7s",
+       "unit": "ms",
+       "good_pct": 97,
+       "needs_improvement_pct": 2,
+       "poor_pct": 1
+      },
+      "TTFB": {
+       "p75": 400.0,
+       "p75_as_displayed": "0.4s",
+       "unit": "ms",
+       "good_pct": 93,
+       "needs_improvement_pct": 6,
+       "poor_pct": 2
+      }
+     }
+    }
+   },
+   "raw": {
+    "phone": [
+     "NODATA",
+     "Passed LCP:1.3s/95/3/1 INP:115ms/93/6/1 CLS:0/85/2/13 FCP:1s/93/5/2 TTFB:0.6s/88/10/2"
+    ],
+    "desktop": [
+     "NODATA",
+     "Passed LCP:1s/97/2/1 INP:64ms/98/1/1 CLS:0.06/81/8/11 FCP:0.7s/97/2/1 TTFB:0.4s/93/6/2"
+    ]
+   }
+  },
+  {
+   "input_url": "https://www.vantaa.fi/fi/ajankohtaista/tapahtumat",
+   "psi_report": "https://pagespeed.web.dev/analysis/https-www-vantaa-fi-fi-ajankohtaista-tapahtumat/10wk6anwhczi0pbx3q0fiq",
+   "report_time_helsinki": "2026-12-11 13:37:59 EET",
+   "phone": {
+    "this_url": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 1100.0,
+       "p75_as_displayed": "1.1s",
+       "unit": "ms",
+       "good_pct": 94,
+       "needs_improvement_pct": 5,
+       "poor_pct": 1
+      },
+      "INP": {
+       "status": "insufficient_data"
+      },
+      "CLS": {
+       "p75": 0.0,
+       "p75_as_displayed": "0",
+       "unit": "unitless",
+       "good_pct": 100,
+       "needs_improvement_pct": 0,
+       "poor_pct": 0
+      },
+      "FCP": {
+       "p75": 1100.0,
+       "p75_as_displayed": "1.1s",
+       "unit": "ms",
+       "good_pct": 88,
+       "needs_improvement_pct": 9,
+       "poor_pct": 3
+      },
+      "TTFB": {
+       "p75": 800.0,
+       "p75_as_displayed": "0.8s",
+       "unit": "ms",
+       "good_pct": 76,
+       "needs_improvement_pct": 17,
+       "poor_pct": 8
+      }
+     }
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 1200.0,
+       "p75_as_displayed": "1.2s",
+       "unit": "ms",
+       "good_pct": 94,
+       "needs_improvement_pct": 4,
+       "poor_pct": 1
+      },
+      "INP": {
+       "p75": 100.0,
+       "p75_as_displayed": "100ms",
+       "unit": "ms",
+       "good_pct": 95,
+       "needs_improvement_pct": 4,
+       "poor_pct": 1
+      },
+      "CLS": {
+       "p75": 0.0,
+       "p75_as_displayed": "0",
+       "unit": "unitless",
+       "good_pct": 98,
+       "needs_improvement_pct": 1,
+       "poor_pct": 1
+      },
+      "FCP": {
+       "p75": 1100.0,
+       "p75_as_displayed": "1.1s",
+       "unit": "ms",
+       "good_pct": 90,
+       "needs_improvement_pct": 7,
+       "poor_pct": 3
+      },
+      "TTFB": {
+       "p75": 800.0,
+       "p75_as_displayed": "0.8s",
+       "unit": "ms",
+       "good_pct": 78,
+       "needs_improvement_pct": 17,
+       "poor_pct": 5
+      }
+     }
+    }
+   },
+   "desktop": {
+    "this_url": {
+     "status": "insufficient_data"
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 1100.0,
+       "p75_as_displayed": "1.1s",
+       "unit": "ms",
+       "good_pct": 93,
+       "needs_improvement_pct": 5,
+       "poor_pct": 2
+      },
+      "INP": {
+       "p75": 50.0,
+       "p75_as_displayed": "50ms",
+       "unit": "ms",
+       "good_pct": 98,
+       "needs_improvement_pct": 1,
+       "poor_pct": 1
+      },
+      "CLS": {
+       "p75": 0.02,
+       "p75_as_displayed": "0.02",
+       "unit": "unitless",
+       "good_pct": 92,
+       "needs_improvement_pct": 5,
+       "poor_pct": 2
+      },
+      "FCP": {
+       "p75": 1000.0,
+       "p75_as_displayed": "1s",
+       "unit": "ms",
+       "good_pct": 90,
+       "needs_improvement_pct": 7,
+       "poor_pct": 3
+      },
+      "TTFB": {
+       "p75": 700.0,
+       "p75_as_displayed": "0.7s",
+       "unit": "ms",
+       "good_pct": 78,
+       "needs_improvement_pct": 14,
+       "poor_pct": 8
+      }
+     }
+    }
+   },
+   "raw": {
+    "phone": [
+     "Passed LCP:1.1s/94/5/1 INP:- CLS:0/100/0/0 FCP:1.1s/88/9/3 TTFB:0.8s/76/17/8",
+     "Passed LCP:1.2s/94/4/1 INP:100ms/95/4/1 CLS:0/98/1/1 FCP:1.1s/90/7/3 TTFB:0.8s/78/17/5"
+    ],
+    "desktop": [
+     "NODATA",
+     "Passed LCP:1.1s/93/5/2 INP:50ms/98/1/1 CLS:0.02/92/5/2 FCP:1s/90/7/3 TTFB:0.7s/78/14/8"
+    ]
+   }
+  },
+  {
+   "input_url": "https://www.ouka.fi/tapahtumat",
+   "psi_report": "https://pagespeed.web.dev/analysis/https-www-ouka-fi-tapahtumat/dd1vqgm5zaxnxdcdthv8x7",
+   "report_time_helsinki": "2026-12-11 13:38:11 EET",
+   "phone": {
+    "this_url": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 700.0,
+       "p75_as_displayed": "0.7s",
+       "unit": "ms",
+       "good_pct": 97,
+       "needs_improvement_pct": 2,
+       "poor_pct": 1
+      },
+      "INP": {
+       "p75": 157.0,
+       "p75_as_displayed": "157ms",
+       "unit": "ms",
+       "good_pct": 85,
+       "needs_improvement_pct": 14,
+       "poor_pct": 1
+      },
+      "CLS": {
+       "p75": 0.0,
+       "p75_as_displayed": "0",
+       "unit": "unitless",
+       "good_pct": 100,
+       "needs_improvement_pct": 0,
+       "poor_pct": 0
+      },
+      "FCP": {
+       "p75": 700.0,
+       "p75_as_displayed": "0.7s",
+       "unit": "ms",
+       "good_pct": 96,
+       "needs_improvement_pct": 2,
+       "poor_pct": 2
+      },
+      "TTFB": {
+       "p75": 300.0,
+       "p75_as_displayed": "0.3s",
+       "unit": "ms",
+       "good_pct": 96,
+       "needs_improvement_pct": 3,
+       "poor_pct": 1
+      }
+     }
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 900.0,
+       "p75_as_displayed": "0.9s",
+       "unit": "ms",
+       "good_pct": 97,
+       "needs_improvement_pct": 2,
+       "poor_pct": 1
+      },
+      "INP": {
+       "p75": 129.0,
+       "p75_as_displayed": "129ms",
+       "unit": "ms",
+       "good_pct": 91,
+       "needs_improvement_pct": 8,
+       "poor_pct": 1
+      },
+      "CLS": {
+       "p75": 0.0,
+       "p75_as_displayed": "0",
+       "unit": "unitless",
+       "good_pct": 97,
+       "needs_improvement_pct": 1,
+       "poor_pct": 2
+      },
+      "FCP": {
+       "p75": 800.0,
+       "p75_as_displayed": "0.8s",
+       "unit": "ms",
+       "good_pct": 95,
+       "needs_improvement_pct": 4,
+       "poor_pct": 1
+      },
+      "TTFB": {
+       "p75": 300.0,
+       "p75_as_displayed": "0.3s",
+       "unit": "ms",
+       "good_pct": 95,
+       "needs_improvement_pct": 4,
+       "poor_pct": 1
+      }
+     }
+    }
+   },
+   "desktop": {
+    "this_url": {
+     "status": "insufficient_data"
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 700.0,
+       "p75_as_displayed": "0.7s",
+       "unit": "ms",
+       "good_pct": 97,
+       "needs_improvement_pct": 2,
+       "poor_pct": 2
+      },
+      "INP": {
+       "p75": 49.0,
+       "p75_as_displayed": "49ms",
+       "unit": "ms",
+       "good_pct": 98,
+       "needs_improvement_pct": 1,
+       "poor_pct": 0
+      },
+      "CLS": {
+       "p75": 0.09,
+       "p75_as_displayed": "0.09",
+       "unit": "unitless",
+       "good_pct": 76,
+       "needs_improvement_pct": 21,
+       "poor_pct": 3
+      },
+      "FCP": {
+       "p75": 600.0,
+       "p75_as_displayed": "0.6s",
+       "unit": "ms",
+       "good_pct": 96,
+       "needs_improvement_pct": 3,
+       "poor_pct": 2
+      },
+      "TTFB": {
+       "p75": 300.0,
+       "p75_as_displayed": "0.3s",
+       "unit": "ms",
+       "good_pct": 95,
+       "needs_improvement_pct": 4,
+       "poor_pct": 1
+      }
+     }
+    }
+   },
+   "raw": {
+    "phone": [
+     "Passed LCP:0.7s/97/2/1 INP:157ms/85/14/1 CLS:0/100/0/0 FCP:0.7s/96/2/2 TTFB:0.3s/96/3/1",
+     "Passed LCP:0.9s/97/2/1 INP:129ms/91/8/1 CLS:0/97/1/2 FCP:0.8s/95/4/1 TTFB:0.3s/95/4/1"
+    ],
+    "desktop": [
+     "NODATA",
+     "Passed LCP:0.7s/97/2/2 INP:49ms/98/1/0 CLS:0.09/76/21/3 FCP:0.6s/96/3/2 TTFB:0.3s/95/4/1"
+    ]
+   }
+  },
+  {
+   "input_url": "https://www.tiketti.fi/",
+   "psi_report": "https://pagespeed.web.dev/analysis/https-www-tiketti-fi/1aulp4pgnxqmfehsuxjfuu",
+   "report_time_helsinki": "2026-12-11 13:38:21 EET",
+   "phone": {
+    "this_url": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 1200.0,
+       "p75_as_displayed": "1.2s",
+       "unit": "ms",
+       "good_pct": 94,
+       "needs_improvement_pct": 4,
+       "poor_pct": 2
+      },
+      "INP": {
+       "p75": 137.0,
+       "p75_as_displayed": "137ms",
+       "unit": "ms",
+       "good_pct": 89,
+       "needs_improvement_pct": 9,
+       "poor_pct": 2
+      },
+      "CLS": {
+       "p75": 0.0,
+       "p75_as_displayed": "0",
+       "unit": "unitless",
+       "good_pct": 100,
+       "needs_improvement_pct": 0,
+       "poor_pct": 0
+      },
+      "FCP": {
+       "p75": 800.0,
+       "p75_as_displayed": "0.8s",
+       "unit": "ms",
+       "good_pct": 95,
+       "needs_improvement_pct": 3,
+       "poor_pct": 1
+      },
+      "TTFB": {
+       "p75": 300.0,
+       "p75_as_displayed": "0.3s",
+       "unit": "ms",
+       "good_pct": 96,
+       "needs_improvement_pct": 4,
+       "poor_pct": 1
+      }
+     }
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 1500.0,
+       "p75_as_displayed": "1.5s",
+       "unit": "ms",
+       "good_pct": 91,
+       "needs_improvement_pct": 6,
+       "poor_pct": 3
+      },
+      "INP": {
+       "p75": 169.0,
+       "p75_as_displayed": "169ms",
+       "unit": "ms",
+       "good_pct": 82,
+       "needs_improvement_pct": 15,
+       "poor_pct": 2
+      },
+      "CLS": {
+       "p75": 0.01,
+       "p75_as_displayed": "0.01",
+       "unit": "unitless",
+       "good_pct": 92,
+       "needs_improvement_pct": 3,
+       "poor_pct": 5
+      },
+      "FCP": {
+       "p75": 1200.0,
+       "p75_as_displayed": "1.2s",
+       "unit": "ms",
+       "good_pct": 90,
+       "needs_improvement_pct": 7,
+       "poor_pct": 3
+      },
+      "TTFB": {
+       "p75": 800.0,
+       "p75_as_displayed": "0.8s",
+       "unit": "ms",
+       "good_pct": 76,
+       "needs_improvement_pct": 20,
+       "poor_pct": 4
+      }
+     }
+    }
+   },
+   "desktop": {
+    "this_url": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 800.0,
+       "p75_as_displayed": "0.8s",
+       "unit": "ms",
+       "good_pct": 97,
+       "needs_improvement_pct": 2,
+       "poor_pct": 1
+      },
+      "INP": {
+       "p75": 52.0,
+       "p75_as_displayed": "52ms",
+       "unit": "ms",
+       "good_pct": 97,
+       "needs_improvement_pct": 2,
+       "poor_pct": 2
+      },
+      "CLS": {
+       "p75": 0.0,
+       "p75_as_displayed": "0",
+       "unit": "unitless",
+       "good_pct": 89,
+       "needs_improvement_pct": 9,
+       "poor_pct": 2
+      },
+      "FCP": {
+       "p75": 700.0,
+       "p75_as_displayed": "0.7s",
+       "unit": "ms",
+       "good_pct": 96,
+       "needs_improvement_pct": 2,
+       "poor_pct": 1
+      },
+      "TTFB": {
+       "p75": 200.0,
+       "p75_as_displayed": "0.2s",
+       "unit": "ms",
+       "good_pct": 97,
+       "needs_improvement_pct": 3,
+       "poor_pct": 1
+      }
+     }
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 1100.0,
+       "p75_as_displayed": "1.1s",
+       "unit": "ms",
+       "good_pct": 91,
+       "needs_improvement_pct": 4,
+       "poor_pct": 5
+      },
+      "INP": {
+       "p75": 70.0,
+       "p75_as_displayed": "70ms",
+       "unit": "ms",
+       "good_pct": 95,
+       "needs_improvement_pct": 4,
+       "poor_pct": 1
+      },
+      "CLS": {
+       "p75": 0.07,
+       "p75_as_displayed": "0.07",
+       "unit": "unitless",
+       "good_pct": 85,
+       "needs_improvement_pct": 13,
+       "poor_pct": 2
+      },
+      "FCP": {
+       "p75": 1000.0,
+       "p75_as_displayed": "1s",
+       "unit": "ms",
+       "good_pct": 90,
+       "needs_improvement_pct": 5,
+       "poor_pct": 5
+      },
+      "TTFB": {
+       "p75": 700.0,
+       "p75_as_displayed": "0.7s",
+       "unit": "ms",
+       "good_pct": 80,
+       "needs_improvement_pct": 13,
+       "poor_pct": 7
+      }
+     }
+    }
+   },
+   "raw": {
+    "phone": [
+     "Passed LCP:1.2s/94/4/2 INP:137ms/89/9/2 CLS:0/100/0/0 FCP:0.8s/95/3/1 TTFB:0.3s/96/4/1",
+     "Passed LCP:1.5s/91/6/3 INP:169ms/82/15/2 CLS:0.01/92/3/5 FCP:1.2s/90/7/3 TTFB:0.8s/76/20/4"
+    ],
+    "desktop": [
+     "Passed LCP:0.8s/97/2/1 INP:52ms/97/2/2 CLS:0/89/9/2 FCP:0.7s/96/2/1 TTFB:0.2s/97/3/1",
+     "Passed LCP:1.1s/91/4/5 INP:70ms/95/4/1 CLS:0.07/85/13/2 FCP:1s/90/5/5 TTFB:0.7s/80/13/7"
+    ]
+   }
+  },
+  {
+   "input_url": "https://www.eventbrite.fi/",
+   "psi_report": "https://pagespeed.web.dev/analysis/https-www-eventbrite-fi/ne9mtwrppav38qlipjvy53",
+   "report_time_helsinki": "2026-12-11 13:38:32 EET",
+   "phone": {
+    "this_url": {
+     "status": "insufficient_data"
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Failed",
+     "metrics": {
+      "LCP": {
+       "p75": 3000.0,
+       "p75_as_displayed": "3s",
+       "unit": "ms",
+       "good_pct": 66,
+       "needs_improvement_pct": 19,
+       "poor_pct": 15
+      },
+      "INP": {
+       "p75": 321.0,
+       "p75_as_displayed": "321ms",
+       "unit": "ms",
+       "good_pct": 51,
+       "needs_improvement_pct": 37,
+       "poor_pct": 12
+      },
+      "CLS": {
+       "p75": 0.06,
+       "p75_as_displayed": "0.06",
+       "unit": "unitless",
+       "good_pct": 80,
+       "needs_improvement_pct": 10,
+       "poor_pct": 10
+      },
+      "FCP": {
+       "p75": 2800.0,
+       "p75_as_displayed": "2.8s",
+       "unit": "ms",
+       "good_pct": 54,
+       "needs_improvement_pct": 24,
+       "poor_pct": 22
+      },
+      "TTFB": {
+       "p75": 2100.0,
+       "p75_as_displayed": "2.1s",
+       "unit": "ms",
+       "good_pct": 47,
+       "needs_improvement_pct": 19,
+       "poor_pct": 34
+      }
+     }
+    }
+   },
+   "desktop": {
+    "this_url": {
+     "status": "insufficient_data"
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Failed",
+     "metrics": {
+      "LCP": {
+       "p75": 3200.0,
+       "p75_as_displayed": "3.2s",
+       "unit": "ms",
+       "good_pct": 66,
+       "needs_improvement_pct": 16,
+       "poor_pct": 18
+      },
+      "INP": {
+       "p75": 136.0,
+       "p75_as_displayed": "136ms",
+       "unit": "ms",
+       "good_pct": 87,
+       "needs_improvement_pct": 10,
+       "poor_pct": 2
+      },
+      "CLS": {
+       "p75": 0.04,
+       "p75_as_displayed": "0.04",
+       "unit": "unitless",
+       "good_pct": 87,
+       "needs_improvement_pct": 7,
+       "poor_pct": 6
+      },
+      "FCP": {
+       "p75": 2700.0,
+       "p75_as_displayed": "2.7s",
+       "unit": "ms",
+       "good_pct": 60,
+       "needs_improvement_pct": 19,
+       "poor_pct": 21
+      },
+      "TTFB": {
+       "p75": 2300.0,
+       "p75_as_displayed": "2.3s",
+       "unit": "ms",
+       "good_pct": 48,
+       "needs_improvement_pct": 19,
+       "poor_pct": 33
+      }
+     }
+    }
+   },
+   "raw": {
+    "phone": [
+     "NODATA",
+     "Failed LCP:3s/66/19/15 INP:321ms/51/37/12 CLS:0.06/80/10/10 FCP:2.8s/54/24/22 TTFB:2.1s/47/19/34"
+    ],
+    "desktop": [
+     "NODATA",
+     "Failed LCP:3.2s/66/16/18 INP:136ms/87/10/2 CLS:0.04/87/7/6 FCP:2.7s/60/19/21 TTFB:2.3s/48/19/33"
+    ]
+   }
+  },
+  {
+   "input_url": "https://elokapina.fi/",
+   "psi_report": "https://pagespeed.web.dev/analysis/https-elokapina-fi/6y6phxgnhu9wvue1kfsk8h",
+   "report_time_helsinki": "2026-12-11 13:38:56 EET",
+   "phone": {
+    "this_url": {
+     "status": "insufficient_data"
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 1000.0,
+       "p75_as_displayed": "1s",
+       "unit": "ms",
+       "good_pct": 96,
+       "needs_improvement_pct": 3,
+       "poor_pct": 1
+      },
+      "INP": {
+       "p75": 75.0,
+       "p75_as_displayed": "75ms",
+       "unit": "ms",
+       "good_pct": 95,
+       "needs_improvement_pct": 3,
+       "poor_pct": 2
+      },
+      "CLS": {
+       "p75": 0.0,
+       "p75_as_displayed": "0",
+       "unit": "unitless",
+       "good_pct": 100,
+       "needs_improvement_pct": 0,
+       "poor_pct": 0
+      },
+      "FCP": {
+       "p75": 700.0,
+       "p75_as_displayed": "0.7s",
+       "unit": "ms",
+       "good_pct": 96,
+       "needs_improvement_pct": 3,
+       "poor_pct": 1
+      },
+      "TTFB": {
+       "p75": 300.0,
+       "p75_as_displayed": "0.3s",
+       "unit": "ms",
+       "good_pct": 96,
+       "needs_improvement_pct": 4,
+       "poor_pct": 1
+      }
+     }
+    }
+   },
+   "desktop": {
+    "this_url": {
+     "status": "insufficient_data"
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 800.0,
+       "p75_as_displayed": "0.8s",
+       "unit": "ms",
+       "good_pct": 95,
+       "needs_improvement_pct": 3,
+       "poor_pct": 2
+      },
+      "INP": {
+       "p75": 33.0,
+       "p75_as_displayed": "33ms",
+       "unit": "ms",
+       "good_pct": 99,
+       "needs_improvement_pct": 0,
+       "poor_pct": 1
+      },
+      "CLS": {
+       "p75": 0.0,
+       "p75_as_displayed": "0",
+       "unit": "unitless",
+       "good_pct": 97,
+       "needs_improvement_pct": 2,
+       "poor_pct": 1
+      },
+      "FCP": {
+       "p75": 500.0,
+       "p75_as_displayed": "0.5s",
+       "unit": "ms",
+       "good_pct": 97,
+       "needs_improvement_pct": 2,
+       "poor_pct": 1
+      },
+      "TTFB": {
+       "p75": 200.0,
+       "p75_as_displayed": "0.2s",
+       "unit": "ms",
+       "good_pct": 92,
+       "needs_improvement_pct": 6,
+       "poor_pct": 2
+      }
+     }
+    }
+   },
+   "raw": {
+    "phone": [
+     "NODATA",
+     "Passed LCP:1s/96/3/1 INP:75ms/95/3/2 CLS:0/100/0/0 FCP:0.7s/96/3/1 TTFB:0.3s/96/4/1"
+    ],
+    "desktop": [
+     "NODATA",
+     "Passed LCP:0.8s/95/3/2 INP:33ms/99/0/1 CLS:0/97/2/1 FCP:0.5s/97/2/1 TTFB:0.2s/92/6/2"
+    ]
+   }
+  },
+  {
+   "input_url": "https://vasemmisto.fi/tulevat-tapahtumat/",
+   "psi_report": "https://pagespeed.web.dev/analysis/https-vasemmisto-fi-tulevat-tapahtumat/uetexghxut2zy98nuafli7",
+   "report_time_helsinki": "2026-12-11 13:39:05 EET",
+   "phone": {
+    "this_url": {
+     "status": "insufficient_data"
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 800.0,
+       "p75_as_displayed": "0.8s",
+       "unit": "ms",
+       "good_pct": 97,
+       "needs_improvement_pct": 2,
+       "poor_pct": 1
+      },
+      "INP": {
+       "p75": 89.0,
+       "p75_as_displayed": "89ms",
+       "unit": "ms",
+       "good_pct": 97,
+       "needs_improvement_pct": 2,
+       "poor_pct": 0
+      },
+      "CLS": {
+       "p75": 0.0,
+       "p75_as_displayed": "0",
+       "unit": "unitless",
+       "good_pct": 99,
+       "needs_improvement_pct": 0,
+       "poor_pct": 0
+      },
+      "FCP": {
+       "p75": 700.0,
+       "p75_as_displayed": "0.7s",
+       "unit": "ms",
+       "good_pct": 96,
+       "needs_improvement_pct": 3,
+       "poor_pct": 2
+      },
+      "TTFB": {
+       "p75": 400.0,
+       "p75_as_displayed": "0.4s",
+       "unit": "ms",
+       "good_pct": 92,
+       "needs_improvement_pct": 6,
+       "poor_pct": 1
+      }
+     }
+    }
+   },
+   "desktop": {
+    "this_url": {
+     "status": "insufficient_data"
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 600.0,
+       "p75_as_displayed": "0.6s",
+       "unit": "ms",
+       "good_pct": 97,
+       "needs_improvement_pct": 1,
+       "poor_pct": 1
+      },
+      "INP": {
+       "p75": 44.0,
+       "p75_as_displayed": "44ms",
+       "unit": "ms",
+       "good_pct": 98,
+       "needs_improvement_pct": 1,
+       "poor_pct": 1
+      },
+      "CLS": {
+       "p75": 0.0,
+       "p75_as_displayed": "0",
+       "unit": "unitless",
+       "good_pct": 99,
+       "needs_improvement_pct": 0,
+       "poor_pct": 0
+      },
+      "FCP": {
+       "p75": 500.0,
+       "p75_as_displayed": "0.5s",
+       "unit": "ms",
+       "good_pct": 96,
+       "needs_improvement_pct": 2,
+       "poor_pct": 2
+      },
+      "TTFB": {
+       "p75": 300.0,
+       "p75_as_displayed": "0.3s",
+       "unit": "ms",
+       "good_pct": 92,
+       "needs_improvement_pct": 6,
+       "poor_pct": 3
+      }
+     }
+    }
+   },
+   "raw": {
+    "phone": [
+     "NODATA",
+     "Passed LCP:0.8s/97/2/1 INP:89ms/97/2/0 CLS:0/99/0/0 FCP:0.7s/96/3/2 TTFB:0.4s/92/6/1"
+    ],
+    "desktop": [
+     "NODATA",
+     "Passed LCP:0.6s/97/1/1 INP:44ms/98/1/1 CLS:0/99/0/0 FCP:0.5s/96/2/2 TTFB:0.3s/92/6/3"
+    ]
+   }
+  },
+  {
+   "input_url": "https://www.sak.fi/naista-puhutaan/tapahtumat/",
+   "psi_report": "https://pagespeed.web.dev/analysis/https-www-sak-fi-naista-puhutaan-tapahtumat/62wocqy034tslswyrpzs0s",
+   "report_time_helsinki": "2026-12-11 13:39:17 EET",
+   "phone": {
+    "this_url": {
+     "status": "insufficient_data"
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 2500.0,
+       "p75_as_displayed": "2.5s",
+       "unit": "ms",
+       "good_pct": 75,
+       "needs_improvement_pct": 13,
+       "poor_pct": 12
+      },
+      "INP": {
+       "p75": 112.0,
+       "p75_as_displayed": "112ms",
+       "unit": "ms",
+       "good_pct": 93,
+       "needs_improvement_pct": 6,
+       "poor_pct": 1
+      },
+      "CLS": {
+       "p75": 0.0,
+       "p75_as_displayed": "0",
+       "unit": "unitless",
+       "good_pct": 96,
+       "needs_improvement_pct": 2,
+       "poor_pct": 2
+      },
+      "FCP": {
+       "p75": 2300.0,
+       "p75_as_displayed": "2.3s",
+       "unit": "ms",
+       "good_pct": 65,
+       "needs_improvement_pct": 18,
+       "poor_pct": 17
+      },
+      "TTFB": {
+       "p75": 1700.0,
+       "p75_as_displayed": "1.7s",
+       "unit": "ms",
+       "good_pct": 57,
+       "needs_improvement_pct": 18,
+       "poor_pct": 24
+      }
+     }
+    }
+   },
+   "desktop": {
+    "this_url": {
+     "status": "insufficient_data"
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 2200.0,
+       "p75_as_displayed": "2.2s",
+       "unit": "ms",
+       "good_pct": 79,
+       "needs_improvement_pct": 10,
+       "poor_pct": 11
+      },
+      "INP": {
+       "p75": 62.0,
+       "p75_as_displayed": "62ms",
+       "unit": "ms",
+       "good_pct": 96,
+       "needs_improvement_pct": 3,
+       "poor_pct": 1
+      },
+      "CLS": {
+       "p75": 0.01,
+       "p75_as_displayed": "0.01",
+       "unit": "unitless",
+       "good_pct": 96,
+       "needs_improvement_pct": 2,
+       "poor_pct": 2
+      },
+      "FCP": {
+       "p75": 2100.0,
+       "p75_as_displayed": "2.1s",
+       "unit": "ms",
+       "good_pct": 70,
+       "needs_improvement_pct": 14,
+       "poor_pct": 16
+      },
+      "TTFB": {
+       "p75": 1900.0,
+       "p75_as_displayed": "1.9s",
+       "unit": "ms",
+       "good_pct": 52,
+       "needs_improvement_pct": 21,
+       "poor_pct": 26
+      }
+     }
+    }
+   },
+   "raw": {
+    "phone": [
+     "NODATA",
+     "Passed LCP:2.5s/75/13/12 INP:112ms/93/6/1 CLS:0/96/2/2 FCP:2.3s/65/18/17 TTFB:1.7s/57/18/24"
+    ],
+    "desktop": [
+     "NODATA",
+     "Passed LCP:2.2s/79/10/11 INP:62ms/96/3/1 CLS:0.01/96/2/2 FCP:2.1s/70/14/16 TTFB:1.9s/52/21/26"
+    ]
+   }
+  },
+  {
+   "input_url": "https://www.stadissa.fi/",
+   "psi_report": "https://pagespeed.web.dev/analysis/https-www-stadissa-fi/dsvnsh6xp21ipgakqv3jwm",
+   "report_time_helsinki": "2026-12-11 13:39:28 EET",
+   "phone": {
+    "this_url": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 1000.0,
+       "p75_as_displayed": "1s",
+       "unit": "ms",
+       "good_pct": 95,
+       "needs_improvement_pct": 4,
+       "poor_pct": 1
+      },
+      "INP": {
+       "p75": 95.0,
+       "p75_as_displayed": "95ms",
+       "unit": "ms",
+       "good_pct": 98,
+       "needs_improvement_pct": 2,
+       "poor_pct": 0
+      },
+      "CLS": {
+       "p75": 0.0,
+       "p75_as_displayed": "0",
+       "unit": "unitless",
+       "good_pct": 93,
+       "needs_improvement_pct": 1,
+       "poor_pct": 6
+      },
+      "FCP": {
+       "p75": 700.0,
+       "p75_as_displayed": "0.7s",
+       "unit": "ms",
+       "good_pct": 95,
+       "needs_improvement_pct": 4,
+       "poor_pct": 1
+      },
+      "TTFB": {
+       "p75": 400.0,
+       "p75_as_displayed": "0.4s",
+       "unit": "ms",
+       "good_pct": 93,
+       "needs_improvement_pct": 5,
+       "poor_pct": 2
+      }
+     }
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 1300.0,
+       "p75_as_displayed": "1.3s",
+       "unit": "ms",
+       "good_pct": 92,
+       "needs_improvement_pct": 6,
+       "poor_pct": 2
+      },
+      "INP": {
+       "p75": 97.0,
+       "p75_as_displayed": "97ms",
+       "unit": "ms",
+       "good_pct": 97,
+       "needs_improvement_pct": 3,
+       "poor_pct": 0
+      },
+      "CLS": {
+       "p75": 0.01,
+       "p75_as_displayed": "0.01",
+       "unit": "unitless",
+       "good_pct": 88,
+       "needs_improvement_pct": 4,
+       "poor_pct": 8
+      },
+      "FCP": {
+       "p75": 900.0,
+       "p75_as_displayed": "0.9s",
+       "unit": "ms",
+       "good_pct": 93,
+       "needs_improvement_pct": 4,
+       "poor_pct": 2
+      },
+      "TTFB": {
+       "p75": 400.0,
+       "p75_as_displayed": "0.4s",
+       "unit": "ms",
+       "good_pct": 93,
+       "needs_improvement_pct": 5,
+       "poor_pct": 2
+      }
+     }
+    }
+   },
+   "desktop": {
+    "this_url": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 800.0,
+       "p75_as_displayed": "0.8s",
+       "unit": "ms",
+       "good_pct": 97,
+       "needs_improvement_pct": 2,
+       "poor_pct": 1
+      },
+      "INP": {
+       "p75": 84.0,
+       "p75_as_displayed": "84ms",
+       "unit": "ms",
+       "good_pct": 89,
+       "needs_improvement_pct": 9,
+       "poor_pct": 2
+      },
+      "CLS": {
+       "p75": 0.07,
+       "p75_as_displayed": "0.07",
+       "unit": "unitless",
+       "good_pct": 85,
+       "needs_improvement_pct": 9,
+       "poor_pct": 7
+      },
+      "FCP": {
+       "p75": 700.0,
+       "p75_as_displayed": "0.7s",
+       "unit": "ms",
+       "good_pct": 95,
+       "needs_improvement_pct": 3,
+       "poor_pct": 2
+      },
+      "TTFB": {
+       "p75": 300.0,
+       "p75_as_displayed": "0.3s",
+       "unit": "ms",
+       "good_pct": 92,
+       "needs_improvement_pct": 6,
+       "poor_pct": 2
+      }
+     }
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Failed",
+     "metrics": {
+      "LCP": {
+       "p75": 900.0,
+       "p75_as_displayed": "0.9s",
+       "unit": "ms",
+       "good_pct": 97,
+       "needs_improvement_pct": 2,
+       "poor_pct": 1
+      },
+      "INP": {
+       "p75": 66.0,
+       "p75_as_displayed": "66ms",
+       "unit": "ms",
+       "good_pct": 91,
+       "needs_improvement_pct": 7,
+       "poor_pct": 2
+      },
+      "CLS": {
+       "p75": 0.12,
+       "p75_as_displayed": "0.12",
+       "unit": "unitless",
+       "good_pct": 67,
+       "needs_improvement_pct": 27,
+       "poor_pct": 6
+      },
+      "FCP": {
+       "p75": 800.0,
+       "p75_as_displayed": "0.8s",
+       "unit": "ms",
+       "good_pct": 94,
+       "needs_improvement_pct": 4,
+       "poor_pct": 2
+      },
+      "TTFB": {
+       "p75": 300.0,
+       "p75_as_displayed": "0.3s",
+       "unit": "ms",
+       "good_pct": 93,
+       "needs_improvement_pct": 5,
+       "poor_pct": 2
+      }
+     }
+    }
+   },
+   "raw": {
+    "phone": [
+     "Passed LCP:1s/95/4/1 INP:95ms/98/2/0 CLS:0/93/1/6 FCP:0.7s/95/4/1 TTFB:0.4s/93/5/2",
+     "Passed LCP:1.3s/92/6/2 INP:97ms/97/3/0 CLS:0.01/88/4/8 FCP:0.9s/93/4/2 TTFB:0.4s/93/5/2"
+    ],
+    "desktop": [
+     "Passed LCP:0.8s/97/2/1 INP:84ms/89/9/2 CLS:0.07/85/9/7 FCP:0.7s/95/3/2 TTFB:0.3s/92/6/2",
+     "Failed LCP:0.9s/97/2/1 INP:66ms/91/7/2 CLS:0.12/67/27/6 FCP:0.8s/94/4/2 TTFB:0.3s/93/5/2"
+    ]
+   }
+  },
+  {
+   "input_url": "https://allevents.in/helsinki",
+   "psi_report": "https://pagespeed.web.dev/analysis/https-allevents-in-helsinki/xt9267ngrgufmjm5ukosxq",
+   "report_time_helsinki": "2026-12-11 13:39:52 EET",
+   "phone": {
+    "this_url": {
+     "status": "insufficient_data"
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Failed",
+     "metrics": {
+      "LCP": {
+       "p75": 1900.0,
+       "p75_as_displayed": "1.9s",
+       "unit": "ms",
+       "good_pct": 85,
+       "needs_improvement_pct": 10,
+       "poor_pct": 5
+      },
+      "INP": {
+       "p75": 212.0,
+       "p75_as_displayed": "212ms",
+       "unit": "ms",
+       "good_pct": 72,
+       "needs_improvement_pct": 23,
+       "poor_pct": 5
+      },
+      "CLS": {
+       "p75": 0.03,
+       "p75_as_displayed": "0.03",
+       "unit": "unitless",
+       "good_pct": 85,
+       "needs_improvement_pct": 8,
+       "poor_pct": 7
+      },
+      "FCP": {
+       "p75": 1500.0,
+       "p75_as_displayed": "1.5s",
+       "unit": "ms",
+       "good_pct": 82,
+       "needs_improvement_pct": 13,
+       "poor_pct": 5
+      },
+      "TTFB": {
+       "p75": 900.0,
+       "p75_as_displayed": "0.9s",
+       "unit": "ms",
+       "good_pct": 73,
+       "needs_improvement_pct": 21,
+       "poor_pct": 7
+      }
+     }
+    }
+   },
+   "desktop": {
+    "this_url": {
+     "status": "insufficient_data"
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 1600.0,
+       "p75_as_displayed": "1.6s",
+       "unit": "ms",
+       "good_pct": 88,
+       "needs_improvement_pct": 7,
+       "poor_pct": 5
+      },
+      "INP": {
+       "p75": 109.0,
+       "p75_as_displayed": "109ms",
+       "unit": "ms",
+       "good_pct": 91,
+       "needs_improvement_pct": 7,
+       "poor_pct": 3
+      },
+      "CLS": {
+       "p75": 0.04,
+       "p75_as_displayed": "0.04",
+       "unit": "unitless",
+       "good_pct": 84,
+       "needs_improvement_pct": 9,
+       "poor_pct": 7
+      },
+      "FCP": {
+       "p75": 1100.0,
+       "p75_as_displayed": "1.1s",
+       "unit": "ms",
+       "good_pct": 90,
+       "needs_improvement_pct": 7,
+       "poor_pct": 3
+      },
+      "TTFB": {
+       "p75": 700.0,
+       "p75_as_displayed": "0.7s",
+       "unit": "ms",
+       "good_pct": 81,
+       "needs_improvement_pct": 15,
+       "poor_pct": 4
+      }
+     }
+    }
+   },
+   "raw": {
+    "phone": [
+     "NODATA",
+     "Failed LCP:1.9s/85/10/5 INP:212ms/72/23/5 CLS:0.03/85/8/7 FCP:1.5s/82/13/5 TTFB:0.9s/73/21/7"
+    ],
+    "desktop": [
+     "NODATA",
+     "Passed LCP:1.6s/88/7/5 INP:109ms/91/7/3 CLS:0.04/84/9/7 FCP:1.1s/90/7/3 TTFB:0.7s/81/15/4"
+    ]
+   }
+  },
+  {
+   "input_url": "https://www.lippu.fi/",
+   "psi_report": null,
+   "report_time_helsinki": "2026-12-11 13:40 EET",
+   "phone": {
+    "this_url": {
+     "status": "not_available",
+     "reason": "Unable to resolve https://www.lippu.fi/."
+    },
+    "origin": {
+     "status": "not_available",
+     "reason": "PageSpeed Insights could not fetch the URL"
+    }
+   },
+   "desktop": {
+    "this_url": {
+     "status": "not_available",
+     "reason": "PageSpeed Insights could not fetch the URL"
+    },
+    "origin": {
+     "status": "not_available",
+     "reason": "PageSpeed Insights could not fetch the URL"
+    }
+   },
+   "raw": {
+    "phone": [
+     "PSI_ERROR Unable to resolve https://www.lippu.fi/.",
+     "PSI_ERROR"
+    ],
+    "desktop": [
+     "PSI_ERROR",
+     "PSI_ERROR"
+    ]
+   }
+  },
+  {
+   "input_url": "https://www.ticketmaster.fi/",
+   "psi_report": "https://pagespeed.web.dev/analysis/https-www-ticketmaster-fi/ay7pdb5z5j5uiefstvkt8o",
+   "report_time_helsinki": "2026-12-11 13:41:11 EET",
+   "phone": {
+    "this_url": {
+     "status": "ok",
+     "cwv_assessment": "Failed",
+     "metrics": {
+      "LCP": {
+       "p75": 1400.0,
+       "p75_as_displayed": "1.4s",
+       "unit": "ms",
+       "good_pct": 95,
+       "needs_improvement_pct": 4,
+       "poor_pct": 1
+      },
+      "INP": {
+       "p75": 324.0,
+       "p75_as_displayed": "324ms",
+       "unit": "ms",
+       "good_pct": 49,
+       "needs_improvement_pct": 41,
+       "poor_pct": 10
+      },
+      "CLS": {
+       "p75": 0.0,
+       "p75_as_displayed": "0",
+       "unit": "unitless",
+       "good_pct": 100,
+       "needs_improvement_pct": 0,
+       "poor_pct": 0
+      },
+      "FCP": {
+       "p75": 1100.0,
+       "p75_as_displayed": "1.1s",
+       "unit": "ms",
+       "good_pct": 92,
+       "needs_improvement_pct": 7,
+       "poor_pct": 2
+      },
+      "TTFB": {
+       "p75": 700.0,
+       "p75_as_displayed": "0.7s",
+       "unit": "ms",
+       "good_pct": 80,
+       "needs_improvement_pct": 17,
+       "poor_pct": 3
+      }
+     }
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Failed",
+     "metrics": {
+      "LCP": {
+       "p75": 1500.0,
+       "p75_as_displayed": "1.5s",
+       "unit": "ms",
+       "good_pct": 91,
+       "needs_improvement_pct": 5,
+       "poor_pct": 4
+      },
+      "INP": {
+       "p75": 402.0,
+       "p75_as_displayed": "402ms",
+       "unit": "ms",
+       "good_pct": 42,
+       "needs_improvement_pct": 40,
+       "poor_pct": 18
+      },
+      "CLS": {
+       "p75": 0.01,
+       "p75_as_displayed": "0.01",
+       "unit": "unitless",
+       "good_pct": 82,
+       "needs_improvement_pct": 13,
+       "poor_pct": 5
+      },
+      "FCP": {
+       "p75": 1300.0,
+       "p75_as_displayed": "1.3s",
+       "unit": "ms",
+       "good_pct": 92,
+       "needs_improvement_pct": 6,
+       "poor_pct": 2
+      },
+      "TTFB": {
+       "p75": 1000.0,
+       "p75_as_displayed": "1s",
+       "unit": "ms",
+       "good_pct": 57,
+       "needs_improvement_pct": 40,
+       "poor_pct": 3
+      }
+     }
+    }
+   },
+   "desktop": {
+    "this_url": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 1200.0,
+       "p75_as_displayed": "1.2s",
+       "unit": "ms",
+       "good_pct": 96,
+       "needs_improvement_pct": 3,
+       "poor_pct": 1
+      },
+      "INP": {
+       "p75": 153.0,
+       "p75_as_displayed": "153ms",
+       "unit": "ms",
+       "good_pct": 83,
+       "needs_improvement_pct": 13,
+       "poor_pct": 5
+      },
+      "CLS": {
+       "p75": 0.02,
+       "p75_as_displayed": "0.02",
+       "unit": "unitless",
+       "good_pct": 96,
+       "needs_improvement_pct": 3,
+       "poor_pct": 1
+      },
+      "FCP": {
+       "p75": 900.0,
+       "p75_as_displayed": "0.9s",
+       "unit": "ms",
+       "good_pct": 94,
+       "needs_improvement_pct": 4,
+       "poor_pct": 1
+      },
+      "TTFB": {
+       "p75": 700.0,
+       "p75_as_displayed": "0.7s",
+       "unit": "ms",
+       "good_pct": 81,
+       "needs_improvement_pct": 16,
+       "poor_pct": 4
+      }
+     }
+    },
+    "origin": {
+     "status": "ok",
+     "cwv_assessment": "Passed",
+     "metrics": {
+      "LCP": {
+       "p75": 2200.0,
+       "p75_as_displayed": "2.2s",
+       "unit": "ms",
+       "good_pct": 81,
+       "needs_improvement_pct": 13,
+       "poor_pct": 6
+      },
+      "INP": {
+       "p75": 188.0,
+       "p75_as_displayed": "188ms",
+       "unit": "ms",
+       "good_pct": 77,
+       "needs_improvement_pct": 18,
+       "poor_pct": 5
+      },
+      "CLS": {
+       "p75": 0.04,
+       "p75_as_displayed": "0.04",
+       "unit": "unitless",
+       "good_pct": 94,
+       "needs_improvement_pct": 4,
+       "poor_pct": 2
+      },
+      "FCP": {
+       "p75": 1100.0,
+       "p75_as_displayed": "1.1s",
+       "unit": "ms",
+       "good_pct": 96,
+       "needs_improvement_pct": 3,
+       "poor_pct": 1
+      },
+      "TTFB": {
+       "p75": 900.0,
+       "p75_as_displayed": "0.9s",
+       "unit": "ms",
+       "good_pct": 66,
+       "needs_improvement_pct": 31,
+       "poor_pct": 2
+      }
+     }
+    }
+   },
+   "raw": {
+    "phone": [
+     "Failed LCP:1.4s/95/4/1 INP:324ms/49/41/10 CLS:0/100/0/0 FCP:1.1s/92/7/2 TTFB:0.7s/80/17/3",
+     "Failed LCP:1.5s/91/5/4 INP:402ms/42/40/18 CLS:0.01/82/13/5 FCP:1.3s/92/6/2 TTFB:1s/57/40/3"
+    ],
+    "desktop": [
+     "Passed LCP:1.2s/96/3/1 INP:153ms/83/13/5 CLS:0.02/96/3/1 FCP:0.9s/94/4/1 TTFB:0.7s/81/16/4",
+     "Passed LCP:2.2s/81/13/6 INP:188ms/77/18/5 CLS:0.04/94/4/2 FCP:1.1s/96/3/1 TTFB:0.9s/66/31/2"
+    ]
+   }
+  }
+ ]
+}
