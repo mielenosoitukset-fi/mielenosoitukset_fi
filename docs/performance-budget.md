@@ -145,9 +145,17 @@ when the origin sends `Cache-Control`.
 ## How to measure
 
 The browser probe used for this page lives outside the repository. In short:
-build the host with `npm run app:build`, start it with
-`STATIC_DIR=mielenosoitukset_fi/static PUBLIC_API_BASE=<mock>/api
-FLASK_API_ORIGIN=<mock> node frontend/server.mjs`, open each route in Chromium
+build the host with `npm run app:build` and start it against a mock API (the host
+refuses to start without `PUBLIC_API_BASE`, and must never read the production API
+in a measurement):
+
+```sh
+STATIC_DIR=mielenosoitukset_fi/static \
+PUBLIC_API_BASE=<mock>/api PUBLIC_API_LOCAL=<mock>/api \
+FLASK_API_ORIGIN=<mock> node frontend/server.mjs
+```
+
+Then open each route in Chromium
 at 390 px, register a `layout-shift` and `largest-contentful-paint`
 `PerformanceObserver` before load, scroll once, and read the totals. Always
 compare a build of `main` with the change under test, and never quote a single
