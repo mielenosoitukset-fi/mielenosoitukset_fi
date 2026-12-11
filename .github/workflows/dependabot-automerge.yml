@@ -5,39 +5,48 @@
 # and Docker updates touch human-only paths (.github/, Dockerfile) and reach the
 # production deploy job's secrets, so they always wait for a human.
 # Repository policy: Dependabot PRs auto-merge only while the repo has no
-# human-only path list. When .github/human-only-paths exists on the PR's base
-# branch, this workflow never arms auto-merge; a maintainer merges. If the list
-# cannot be read (any error other than "not found"), it does not arm either, and
-# it turns off auto-merge that was armed before the list existed.
+# human-only path list. The first step checks for .github/human-only-paths on the
+# PR's base branch, before any third-party action runs with this job's token:
+#   - absent: the old behaviour (fetch metadata, arm non-major pip/npm/Go);
+#   - present, or the check fails: nothing is armed, and auto-merge armed earlier
+#     on this PR is turned off.
+# GitHub Actions update PRs skip this job: they could change this file's pins.
 name: dependabot-automerge
 on: pull_request
 permissions: {}
 jobs:
   automerge:
-    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]'
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.actor == 'dependabot[bot]' &&
+      !startsWith(github.head_ref, 'dependabot/github_actions/')
     runs-on: ubuntu-latest
     permissions:
       contents: write
       pull-requests: write
     steps:
-      - id: meta
-        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
       - id: list
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           BASE: ${{ github.event.pull_request.base.ref }}
         run: |
-          rc=0; out=$(gh api --method GET "repos/$REPO/contents/.github/human-only-paths" -f ref="$BASE" --jq .sha 2>&1) || rc=$?
-          if [ "$rc" -eq 0 ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-            echo "::notice::.github/human-only-paths exists on $BASE; auto-merge is not armed, a maintainer merges."
-          elif printf '%s' "$out" | grep -q 'HTTP 404'; then
-            echo "present=false" >> "$GITHUB_OUTPUT"
+          # List .github at the base ref; any error (including a missing ref) means unknown.
+          if found=$(gh api --method GET "repos/$REPO/contents/.github" -f ref="$BASE" \
+                       --jq 'any(.[]; .name == "human-only-paths")'); then
+            if [ "$found" = false ]; then
+              echo "present=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "present=true" >> "$GITHUB_OUTPUT"
+              echo "::notice::.github/human-only-paths exists on $BASE; auto-merge is not armed, a maintainer merges."
+            fi
           else
             echo "present=unknown" >> "$GITHUB_OUTPUT"
-            echo "::warning::Could not read .github/human-only-paths on $BASE; auto-merge is not armed."
+            echo "::warning::Could not check for .github/human-only-paths on $BASE; auto-merge is not armed."
           fi
+      - id: meta
+        if: steps.list.outputs.present == 'false'
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
       - if: >-
           steps.list.outputs.present == 'false' &&
           steps.meta.outputs.update-type != 'version-update:semver-major' &&
@@ -46,8 +55,12 @@ jobs:
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ github.token }}
-      - if: steps.list.outputs.present != 'false'
-        run: gh pr merge --disable-auto "$PR_URL" || true
+      # Turn off auto-merge armed before the list existed. Runs even if an earlier
+      # step failed; fails visibly only if an armed PR cannot be disarmed.
+      - if: always() && steps.list.outputs.present != 'false'
+        run: |
+          armed=$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')
+          if [ "$armed" = true ]; then gh pr merge --disable-auto "$PR_URL"; fi
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ github.token }}
