@@ -5,9 +5,10 @@ Newest first. Decision, evidence, main alternative.
 - **2026-12-11: Machine-enforced protection of definitions instead of
   CODEOWNERS.** The repository has no CODEOWNERS file by maintainer decision,
   and agents follow process rules only about half the time, so
-  `scripts/perf/definitions_guard.py` (CI job `perf-definitions`) fails a
-  change that loosens a target, drops a route, changes the measurement block
-  or edits a protected harness file unless this log gains a new dated entry.
+  `scripts/perf/definitions_guard.py` (CI job `perf-definitions`) always
+  fails a change that loosens a target or drops a route (only the maintainer
+  merges past it), and fails any other change to the definitions or to a
+  harness file (renames included) unless this log gains a new dated entry.
   The `status:` subtree stays free. Resource budgets are checked
   deterministically by `scripts/perf/budgets.mjs` (CI job `perf-budgets`)
   from the build served on a local stack with fixture data; compression is

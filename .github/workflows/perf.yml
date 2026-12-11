@@ -43,10 +43,13 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Targets are not loosened without a decision-log entry
+      - name: Guard unit tests
         run: |
           python -m pip install --quiet "$(sed -n '/^PyYAML==/p' requirements.txt)"
-          python scripts/perf/definitions_guard.py --base "$PERF_BASE"
+          python -m unittest scripts/perf/test_definitions_guard.py
+
+      - name: Targets are not loosened, and other changes carry a decision-log entry
+        run: python scripts/perf/definitions_guard.py --base "$PERF_BASE"
 
   perf-budgets:
     runs-on: ubuntu-22.04

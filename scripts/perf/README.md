@@ -102,16 +102,24 @@ calibrate over at least 10 runs before turning one into a pass/fail check.
 
 ## Definitions guard
 
-`python scripts/perf/definitions_guard.py --base <commit>` (CI uses `HEAD^1`).
-It fails when a change raises a target, removes a target, metric, route or
-file, lowers `min_samples`, changes the measurement block, changes a route's
-`ssr` flag to anything but `true`, or edits a protected harness file (listed in
-the script, including itself and its workflow), unless
-`docs/performance/velocity/decision-log.md` gains a new dated entry
-(`- **YYYY-MM-DD: ...**`). Rewording an existing entry does not count. The
-`status:` subtree is free to change. Loosening a target also needs the
-maintainer's approval (the header of `acceptance-criteria.yaml`); agents do
-not arm auto-merge on such a pull request. The repository has no CODEOWNERS
+`python scripts/perf/definitions_guard.py --base <commit>` (CI uses `HEAD^1`;
+its tests: `python -m unittest scripts/perf/test_definitions_guard.py`).
+
+- **Always fails:** a change that loosens a target. That means raising a
+  target, removing a target, metric, route or file, lowering `min_samples`, or
+  changing a route's `ssr` flag to anything but `true`. Only the maintainer
+  approves it (the header of `acceptance-criteria.yaml`), by merging past the
+  red check herself. Agents do not arm auto-merge on such a pull request.
+- **Fails unless `docs/performance/velocity/decision-log.md` gains a new dated
+  entry** (`- **YYYY-MM-DD: ...**`): any other change to the definitions (the
+  measurement block, a route's `page_type`), or any change to a protected
+  harness file. That means every script, config and dependency file under
+  `scripts/perf/`, plug-ins and tests included (everything but this README),
+  the protocol and the workflow. Added, edited, deleted and renamed files all
+  count; a renamed file counts under its old path too. Rewording or replacing
+  an existing entry does not count.
+
+The `status:` subtree is free to change. The repository has no CODEOWNERS
 file by maintainer decision, so this check is the protection.
 
 ## CI
