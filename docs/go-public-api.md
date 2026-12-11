@@ -184,7 +184,7 @@ Response fields: `_id`, `title`, `description`, `tags`, `date`, `start_time`,
 `end_time`, `city`, `address`, `route`, `latitude`, `longitude`, `cancelled`,
 `slug`, `running_number`, `parent`, `event_type`, `facebook`, `img`, `cover_picture`,
 `cover_source`, `preview_image`, `gallery_images`, `organizers`, `default_language`,
-`resolved_language`, `available_languages`, `likes`. `parent` is the series identifier of a
+`resolved_language`, `available_languages`, `likes`, and on the detail endpoint `description_html`. `parent` is the series identifier of a
 recurring occurrence, or null; it lets a host link back to the series without a
 second Flask request. `likes` is the public attendance total the detail page
 already prints; it is null when the stored counter is missing, negative or not a
@@ -193,6 +193,18 @@ are null when absent or malformed; arrays are empty instead of null. Coordinates
 accept legacy numeric strings. `cover_source` belongs to each returned event,
 so changing a recurring occurrence does not reuse another occurrence's image
 policy. Descriptions are content, not a trusted HTML rendering instruction.
+
+The detail endpoint (not listings or home cards) also returns `description_html`:
+the served `description`, parsed with the HTML5 parser in `golang.org/x/net/html`
+(scripting off, like a browser's `DOMParser`) and rebuilt from the detail page's
+vocabulary only: `p`, `br`, `ul`, `ol`, `li`, `strong`, `b`, `em`, `i`,
+`blockquote`, `h2`-`h4`, `hr`, `code`, `pre` and `a`. Script, style, embedded
+content and form controls are dropped with their text; other elements are
+unwrapped. No attribute survives except a link's `href`, which must be an http(s)
+URL or a site-relative path or fragment and gets `rel="noopener noreferrer"`. The
+rules mirror `sanitizeDescription` in `frontend/src/components/detail/content.ts`,
+so the React host can render the description on the server and the browser shows
+the same markup. It is an empty string when there is no description.
 
 The public organizer DTO now contains nullable `name`, `website`, `logo`,
 `organization_id` and `email`, plus boolean `is_private`. This extends the
