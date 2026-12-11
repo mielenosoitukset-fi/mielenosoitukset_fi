@@ -470,6 +470,11 @@ function createApi(log) {
       return send(200, { page: 1, per_page: 12, total: 1, total_pages: 1, result_start: 1, result_end: 1,
         results: [{ _id: detailId, title: 'Test listing event', start_time: '12:00', end_time: '14:00' }] });
     }
+    if (url.pathname.endsWith('/related')) {
+      const owner = decodeURIComponent(url.pathname.split('/').at(-2) ?? '');
+      return send(200, { related: owner === detailId
+        ? [{ id: '66fa58601102367d5d5288aa', title: 'Linked event', slug: 'linked-event', date: '2026-12-02', city: 'Tampere' }] : [] });
+    }
     if (url.pathname.includes('/series/')) {
       if (identifier === orphanParent) return send(404, { error: 'series not found' });
       if (identifier === farParent) {
@@ -490,14 +495,16 @@ function createApi(log) {
       return send(200, { _id: child.id, title: 'Test occurrence', description: 'Kuvaus',
         slug: child.slug ?? identifier, parent: child.parent, date: child.date ?? day(30),
         start_time: '14:00', end_time: '15:00', cancelled: child.cancelled ?? false, city: 'Helsinki',
-        address: 'Mannerheimintie 1', preview_image: null });
+        address: 'Mannerheimintie 1', preview_image: null, tags: [], organizers: [] });
     }
     const doc = {
       _id: detailId, title: 'Test event', description: longDescription,
       slug: identifier === detailId ? 'may-day-2026' : identifier,
       running_number: 4242, date: identifier === 'far-future' ? day(900) : '2026-12-01',
-      start_time: '14:00', end_time: '15:00', cancelled: false,
+      start_time: '14:00', end_time: '15:00', cancelled: identifier === 'cancelled-event',
       city: 'Helsinki', address: 'Mannerheimintie 1', preview_image: null, parent: null,
+      description_html: identifier === 'old-payload' ? undefined : '<p>Palvelimen kuvaus</p>',
+      tags: ['rauha'], organizers: [{ name: 'Rauhanliike', email: null, logo: null, is_private: false, website: null, organization_id: null }],
       suggestion: { title: 'Alkuperäinen <otsikko>', date: '2026-12-01', start_time: '14:00', end_time: '',
         city: 'Helsinki', address: 'Mannerheimintie 1', facebook: '', tags: 'rauha, ilmasto', route: 'Tori, Katu, Tori',
         organizers: 'Järjestö (public@example.test, https://example.test)\nToinen',
@@ -551,8 +558,29 @@ try {
   assert.match(event.html, /public-detail\.css/);
   assert.equal(event.headers?.['X-Robots-Tag'], undefined, 'Indexable detail pages set no robots header');
   const detailBootstrap = bootstrap(event.html).detail;
-  assert.deepEqual(detailBootstrap, { id: detailId, identifier: 'may-day-2026',
+  const { event: renderedEvent, related, renderedAt, href, ...detailIds } = detailBootstrap;
+  assert.deepEqual(detailIds, { id: detailId, identifier: 'may-day-2026',
     canonicalUrl: 'https://example.test/demonstration/may-day-2026' });
+  // The essential facts are in the first response, outside scripts and the noscript fallback.
+  const appText = html => html.match(/<div id="app">([\s\S]*?)<\/div>\n<noscript>/)?.[1]
+    .replace(/<script[\s\S]*?<\/script>/g, '').replace(/<noscript>[\s\S]*?<\/noscript>/g, '') ?? '';
+  const body = appText(event.html);
+  for (const text of ['<h1>Test event</h1>', '1. joulukuuta 2026', '14.00–15.00', 'Mannerheimintie 1, Helsinki', 'Rauhanliike',
+    'Palvelimen kuvaus', 'Linked event', 'rauha</a>']) assert(body.includes(text), `Server-rendered detail contains ${text}`);
+  assert(!body.includes('detail-loading'), 'No loading state in a server-rendered detail page');
+  assert.equal(renderedEvent._id, detailId);
+  assert.equal(renderedEvent.description_html, '<p>Palvelimen kuvaus</p>');
+  assert.equal(renderedEvent.description, '', 'The bootstrap carries description_html only, not the raw description too');
+  assert.equal(related.length, 1, 'Linked demonstrations are read with the page');
+  assert(Number.isSafeInteger(renderedAt) && href === 'https://example.test/demonstration/may-day-2026');
+  assert(!/<noscript><article/.test(event.html), 'The full fallback is not repeated under a server-rendered page');
+  const cancelledPage = await detailPage({ path: '/demonstration/cancelled-event' });
+  assert(appText(cancelledPage.html).includes('class="detail-cancelled"'), 'A cancellation is in the first response');
+  // An older payload without description_html renders an empty description box; the browser fills it.
+  const oldPayloadPage = await detailPage({ path: '/demonstration/old-payload' });
+  const oldPayload = appText(oldPayloadPage.html);
+  assert(oldPayload.includes('<div class="detail-prose"></div>') && oldPayload.includes('<h1>Test event</h1>'));
+  assert.notEqual(bootstrap(oldPayloadPage.html).detail.event.description, '', 'Without description_html the browser needs the raw description');
   const description = event.html.match(/<meta name="description" content="([^"]*)"/)[1];
   assert(!description.includes('<p>'), 'Meta description must strip markup');
   assert(description.length <= 200 && description.endsWith('...'), 'Meta description is truncated like the shell');
@@ -634,6 +662,8 @@ try {
   assert.equal(seriesPage.status, 200);
   const seriesBootstrap = bootstrap(seriesPage.html);
   assert.equal(seriesBootstrap.detail.id, childUpcoming, 'The next active occurrence is shown first');
+  assert(appText(seriesPage.html).includes('<h1>Test occurrence</h1>') && appText(seriesPage.html).includes('class="detail-series"'),
+    'The series page renders the occurrence and its navigation on the server');
   assert.equal(seriesBootstrap.detail.canonicalUrl,
     `https://example.test/demonstration/${seriesParent}/children`, 'Sharing uses the series URL');
   assert.deepEqual(seriesBootstrap.series.occurrences.map(item => item.id),

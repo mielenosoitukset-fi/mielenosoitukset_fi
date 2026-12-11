@@ -198,6 +198,10 @@ if (container) {
       void import('./CampaignScreen').then(({ default: CampaignScreen }) => {
         hydrateRoot(container, <Root {...props} serverPage={<CampaignScreen config={props.config} today={props.today ?? ''} data={props.fundraising} />} />);
       }).catch(error => console.error('Could not start campaign page forms', error));
+    } else if ((route?.name === 'detail' || route?.name === 'series') && props.detail?.event) {
+      // The server rendered the event: load the detail chunk, then hydrate the same tree.
+      void preloadRouteScreen(route).then(() => hydrateRoot(container, <Root {...props} />))
+        .catch(error => console.error('Could not start the page', error));
     } else if (route) {
       // Browser-rendered routes: load the route's screen first (its chunk is preloaded in the head),
       // so the first render paints the page instead of a loading placeholder.

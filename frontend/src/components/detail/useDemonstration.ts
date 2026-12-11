@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useState } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { DetailEvent } from './types';
 import { safeHref } from './content';
 
@@ -21,7 +21,8 @@ export function parseDetail(value: unknown, expectedId: string): DetailEvent {
     throw new Error('Invalid demonstration response');
   }
   const result: DetailEvent = {
-    _id: expectedId, title: data.title, description: text(data.description) ?? '', date: text(data.date), end_date: text(data.end_date),
+    _id: expectedId, title: data.title, description: text(data.description) ?? '', description_html: text(data.description_html),
+    date: text(data.date), end_date: text(data.end_date),
     start_time: text(data.start_time), end_time: text(data.end_time), city: text(data.city), address: text(data.address),	  latitude: coordinate(data.latitude, 90), longitude: coordinate(data.longitude, 180), tags: strings(data.tags), likes: count(data.likes),
     route: strings(data.route), cancelled: data.cancelled, event_type: text(data.event_type), facebook: text(data.facebook),
     img: text(data.img), cover_picture: text(data.cover_picture), preview_image: text(data.preview_image), gallery_images: strings(data.gallery_images),
@@ -38,16 +39,35 @@ export function parseDetail(value: unknown, expectedId: string): DetailEvent {
 }
 
 /**
+ * A refreshed copy of the event on screen. A payload without description_html
+ * (an older cached API response) keeps the markup already shown for the same
+ * description, so the refresh never swaps it out. Unchanged data keeps the
+ * same object, so nothing re-renders.
+ */
+function refreshed(shown: DetailEvent, next: DetailEvent): DetailEvent {
+  const merged = next.description_html == null && shown.description_html != null && next.description === shown.description
+    ? { ...next, description_html: shown.description_html } : next;
+  return JSON.stringify(merged) === JSON.stringify(shown) ? shown : merged;
+}
+
+/**
  * One data request per event/language, cancelled on route change or unmount.
  *
  * `preloaded` is the API response the host already has (the admin preview of an
  * event the public API does not serve yet). It goes through the same parser and
  * replaces the request for that id only.
+ *
+ * `initial` is the event the server rendered. It is shown at once, and the one
+ * request still runs to refresh it: a failure keeps it on screen, a change
+ * (cancellation, attendance) replaces it, and a 404 shows not found.
  */
-export function useDemonstration(endpoint: string, id: string, locale: string, preloaded?: unknown) {
+export function useDemonstration(endpoint: string, id: string, locale: string, preloaded?: unknown, initial?: DetailEvent) {
   const key = `${endpoint}\n${id}\n${locale}`;
   const [revision, retry] = useReducer((value: number) => value + 1, 0);
-  const [stored, setStored] = useState<StoredState>({ key, value: { status: 'loading' } });
+  const [stored, setStored] = useState<StoredState>(() => initial && initial._id === id
+    ? { key, value: { status: 'ready', event: initial } } : { key, value: { status: 'loading' } });
+  const shown = useRef(stored);
+  shown.current = stored;
   const preloadedState = useMemo<State | null>(() => {
     if (preloaded === undefined) return null;
     try { return { status: 'ready', event: parseDetail(preloaded, id) }; } catch { return { status: 'error' }; }
@@ -57,7 +77,9 @@ export function useDemonstration(endpoint: string, id: string, locale: string, p
     const controller = new AbortController();
     let active = true;
     let expired = false;
-    setStored({ key, value: { status: 'loading' } });
+    const current = shown.current;
+    const refreshing = revision === 0 && current.key === key && current.value.status === 'ready';
+    if (!refreshing) setStored({ key, value: { status: 'loading' } });
     const timeout = window.setTimeout(() => { expired = true; controller.abort(); }, 10_000);
     async function load() {
       try {
@@ -70,9 +92,15 @@ export function useDemonstration(endpoint: string, id: string, locale: string, p
         if (response.status === 404) { setStored({ key, value: { status: 'not-found' } }); return; }
         if (!response.ok) throw new Error('Detail request failed');
         const event = parseDetail(await response.json(), id);
-        if (active && !controller.signal.aborted) setStored({ key, value: { status: 'ready', event } });
+        if (!active || controller.signal.aborted) return;
+        setStored(previous => {
+          if (previous.key !== key || previous.value.status !== 'ready') return { key, value: { status: 'ready', event } };
+          const next = refreshed(previous.value.event, event);
+          return next === previous.value.event ? previous : { key, value: { status: 'ready', event: next } };
+        });
       } catch {
-        if (active && (!controller.signal.aborted || expired)) setStored({ key, value: { status: 'error' } });
+        // A refresh that fails leaves the server-rendered event in place.
+        if (!refreshing && active && (!controller.signal.aborted || expired)) setStored({ key, value: { status: 'error' } });
       } finally { window.clearTimeout(timeout); }
     }
     void load();

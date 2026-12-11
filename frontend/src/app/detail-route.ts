@@ -3,15 +3,18 @@ import { detailPath } from './detail';
 import type { RouteMeta } from './routes';
 import { ttlCache } from './server-cache';
 import { uploadedImage } from '../lib/event-image';
+import { parseDetail } from '../components/detail/useDemonstration';
+import { parseRelated } from '../components/detail/useRelatedDemos';
+import type { DetailEvent, RelatedDemo } from '../components/detail/types';
 
 /**
  * Server-side metadata for one public event.
  *
  * The head is the only indexed part of the detail page, so it needs the event
- * once before the first byte. This is a single projected read from the existing
- * public API; the page body is still fetched by the browser. Nothing here
- * decides permissions: visibility is the API's answer, and a missing event is a
- * missing event.
+ * once before the first byte. This is a single read from the existing public
+ * API, and the same response also renders the page body on the server (the
+ * browser refreshes it once after hydration). Nothing here decides permissions:
+ * visibility is the API's answer, and a missing event is a missing event.
  */
 
 /** Finnish msgids that the Flask shell uses when the event has no value. */
@@ -32,11 +35,21 @@ export type DetailBootstrap = {
   id: string;
   identifier: string;
   canonicalUrl: string;
+  /** Present when the server rendered the page body: the client hydrates it. */
+  event?: DetailEvent;
+  /** Linked demonstrations read for the rendered event; absent when the browser should read them. */
+  related?: RelatedDemo[];
+  /** Server clock at render, for the countdown. */
+  renderedAt?: number;
+  /** Absolute address the server rendered, for links derived from it. */
+  href?: string;
 };
 
 export type DetailLoad =
   | { status: 'ready'; meta: RouteMeta; bootstrap: DetailBootstrap; noindex: boolean;
       jsonLd: Record<string, unknown>; heading: string;
+      /** The page body's data, or null when the payload does not satisfy the page's parser. */
+      event: DetailEvent | null;
       /** Present when the event belongs to a recurring series. */
       parent: string | null; slug: string | null; occurrence: SeriesOccurrence }
   | { status: 'not-found' }
@@ -211,8 +224,11 @@ export async function loadDetail(
     // An unsupported identifier and an unknown event are the same answer here.
     if (response.status === 400 || response.status === 404) return { status: 'not-found' };
     if (!response.ok) return { status: 'unavailable' };
-    const payload = parseDetailPayload(await response.json());
+    const raw: unknown = await response.json();
+    const payload = parseDetailPayload(raw);
     if (!payload) return { status: 'not-found' };
+    let event: DetailEvent | null = null;
+    try { event = parseDetail(raw, payload.id); } catch { /* The browser renders the body, as before. */ }
 
     const canonical = `${config.origin}${detailPath(config, canonicalIdentifier(payload))}`;
     const english = config.locale === 'en';
@@ -224,6 +240,7 @@ export async function loadDetail(
       status: 'ready',
       noindex,
       heading: payload.title,
+      event,
       bootstrap: { id: payload.id, identifier, canonicalUrl: canonical },
       meta: {
         title: `${payload.title || fallbackTitle} | Mielenosoitukset.fi`,
@@ -266,6 +283,35 @@ export async function loadDetailHead(
   const loaded = await loadDetail(identifier, config, apiBase);
   if (loaded.status === 'ready') heads.set(key, loaded);
   return loaded;
+}
+
+const RELATED_TIMEOUT_MS = 250;
+const relatedRows = ttlCache<RelatedDemo[]>(HEAD_CACHE_TTL_MS, HEAD_CACHE_ENTRIES);
+
+/**
+ * Linked demonstrations for a server-rendered page, so the list is in place
+ * before the first paint instead of pushing the page down later. Optional: a
+ * slow or failed read returns null and the browser reads them as before.
+ */
+export async function loadRelated(id: string, config: AppConfig, apiBase: string = config.apiBase): Promise<RelatedDemo[] | null> {
+  const key = `${apiBase}\n${config.locale}\n${id}`;
+  const cached = relatedRows.get(key);
+  if (cached) return cached;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), RELATED_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${apiBase}/demonstrations/${encodeURIComponent(id)}/related?lang=${encodeURIComponent(config.locale)}`, {
+      signal: controller.signal, credentials: 'omit', headers: { Accept: 'application/json' },
+    });
+    if (!response.ok) return null;
+    const rows = parseRelated(await response.json());
+    relatedRows.set(key, rows);
+    return rows;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Series membership changes when occurrences are generated, so the TTL is short. */
