@@ -208,6 +208,29 @@ def _undo_deadline(demo):
     return deadline.replace(tzinfo=timezone.utc).astimezone(ZoneInfo("Europe/Helsinki")).strftime("%H:%M")
 
 
+def _latest_ai_precheck(case_obj):
+    """The newest AI precheck note of a case, shaped for the banner, or None."""
+    from mielenosoitukset_fi.utils import demo_ai_precheck as precheck
+
+    for event in reversed(case_obj.case_history or []):
+        if event.get("mech_action") != "ai_precheck":
+            continue
+        meta = event.get("metadata") or {}
+        verdict = meta.get("verdict")
+        flags = [precheck.ALL_FLAGS[f] for f in meta.get("flags") or [] if f in precheck.ALL_FLAGS]
+        if meta.get("outcome") == "auto_approve":
+            label, tone = _("Tekoäly hyväksyi"), "success"
+        elif verdict == "reject":
+            label, tone = _("Tekoäly ehdottaa hylkäämistä"), "danger"
+        elif verdict == "approve" and not flags:
+            label, tone = _("Tekoäly ehdottaa hyväksyntää"), "success"
+        else:
+            label, tone = _("Tekoäly pyytää tarkistusta"), "warning"
+        detail = (_("Huomiot") + ": " + "; ".join(flags) + ". " if flags else "") + (meta.get("summary") or "")
+        return {"label": label, "tone": tone, "flags": flags, "reason": detail.strip() or meta.get("reason") or "", "at": event.get("timestamp")}
+    return None
+
+
 def _stringify_demo(demo):
     if not demo:
         return {}
@@ -959,6 +982,7 @@ def single_case(case_id):
         close_reasons=case_reasons.choices(case_reasons.CLOSE_KEYS),
         can_read_rules=moderation_rules.can_read(current_user),
         rule_choices=moderation_rules.choices(mongo) if not link and moderation_rules.can_read(current_user) else [],
+        ai_precheck=None if link or restricted else _latest_ai_precheck(case),
     )
 
 
