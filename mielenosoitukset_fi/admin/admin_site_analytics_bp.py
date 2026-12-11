@@ -239,10 +239,9 @@ def site_overview():
 def web_vitals_export():
     """Aggregate Web Vitals field data as JSON for the VELOCITY field report.
 
-    Needs a global VIEW_ANALYTICS grant: the export is site-wide, so an
-    organization membership's analytics right does not reach it. The response
-    holds only the daily histogram aggregates and pageview counters the
-    dashboard already reads.
+    Needs a global VIEW_ANALYTICS grant, because the export covers the whole
+    site. The response holds only the daily histogram aggregates and pageview
+    counters the dashboard already reads.
     """
     from mielenosoitukset_fi.utils import web_vitals_report
 
