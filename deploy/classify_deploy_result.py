@@ -8,7 +8,10 @@ exact refusal line for this very SHA, so one failure cannot pass for another:
 
 * current host: exit 1 and one of the two historical refusal lines;
 * agreed contract (see docs/production-deployment.md): exit 3 and the line
-  ``deploy_skipped=stale <sha>``.
+  ``deploy_skipped=stale <sha>``. Its producers are deploy/production_ssh_entrypoint.sh
+  and deploy/production_deploy.sh (draft PR #1660), which print exactly that line
+  only immediately before a pre-effect stale refusal. Keep this branch and those
+  two producers in step.
 
 Everything else non-zero is ``failed`` and still triggers the rollback.
 """
