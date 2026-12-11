@@ -119,7 +119,7 @@ session) and the shared catalog only. Each page's screen is its own chunk:
   when a visitor first focuses or points at the search form or opens its
   filters, and opens the calendar if the date field still has focus.
 
-`node scripts/perf/bundle_budget.mjs` (run in CI after `npm run app:build`)
+`node scripts/perf/bundle_budget.mjs` (run in CI by `.github/workflows/bundle-budget.yml` after the app client build)
 sums the entry and route chunk closure from the build manifest, using the
 route keys from `server.mjs`, and fails when an essential page exceeds
 100 KiB gzip or a page listed as still over the budget grows past its

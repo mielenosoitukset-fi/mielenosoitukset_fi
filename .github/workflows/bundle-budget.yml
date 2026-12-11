@@ -1,0 +1,66 @@
+name: Bundle budget
+
+# Initial JavaScript per public page, measured from the app build manifest by
+# scripts/perf/bundle_budget.mjs (gzip -9, KiB). It fails when an essential
+# page exceeds 100 KiB or a page still over that grows past its recorded
+# ceiling. Kept out of the pinned Python shard workflow, which changes only
+# through an allowlisted revision (docs/decisions.md).
+
+on:
+  pull_request:
+    paths:
+      - "frontend/**"
+      - "go-api/city_catalog.json"
+      - "package.json"
+      - "package-lock.json"
+      - "scripts/perf/bundle_budget.mjs"
+      - ".github/workflows/bundle-budget.yml"
+  push:
+    branches: [main]
+    paths:
+      - "frontend/**"
+      - "go-api/city_catalog.json"
+      - "package.json"
+      - "package-lock.json"
+      - "scripts/perf/bundle_budget.mjs"
+      - ".github/workflows/bundle-budget.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bundle-budget-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  budget:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Build the public app client
+        run: |
+          npm ci
+          npx vite build --config frontend/vite.app.config.ts
+
+      - name: Check initial JS per route
+        shell: bash
+        run: |
+          status=0
+          node scripts/perf/bundle_budget.mjs --json bundle-budget.json > bundle-budget.txt 2>&1 || status=$?
+          cat bundle-budget.txt
+          {
+            echo '```'
+            cat bundle-budget.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
