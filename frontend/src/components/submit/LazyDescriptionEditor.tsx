@@ -7,6 +7,11 @@ import { loadDescriptionEditor, whenIdle } from './deferred';
 
 type Pending = { kind: 'html'; html: string } | { kind: 'delta'; delta: DraftDelta };
 
+type LazyDescriptionEditorProps = DescriptionEditorProps & {
+  /** Notice and retry label shown when the editor's code could not be loaded. */
+  unavailable: { notice: string; retry: string };
+};
+
 /**
  * The description editor with Quill loaded after the form renders.
  *
@@ -14,11 +19,14 @@ type Pending = { kind: 'html'; html: string } | { kind: 'delta'; delta: DraftDel
  * and the editor sits on the second step, so the first step does not wait for
  * them. The handle works before Quill has loaded: a document set through it
  * (draft restore, Facebook import) is kept and applied once the editor mounts,
- * after its own initial document, as if Quill had been there all along.
+ * after its own initial document, as if Quill had been there all along. If the
+ * code cannot be loaded, a notice offers to try again; the next click on the
+ * editor tries again too.
  */
-export const LazyDescriptionEditor = forwardRef<DescriptionEditorHandle, DescriptionEditorProps>(
-  function LazyDescriptionEditor(props, ref) {
+export const LazyDescriptionEditor = forwardRef<DescriptionEditorHandle, LazyDescriptionEditorProps>(
+  function LazyDescriptionEditor({ unavailable, ...props }, ref) {
     const [Editor, setEditor] = useState<typeof import('./DescriptionEditor').DescriptionEditor | null>(null);
+    const [failed, setFailed] = useState(false);
     const inner = useRef<DescriptionEditorHandle>(null);
     const pending = useRef<Pending | null>(null);
     const placeholder = useRef<HTMLDivElement>(null);
@@ -31,7 +39,10 @@ export const LazyDescriptionEditor = forwardRef<DescriptionEditorHandle, Descrip
       load.current = () => {
         void loadDescriptionEditor().then((module) => {
           if (!cancelled) setEditor(() => module.DescriptionEditor);
-        }).catch((error) => console.error('Could not load the description editor', error));
+        }).catch((error) => {
+          console.error('Could not load the description editor', error);
+          if (!cancelled) setFailed(true);
+        });
       };
       const cancelIdle = whenIdle(() => load.current());
       // Load at once when the editor's step is shown before the browser was idle.
@@ -80,9 +91,10 @@ export const LazyDescriptionEditor = forwardRef<DescriptionEditorHandle, Descrip
     // The same boxes as the loaded editor: Quill's toolbar groups (see TOOLBAR in
     // DescriptionEditor) with inert buttons, so the toolbar wraps the same way at every
     // width and nothing moves when Quill arrives.
-    return (
-      <div className="editor-container" id="editor-container" ref={placeholder} aria-busy="true"
-        onPointerDown={() => { focusWhenReady.current = true; load.current(); }}>
+    const retry = () => { setFailed(false); focusWhenReady.current = true; load.current(); };
+    return (<>
+      <div className="editor-container" id="editor-container" ref={placeholder} aria-busy={!failed}
+        onPointerDown={retry}>
         <div className="ql-toolbar ql-snow" aria-hidden="true" style={{ pointerEvents: 'none' }}>
           {[0, 1, 2].map((group) => <span className="ql-formats" key={group}>
             <button type="button" tabIndex={-1} disabled /><button type="button" tabIndex={-1} disabled />
@@ -90,6 +102,9 @@ export const LazyDescriptionEditor = forwardRef<DescriptionEditorHandle, Descrip
         </div>
         <div className="ql-container ql-snow"><div className="ql-editor" /></div>
       </div>
-    );
+      {failed && <div className="cache-notice" role="alert">
+        {unavailable.notice} <button type="button" onClick={retry}>{unavailable.retry}</button>
+      </div>}
+    </>);
   },
 );

@@ -14,8 +14,18 @@ export function whenIdle(run: () => void): () => void {
   return () => window.clearTimeout(id);
 }
 
-let editorModule: Promise<typeof import('./DescriptionEditor')> | undefined;
-export const loadDescriptionEditor = () => editorModule ??= import('./DescriptionEditor');
+/**
+ * Loads a module once and shares the result. A failed load (a network drop, a
+ * deploy that replaced the chunk) is forgotten, so the next use tries again.
+ */
+function loadOnce<T>(load: () => Promise<T>): () => Promise<T> {
+  let pending: Promise<T> | undefined;
+  return () => pending ??= load().catch((error: unknown) => {
+    pending = undefined;
+    throw error;
+  });
+}
 
-let pickerModule: Promise<typeof import('flatpickr')> | undefined;
-export const loadDatePicker = () => pickerModule ??= import('flatpickr');
+export const loadDescriptionEditor = loadOnce(() => import('./DescriptionEditor'));
+
+export const loadDatePicker = loadOnce(() => import('flatpickr'));
