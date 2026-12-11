@@ -1,0 +1,49 @@
+# VELOCITY acceptance criteria. Agents may not lower a target, drop a route or
+# change a measurement definition to pass their own work; any change here needs
+# an entry in decision-log.md and the maintainer's approval.
+#
+# status values: VERIFIED_ACHIEVED, IMPLEMENTED_AWAITING_FIELD_VALIDATION,
+# NOT_YET_ACHIEVED, BLOCKED_BY_ACCESS, BLOCKED_BY_AUTHORIZATION,
+# BLOCKED_BY_RESOURCE_LIMIT, EMPIRICALLY_CONSTRAINED,
+# PROVEN_INFEASIBLE_UNDER_STATED_ASSUMPTIONS
+#
+# Field metrics: web_vitals_daily histograms, measured separately for mobile
+# and desktop. Percentiles are fixed-bucket upper bounds (50 ms / 0.01 CLS).
+# Minimum samples before a percentile claim: p50/p75 >= 100, p95 >= 400,
+# p99 >= 2000 per segment and window. Below that, report "insufficient".
+# A lab result never proves a field target.
+
+measurement:
+  field_source: web_vitals_daily
+  segments: [mobile, desktop]
+  windows: [24h, 7d, 28d]
+  min_samples: {p50: 100, p75: 100, p95: 400, p99: 2000}
+  baseline_file: baseline.json
+
+site_wide:
+  TTFB: {mean: 150, p50: 100, p75: 250, p95: 350, p99: 800}
+  LCP: {p50: 750, p75: 1500, p95: 1500, p99: 3000}
+  INP: {p75: 100, p95: 100, p99: 200}
+  CLS: {p50: 0.01, p75: 0.05, p95: 0.10, p99: 0.20}
+
+routes_file: route-budgets.yaml
+
+resource_budgets:
+  initial_js_compressed_kib: 100
+  initial_css_compressed_kib: 30
+  initial_total_transfer_kib: 300   # excluding explicitly deferred media
+  render_blocking_third_party_js: 0
+  third_party_requests_before_essential_content: 0
+
+status:
+  site_wide:
+    TTFB: NOT_YET_ACHIEVED
+    LCP: NOT_YET_ACHIEVED
+    INP: NOT_YET_ACHIEVED   # p75 100 meets, p95 150 and p99 300 do not (28d)
+    CLS: NOT_YET_ACHIEVED
+  resource_budgets:
+    initial_js_compressed_kib: NOT_YET_ACHIEVED      # ~157 KiB on /demonstrations (2026-12-11)
+    initial_css_compressed_kib: NOT_YET_ACHIEVED     # ~150 KiB incl. Bootstrap, FA, Google Fonts
+    initial_total_transfer_kib: NOT_YET_ACHIEVED
+    render_blocking_third_party_js: NOT_YET_ACHIEVED  # unverified; check in harness
+    third_party_requests_before_essential_content: NOT_YET_ACHIEVED  # Google Fonts
