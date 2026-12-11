@@ -244,7 +244,7 @@ ${options.canonical ? `<link rel="canonical" href="${escapeHtml(options.canonica
 ${options.jsonLd ? `<script type="application/ld+json">${serialize(options.jsonLd)}</script>` : ''}
 <link rel="stylesheet" href="/static/css/public-base.css?v=d72b2e6af8">
 <link rel="stylesheet" href="/static/css/public-fonts.css?v=665ee46844">
-<link rel="stylesheet" href="/static/fa-subset/fa-subset.css?v=6.7.1-subset-1">
+<link rel="stylesheet" href="/static/fa-subset/fa-subset.css?v=a757eecc32">
 <link rel="stylesheet" href="/static/css/public-shell.css?v=1526cb87d5">
 ${options.extraHead ?? ''}
 ${options.siteAnalyticsEnabled ? `<script src="https://cdn2.mielenosoitukset.fi/vendor/web-vitals/6.2.2/web-vitals.iife.js" integrity="sha256-Hl6bmva41xz+9QjlqGnFO0zyu8ytjJtaxmTDTpP2FRo=" defer crossorigin="anonymous"></script>
@@ -256,7 +256,7 @@ function notFoundDocument(locale: AppLocale = 'fi') {
   return `<!DOCTYPE html><html lang="${locale === 'en' ? 'en' : 'fi'}"><head>
 <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="robots" content="noindex, follow" /><title>404 | Mielenosoitukset.fi</title>
-<link rel="stylesheet" href="/static/css/style.css"></head>
+<link rel="stylesheet" href="/static/css/public-fonts.css?v=665ee46844"><link rel="stylesheet" href="/static/css/public-error.css?v=ca0643fded"></head>
 <body><main id="main-content" class="container-main-content"><h1>404</h1>
 ${locale === 'en' ? '<p>The page you were looking for was not found.</p>' : ''}<p><a href="/">${locale === 'en' ? 'Back to the front page' : 'Mielenosoitukset.fi'}</a></p></main></body></html>`;
 }
@@ -384,7 +384,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     }
     extraHead = (assets.information ?? '') + (route.page === 'info' ? `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">` : '');
     if (route.page === 'guides') {
-      extraHead += '<link rel="stylesheet" href="/static/css/public-guides.css?v=20261110-guide-steps-1">';
+      extraHead += '<link rel="stylesheet" href="/static/css/public-guides.css?v=564d8f05ca">';
     }
     noscript = '';
     appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path}
@@ -408,7 +408,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     }
     extraHead = (assets.fundraising ?? '')
       + '<link rel="stylesheet" href="/static/css/public-content.css?v=20261120-fundraising-ux-4">'
-      + '<link rel="stylesheet" href="/static/css/campaign.css?v=20261110-volunteer-message-1">';
+      + '<link rel="stylesheet" href="/static/css/campaign.css?v=0d36193493">';
     // The whole page is in the server-rendered document; no fallback is needed.
     noscript = '';
     appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path}
@@ -439,8 +439,8 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     }
     {
       extraHead = (assets.campaign ?? '')
-        + '<link rel="stylesheet" href="/static/css/campaign.css?v=20261110-volunteer-message-1">'
-        + '<link rel="stylesheet" href="/static/css/campaign-v2.css?v=20261129-campaign-v2-9">'
+        + '<link rel="stylesheet" href="/static/css/campaign.css?v=0d36193493">'
+        + '<link rel="stylesheet" href="/static/css/campaign-v2.css?v=35ad1794a5">'
         + '<link rel="stylesheet" href="/static/css/campaign-opening.css?v=20261116-opening-1">';
       noscript = config.locale === 'en'
         ? '<noscript><p class="container-main-content">This page works best with JavaScript enabled. Signing up needs it.</p></noscript>'
@@ -790,7 +790,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
         : 'Ilmoita mielenosoituksesta ja auta muita löytämään tapahtuma. Tarkistamme ilmoituksen ennen julkaisua.',
       canonical: `${config.origin}/submit`, robots: submission.sent || submission.conflict ? 'noindex, follow' : 'index, follow' };
     headers['Cache-Control'] = 'no-store';
-    extraHead = '<link rel="stylesheet" href="/static/css/submit.css?v=20261129-submit-touch-1">'
+    extraHead = '<link rel="stylesheet" href="/static/css/submit.css?v=7871379a9e">'
       + (assets.submit ?? '');
     const props = submitProps(config, submission);
     noscript = `<noscript>${submission.sent
@@ -1004,7 +1004,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       canonical: `${config.origin}${config.urls.pride}`, robots: input.search ? 'noindex, follow' : 'index, follow' };
     extraHead = '<link rel="stylesheet" href="/static/vendor/flatpickr/4.6.13/flatpickr.min.css">'
       + '<link rel="stylesheet" href="/static/leaflet/leaflet.css">'
-      + '<link rel="stylesheet" href="/static/css/pride.css?v=20261129-pride-checkbox-1">'
+      + '<link rel="stylesheet" href="/static/css/pride.css?v=44594e327e">'
       + '<script src="/static/leaflet/leaflet.js" defer></script>'
       + (assets.pride ?? '');
     const prideProps = listingProps(prideRoute, config, session);

@@ -24,6 +24,7 @@ Usage (needs fontTools and brotli, e.g. in a throwaway virtualenv):
 """
 from __future__ import annotations
 
+import hashlib
 import re
 import shutil
 from pathlib import Path
@@ -32,6 +33,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FA = ROOT / "mielenosoitukset_fi" / "static" / "fa"
 OUT = ROOT / "mielenosoitukset_fi" / "static" / "fa-subset"
 SOURCES = ROOT / "frontend" / "src"
+RENDER = SOURCES / "app" / "render.tsx"
 # Names the code builds from parts, e.g. `fa-chevron-${open ? 'up' : 'down'}`.
 EXTRA_ICONS = {"chevron-up", "chevron-down"}
 FONTS = {"fa-solid-900": "solid", "fa-regular-400": "regular", "fa-brands-400": "brands"}
@@ -104,6 +106,19 @@ def minify(css: str) -> str:
     return re.sub(r"\s*([{};,])\s*", r"\1", css).replace(";}", "}")
 
 
+def stamp(data: bytes) -> str:
+    """Cache-busting version: the first ten hex digits of the content's SHA-256."""
+    return hashlib.sha256(data).hexdigest()[:10]
+
+
+def stamp_head(render: str, css: str) -> str:
+    """Point the head link to fa-subset.css at the file's current content."""
+    pattern = re.compile(r'(href="/static/fa-subset/fa-subset\.css)\?v=[^"]*"')
+    if len(pattern.findall(render)) != 1:
+        raise SystemExit(f"Expected one link to fa-subset.css in {RENDER}")
+    return pattern.sub(rf'\g<1>?v={stamp(css.encode("utf-8"))}"', render)
+
+
 def main() -> int:
     from fontTools import subset
     from fontTools.ttLib import TTFont
@@ -115,6 +130,7 @@ def main() -> int:
 
     OUT.mkdir(exist_ok=True)
     kept_glyphs = {}
+    font_stamps = {}
     for font, style in FONTS.items():
         # Keep the source timestamp so the same input always gives the same bytes.
         source = TTFont(FA / "webfonts" / f"{font}.woff2", recalcTimestamp=False)
@@ -130,6 +146,7 @@ def main() -> int:
         font_subset.subset(source)
         source.flavor = "woff2"
         source.save(OUT / f"{font}.woff2")
+        font_stamps[font] = stamp((OUT / f"{font}.woff2").read_bytes())
 
     out = []
     for prelude, body in css_blocks(source_css):
@@ -143,12 +160,14 @@ def main() -> int:
             if not family or not family.group(1).startswith("Font Awesome 6"):
                 continue  # Font Awesome 4 and 5 compatibility names; the public pages use none.
             body = re.sub(r'url\("\.\./webfonts/([a-z0-9-]+)\.woff2"\) format\("woff2"\),\s*url\([^)]*\) format\("truetype"\)',
-                          r'url("\1.woff2?v=6.7.1-subset") format("woff2")', body)
+                          lambda m: f'url("{m.group(1)}.woff2?v={font_stamps[m.group(1)]}") format("woff2")', body)
         out.append(f"{prelude}{{{body}}}")
     header = ("/*! Font Awesome Free 6.7.1 subset for the public pages; built by scripts/build_icon_subset.py, "
               "do not edit. License: https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, "
               "Code: MIT License) */\n")
-    (OUT / "fa-subset.css").write_text(header + minify("\n".join(out)) + "\n", encoding="utf-8")
+    css = header + minify("\n".join(out)) + "\n"
+    (OUT / "fa-subset.css").write_text(css, encoding="utf-8")
+    RENDER.write_text(stamp_head(RENDER.read_text(encoding="utf-8"), css), encoding="utf-8")
     shutil.copyfile(FA / "LICENSE.txt", OUT / "LICENSE.txt")
     (OUT / "icons.txt").write_text("\n".join(sorted(icons)) + "\n", encoding="utf-8")
     print(f"{len(icons)} icon names, {len(codepoints)} glyphs; per font: {kept_glyphs}")

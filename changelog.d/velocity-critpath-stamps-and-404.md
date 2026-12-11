@@ -1,0 +1,2 @@
+- Returning visitors get the updated icon, submit, campaign, Pride and guide stylesheets right away: their links now change version whenever the build changes the files, so browsers no longer keep an older cached copy.
+- The "page not found" page uses the same self-hosted fonts and stylesheet as the other public pages, without a request to Google Fonts.
