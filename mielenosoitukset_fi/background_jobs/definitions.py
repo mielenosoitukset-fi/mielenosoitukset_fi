@@ -403,7 +403,7 @@ JOB_DEFINITIONS: List[JobDefinition] = [
     JobDefinition(
         key="build_image_variants",
         name="Picture variants",
-        description="Makes smaller WebP and JPEG copies, under DEM/v1/, of the demonstration pictures that uploads queued (at most 10 a run; a failed one is retried up to 3 times). Reads the original and its media_variants record; writes only the new copies and that record. Originals are never changed.",
+        description="Makes smaller WebP and JPEG copies, under DEM/v1/, of the demonstration pictures that uploads queued (at most 10 a run; a failed one is tried 3 times in all, so retried twice, and one too large to decode is never retried). Reads the original and its media_variants record; writes only the new copies and that record. Originals are never changed.",
         func=build_image_variants,
         default_trigger=_interval(minutes=2),
     ),

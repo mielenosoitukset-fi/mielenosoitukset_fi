@@ -230,7 +230,7 @@ def test_build_stores_variants_and_marks_done_without_touching_the_original(vari
     assert "claimed_at" not in doc
 
 
-def test_a_broken_original_is_recorded_as_failed_and_retried_three_times(variants_db):
+def test_a_broken_original_is_recorded_as_failed_and_tried_three_times_in_all(variants_db):
     storage = FakeStorage({"DEM/demo_pics-8.jpg": b"not a picture"})
     iv.queue(variants_db, "DEM/demo_pics-8.jpg")
     for _ in range(iv.MAX_ATTEMPTS):
