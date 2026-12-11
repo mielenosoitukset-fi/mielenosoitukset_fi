@@ -327,7 +327,6 @@ def upload_image(bucket_name: str, image_path: str, image_type: str) -> str:
         return None
 
 
-@retry_with_graze()
 def _queue_image_variants(object_key: str) -> None:
     """Queue smaller copies of a stored demonstration picture.
 
@@ -342,6 +341,7 @@ def _queue_image_variants(object_key: str) -> None:
         logger.warning(f"Could not queue image variants for {object_key}: {e}")
 
 
+@retry_with_graze()
 def upload_image_fileobj(bucket_name: str, fileobj, filename: str, image_type: str) -> str:
     """
     Upload a file-like object (Flask FileStorage.stream or similar) to S3 after converting to JPEG in-memory.
