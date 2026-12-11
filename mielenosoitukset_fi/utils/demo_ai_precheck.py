@@ -61,6 +61,7 @@ SYSTEM_ACTOR = {
     "ai": True,
 }
 MAX_ATTEMPTS = 3
+STALE_CLAIM_MINUTES = 15
 LOOKBACK_DAYS = 7
 MAX_FUTURE_DAYS = 400
 MAX_TEXT_CHARS = 6000
@@ -253,8 +254,8 @@ def basic_info_problems(demo: Dict[str, Any], today: str) -> List[str]:
     date = str(demo.get("date") or "")
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
         problems.append("päivämäärä")
-    elif date < today:
-        problems.append("päivämäärä on mennyt")
+    elif date <= today:
+        problems.append("päivämäärä on tänään tai mennyt")
     else:
         try:
             if datetime.strptime(date, "%Y-%m-%d") > datetime.strptime(today, "%Y-%m-%d") + timedelta(days=MAX_FUTURE_DAYS):
@@ -291,7 +292,7 @@ def spent_this_month(db, now: datetime) -> float:
 
 def _calls_today(db, now: datetime) -> int:
     start = datetime(now.year, now.month, now.day)
-    return db[RUNS].count_documents({"called_at": {"$gte": start}})
+    return db[RUNS].count_documents({"claimed_at": {"$gte": start}})
 
 
 def budget_left(db, now: datetime) -> Optional[str]:
@@ -432,13 +433,20 @@ def _audit(demo_id, run: Dict[str, Any], message: str) -> None:
 
 
 def _claim(db, demo_id, now: datetime) -> Optional[Dict[str, Any]]:
-    """One run per demonstration. A failed run may be retried."""
+    """One run per demonstration. A failed or crashed (stale) run may be retried."""
     try:
         db[RUNS].insert_one({"_id": demo_id, "status": "running", "attempts": 1, "claimed_at": now})
         return {"_id": demo_id, "attempts": 1}
     except DuplicateKeyError:
         row = db[RUNS].find_one_and_update(
-            {"_id": demo_id, "status": "failed", "attempts": {"$lt": MAX_ATTEMPTS}},
+            {
+                "_id": demo_id,
+                "attempts": {"$lt": MAX_ATTEMPTS},
+                "$or": [
+                    {"status": "failed"},
+                    {"status": "running", "claimed_at": {"$lt": now - timedelta(minutes=STALE_CLAIM_MINUTES)}},
+                ],
+            },
             {"$set": {"status": "running", "claimed_at": now}, "$inc": {"attempts": 1}},
         )
         return {"_id": demo_id, "attempts": (row or {}).get("attempts", 0) + 1} if row else None
@@ -473,6 +481,8 @@ def process_demo(db, demo: Dict[str, Any], case: Dict[str, Any], *, now: datetim
         notes.append("Samankaltainen: " + "; ".join(d["title"] or d["id"] for d in duplicates) + ".")
 
     verdict: Dict[str, Any] = {"verdict": "review", "confidence": "low", "flags": [], "summary_fi": ""}
+    submitter_role = ""
+    payload: Dict[str, Any] = {}
     usd = 0.0
     called = False
     if "publishing_block" in local_flags or "basic_info" in local_flags:
@@ -484,9 +494,11 @@ def process_demo(db, demo: Dict[str, Any], case: Dict[str, Any], *, now: datetim
             logger.warning("AI precheck skipped for demo %s: %s", demo["_id"], refused)
             return refused
         submitter = db.submitters.find_one({"demonstration_id": demo["_id"]}, {"submitter_role": 1}) or {}
+        submitter_role = submitter.get("submitter_role") or ""
+        payload = listing_payload(demo, submitter_role)
         try:
             called = True
-            verdict = ask_claude(listing_payload(demo, submitter.get("submitter_role") or ""), client=client)
+            verdict = ask_claude(payload, client=client)
             usd = verdict.pop("usage_usd", 0.0)
         except Exception as exc:
             if len(getattr(exc, "args", ())) == 2 and isinstance(exc.args[1], float):
@@ -522,9 +534,32 @@ def process_demo(db, demo: Dict[str, Any], case: Dict[str, Any], *, now: datetim
     if outcome == "auto_approve":
         from mielenosoitukset_fi.demonstrations.decisions import PublishingBlocked, apply_demo_decision
 
+        # The model call can take a while: re-read everything a person may have
+        # changed meanwhile, and make the approval itself conditional.
+        fresh = db.demonstrations.find_one({"_id": demo["_id"]}) or {}
+        fresh_case = db.cases.find_one({"_id": case["_id"]}) or {}
+        from mielenosoitukset_fi.utils import case_escalation as esc
+
+        unchanged = (
+            listing_payload(fresh, submitter_role) == payload
+            and not fresh.get("approved") and not fresh.get("rejected") and not fresh.get("cancelled")
+            and not fresh.get("moderation_decision")
+            and esc.current_level(fresh_case.get("meta") or {}) < 1
+            and fresh_case.get("status") not in ("Hyväksytty", "Hylätty", "Vanhentunut")
+        )
+        if not unchanged:
+            outcome = "changed_meanwhile"
+            db[RUNS].update_one({"_id": demo["_id"]}, {"$set": {"outcome": outcome}})
+            _write_case_note(
+                db, case["_id"], {**run, "outcome": outcome},
+                "Ilmoitus tai tapaus muuttui tekoälyn arvioinnin aikana, joten automaattista hyväksyntää ei tehty. Ihminen päättää.",
+                utcnow_naive(),
+            )
+            return outcome
         try:
             result = apply_demo_decision(
                 db, demo["_id"], "approved", actor=SYSTEM_ACTOR, source="ai_precheck", email_sender=email_sender,
+                only_if={"rejected": {"$ne": True}, "cancelled": {"$ne": True}, "moderation_decision": {"$exists": False}},
             )
         except PublishingBlocked:
             outcome = "note_only"
@@ -546,7 +581,18 @@ def process_demo(db, demo: Dict[str, Any], case: Dict[str, Any], *, now: datetim
 
 def candidate_demos(db, now: datetime, limit: int = 50) -> List[Dict[str, Any]]:
     since = ObjectId.from_datetime(now - timedelta(days=LOOKBACK_DAYS))
-    done = {row["_id"] for row in db[RUNS].find({"$or": [{"status": {"$in": ["done", "running", "skipped"]}}, {"attempts": {"$gte": MAX_ATTEMPTS}}]}, {"_id": 1})}
+    stale = now - timedelta(minutes=STALE_CLAIM_MINUTES)
+    done = {
+        row["_id"]
+        for row in db[RUNS].find(
+            {"$or": [
+                {"status": {"$in": ["done", "skipped"]}},
+                {"status": "running", "claimed_at": {"$gte": stale}},
+                {"attempts": {"$gte": MAX_ATTEMPTS}},
+            ]},
+            {"_id": 1},
+        )
+    }
     query = {
         "_id": {"$gte": since},
         "approved": {"$ne": True},
@@ -601,11 +647,12 @@ def shadow_report(db) -> Dict[str, Any]:
     stats = {"runs": 0, "decided": 0, "agree_approve": 0, "agree_review": 0, "false_approve": 0, "missed_approve": 0, "false_approve_ids": []}
     for run in db[RUNS].find({"status": "done"}):
         stats["runs"] += 1
-        demo = db.demonstrations.find_one({"_id": run["_id"]}, {"approved": 1, "rejected": 1})
-        if not demo or not (demo.get("approved") or demo.get("rejected")):
+        demo = db.demonstrations.find_one({"_id": run["_id"]}, {"approved": 1, "rejected": 1, "taken_down": 1, "moderation_decision.status": 1})
+        if not demo or not (demo.get("approved") or demo.get("rejected") or demo.get("taken_down")):
             continue
         stats["decided"] += 1
-        human_ok = bool(demo.get("approved"))
+        taken_down = bool(demo.get("taken_down")) or (demo.get("moderation_decision") or {}).get("status") == "taken_down"
+        human_ok = bool(demo.get("approved")) and not taken_down
         ai_ok = bool(run.get("would_approve"))
         if ai_ok and human_ok:
             stats["agree_approve"] += 1

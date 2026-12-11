@@ -191,14 +191,113 @@ def test_api_error_leaves_demo_for_people_and_retries_later(db, seeded_data, mon
 
 
 def test_escalated_case_is_not_auto_approved(db, seeded_data, monkeypatch):
-    from mielenosoitukset_fi.utils import case_escalation as esc
+    _settings(monkeypatch)
+    demo = _demo(db)
+    db.cases.update_one({"demo_id": demo["_id"]}, {"$set": {"meta": {"escalation_level": 1}}})
+
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=_Client()) == {"note_only": 1}
+    assert db.demonstrations.find_one({"_id": demo["_id"]})["approved"] is False
+
+
+class _Hook(_Client):
+    """Runs a callback while the model call is in flight."""
+
+    def __init__(self, hook):
+        super().__init__()
+        self._hook = hook
+
+    def _create(self, **kwargs):
+        self._hook()
+        return super()._create(**kwargs)
+
+
+def test_human_rejection_during_the_call_wins(db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    demo = _demo(db)
+    mail = _Mail()
+    client = _Hook(lambda: db.demonstrations.update_one({"_id": demo["_id"]}, {"$set": {"rejected": True}}))
+
+    assert mod.run_once(db, now=NOW, email_sender=mail, client=client) == {"changed_meanwhile": 1}
+    saved = db.demonstrations.find_one({"_id": demo["_id"]})
+    assert saved["rejected"] is True and saved["approved"] is False
+    assert mail.queued == []
+
+
+def test_escalation_during_the_call_wins(db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    demo = _demo(db)
+    client = _Hook(lambda: db.cases.update_one({"demo_id": demo["_id"]}, {"$set": {"meta": {"escalation_level": 1}}}))
+
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=client) == {"changed_meanwhile": 1}
+    assert db.demonstrations.find_one({"_id": demo["_id"]})["approved"] is False
+
+
+def test_edit_during_the_call_is_not_approved(db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    demo = _demo(db)
+    client = _Hook(lambda: db.demonstrations.update_one({"_id": demo["_id"]}, {"$set": {"description": "<p>Aivan muu teksti, jota tekoäly ei nähnyt.</p>"}}))
+
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=client) == {"changed_meanwhile": 1}
+    assert db.demonstrations.find_one({"_id": demo["_id"]})["approved"] is False
+
+
+def test_approval_is_conditional_in_the_decision_service(db, seeded_data):
+    from mielenosoitukset_fi.demonstrations.decisions import apply_demo_decision
+
+    demo = _demo(db, rejected=True)
+    result = apply_demo_decision(
+        db, demo["_id"], "approved", actor=mod.SYSTEM_ACTOR, source="ai_precheck", email_sender=_Mail(),
+        only_if={"rejected": {"$ne": True}},
+    )
+    assert result.changed is False
+    assert db.demonstrations.find_one({"_id": demo["_id"]})["approved"] is False
+
+
+def test_crashed_run_is_retried_after_the_stale_time(db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    demo = _demo(db)
+    db.ai_precheck_runs.insert_one({"_id": demo["_id"], "status": "running", "attempts": 1, "claimed_at": NOW - timedelta(minutes=5)})
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=_Client()) == {}
+    later = NOW + timedelta(minutes=mod.STALE_CLAIM_MINUTES + 1)
+    assert mod.run_once(db, now=later, email_sender=_Mail(), client=_Client()) == {"auto_approve": 1}
+
+
+def test_daily_cap_counts_every_claimed_run(db, seeded_data, monkeypatch):
+    _settings(monkeypatch, DEMO_AI_PRECHECK_DAILY_LIMIT=1)
+    db.ai_precheck_runs.insert_one({"_id": ObjectId(), "status": "failed", "attempts": 1, "claimed_at": NOW - timedelta(hours=1)})
+    _demo(db)
+    client = _Client()
+
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=client) == {"daily_cap": 1}
+    assert client.calls == 0
+
+
+def test_same_day_demo_goes_to_people(db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    _demo(db, date=NOW.date().isoformat())
+    client = _Client()
+
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=client) == {"note_only": 1}
+    assert client.calls == 0
+
+
+def test_incomplete_response_is_a_failure(db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    _demo(db)
+
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=_Client(stop_reason="max_tokens")) == {"failed": 1}
+
+
+def test_blocked_publication_stays_with_people(db, seeded_data, monkeypatch):
+    from mielenosoitukset_fi.utils import moderation_blocks
 
     _settings(monkeypatch)
     demo = _demo(db)
-    db.cases.update_one({"demo_id": demo["_id"]}, {"$set": {"meta": {"escalation": {"level": 1}}}})
-    if esc.current_level({"escalation": {"level": 1}}) < 1:
-        return  # escalation shape differs; covered by decide_outcome's use of current_level
-    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=_Client()) == {"note_only": 1}
+    monkeypatch.setattr(moderation_blocks, "demo_block", lambda db_, d: {"reason": "päätös"})
+    client = _Client()
+
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=client) == {"note_only": 1}
+    assert client.calls == 0 and db.demonstrations.find_one({"_id": demo["_id"]})["approved"] is False
 
 
 def test_listing_payload_has_no_personal_contact_data():
@@ -206,14 +305,16 @@ def test_listing_payload_has_no_personal_contact_data():
     assert "a@b.fi" not in json.dumps(payload) and "<" not in payload["description"]
 
 
-def test_shadow_report_counts_false_approvals(db, seeded_data, monkeypatch):
-    good, bad = ObjectId(), ObjectId()
-    db.demonstrations.insert_many([{"_id": good, "approved": True, "rejected": False}, {"_id": bad, "approved": False, "rejected": True}])
-    db.ai_precheck_runs.insert_many([
-        {"_id": good, "status": "done", "would_approve": True},
-        {"_id": bad, "status": "done", "would_approve": True},
+def test_shadow_report_counts_false_approvals_and_takedowns(db, seeded_data, monkeypatch):
+    good, bad, down = ObjectId(), ObjectId(), ObjectId()
+    db.demonstrations.insert_many([
+        {"_id": good, "approved": True, "rejected": False},
+        {"_id": bad, "approved": False, "rejected": True},
+        {"_id": down, "approved": False, "rejected": True, "taken_down": True},
     ])
+    db.ai_precheck_runs.insert_many([{"_id": i, "status": "done", "would_approve": True} for i in (good, bad, down)])
 
     report = mod.shadow_report(db)
 
-    assert report["agree_approve"] == 1 and report["false_approve"] == 1 and report["false_approve_ids"] == [str(bad)]
+    assert report["agree_approve"] == 1 and report["false_approve"] == 2
+    assert set(report["false_approve_ids"]) == {str(bad), str(down)}
