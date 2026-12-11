@@ -18,9 +18,22 @@ byte-identical output:
   use only definition-2 samples (``n`` is their count, ``excluded_older`` the
   rest), because older samples measured a different value. A group whose
   samples are all older keeps a row with ``n: 0`` and null percentiles.
+
+``--mitigations <file>`` adds the Cloudflare challenge periods (edge
+challenge mode) inside the window: each Helsinki date with its covered
+hours, so a day whose traffic mix changed because challenges kept crawlers
+(and some people) out is visible next to its percentiles. The file is either
+``{"intervals": [{"start": ISO, "end": ISO or null, "mode": "under_attack"}]}``
+or a saved Cloudflare audit-log response (``{"result": [...]}`` or a bare
+list) for the zone, from which the ``security_level`` changes are read. Only
+the time and the setting values are read, never the actor. Without the flag
+the output is unchanged.
 """
 import datetime, hashlib, json, math, sys
 from collections import defaultdict
+from zoneinfo import ZoneInfo
+
+HELSINKI = ZoneInfo("Europe/Helsinki")
 
 MS = list(range(50, 5001, 50)) + list(range(5250, 10001, 250)) + [15000, 30000, 60000]
 CLS = [round(v / 100, 2) for v in range(1, 101)] + [round(v / 10, 1) for v in range(11, 51)]
@@ -121,7 +134,86 @@ def _check_boundaries(data, path):
         raise SystemExit(f"{path}: export bucket boundaries differ from field_report.py; update MS/CLS first")
 
 
-def main(path, days, group):
+def _when(value):
+    if value is None:
+        return None
+    moment = datetime.datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    if moment.tzinfo is None:
+        raise SystemExit(f"mitigation time without a time zone: {value}")
+    return moment.astimezone(datetime.timezone.utc)
+
+
+def load_mitigations(path):
+    """Edge challenge intervals, ``(start or None, end or None, mode)``, sorted.
+
+    None means the interval began before (or is still open after) the data.
+    """
+    data = json.load(open(path))
+    if isinstance(data, dict) and "intervals" in data:
+        intervals = []
+        for item in data["intervals"]:
+            start, end = _when(item.get("start")), _when(item.get("end"))
+            if start and end and end < start:
+                raise SystemExit(f"{path}: interval ends before it starts: {item}")
+            intervals.append((start, end, str(item.get("mode") or "under_attack")))
+        return sorted(intervals, key=lambda i: (i[0] is not None, i[0] or datetime.datetime.min))
+    entries = data.get("result") if isinstance(data, dict) else data
+    if not isinstance(entries, list):
+        raise SystemExit(f"{path}: neither an intervals file nor a Cloudflare audit-log response")
+    changes = []
+    for entry in entries:
+        meta = (entry or {}).get("metadata") or {}
+        action = (entry or {}).get("action") or {}
+        if meta.get("name") != "security_level" or action.get("result") is False:
+            continue
+        changes.append((_when(entry["when"]), meta.get("old_value"), meta.get("value")))
+    changes.sort(key=lambda change: change[0])
+    intervals, opened = [], None
+    for index, (moment, old, new) in enumerate(changes):
+        if new == "under_attack" and opened is None:
+            opened = moment
+        elif new != "under_attack":
+            if opened is not None:
+                intervals.append((opened, moment, "under_attack"))
+            elif index == 0 and old == "under_attack":
+                intervals.append((None, moment, "under_attack"))
+            opened = None
+    if opened is not None:
+        intervals.append((opened, None, "under_attack"))
+    return intervals
+
+
+def mitigation_overlay(intervals, start, end):
+    """Intervals touching the window and the covered hours of each Helsinki date."""
+    first = datetime.datetime.combine(datetime.date.fromisoformat(start), datetime.time(), HELSINKI)
+    last = datetime.datetime.combine(
+        datetime.date.fromisoformat(end) + datetime.timedelta(days=1), datetime.time(), HELSINKI)
+    shown, days = [], {}
+    for begin, finish, mode in intervals:
+        lo = max(begin or first, first)
+        hi = min(finish or last, last)
+        if hi <= lo:
+            continue
+        shown.append({
+            "start": begin.isoformat().replace("+00:00", "Z") if begin else None,
+            "end": finish.isoformat().replace("+00:00", "Z") if finish else None,
+            "mode": mode,
+        })
+        day = lo.astimezone(HELSINKI).date()
+        while True:
+            day_start = datetime.datetime.combine(day, datetime.time(), HELSINKI)
+            day_end = datetime.datetime.combine(day + datetime.timedelta(days=1), datetime.time(), HELSINKI)
+            covered = (min(hi, day_end) - max(lo, day_start)).total_seconds()
+            if covered > 0:
+                key = day.isoformat()
+                days[key] = round(days.get(key, 0) + covered / 3600, 2)
+            if day_end >= hi:
+                break
+            day += datetime.timedelta(days=1)
+    return {"intervals": shown, "hours_by_date": dict(sorted(days.items()))}
+
+
+def main(path, days, group, mitigations=None):
     data = json.load(open(path))
     if not data.get("vitals"):
         raise SystemExit(f"{path}: export contains no web_vitals_daily documents")
@@ -137,6 +229,8 @@ def main(path, days, group):
     result = {"window": [start, end], "group_by": group, "groups": {}}
     for key, ds in sorted(groups.items()):
         result["groups"]["/".join(key)] = summarize(ds, definition_2)
+    if mitigations is not None:
+        result["mitigations"] = mitigation_overlay(load_mitigations(mitigations), start, end)
     return result
 
 
@@ -167,12 +261,22 @@ if __name__ == "__main__":
         sys.stdout.write(build_baseline(sys.argv[2], sys.argv[3]))
         sys.exit(0)
     path, days = sys.argv[1], int(sys.argv[2])
-    group = [g for g in (sys.argv[3].split(",") if len(sys.argv) > 3 and sys.argv[3] else [])]
-    r = main(path, days, group)
+    third = sys.argv[3] if len(sys.argv) > 3 else ""
+    group = [g for g in (third.split(",") if third and not third.startswith("--") else [])]
+    mitigations = None
+    if "--mitigations" in sys.argv:
+        position = sys.argv.index("--mitigations")
+        if position + 1 >= len(sys.argv):
+            raise SystemExit("--mitigations needs a file")
+        mitigations = sys.argv[position + 1]
+    r = main(path, days, group, mitigations)
     if "--json" in sys.argv:
         print(json.dumps(r))
     else:
         print("window", r["window"], "by", group or "all")
+        if "mitigations" in r:
+            hours = r["mitigations"]["hours_by_date"]
+            print("challenge periods:", ", ".join(f"{d} {h} h" for d, h in hours.items()) or "none in window")
         for k, mets in r["groups"].items():
             for m in ("TTFB", "LCP", "INP", "CLS"):
                 if m in mets:
