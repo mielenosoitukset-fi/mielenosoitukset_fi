@@ -24,11 +24,11 @@
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
-import { dirname, join, relative } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright-core';
-import { createGuard, isZone, MARKER, markUserAgent, Paused } from './prod-guard.mjs';
+import { createGuard, isZone, LANE, MARKER, markUserAgent, Paused } from './prod-guard.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const harness = join(here, '..');
@@ -62,7 +62,7 @@ const kib = bytes => Math.round(bytes / 1024 * 10) / 10;
 const helsinki = iso => `${new Date(iso).toLocaleString('sv-SE', { timeZone: 'Europe/Helsinki' })} Europe/Helsinki`;
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 // Room kept in the request budget before a production page load (a page here
-// makes at most about 45 requests).
+// makes at most about 45 requests); capped at the budget itself.
 const PRODUCTION_RESERVE = 60;
 const EXIT_RETRY = 80;
 const EXIT_STOPPED = 82;
@@ -420,7 +420,6 @@ async function main() {
     try { guard.gate(); await guard.checkAddress(); } catch (error) {
       if (!(error instanceof Paused)) throw error;
       if (error.retry) { reportBusy(error.reason); process.exit(EXIT_RETRY); }
-      guard.record(productionUrls.map(url => { const u = new URL(url); return `${u.pathname}${u.search}`; }), `paused:${error.reason}`);
       process.stderr.write(`PAUSED before start: ${error.reason}\n`);
       process.exit(EXIT_STOPPED);
     }
@@ -430,7 +429,7 @@ async function main() {
   let browser = await chromium.launch();
   if (args.verify) {
     let result = 'ok';
-    try { guard?.open(targets); await verify(browser, sites, steps, guard); } catch (error) { result = error instanceof Paused ? `paused:${error.reason}` : `error:${String(error?.message ?? error).split('\n')[0]}`; throw error; } finally { guard?.close(result); await browser.close(); }
+    try { guard?.open(`${LANE}-verify-${new Date().toISOString().replace(/[:.]/g, '')}`, targets); await verify(browser, sites, steps, guard); } catch (error) { result = error instanceof Paused ? `paused:${error.reason}` : `error:${String(error?.message ?? error).split('\n')[0]}`; throw error; } finally { guard?.close(result); await browser.close(); }
     return;
   }
 
@@ -459,7 +458,7 @@ async function main() {
     user_agent_marker: MARKER,
     lock: process.env.MOSO_BENCH_LOCK ?? null, load_gate_1m: Number(process.env.MOSO_BENCH_MAX_LOAD) || null,
     min_navigation_interval_ms_per_host: sitesConfig.min_navigation_interval_ms_per_host,
-    production_protocol: guard ? { gate: 'open at start', address_check: 'ok', budget_rpm: guard.budget } : null,
+    production_protocol: guard ? { gate: 'open at start', source_address_checked: true, budget_rpm: guard.budget } : null,
   };
   const total = runs * profiles.length * steps.reduce((sum, step) => sum + sites.filter(site => site.steps[step]).length, 0) * conditions.cache_states.length;
   let done = 0;
@@ -485,7 +484,7 @@ async function main() {
   };
   try {
     if (guard) {
-      guard.open(targets);
+      guard.open(`${LANE}-${basename(base)}-r${offset}-${profiles.join('+')}-${steps.join('+')}-${started.replace(/[:.]/g, '').slice(0, 15)}Z`, targets);
       chunk.mielenosoitukset_build_sha_start = await buildSha(guard);
       chunk.mielenosoitukset_home_start = await homeChallenge(guard);
       guard.assertHealthy();

@@ -3,19 +3,21 @@
 # so lab runs on the shared workstation never overlap (VELOCITY rule: one
 # browser at a time, /usr/bin/lockf on /tmp/moso-velocity-bench.lock).
 #
-#   MOSO_PROD_GATE=... MOSO_PROD_WINDOWS=... MOSO_PROD_HOME_IP=... \
+#   MOSO_PROD_GATE=... MOSO_PROD_WINDOWS=... MOSO_OWNER_SESSION=... \
 #     scripts/perf/competitors/run-chunks.sh <output base path without extension>
 #
-# The three MOSO_PROD_* variables point at the private production-testing gate
-# file and test-window log and give the address production tests are allowed
-# from; journeys.mjs makes no production request without them (prod-guard.mjs).
+# The three variables name the private production-testing gate file and
+# test-window ledger and the session that owns the run; journeys.mjs makes no
+# production request without them (prod-guard.mjs).
 #
 # Each chunk takes the lock, then checks the one-minute load average. If the
 # load is at or above MAX_LOAD (default: the CPU count), the chunk releases the
 # lock without measuring. journeys.mjs does the same when the production gate is
-# closed. Either way the driver tries the same chunk again 15 s later, for as
-# long as it takes. If production shows trouble (challenge, 403, 429, 5xx, slow
-# TTFB, changed address), journeys.mjs exits 82 and the driver stops for good.
+# closed or it is night in Helsinki (22:00-10:00). Either way the driver tries
+# the same chunk again later (15 s, or 5 minutes at night), for as long as it
+# takes. If production shows trouble (challenge, 403, 429, 5xx, failed load,
+# slow TTFB, changed address, overrun), journeys.mjs exits 82 and the driver
+# stops for good.
 set -u
 self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 here="$(dirname "$self")"
@@ -42,7 +44,7 @@ if [ "${1:-}" = "__chunk" ]; then
 fi
 
 base="${1:?output base path}"
-for name in MOSO_PROD_GATE MOSO_PROD_WINDOWS MOSO_PROD_HOME_IP; do
+for name in MOSO_PROD_GATE MOSO_PROD_WINDOWS MOSO_OWNER_SESSION; do
   if [ -z "${!name:-}" ]; then
     echo "${name} is not set; production steps would never run. See the header of this script." >&2
     exit 2
@@ -58,10 +60,14 @@ chunk() {
     rc=$?
     [ "$rc" -eq "$busy" ] || break
     tries=$((tries + 1))
+    reason="$(cat "$status_file" 2>/dev/null)"
     if [ $((tries % 40)) -eq 1 ]; then
-      echo "$(date '+%H:%M:%S %Z') waiting ($(cat "$status_file" 2>/dev/null)) before chunk: $*" >&2
+      echo "$(date '+%H:%M:%S %Z') waiting (${reason}) before chunk: $*" >&2
     fi
-    sleep 15
+    case "$reason" in
+      night*) sleep 300 ;;
+      *) sleep 15 ;;
+    esac
   done
   if [ "$rc" -eq "$stopped" ]; then
     echo "$(date '+%H:%M:%S %Z') STOPPED: production auto-pause during chunk: $*" >&2
@@ -74,6 +80,7 @@ for ((run = 0; run < runs; run++)); do
   chunk --run-offset "$run" --runs 1 --profiles mobile --steps home,list
   chunk --run-offset "$run" --runs 1 --profiles mobile --steps detail,location
   chunk --run-offset "$run" --runs 1 --profiles mobile --steps search
-  chunk --run-offset "$run" --runs 1 --profiles desktop
+  chunk --run-offset "$run" --runs 1 --profiles desktop --steps home,list,detail
+  chunk --run-offset "$run" --runs 1 --profiles desktop --steps location,search
 done
 node "$here/journeys.mjs" --summarize "$base"
