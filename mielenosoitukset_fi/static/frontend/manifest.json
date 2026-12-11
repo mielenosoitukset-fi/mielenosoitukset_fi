@@ -1,6 +1,6 @@
 {
-  "_DemonstrationCard-gBaCnLJC.js": {
-    "file": "assets/DemonstrationCard-gBaCnLJC.js",
+  "_DemonstrationCard-DN3tRlAC.js": {
+    "file": "assets/DemonstrationCard-DN3tRlAC.js",
     "name": "DemonstrationCard",
     "imports": [
       "_mount-island-Bd8CA551.js",
@@ -98,40 +98,40 @@
     ]
   },
   "src/entries/home.tsx": {
-    "file": "assets/home-DqjebJNy.js",
+    "file": "assets/home-DhR047t3.js",
     "name": "home",
     "src": "src/entries/home.tsx",
     "isEntry": true,
     "imports": [
       "_mount-island-Bd8CA551.js",
-      "_DemonstrationCard-gBaCnLJC.js"
+      "_DemonstrationCard-DN3tRlAC.js"
     ],
     "css": [
       "assets/public-detail-D5Y99e23.css"
     ]
   },
   "src/entries/listing.tsx": {
-    "file": "assets/listing-DyHcn5ep.js",
+    "file": "assets/listing-eeqlIe79.js",
     "name": "listing",
     "src": "src/entries/listing.tsx",
     "isEntry": true,
     "imports": [
       "_mount-island-Bd8CA551.js",
-      "_DemonstrationCard-gBaCnLJC.js"
+      "_DemonstrationCard-DN3tRlAC.js"
     ],
     "css": [
       "assets/public-detail-D5Y99e23.css"
     ]
   },
   "src/entries/pride.tsx": {
-    "file": "assets/pride-DMVu9gWH.js",
+    "file": "assets/pride-DDnaOo0n.js",
     "name": "pride",
     "src": "src/entries/pride.tsx",
     "isEntry": true,
     "imports": [
       "_mount-island-Bd8CA551.js",
       "_format-date-BGbrwSvF.js",
-      "_DemonstrationCard-gBaCnLJC.js"
+      "_DemonstrationCard-DN3tRlAC.js"
     ]
   },
   "src/entries/submit-react.tsx": {

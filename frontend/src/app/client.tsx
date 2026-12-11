@@ -64,6 +64,12 @@ if (container) {
       void import('./ListingScreen').then(({ default: ListingScreen }) => {
         hydrateRoot(container, <Root {...props} serverPage={<ListingScreen route={route} config={props.config} session={props.session} listing={listing} />} />);
       }).catch(error => console.error('Could not start the listing page', error));
+    } else if (route?.name === 'calendar' && props.calendar?.data && props.calendar.events !== null) {
+      // The server rendered the month and the selected day (a failed day read is a 503 it does not render); hydrate the same tree.
+      const calendar = props.calendar;
+      void import('./CalendarScreen').then(({ default: CalendarScreen }) => {
+        hydrateRoot(container, <Root {...props} serverPage={<CalendarScreen calendar={calendar} config={props.config} session={props.session} />} />);
+      }).catch(error => console.error('Could not start the calendar', error));
     } else if (route?.name === 'cities' && props.cities && !window.location.search) {
       // The server rendered the unfiltered directory; a filtered URL falls through to a client render.
       const cities = props.cities;

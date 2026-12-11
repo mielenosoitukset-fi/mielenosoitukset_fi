@@ -39,6 +39,12 @@ export function readCalendar(value: unknown, month: CalendarMonth): CalendarData
   if (data.demonstrations !== undefined && (!Number.isSafeInteger(data.demonstrations) || data.demonstrations < 0 || data.demonstrations > data.total)) return null;
   return total === data.total ? data : null;
 }
+/** The public listing query for one calendar day's events, exactly as the agenda reads them. */
+export function dayEventsQuery(month: CalendarMonth, date: string, page: number, locale: string) {
+  const query = new URLSearchParams({ date_start: date, date_end: date, in_past: 'true', lang: locale, page: String(page), per_page: '20' });
+  if (month.city) query.set('city', findCity(month.city)?.name ?? month.city);
+  return query.toString();
+}
 export function selectedDay(month: CalendarMonth, data: CalendarData | null, search: string): number {
   const value = new URLSearchParams(search).get('day');
   const day = value && /^\d{1,2}$/.test(value) ? Number(value) : 0;
