@@ -1,0 +1,51 @@
+{
+  "_comment": "Pinned sizes of cross-origin CSS/JS the public pages load. Regenerate with node scripts/perf/budgets.mjs --refresh-external. Google Fonts CSS varies by user agent; sizes are for the Chrome UA in budgets.mjs.",
+  "fetched_at": "2026-12-11T11:26:49.296Z",
+  "compression": {
+    "algorithm": "gzip",
+    "level": 6,
+    "reason": "Production serves gzip at origin and edge even when br is offered (checked 2026-12-11: app-*.js 127608 B on the wire, local gzip -6 of the same file 127489 B). Brotli quality 11 is recorded for reference only."
+  },
+  "assets": {
+    "https://cdn2.mielenosoitukset.fi/vendor/bootstrap/5.3.0/bootstrap.min.css": {
+      "sha256": "7f1d37f0d90b6385354c2ac10e2bb91563c46bd7a266ed351222ebcac8496c2a",
+      "raw": 232914,
+      "gzip": 31170,
+      "br": 22881,
+      "content_type": "text/css; charset=utf-8",
+      "verified_against": "scripts/upload_vendor_assets.py"
+    },
+    "https://cdn2.mielenosoitukset.fi/vendor/web-vitals/6.2.2/web-vitals.iife.js": {
+      "sha256": "1e5e9b9af6b8d71cfef508e5a869c53b4cf2bbccad8c9b5ac664c34e93f6151a",
+      "raw": 8991,
+      "gzip": 3334,
+      "br": 3037,
+      "content_type": "application/javascript; charset=utf-8",
+      "verified_against": "scripts/upload_vendor_assets.py"
+    },
+    "https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap": {
+      "sha256": "851782b39ace93736427acaa586ef92fc0e884e47835c3d21809427ea1e03b6b",
+      "raw": 15042,
+      "gzip": 833,
+      "br": 618,
+      "content_type": "text/css; charset=utf-8",
+      "verified_against": null
+    },
+    "https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap": {
+      "sha256": "a31ff0d64a969619ae56212d0d0ace40a86e25f359d1f3ceddd6a91b2cc9108a",
+      "raw": 3883,
+      "gzip": 626,
+      "br": 523,
+      "content_type": "text/css; charset=utf-8",
+      "verified_against": null
+    },
+    "https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&family=Roboto:ital,wght@0,100;0,300;0,400;0,500;0,700;0,900;1,100;1,300;1,400;1,500;1,700;1,900&display=swap": {
+      "sha256": "91ad49d04d055daa3caf110d49bfc7784436e336ec3988ec7c82b4f673601e1e",
+      "raw": 71425,
+      "gzip": 2638,
+      "br": 1625,
+      "content_type": "text/css; charset=utf-8",
+      "verified_against": null
+    }
+  }
+}
