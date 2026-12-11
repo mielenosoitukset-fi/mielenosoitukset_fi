@@ -6,8 +6,10 @@
 // - the public source address (as Cloudflare sees it) is read before each chunk
 //   and re-checked at least once a minute; a change stops the run;
 // - every request to any *.mielenosoitukset.fi host is counted over a rolling
-//   60 s window and the run waits before a page load that could exceed the
-//   fleet budget given in the gate file;
+//   60 s window and the run waits before a page load that could exceed this
+//   lane's share of the fleet budget given in the gate file: the budget divided
+//   by one plus the number of other lanes with an open test window in the
+//   ledger (a start record without an end record, before its planned end);
 // - any production response with cf-mitigated, 403, 429 or 5xx, a failed
 //   production load, a document TTFB above 3 s or reaching the chunk's planned
 //   end stops the run;
@@ -60,6 +62,14 @@ export function isZone(url) {
 
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 
+/** Other lanes' test windows that are open now: a start record with no end record, before its planned end. */
+export function otherOpenWindows(ledgerText, now = Date.now(), lane = LANE) {
+  const records = ledgerText.split('\n').filter(Boolean).map(line => { try { return JSON.parse(line); } catch { return null; } }).filter(Boolean);
+  const ended = new Set(records.filter(r => r.kind === 'end' && r.run_id).map(r => r.run_id));
+  return records.filter(r => r.kind === 'start' && r.run_id && r.lane !== lane && !ended.has(r.run_id)
+    && Number.isFinite(Date.parse(r.planned_end)) && Date.parse(r.planned_end) > now).length;
+}
+
 export function createGuard() {
   const gateFile = process.env.MOSO_PROD_GATE;
   const windowsFile = process.env.MOSO_PROD_WINDOWS;
@@ -71,6 +81,8 @@ export function createGuard() {
   let total = 0;
   let maxRpm = 0;
   let budget = null;
+  let fleetBudget = null;
+  let openWindows = 0;
   let tripped = null;
   let window = null;
 
@@ -84,6 +96,8 @@ export function createGuard() {
     get requests() { return total; },
     get maxRpm() { return maxRpm; },
     get budget() { return budget; },
+    get fleetBudget() { return fleetBudget; },
+    get otherOpenWindows() { return openWindows; },
 
     /** Throws Paused(retry) unless the shared gate is open; reads the budget from it. */
     gate() {
@@ -97,7 +111,11 @@ export function createGuard() {
       if (state.open !== true) throw new Paused(`gate closed${state.reason ? ` (${state.reason})` : ''}`, true);
       const value = Number(state.budget_rpm);
       if (!Number.isFinite(value) || value <= 0) throw new Paused('gate has no budget_rpm', true);
-      budget = value;
+      let others = 0;
+      try { others = existsSync(windowsFile) ? otherOpenWindows(readFileSync(windowsFile, 'utf8'), now) : 0; } catch { throw new Paused('ledger unreadable', true); }
+      budget = Math.floor(value / (1 + others));
+      fleetBudget = value;
+      openWindows = others;
     },
 
     /** Reads the source address on the first call; afterwards a different address stops the run. */

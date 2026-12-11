@@ -271,11 +271,15 @@ order, in one sitting.
   `scripts/perf/competitors/prod-guard.mjs`. Production requests were made
   only while the shared production gate was open (it is closed while the
   site's shield has Under Attack mode on and when production health is in
-  doubt), never between 22:00 and 10:00 Helsinki time, and within a
-  fleet-wide budget of 60 requests a minute to all `*.mielenosoitukset.fi`
-  hosts, counted per request (subresources and service-worker requests
-  included) over a rolling minute; in practice at most one mielenosoitukset.fi
-  page load a minute. The source address was read before each chunk and
+  doubt), never between 22:00 and 10:00 Helsinki time, and within the
+  fleet-wide budget of requests a minute to all `*.mielenosoitukset.fi` hosts
+  set in the gate (60 until 13:02 UTC on 11 December 2026, 120 after that,
+  agreed with the site's traffic guard). The budget is shared: this run used
+  it divided by one plus the number of other test lanes with an open window in
+  the shared ledger. Requests were counted per request (subresources and
+  service-worker requests included) over a rolling minute, and a
+  mielenosoitukset.fi page load started only when the counted minute left room
+  for about 60 more. The source address was read before each chunk and
   re-checked every minute. Any production response with `cf-mitigated`, HTTP
   403, 429 or 5xx, a failed production load, a document TTFB above 3 s, a
   changed source address or a chunk running past its planned end stops the
