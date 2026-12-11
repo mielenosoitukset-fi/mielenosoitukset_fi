@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	stdhtml "html"
 	"net/url"
 	"regexp"
@@ -25,11 +26,27 @@ var descriptionDiscarded = map[string]bool{
 
 var descriptionControl = regexp.MustCompile(`[\x00-\x1f\x7f]`)
 
-// descriptionHTMLMaxBytes bounds the field. A longer result is left out of the
-// payload, and the detail page sanitizes the description in the browser as it
-// did before, so the rare very long description cannot push a response past the
-// shared cache's entry limit (responseMaxBytes, 256 KiB).
+// descriptionHTMLMaxBytes bounds the field as the response encodes it: encoding/json
+// writes <, > and & as six-byte escapes, so markup grows about 3.5 times. A longer
+// field is left out of the payload, and the detail page sanitizes the description
+// in the browser as it did before, so a very long description cannot push a
+// response past the shared cache's entry limit (responseMaxBytes, 256 KiB).
 const descriptionHTMLMaxBytes = 64 << 10
+
+// descriptionHTMLField gives the description_html field of a detail payload, or
+// false when the field is left out: the description cannot be parsed, or the
+// field's JSON encoding is longer than descriptionHTMLMaxBytes.
+func descriptionHTMLField(value any) (string, bool) {
+	described, ok := descriptionHTML(value)
+	if !ok || len(described) > descriptionHTMLMaxBytes {
+		return "", false
+	}
+	encoded, err := json.Marshal(described)
+	if err != nil || len(encoded) > descriptionHTMLMaxBytes {
+		return "", false
+	}
+	return described, true
+}
 
 // descriptionHref mirrors safeHref in content.ts: site-relative paths and
 // fragments, or absolute http(s) URLs. Anything else gives no link target.
@@ -57,14 +74,17 @@ func descriptionHref(value string) string {
 // only: no attributes except a checked link target, never input markup. The
 // result is safe to insert as HTML. It parses like a browser's DOMParser
 // (scripting off), so the tree matches what the detail page builds itself.
-func descriptionHTML(value any) string {
+func descriptionHTML(value any) (string, bool) {
 	stored, _ := value.(string)
 	if strings.TrimSpace(stored) == "" {
-		return ""
+		return "", true
 	}
 	root, err := html.ParseWithOptions(strings.NewReader(stored), html.ParseOptionEnableScripting(false))
 	if err != nil {
-		return stdhtml.EscapeString(stored)
+		// The parser refuses some input, such as more than 512 open elements. Serving
+		// it escaped would show markup as text, so the field is left out instead and
+		// the browser sanitizes the description as before.
+		return "", false
 	}
 	var output strings.Builder
 	var walk func(*html.Node)
@@ -109,7 +129,7 @@ func descriptionHTML(value any) string {
 			walk(child)
 		}
 	}
-	return output.String()
+	return output.String(), true
 }
 
 // descriptionBody finds <body> in a parsed document; the browser sanitizer

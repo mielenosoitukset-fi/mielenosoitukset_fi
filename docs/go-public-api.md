@@ -205,10 +205,17 @@ URL or a site-relative path or fragment and gets `rel="noopener noreferrer"`. Th
 rules mirror `sanitizeDescription` in `frontend/src/components/detail/content.ts`,
 so the React host can render the description on the server and the browser shows
 the same markup. It is an empty string when there is no description. It is left
-out when it would be longer than 64 KiB, so a very long description cannot push
-the response past the shared cache's 256 KiB entry limit; the detail page then
-sanitizes the description in the browser, as it does for responses cached before
-the field existed. Treat the field as optional for that reason.
+out in two cases, and the detail page then sanitizes the description in the
+browser, as it does for responses cached before the field existed:
+
+- its JSON encoding would be longer than 64 KiB. `encoding/json` writes `<`, `>`
+  and `&` as six-byte escapes, so that is roughly 18 KiB of markup or more; the
+  limit keeps a very long description from pushing the response past the shared
+  cache's 256 KiB entry limit;
+- the parser refuses the description (for example more than 512 open elements),
+  since serving it escaped would show the markup as text.
+
+Treat the field as optional for these reasons.
 
 The rules exist three times: this Go function, the browser's
 `sanitizeDescription`, and Flask's `sanitize_stored_html` (which also allows

@@ -32,13 +32,19 @@ func TestDescriptionHTMLKeepsEditorVocabulary(t *testing.T) {
 		"<b>a<p>b</b>c":      "<b>a</b><p><b>b</b>c</p>",
 	}
 	for input, want := range cases {
-		if got := descriptionHTML(input); got != want {
+		if got := describe(input); got != want {
 			t.Errorf("descriptionHTML(%q) = %q, want %q", input, got, want)
 		}
 	}
-	if descriptionHTML(nil) != "" || descriptionHTML(42) != "" {
+	if describe(nil) != "" || describe(42) != "" {
 		t.Error("non-string descriptions must give an empty string")
 	}
+}
+
+// describe is descriptionHTML for inputs the parser accepts.
+func describe(value any) string {
+	described, _ := descriptionHTML(value)
+	return described
 }
 
 func TestDescriptionHTMLDropsActiveContent(t *testing.T) {
@@ -53,12 +59,16 @@ func TestDescriptionHTMLDropsActiveContent(t *testing.T) {
 		"<form><input value=x><button>b</button></form>ok":     "ok",
 		"<template><p>t</p></template>ok":                      "ok",
 		// In the body, so the discard list (not the move to <head>) drops them.
-		"x<template><p>t</p></template>y":                                    "xy",
-		"x<style>p{color:red}</style>y":                                      "xy",
-		"x<script>alert(1)</script>y":                                        "xy",
-		"<object data=x>o</object><embed src=x>ok":                           "ok",
+		"x<template><p>t</p></template>y": "xy",
+		"x<style>p{color:red}</style>y":   "xy",
+		"x<script>alert(1)</script>y":     "xy",
+		// Without their discard entries these would be unwrapped and keep their text.
+		"x<iframe>t</iframe>y":                     "xy",
+		"x<form><p>t</p></form>y":                  "xy",
+		"x<button>t</button>y":                     "xy",
+		"<object data=x>o</object><embed src=x>ok": "ok",
 		"<textarea><p>t</p></textarea><select><option>o</option></select>ok": "ok",
-		"<!-- comment -->ok":                                                 "ok",
+		"<!-- comment -->ok": "ok",
 		// Scripting is off, as in DOMParser: noscript content is markup, not raw text.
 		"<noscript><p>n</p></noscript>": "<p>n</p>",
 		// Leading head content goes to <head>, which the browser sanitizer skips too.
@@ -67,7 +77,7 @@ func TestDescriptionHTMLDropsActiveContent(t *testing.T) {
 		"x<title><b>t</b></title>ok": "x&lt;b&gt;t&lt;/b&gt;ok",
 	}
 	for input, want := range cases {
-		if got := descriptionHTML(input); got != want {
+		if got := describe(input); got != want {
 			t.Errorf("descriptionHTML(%q) = %q, want %q", input, got, want)
 		}
 	}
@@ -90,7 +100,11 @@ func TestDescriptionHTMLLinks(t *testing.T) {
 		`<a href="ftp://example.test/x">l</a>`:                                `<a>l</a>`,
 		// An http(s) scheme without "//" has no host; the browser would resolve it
 		// against the page, so it is refused rather than guessed.
-		`<a href="https:example.test">l</a>`:                             `<a>l</a>`,
+		`<a href="https:example.test">l</a>`: `<a>l</a>`,
+		// A browser removes tabs and newlines from URLs, which would turn this
+		// site-relative path into the protocol-relative //evil.example.
+		`<a href="/&#9;/evil.example">l</a>`:                             `<a>l</a>`,
+		`<a href="/&#10;/evil.example">l</a>`:                            `<a>l</a>`,
 		`<a href="mailto:a@example.test">l</a>`:                          `<a>l</a>`,
 		`<a href="//evil.test/x">l</a>`:                                  `<a>l</a>`,
 		`<a href="/\evil.test">l</a>`:                                    `<a>l</a>`,
@@ -99,7 +113,7 @@ func TestDescriptionHTMLLinks(t *testing.T) {
 		`<a href="https://example.test/&quot;onmouseover=&quot;x">l</a>`: `<a href="https://example.test/%22onmouseover=%22x" rel="noopener noreferrer">l</a>`,
 	}
 	for input, want := range cases {
-		if got := descriptionHTML(input); got != want {
+		if got := describe(input); got != want {
 			t.Errorf("descriptionHTML(%q) = %q, want %q", input, got, want)
 		}
 	}
@@ -116,7 +130,7 @@ func TestDescriptionHTMLOutputHasOnlyAllowedMarkup(t *testing.T) {
 		`<math><mtext><table><mglyph><style><img src=x onerror=alert(1)>`,
 	}
 	for _, input := range inputs {
-		got := descriptionHTML(input)
+		got := describe(input)
 		for _, forbidden := range []string{"<script", "<img", "<svg", "<math", "<style", "onerror", "<table", "title="} {
 			if strings.Contains(strings.ToLower(got), forbidden) {
 				t.Errorf("descriptionHTML(%q) = %q contains %s", input, got, forbidden)
@@ -144,8 +158,28 @@ func TestDetailPayloadCarriesDescriptionHTML(t *testing.T) {
 	if _, present := demonstrationPayload(bson.M{"_id": bson.NewObjectID(), "title": "T", "description": long}, "fi")["description_html"]; present {
 		t.Error("a description_html over the size limit must be left out, so the page falls back to the browser sanitizer")
 	}
-	atLimit := strings.Repeat("a", descriptionHTMLMaxBytes)
+	// The limit counts the JSON encoding, two quotes included.
+	atLimit := strings.Repeat("a", descriptionHTMLMaxBytes-2)
 	if got := demonstrationPayload(bson.M{"_id": bson.NewObjectID(), "title": "T", "description": atLimit}, "fi")["description_html"]; got != atLimit {
-		t.Error("a description_html at the size limit is kept")
+		t.Error("a description_html whose encoding is at the size limit is kept")
+	}
+	// 8,000 ampersands are 40,000 bytes of markup (&amp;) but over 80,000 bytes once
+	// encoding/json writes each & as a six-byte escape.
+	escaped := strings.Repeat("&", 8000)
+	if raw, _ := descriptionHTML(escaped); len(raw) >= descriptionHTMLMaxBytes {
+		t.Fatalf("test input should be under the limit before encoding, got %d bytes", len(raw))
+	}
+	if _, present := demonstrationPayload(bson.M{"_id": bson.NewObjectID(), "title": "T", "description": escaped}, "fi")["description_html"]; present {
+		t.Error("a description_html whose JSON encoding is over the limit must be left out")
+	}
+}
+
+func TestDescriptionHTMLParseErrorLeavesFieldOut(t *testing.T) {
+	deep := strings.Repeat("<div>", 600) + "x"
+	if got, ok := descriptionHTML(deep); ok || got != "" {
+		t.Fatalf("descriptionHTML(600 open elements) = %q, %v; want the parser's refusal", got, ok)
+	}
+	if _, present := demonstrationPayload(bson.M{"_id": bson.NewObjectID(), "title": "T", "description": deep}, "fi")["description_html"]; present {
+		t.Error("a description the parser refuses must leave description_html out, not serve escaped markup")
 	}
 }
