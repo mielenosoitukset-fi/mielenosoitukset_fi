@@ -103,15 +103,15 @@ otherwise every hook is a no-op.
 
 | Trigger | Purged | Delay |
 | --- | --- | --- |
-| Flask cancels or restores a demonstration, saves it (`Demonstration.save()`, used by the admin edit form and the MCP admin tools), or records a moderation decision or its undo (`/internal/cache/demonstration`) | `html-demo-<id>`, `html-events` | 2 s debounce, plus up to 30 s broad-purge spacing |
-| Go's change watcher sees a new data fingerprint (document count or newest `updated_at`: a new or deleted demonstration, a Go submission) | `html-events` | watcher poll (~10 s) + the same |
+| Flask cancels or restores a demonstration, saves it (`Demonstration.save()`, used by the admin edit form and the MCP admin tools), merges two (both ids), or records a moderation decision or its undo (`/internal/cache/demonstration`; the route also drops the Go detail entry, clears Redis and marks Go's home, listing, city, calendar and series caches stale) | `html-demo-<id>`, `html-events` | 2 s debounce, plus up to 30 s broad-purge spacing |
+| Go's change watcher sees a new data fingerprint (document count or newest `updated_at`: a new or deleted demonstration, a Go submission, the daily series-break cancel) | `html-events` | watcher poll (~10 s) + the same |
 | Public availability gate closes (lockdown) | tag `html` and the front page by URL (`EDGE_PURGE_FRONT_URLS`, default the apex and `www` front page); never the whole zone | the same |
 | Public app deploy (`deploy/public-app/deploy.sh`, `/internal/cache/edge-purge`) | `html` | the same |
 
 Other writers change demonstrations directly in the database without
-`Demonstration.save()`: applying a change suggestion, merging demonstrations,
-content version rollback, related-demonstration links, editor lists, account
-erasure, city assignment and maintenance scripts. They trigger no purge: their pages refresh when the edge copy expires and the host and Go
+`Demonstration.save()` and without bumping `updated_at`: applying a change
+suggestion, content version rollback, related-demonstration links, editor lists,
+account erasure, city assignment and maintenance scripts. They trigger no purge: their pages refresh when the edge copy expires and the host and Go
 caches have expired (see the bounds below). Moving such a writer to
 `Demonstration.save()` or calling `invalidate_public_demo` from it removes the gap.
 
@@ -143,9 +143,10 @@ purge lands within about 32 s.
 
 | Event | Purge working | Purge failing |
 | --- | --- | --- |
-| Cancel, restore, save, moderation decision or undo | ≤ ~32 s, repeated at 65 s | ≤ T + H |
-| Other change the watcher sees (new or deleted demonstration) | ≤ ~42 s (watcher poll + purge), repeated at 65 s | ≤ T + H + ~10 s |
-| Direct database write that bumps only `last_modified` | not purged: ≤ T + H + the Go cache lifetime (details up to 15 min) | same |
+| Cancel, restore, save, merge, moderation decision or undo | ≤ ~32 s on the detail page and on lists, including the front page; a list rebuilt from a stale Go copy during the purge is removed by the repeat at 65 s | ≤ T + H |
+| Flask's call to the Go API fails (Go down, timeout; Flask logs a warning) | nothing is invalidated or purged: the detail page ≤ T + H + the Go detail lifetime (up to 15 min); lists ≤ T + H + their Go lifetimes (front page refresh after 60 s, other lists 30 s to 5 min) | same |
+| Other change the watcher sees (new or deleted demonstration, series-break cancel) | ≤ ~42 s (watcher poll + purge), repeated at 65 s | ≤ T + H + ~10 s |
+| Direct database write that bumps neither `updated_at` nor calls the invalidate route | not purged: ≤ T + H + the Go cache lifetime (details up to 15 min) | same |
 | Lockdown | host stops marking at once; marked pages and the front page emptied in ≤ ~32 s | cached pages may answer for ≤ T |
 | Deploy | old pages gone ≤ ~32 s after the host is warm | old pages (old asset names) for ≤ T |
 | Midnight | entries never live past Helsinki midnight | same |

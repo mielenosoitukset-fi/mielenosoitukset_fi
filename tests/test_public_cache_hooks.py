@@ -85,3 +85,74 @@ def test_failed_decisions_do_not_invalidate(app, db, invalidated):
         with pytest.raises(decisions.UndoWindowClosed):
             decisions.undo_demo_approval(db, demo_id, actor=_actor(), source="test")
     assert invalidated == []
+
+
+class _FailingFollowUp:
+    """A database whose demonstrations collection fails every update_one.
+
+    The decision's own conditional write (find_one_and_update) still goes
+    through, so this is a database error after the decision is committed.
+    """
+
+    def __init__(self, db):
+        self._db = db
+
+    def __getattr__(self, name):
+        if name == "demonstrations":
+            return _FailingCollection(self._db.demonstrations)
+        return getattr(self._db, name)
+
+    def __getitem__(self, name):
+        return self.demonstrations if name == "demonstrations" else self._db[name]
+
+
+class _FailingCollection:
+    def __init__(self, collection):
+        self._collection = collection
+
+    def update_one(self, *args, **kwargs):
+        raise RuntimeError("database error after the decision")
+
+    def __getattr__(self, name):
+        return getattr(self._collection, name)
+
+
+def test_committed_decisions_invalidate_even_if_a_later_write_fails(app, db, invalidated):
+    demo_id = _pending(db)
+    with app.app_context():
+        with pytest.raises(RuntimeError):
+            decisions.apply_demo_decision(_FailingFollowUp(db), demo_id, "approved", actor=_actor(), source="test",
+                                          email_sender=_Sender(), notify_submitter=False)
+        assert invalidated == [str(demo_id)]
+        assert invalidated.seen[str(demo_id)]["approved"] is True
+        with pytest.raises(RuntimeError):
+            decisions.undo_demo_approval(_FailingFollowUp(db), demo_id, actor=_actor(), source="test")
+    assert invalidated == [str(demo_id)] * 2
+    assert invalidated.seen[str(demo_id)]["approved"] is False
+
+
+def test_merge_invalidates_the_hidden_duplicate_too(app, db, seeded_data, invalidated):
+    from mielenosoitukset_fi.utils.classes.Demonstration import Demonstration
+
+    primary_doc = db.demonstrations.find_one({"_id": seeded_data["demo_id"]})
+    duplicate_doc = {key: value for key, value in primary_doc.items() if key not in ("_id", "moderation_decision", "slug")}
+    duplicate_doc.update({"_id": ObjectId(), "aliases": []})
+    db.demonstrations.insert_one(duplicate_doc)
+    with app.app_context():
+        Demonstration.from_dict(primary_doc).merge(str(duplicate_doc["_id"]))
+    assert str(duplicate_doc["_id"]) in invalidated
+    assert invalidated.seen[str(duplicate_doc["_id"])]["hide"] is True
+    assert str(primary_doc["_id"]) in invalidated
+
+
+def test_series_break_cancel_bumps_the_public_version(db, monkeypatch):
+    from mielenosoitukset_fi.scripts import repeat_v2
+
+    monkeypatch.setattr(repeat_v2, "demonstrations_collection", db.demonstrations)
+    monkeypatch.setattr(repeat_v2, "DRY_RUN", False, raising=False)
+    parent = {"_id": ObjectId(), "break_dates": ["2030-02-01"]}
+    child_id = db.demonstrations.insert_one({"parent": parent["_id"], "date": "2030-02-01", "title": "Tauko"}).inserted_id
+    assert repeat_v2.mark_break_children_cancelled(parent) == 1
+    child = db.demonstrations.find_one({"_id": child_id})
+    assert child["cancelled"] is True
+    assert child["updated_at"] == child["cancelled_at"]

@@ -14,6 +14,34 @@ type fakeDetail struct{ dropped []bson.ObjectID }
 
 func (f *fakeDetail) Invalidate(id bson.ObjectID) { f.dropped = append(f.dropped, id) }
 
+type fakeDetailWithLists struct {
+	fakeDetail
+	listsMarked int
+}
+
+func (f *fakeDetailWithLists) listsChanged() { f.listsMarked++ }
+
+// The real detail store marks its lists stale through the invalidate route.
+var _ listInvalidator = (*cachedDetailStore)(nil)
+
+// A change the watch cannot see (no updated_at bump) still marks the home,
+// listing, city, calendar and series caches stale, so the front page does not
+// keep showing a taken-down demonstration for its cache lifetime.
+func TestCacheInvalidateMarksListsStale(t *testing.T) {
+	detail := &fakeDetailWithLists{}
+	handler := cacheInvalidateHandler(http.NotFoundHandler(), "secret-token", detail, nil)
+	id := bson.NewObjectID()
+	for _, token := range []string{"wrong", "secret-token"} {
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest(http.MethodPost, cacheInvalidatePath, strings.NewReader(`{"id":"`+id.Hex()+`"}`))
+		r.Header.Set("X-Cache-Token", token)
+		handler.ServeHTTP(w, r)
+	}
+	if detail.listsMarked != 1 || len(detail.dropped) != 1 {
+		t.Fatalf("lists marked %d times, details dropped %d", detail.listsMarked, len(detail.dropped))
+	}
+}
+
 type fakeShared struct{ cleared int }
 
 func (f *fakeShared) get(context.Context, string) (cachedResponse, bool) {
