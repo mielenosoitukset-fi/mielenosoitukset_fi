@@ -1,0 +1,162 @@
+# VELOCITY performance checks (docs/performance/velocity, scripts/perf/README.md).
+#
+# No job here is a required check yet. Making one required changes the
+# repository ruleset, which is the maintainer's decision. GitHub-hosted runners
+# on purpose: the AX41 runner group only runs allowlisted workflow revisions.
+#
+# The base for a comparison is HEAD^1: the base branch tip for a pull request
+# merge commit, the previous queue entry for a merge group commit, origin/main
+# for a manual run.
+name: Performance
+
+on:
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: perf-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  perf-definitions:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        id: python
+        with:
+          python-version: "3.12"
+
+      # No code from the change runs in this job before this step, and the step
+      # depends on nothing an earlier step could have written: it picks the base
+      # itself, resets PATH, calls Python by absolute path in isolated mode (-I:
+      # no current directory on sys.path, no PYTHON* variables), pins the parser
+      # here rather than reading the change's requirements.txt, and the guard
+      # compares two commits, never the files on disk. The change's own tests
+      # run in the separate perf-guard-tests job.
+      - name: Targets are not loosened, and other changes carry a decision-log entry
+        env:
+          GUARD_PYTHON: ${{ steps.python.outputs.python-path }}
+        run: |
+          set -eu
+          export PATH=/usr/bin:/bin
+          if [ "${{ github.event_name }}" = workflow_dispatch ]; then
+            git fetch --quiet --depth=1 origin main
+            base=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
+          else
+            base=$(git rev-parse --verify 'HEAD^1^{commit}')
+          fi
+          "$GUARD_PYTHON" -I -m pip install --quiet --disable-pip-version-check --no-deps --only-binary=:all: PyYAML==6.0.3
+          # The base's copy of the guard judges the change, so a change cannot
+          # weaken the guard and loosen a target at once. The change's own copy
+          # runs only when the base has none (the change that adds the guard).
+          guard="$RUNNER_TEMP/definitions_guard.py"
+          if git cat-file -e "$base:scripts/perf/definitions_guard.py" 2>/dev/null; then
+            echo "Running the guard from $base"
+            git show "$base:scripts/perf/definitions_guard.py" > "$guard"
+          else
+            echo "The base has no guard; running this change's copy"
+            git show "HEAD:scripts/perf/definitions_guard.py" > "$guard"
+          fi
+          "$GUARD_PYTHON" -I "$guard" --base "$base"
+
+  perf-guard-tests:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Guard unit tests
+        run: |
+          python -m pip install --quiet --disable-pip-version-check --no-deps --only-binary=:all: PyYAML==6.0.3
+          python -m unittest scripts/perf/test_definitions_guard.py
+
+  perf-budgets:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Choose the comparison base
+        run: |
+          if [ "${{ github.event_name }}" = workflow_dispatch ]; then
+            git fetch --depth=1 origin main && echo "PERF_BASE=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_ENV"
+          else
+            echo "PERF_BASE=$(git rev-parse HEAD^1)" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: |
+            package-lock.json
+            scripts/perf/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build the candidate
+        run: |
+          python -m pip install --quiet "$(sed -n '/^Markdown==/p' requirements.txt)"
+          npm ci --no-audit --no-fund
+          npm run app:build
+          npm ci --prefix scripts/perf --no-audit --no-fund --ignore-scripts
+
+      - name: Harness unit tests
+        run: node --test 'scripts/perf/test/*.test.mjs'
+
+      - name: Install Chromium if a plug-in check needs it
+        run: |
+          if node scripts/perf/budgets.mjs --needs-browser; then
+            npx --prefix scripts/perf playwright-core install --with-deps chromium
+          fi
+
+      - name: Build the base
+        # The candidate's harness measures both builds, so a change to the
+        # harness cannot make only one side look better.
+        continue-on-error: true
+        run: |
+          git worktree add --detach ../perf-base "$PERF_BASE"
+          cd ../perf-base
+          npm ci --no-audit --no-fund
+          npm run app:build
+
+      - name: Measure the base
+        continue-on-error: true
+        run: node scripts/perf/budgets.mjs --app-root ../perf-base --out perf-base.json > /dev/null
+
+      - name: Measure the candidate and compare
+        run: |
+          compare=""
+          if [ -s perf-base.json ]; then compare="--compare perf-base.json"; fi
+          node scripts/perf/budgets.mjs $compare --out perf-budgets.json --summary "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-budgets
+          path: |
+            perf-budgets.json
+            perf-base.json
+          if-no-files-found: ignore
+          retention-days: 30
