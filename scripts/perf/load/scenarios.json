@@ -1,0 +1,659 @@
+{
+ "seed": 20261211,
+ "_units": "Stream rates are requests per second of the whole mix. The human mixes carry 8.61 requests per HTML page view (see README), so 1 page/s = 8.61 req/s.",
+ "upstreams": {"node": "http://127.0.0.1:38090", "go": "http://127.0.0.1:38091", "flask": "unix:/tmp/moso-load/flask.sock"},
+ "data": {},
+ "mixes": {
+  "human": [
+   {"name": "html_home", "class": "essential", "upstream": "node", "path": "/", "weight": 65},
+   {"name": "html_detail", "class": "essential", "upstream": "node", "path": "/demonstration/{detail}", "weight": 14},
+   {"name": "html_listing", "class": "essential", "upstream": "node", "path": "/demonstrations", "weight": 4},
+   {"name": "html_city", "class": "essential", "upstream": "node", "path": "/city/{city}", "weight": 4},
+   {"name": "html_today", "class": "essential", "upstream": "node", "path": "/city/helsinki/tanaan", "weight": 4},
+   {"name": "html_tag", "class": "essential", "upstream": "node", "path": "/tag/{tag}", "weight": 3},
+   {"name": "html_today_all", "class": "essential", "upstream": "node", "path": "/mielenosoitukset-tanaan", "weight": 1},
+   {"name": "html_calendar", "class": "essential", "upstream": "node", "path": "/calendar/", "weight": 4},
+   {"name": "html_org", "class": "essential", "upstream": "node", "path": "/organization/{org}", "weight": 1},
+   {"name": "api_list", "class": "essential", "upstream": "go", "path": "/api/demonstrations?per_page=20&page=1", "weight": 6},
+   {"name": "api_detail", "class": "essential", "upstream": "go", "path": "/api/demonstrations/{detail_id}", "weight": 7},
+   {
+    "name": "beacon_vitals",
+    "class": "optional",
+    "upstream": "flask",
+    "method": "POST",
+    "path": "/api/analytics/vitals",
+    "body": "{\"metric\":\"TTFB\",\"value\":180}",
+    "headers": {"Content-Type": "application/json", "Referer": "http://127.0.0.1/demonstrations"},
+    "weight": 62
+   },
+   {
+    "name": "beacon_pageview",
+    "class": "optional",
+    "upstream": "flask",
+    "method": "POST",
+    "path": "/api/analytics/pageview",
+    "body": "{\"referrer\":\"\"}",
+    "headers": {"Content-Type": "application/json", "Referer": "http://127.0.0.1/"},
+    "weight": 18
+   },
+   {
+    "name": "beacon_track_view",
+    "class": "optional",
+    "upstream": "flask",
+    "method": "POST",
+    "path": "/api/analytics/track_view",
+    "body": "{\"demo_id\":\"{detail_id}\"}",
+    "headers": {"Content-Type": "application/json"},
+    "weight": 7
+   },
+   {
+    "name": "notifications",
+    "class": "optional",
+    "upstream": "flask",
+    "path": "/api/notifications/",
+    "weight": 10,
+    "ok_status": [200, 302, 401]
+   },
+   {
+    "name": "beacon_event",
+    "class": "optional",
+    "upstream": "go",
+    "method": "POST",
+    "path": "/api/analytics/event",
+    "body": "{\"event\":\"map_open\",\"resource_id\":\"\"}",
+    "headers": {"Content-Type": "application/json", "Origin": "http://127.0.0.1:38090"},
+    "weight": 1
+   },
+   {"name": "static_css", "class": "supporting", "upstream": "flask", "path": "/static/css/style.css", "weight": 150},
+   {"name": "static_fa", "class": "supporting", "upstream": "flask", "path": "/static/fa/css/all.css", "weight": 100},
+   {"name": "static_js", "class": "supporting", "upstream": "flask", "path": "/static/js/site_analytics.js", "weight": 100},
+   {"name": "static_header_css", "class": "supporting", "upstream": "flask", "path": "/static/css/public-header.css", "weight": 100},
+   {
+    "name": "static_revalidate",
+    "class": "supporting",
+    "upstream": "flask",
+    "path": "/static/css/user-workspace.css",
+    "headers": {"If-Modified-Since": "Fri, 11 Dec 2026 00:00:00 GMT"},
+    "weight": 150
+   },
+   {"name": "app_assets", "class": "supporting", "upstream": "node", "path": "/app-assets/{app_asset}", "weight": 50}
+  ],
+  "human_event": [
+   {"name": "html_detail", "class": "essential", "upstream": "node", "path": "/demonstration/{detail}", "weight": 40},
+   {"name": "html_home", "class": "essential", "upstream": "node", "path": "/", "weight": 25},
+   {"name": "html_today", "class": "essential", "upstream": "node", "path": "/city/helsinki/tanaan", "weight": 15},
+   {"name": "html_city", "class": "essential", "upstream": "node", "path": "/city/helsinki", "weight": 10},
+   {"name": "html_listing", "class": "essential", "upstream": "node", "path": "/demonstrations", "weight": 5},
+   {"name": "html_calendar", "class": "essential", "upstream": "node", "path": "/calendar/", "weight": 5},
+   {"name": "api_list", "class": "essential", "upstream": "go", "path": "/api/demonstrations?per_page=20&page=1", "weight": 6},
+   {"name": "api_detail", "class": "essential", "upstream": "go", "path": "/api/demonstrations/{detail_id}", "weight": 7},
+   {
+    "name": "beacon_vitals",
+    "class": "optional",
+    "upstream": "flask",
+    "method": "POST",
+    "path": "/api/analytics/vitals",
+    "body": "{\"metric\":\"LCP\",\"value\":1400}",
+    "headers": {"Content-Type": "application/json", "Referer": "http://127.0.0.1/demonstration/x"},
+    "weight": 62
+   },
+   {
+    "name": "beacon_pageview",
+    "class": "optional",
+    "upstream": "flask",
+    "method": "POST",
+    "path": "/api/analytics/pageview",
+    "body": "{\"referrer\":\"\"}",
+    "headers": {"Content-Type": "application/json", "Referer": "http://127.0.0.1/"},
+    "weight": 18
+   },
+   {
+    "name": "beacon_track_view",
+    "class": "optional",
+    "upstream": "flask",
+    "method": "POST",
+    "path": "/api/analytics/track_view",
+    "body": "{\"demo_id\":\"{detail_id}\"}",
+    "headers": {"Content-Type": "application/json"},
+    "weight": 28
+   },
+   {
+    "name": "beacon_event",
+    "class": "optional",
+    "upstream": "go",
+    "method": "POST",
+    "path": "/api/analytics/event",
+    "body": "{\"event\":\"map_open\",\"resource_id\":\"\"}",
+    "headers": {"Content-Type": "application/json", "Origin": "http://127.0.0.1:38090"},
+    "weight": 1
+   },
+   {"name": "static_css", "class": "supporting", "upstream": "flask", "path": "/static/css/style.css", "weight": 150},
+   {"name": "static_fa", "class": "supporting", "upstream": "flask", "path": "/static/fa/css/all.css", "weight": 100},
+   {"name": "static_js", "class": "supporting", "upstream": "flask", "path": "/static/js/site_analytics.js", "weight": 100},
+   {"name": "static_header_css", "class": "supporting", "upstream": "flask", "path": "/static/css/public-header.css", "weight": 100},
+   {
+    "name": "static_revalidate",
+    "class": "supporting",
+    "upstream": "flask",
+    "path": "/static/css/user-workspace.css",
+    "headers": {"If-Modified-Since": "Fri, 11 Dec 2026 00:00:00 GMT"},
+    "weight": 150
+   },
+   {"name": "app_assets", "class": "supporting", "upstream": "node", "path": "/app-assets/{app_asset}", "weight": 50}
+  ],
+  "html_only": [
+   {"name": "html_home", "class": "essential", "upstream": "node", "path": "/", "weight": 65},
+   {"name": "html_detail", "class": "essential", "upstream": "node", "path": "/demonstration/{detail}", "weight": 14},
+   {"name": "html_listing", "class": "essential", "upstream": "node", "path": "/demonstrations", "weight": 4},
+   {"name": "html_city", "class": "essential", "upstream": "node", "path": "/city/{city}", "weight": 4},
+   {"name": "html_today", "class": "essential", "upstream": "node", "path": "/city/helsinki/tanaan", "weight": 4},
+   {"name": "html_tag", "class": "essential", "upstream": "node", "path": "/tag/{tag}", "weight": 3},
+   {"name": "html_calendar", "class": "essential", "upstream": "node", "path": "/calendar/", "weight": 4},
+   {"name": "html_org", "class": "essential", "upstream": "node", "path": "/organization/{org}", "weight": 1},
+   {"name": "api_list", "class": "essential", "upstream": "go", "path": "/api/demonstrations?per_page=20&page=1", "weight": 6},
+   {"name": "api_detail", "class": "essential", "upstream": "go", "path": "/api/demonstrations/{detail_id}", "weight": 7}
+  ],
+  "flask_supporting": [
+   {"name": "static_css", "class": "supporting", "upstream": "flask", "path": "/static/css/style.css", "weight": 150},
+   {"name": "static_fa", "class": "supporting", "upstream": "flask", "path": "/static/fa/css/all.css", "weight": 100},
+   {"name": "static_js", "class": "supporting", "upstream": "flask", "path": "/static/js/site_analytics.js", "weight": 100},
+   {
+    "name": "static_revalidate",
+    "class": "supporting",
+    "upstream": "flask",
+    "path": "/static/css/user-workspace.css",
+    "headers": {"If-Modified-Since": "Fri, 11 Dec 2026 00:00:00 GMT"},
+    "weight": 150
+   },
+   {
+    "name": "beacon_vitals",
+    "class": "optional",
+    "upstream": "flask",
+    "method": "POST",
+    "path": "/api/analytics/vitals",
+    "body": "{\"metric\":\"TTFB\",\"value\":180}",
+    "headers": {"Content-Type": "application/json", "Referer": "http://127.0.0.1/"},
+    "weight": 62
+   }
+  ],
+  "crawler": [
+   {
+    "name": "crawl_city_calendar",
+    "class": "background",
+    "upstream": "node",
+    "path": "/city/{city}/calendar/{crawl_year}/{crawl_month}/",
+    "weight": 60,
+    "ok_status": [200, 301, 308, 404]
+   },
+   {
+    "name": "crawl_calendar",
+    "class": "background",
+    "upstream": "node",
+    "path": "/calendar/{crawl_year}/{crawl_month}/",
+    "weight": 20,
+    "ok_status": [200, 301, 308, 404]
+   },
+   {
+    "name": "crawl_detail",
+    "class": "background",
+    "upstream": "node",
+    "path": "/demonstration/{detail}",
+    "weight": 10,
+    "ok_status": [200, 301, 404]
+   },
+   {
+    "name": "crawl_api_detail",
+    "class": "background",
+    "upstream": "go",
+    "path": "/api/demonstrations/{detail_id}",
+    "weight": 10,
+    "ok_status": [200, 404]
+   }
+  ],
+  "scanner": [
+   {
+    "name": "scan_php",
+    "class": "background",
+    "upstream": "flask",
+    "path": "/{rand}.php",
+    "weight": 50,
+    "ok_status": [400, 403, 404, 405, 429]
+   },
+   {
+    "name": "scan_env",
+    "class": "background",
+    "upstream": "flask",
+    "path": "/.env",
+    "weight": 20,
+    "ok_status": [400, 403, 404, 405, 429]
+   },
+   {
+    "name": "scan_wp",
+    "class": "background",
+    "upstream": "flask",
+    "path": "/wp-login.php",
+    "weight": 20,
+    "ok_status": [400, 403, 404, 405, 429]
+   },
+   {
+    "name": "scan_git",
+    "class": "background",
+    "upstream": "flask",
+    "path": "/.git/config",
+    "weight": 10,
+    "ok_status": [400, 403, 404, 405, 429]
+   }
+  ]
+ },
+ "scenarios": {
+  "ordinary": {
+   "description": "Median minute of December 2026: about 3 human page views and 20 crawler requests a minute.",
+   "timeout_ms": 10000,
+   "streams": [
+    {
+     "name": "human",
+     "mix": "human",
+     "clients": 300,
+     "stages": [
+      {"duration_s": 60, "from": 0.43, "to": 0.43}
+     ]
+    },
+    {
+     "name": "crawler",
+     "mix": "crawler",
+     "clients": 20,
+     "stages": [
+      {"duration_s": 60, "from": 0.4, "to": 0.4}
+     ]
+    }
+   ]
+  },
+  "peak_measured": {
+   "description": "Estimated peak minute of the historical peak (21-23 Oct 2026): 4 page views/s plus crawler background at its p99 minute (5 req/s).",
+   "timeout_ms": 10000,
+   "streams": [
+    {
+     "name": "human",
+     "mix": "human",
+     "clients": 2000,
+     "hot_share": 0.2,
+     "stages": [
+      {"duration_s": 120, "from": 34.4, "to": 34.4}
+     ]
+    },
+    {
+     "name": "crawler",
+     "mix": "crawler",
+     "clients": 20,
+     "stages": [
+      {"duration_s": 120, "from": 5, "to": 5}
+     ]
+    }
+   ]
+  },
+  "peak_x3": {
+   "description": "Three times the measured peak minute (12 page views/s).",
+   "timeout_ms": 10000,
+   "streams": [
+    {
+     "name": "human",
+     "mix": "human",
+     "clients": 5000,
+     "hot_share": 0.2,
+     "stages": [
+      {"duration_s": 120, "from": 103.3, "to": 103.3}
+     ]
+    },
+    {
+     "name": "crawler",
+     "mix": "crawler",
+     "clients": 20,
+     "stages": [
+      {"duration_s": 120, "from": 5, "to": 5}
+     ]
+    }
+   ]
+  },
+  "peak_x10": {
+   "description": "Ten times the measured peak minute (40 page views/s).",
+   "timeout_ms": 10000,
+   "streams": [
+    {
+     "name": "human",
+     "mix": "human",
+     "clients": 20000,
+     "hot_share": 0.2,
+     "stages": [
+      {"duration_s": 120, "from": 344, "to": 344}
+     ]
+    },
+    {
+     "name": "crawler",
+     "mix": "crawler",
+     "clients": 20,
+     "stages": [
+      {"duration_s": 120, "from": 5, "to": 5}
+     ]
+    }
+   ]
+  },
+  "ramp_human": {
+   "description": "Stepped ramp of the full human mix to saturation: 10, 20, 40, 80, 160, 320 page views/s, 30 s each.",
+   "timeout_ms": 10000,
+   "max_inflight": 8000,
+   "streams": [
+    {
+     "name": "human",
+     "mix": "human",
+     "clients": 50000,
+     "hot_share": 0.2,
+     "stages": [
+      {"duration_s": 30, "from": 86, "to": 86},
+      {"duration_s": 30, "from": 172, "to": 172},
+      {"duration_s": 30, "from": 344, "to": 344},
+      {"duration_s": 30, "from": 689, "to": 689},
+      {"duration_s": 30, "from": 1378, "to": 1378},
+      {"duration_s": 30, "from": 2755, "to": 2755}
+     ]
+    }
+   ]
+  },
+  "ramp_html": {
+   "description": "Stepped ramp of essential page and API reads only (Node + Go), 30 s per step.",
+   "timeout_ms": 10000,
+   "max_inflight": 8000,
+   "streams": [
+    {
+     "name": "html",
+     "mix": "html_only",
+     "clients": 50000,
+     "hot_share": 0.2,
+     "stages": [
+      {"duration_s": 30, "from": 50, "to": 50},
+      {"duration_s": 30, "from": 100, "to": 100},
+      {"duration_s": 30, "from": 200, "to": 200},
+      {"duration_s": 30, "from": 400, "to": 400},
+      {"duration_s": 30, "from": 800, "to": 800},
+      {"duration_s": 30, "from": 1600, "to": 1600},
+      {"duration_s": 30, "from": 3200, "to": 3200}
+     ]
+    }
+   ]
+  },
+  "ramp_flask": {
+   "description": "Stepped ramp of what a page view sends to Flask (static files, revalidations, vitals), 30 s per step.",
+   "timeout_ms": 10000,
+   "max_inflight": 8000,
+   "streams": [
+    {
+     "name": "flask",
+     "mix": "flask_supporting",
+     "clients": 50000,
+     "stages": [
+      {"duration_s": 30, "from": 50, "to": 50},
+      {"duration_s": 30, "from": 100, "to": 100},
+      {"duration_s": 30, "from": 200, "to": 200},
+      {"duration_s": 30, "from": 400, "to": 400},
+      {"duration_s": 30, "from": 800, "to": 800},
+      {"duration_s": 30, "from": 1600, "to": 1600}
+     ]
+    }
+   ]
+  },
+  "burst": {
+   "description": "Sudden event burst: 1 to 40 page views/s within one second, event-skewed mix (70 % of detail views on one hot event), then back to 4.",
+   "timeout_ms": 10000,
+   "streams": [
+    {
+     "name": "human",
+     "mix": "human_event",
+     "clients": 20000,
+     "hot_share": 0.7,
+     "stages": [
+      {"duration_s": 15, "from": 8.6, "to": 8.6},
+      {"duration_s": 1, "from": 8.6, "to": 344},
+      {"duration_s": 60, "from": 344, "to": 344},
+      {"duration_s": 30, "from": 34.4, "to": 34.4}
+     ]
+    },
+    {
+     "name": "crawler",
+     "mix": "crawler",
+     "clients": 20,
+     "stages": [
+      {"duration_s": 106, "from": 5, "to": 5}
+     ]
+    }
+   ]
+  },
+  "cold_burst": {
+   "description": "The burst against empty caches: the runner restarts Go and Node and flushes Redis first.",
+   "timeout_ms": 10000,
+   "prepare": ["restart:go", "restart:node", "flush:redis"],
+   "streams": [
+    {
+     "name": "human",
+     "mix": "human_event",
+     "clients": 20000,
+     "hot_share": 0.7,
+     "stages": [
+      {"duration_s": 1, "from": 344, "to": 344},
+      {"duration_s": 59, "from": 344, "to": 344},
+      {"duration_s": 30, "from": 34.4, "to": 34.4}
+     ]
+    },
+    {
+     "name": "crawler",
+     "mix": "crawler",
+     "clients": 20,
+     "stages": [
+      {"duration_s": 90, "from": 5, "to": 5}
+     ]
+    }
+   ]
+  },
+  "writes_under_load": {
+   "description": "Three times peak while events are edited (1/s) and published (every 10 s) directly in MongoDB; measures how long a new event takes to appear.",
+   "timeout_ms": 10000,
+   "streams": [
+    {
+     "name": "human",
+     "mix": "human",
+     "clients": 5000,
+     "hot_share": 0.2,
+     "stages": [
+      {"duration_s": 150, "from": 103.3, "to": 103.3}
+     ]
+    }
+   ],
+   "actions": [
+    {"at_s": 10, "do": "writes", "until_s": 130, "edit_per_s": 1, "publish_every_s": 10}
+   ]
+  },
+  "invalidation_under_load": {
+   "description": "Three times peak while the cancellation path invalidates one event's caches every second (Go internal invalidate, clears the Redis namespace).",
+   "timeout_ms": 10000,
+   "streams": [
+    {
+     "name": "human",
+     "mix": "human",
+     "clients": 5000,
+     "hot_share": 0.2,
+     "stages": [
+      {"duration_s": 120, "from": 103.3, "to": 103.3}
+     ]
+    }
+   ],
+   "actions": [
+    {"at_s": 20, "do": "invalidate", "until_s": 100, "every_s": 1}
+   ]
+  },
+  "slow_db": {
+   "description": "Three times peak while MongoDB round trips slow down: +100 ms at 30 s, +500 ms at 60 s, +1500 ms at 90 s, +3000 ms at 120 s, normal at 150 s.",
+   "timeout_ms": 10000,
+   "streams": [
+    {
+     "name": "human",
+     "mix": "human",
+     "clients": 5000,
+     "hot_share": 0.2,
+     "stages": [
+      {"duration_s": 210, "from": 103.3, "to": 103.3}
+     ]
+    }
+   ],
+   "actions": [
+    {"at_s": 30, "do": "mongo_delay", "ms": 100},
+    {"at_s": 60, "do": "mongo_delay", "ms": 500},
+    {"at_s": 90, "do": "mongo_delay", "ms": 1500},
+    {"at_s": 120, "do": "mongo_delay", "ms": 3000},
+    {"at_s": 150, "do": "mongo_delay", "ms": 0, "recovery": true}
+   ]
+  },
+  "db_down": {
+   "description": "Three times peak with MongoDB unreachable from 30 s to 90 s.",
+   "timeout_ms": 10000,
+   "streams": [
+    {
+     "name": "human",
+     "mix": "human",
+     "clients": 5000,
+     "hot_share": 0.2,
+     "stages": [
+      {"duration_s": 180, "from": 103.3, "to": 103.3}
+     ]
+    }
+   ],
+   "actions": [
+    {"at_s": 30, "do": "mongo_down", "on": true},
+    {"at_s": 90, "do": "mongo_down", "on": false, "recovery": true}
+   ]
+  },
+  "redis_down": {
+   "description": "Three times peak with Redis stopped from 30 s to 90 s.",
+   "timeout_ms": 10000,
+   "streams": [
+    {
+     "name": "human",
+     "mix": "human",
+     "clients": 5000,
+     "hot_share": 0.2,
+     "stages": [
+      {"duration_s": 150, "from": 103.3, "to": 103.3}
+     ]
+    }
+   ],
+   "actions": [
+    {"at_s": 30, "do": "stop:redis"},
+    {"at_s": 90, "do": "start:redis", "recovery": true}
+   ]
+  },
+  "flask_slow": {
+   "description": "Three times peak, 30 % of visitors carry a cookie, and Flask answers 2 s late from 30 s to 90 s (session lookups and every Flask route).",
+   "timeout_ms": 10000,
+   "streams": [
+    {
+     "name": "human",
+     "mix": "human",
+     "clients": 5000,
+     "hot_share": 0.2,
+     "cookie_share": 0.3,
+     "stages": [
+      {"duration_s": 150, "from": 103.3, "to": 103.3}
+     ]
+    }
+   ],
+   "actions": [
+    {"at_s": 30, "do": "flask_delay", "ms": 2000},
+    {"at_s": 90, "do": "flask_delay", "ms": 0, "recovery": true}
+   ]
+  },
+  "restart_go_slow_db": {
+   "description": "Go API restart while MongoDB is slow (+1000 ms), as in the 11 Nov 2026 incident; delay removed at 100 s.",
+   "timeout_ms": 10000,
+   "streams": [
+    {
+     "name": "human",
+     "mix": "human",
+     "clients": 5000,
+     "hot_share": 0.2,
+     "stages": [
+      {"duration_s": 160, "from": 103.3, "to": 103.3}
+     ]
+    }
+   ],
+   "actions": [
+    {"at_s": 20, "do": "mongo_delay", "ms": 1000},
+    {"at_s": 40, "do": "restart:go"},
+    {"at_s": 100, "do": "mongo_delay", "ms": 0, "recovery": true}
+   ]
+  },
+  "scanner_burst": {
+   "description": "Three times peak plus a vulnerability scanner at 250 req/s for 10 s (the busiest observed second was 247 req/s).",
+   "timeout_ms": 10000,
+   "streams": [
+    {
+     "name": "human",
+     "mix": "human",
+     "clients": 5000,
+     "hot_share": 0.2,
+     "stages": [
+      {"duration_s": 90, "from": 103.3, "to": 103.3}
+     ]
+    },
+    {
+     "name": "scanner",
+     "mix": "scanner",
+     "clients": 3,
+     "stages": [
+      {"duration_s": 30, "from": 0, "to": 0},
+      {"duration_s": 10, "from": 250, "to": 250},
+      {"duration_s": 50, "from": 0, "to": 0}
+     ]
+    }
+   ]
+  },
+  "cookie_peak_x3": {
+   "description": "Three times peak of page reads only, cookie share set by the runner (--cookie-share), for the cookie sweep.",
+   "timeout_ms": 10000,
+   "streams": [
+    {
+     "name": "html",
+     "mix": "html_only",
+     "clients": 5000,
+     "hot_share": 0.2,
+     "stages": [
+      {"duration_s": 60, "from": 120, "to": 120}
+     ]
+    }
+   ]
+  },
+  "flask_hang": {
+   "description": "Measured peak through the Apache front (run.py --via-apache). Flask stops answering for 60 s (each response held 60 s) from 30 s to 90 s. Shows whether a stuck Flask takes the Node pages down with it by filling Apache's workers.",
+   "timeout_ms": 10000,
+   "streams": [
+    {
+     "name": "human",
+     "mix": "human",
+     "clients": 20000,
+     "hot_share": 0.2,
+     "stages": [
+      {"duration_s": 180, "from": 34.4, "to": 34.4}
+     ]
+    },
+    {
+     "name": "crawler",
+     "mix": "crawler",
+     "clients": 20,
+     "stages": [
+      {"duration_s": 180, "from": 5, "to": 5}
+     ]
+    }
+   ],
+   "actions": [
+    {"at_s": 30, "do": "flask_delay", "ms": 60000},
+    {"at_s": 90, "do": "flask_delay", "ms": 0, "recovery": true}
+   ]
+  }
+ }
+}
