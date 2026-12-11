@@ -2,6 +2,18 @@
 
 Newest first. Decision, evidence, main alternative.
 
+- **2026-12-11: Layout stability is checked with fixed delays, not
+  throttling.** `scripts/perf/checks/cls.mjs` loads every route instance of
+  the fixture stack at 390x844 and 1440x900 and compares the median CLS of
+  three loads with the route's CLS budget. Late content arrives after fixed
+  delays (fixture API 700 ms, 900 ms while filtering; images 1.2 s), so the
+  first paint always comes first and the result does not depend on the
+  runner's speed. That makes it a layout check rather than a timing check, so
+  it does not wait for the 10-run timing calibration. Web fonts are blocked,
+  so font-swap shifts are left to throttled traces
+  (`docs/performance/velocity/cls-attribution.md`). Alternative: CPU and
+  network throttling like the field, rejected because the result would then
+  depend on the runner.
 - **2026-12-11: Every file under `scripts/perf/` but its README is
   protected, and symlinks there are refused.** The review added files the
   guard's name patterns missed (`.npmrc`, `lib/*.cjs`, `*.ts`, `*.sh`) and a
