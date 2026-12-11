@@ -3,7 +3,7 @@
  "lane": "bundle",
  "problem": "After the route split, /submit still loaded 182.3 KiB gzip of JavaScript before the form was usable. Quill (react-quill-new, about 61 KB gzip) and Flatpickr (about 15 KB gzip) were in that initial script although the editor is on step 2 and the date pickers on step 3.",
  "baseline_commit": "f5165d79 (route split, PR 1629, merged as 7c020cb4)",
- "candidate_commit": "447f28cc + 7c401c99 (PR 1634). The lab build is the same submit source on the f5165d79 base (before the rebase onto the listing picker change and budget calibration, which do not touch /submit).",
+ "candidate_commit": "447f28cc + 7c401c99 (PR 1634). The lab build is the same submit source on the f5165d79 base (before the rebase onto the listing picker change and budget calibration, which do not touch /submit). Review fixes (retry after a failed load, editor notice, e2e waits) do not change the bytes.",
  "mechanism": "Static imports put Quill and Flatpickr in the submit route chunk. They now load with dynamic import when the browser is idle (requestIdleCallback, 2 s timeout), when the editor scrolls into view, or when a date field is focused. A same-size placeholder holds the editor box, and the editor handle queues a draft restore until Quill mounts.",
  "expected": "About 73 KiB gzip less initial JS on /submit; shorter script load and earlier DOMContentLoaded on slow mobile; the step-change interaction no longer waits for Quill to initialise.",
  "conditions": {
@@ -36,6 +36,7 @@
    }
   },
   "lab_mobile_submit": {
+   "validity": "INVALID, see timing_validity",
    "errors": 0,
    "submit": {
     "js_load": {
@@ -188,6 +189,7 @@
    }
   },
   "inp_probe_submit": {
+   "validity": "INVALID, see timing_validity",
    "note": "baseline is main 96d027cb, so this includes the route split",
    "baseline_main_96d027cb": {
     "runs": 5,
@@ -370,6 +372,20 @@
  },
  "artifact": "PR https://github.com/mielenosoitukset-fi/mielenosoitukset_fi/pull/1634; raw rows kept locally (not committed)",
  "verdict": "kept",
- "side_effects": "If the editor chunk fails to download, the placeholder stays until reload (Chromium caches a failed dynamic import per URL); the draft survives a reload. Typed dates save without Flatpickr.",
- "reviewer": "Visual SHIP from an independent reviewer subagent: 15 of 16 pairs byte-identical, one differs by a 1 px arrow offset; two placeholder fixes applied (inert toolbar, focus after click)."
+ "side_effects": "If the editor chunk fails to download, a notice under the placeholder says so and offers a retry; the loader forgets a failed import, so the retry (or a later click on the editor) loads it again. The draft survives a reload. Typed dates save without Flatpickr, and focusing a date field retries a failed calendar load.",
+ "reviewer": "Visual SHIP from an independent reviewer subagent: 15 of 16 pairs byte-identical, one differs by a 1 px arrow offset; two placeholder fixes applied (inert toolbar, focus after click).",
+ "timing_validity": {
+  "status": "INVALID",
+  "applies_to": [
+   "results.lab_mobile_submit",
+   "results.inp_probe_submit"
+  ],
+  "window_utc": {
+   "lab_mobile_submit": "about 12:28-12:33Z",
+   "inp_probe_submit": "about 12:35-12:40Z"
+  },
+  "reason": "INVALID under the production testing protocol: the runs fall inside a window declared invalid for timing (2026-12-11 11:30-12:50Z). Run conditions are in the private record.",
+  "still_valid": "results.bytes_gzip (build manifest, deterministic) and results.layout_shift (element geometry, not timing)",
+  "rerun": "pending: local stack with the API and cdn2 recorded once and replayed (critpath_stack.mjs), through the lab queue, on the lab host"
+ }
 }
