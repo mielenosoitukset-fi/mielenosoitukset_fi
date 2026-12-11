@@ -277,7 +277,7 @@ export async function loadDetailHead(
   config: AppConfig,
   apiBase: string = config.apiBase,
 ): Promise<DetailLoad> {
-  const key = `${apiBase}\n${config.locale}\n${identifier}`;
+  const key = headKey(identifier, config, apiBase);
   const cached = heads.get(key);
   if (cached) return cached;
   const loaded = await loadDetail(identifier, config, apiBase);
@@ -285,18 +285,43 @@ export async function loadDetailHead(
   return loaded;
 }
 
+function headKey(identifier: string, config: AppConfig, apiBase: string) {
+  return `${apiBase}\n${config.locale}\n${identifier}`;
+}
+
+/**
+ * The read for a page whose body the server renders. The body shows whether the
+ * event is cancelled and offers the reminder and attendance actions, and the
+ * API's caches are cleared when an event is cancelled, restored or moved; a copy
+ * kept in this process would not be. So the event is read on every request, and
+ * a successful read also refreshes the head cache. When the read fails but a
+ * recent head is cached, the page keeps that head without the event, so the
+ * browser renders the body, instead of answering 503 for a brief API hiccup.
+ */
+export async function loadDetailPage(
+  identifier: string,
+  config: AppConfig,
+  apiBase: string = config.apiBase,
+): Promise<DetailLoad> {
+  const key = headKey(identifier, config, apiBase);
+  const loaded = await loadDetail(identifier, config, apiBase);
+  if (loaded.status === 'ready') heads.set(key, loaded);
+  if (loaded.status !== 'unavailable') return loaded;
+  const cached = heads.get(key);
+  return cached ? { ...cached, event: null } : loaded;
+}
+
 const RELATED_TIMEOUT_MS = 250;
-const relatedRows = ttlCache<RelatedDemo[]>(HEAD_CACHE_TTL_MS, HEAD_CACHE_ENTRIES);
 
 /**
  * Linked demonstrations for a server-rendered page, so the list is in place
  * before the first paint instead of pushing the page down later. Optional: a
- * slow or failed read returns null and the browser reads them as before.
+ * slow or failed read returns null and the browser reads them as before. Not
+ * cached here: a linked event's cancellation clears the API's caches, which a
+ * copy in this process would miss, and the browser does not read rows the
+ * server already supplied.
  */
 export async function loadRelated(id: string, config: AppConfig, apiBase: string = config.apiBase): Promise<RelatedDemo[] | null> {
-  const key = `${apiBase}\n${config.locale}\n${id}`;
-  const cached = relatedRows.get(key);
-  if (cached) return cached;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), RELATED_TIMEOUT_MS);
   try {
@@ -304,9 +329,7 @@ export async function loadRelated(id: string, config: AppConfig, apiBase: string
       signal: controller.signal, credentials: 'omit', headers: { Accept: 'application/json' },
     });
     if (!response.ok) return null;
-    const rows = parseRelated(await response.json());
-    relatedRows.set(key, rows);
-    return rows;
+    return parseRelated(await response.json());
   } catch {
     return null;
   } finally {

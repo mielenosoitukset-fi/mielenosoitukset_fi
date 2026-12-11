@@ -415,6 +415,24 @@ const childCancelled = '66fa58601102367d5d528012';
 const orphanChild = '66fa58601102367d5d528013';
 const farChild = '66fa58601102367d5d528014';
 const archivedChild = '66fa58601102367d5d528015';
+// Live fixture state: cancellations happen between two renders, and the host must
+// show them at once, as the API does after its own caches are cleared.
+const live = { flipCancelled: false, flipLinkedCancelled: false, childCancelled: false, flipDown: false };
+const flipId = '66fa58601102367d5d528095';
+const hostileId = '66fa58601102367d5d528096';
+// Hostile values: script-closing text, comment openers, the two JavaScript line
+// separators, markup, and links that must never become executable or off-site.
+const hostileText = 'Paha </script><!-- \u2028 \u2029 <b>x</b> & "q" \'a\' >';
+const hostileFields = {
+  _id: hostileId, title: hostileText, address: `</script><img src=x onerror=alert(1)> ${hostileText}`,
+  city: '"><img src=x onerror=alert(2)>', facebook: 'javascript:alert(3)',
+  tags: ['"><img src=x onerror=alert(4)>', hostileText],
+  organizers: [
+    { name: hostileText, email: null, logo: 'javascript:alert(5)', is_private: false, website: 'javascript:alert(6)', organization_id: null },
+    { name: 'Off-site', email: null, logo: '//evil.example/logo.png', is_private: false, website: '//evil.example/x', organization_id: null },
+    { name: 'Data', email: null, logo: 'data:image/svg+xml,<svg onload=alert(7)>', is_private: false, website: 'data:text/html,x', organization_id: null },
+  ],
+};
 const seriesOccurrences = [
   { id: childUpcoming, slug: 'occurrence-a', date: day(30), start_time: '14:00', end_time: '15:00', cancelled: false },
   { id: childPast, slug: 'occurrence-b', date: day(-30), start_time: '10:00', end_time: '11:00', cancelled: false },
@@ -472,6 +490,10 @@ function createApi(log) {
     }
     if (url.pathname.endsWith('/related')) {
       const owner = decodeURIComponent(url.pathname.split('/').at(-2) ?? '');
+      if (owner === flipId) return send(200, { related: [{ id: '66fa58601102367d5d5288ab', title: 'Flip linked',
+        slug: 'flip-linked', date: '2026-12-02', city: 'Tampere', cancelled: live.flipLinkedCancelled }] });
+      if (owner === hostileId) return send(200, { related: [{ id: '66fa58601102367d5d5288ac', title: hostileText,
+        slug: 'javascript:alert(8)', date: '2026-12-02', city: hostileText }] });
       return send(200, { related: owner === detailId
         ? [{ id: '66fa58601102367d5d5288aa', title: 'Linked event', slug: 'linked-event', date: '2026-12-02', city: 'Tampere' }] : [] });
     }
@@ -494,7 +516,7 @@ function createApi(log) {
     if (child) {
       return send(200, { _id: child.id, title: 'Test occurrence', description: 'Kuvaus',
         slug: child.slug ?? identifier, parent: child.parent, date: child.date ?? day(30),
-        start_time: '14:00', end_time: '15:00', cancelled: child.cancelled ?? false, city: 'Helsinki',
+        start_time: '14:00', end_time: '15:00', cancelled: child.id === childUpcoming ? live.childCancelled : child.cancelled ?? false, city: 'Helsinki',
         address: 'Mannerheimintie 1', preview_image: null, tags: [], organizers: [] });
     }
     const doc = {
@@ -518,6 +540,12 @@ function createApi(log) {
       doc.cover_picture = 'https://cdn.example/DEM/demo_preview-3.jpg';
       doc.preview_image = 'https://cdn.example/DEM/demo_preview-10.jpg';
     }
+    if (identifier === 'flip-event') {
+      if (live.flipDown) { res.writeHead(503); res.end('{}'); return; }
+      doc._id = flipId;
+      doc.cancelled = live.flipCancelled;
+    }
+    if (identifier === 'hostile-event') Object.assign(doc, hostileFields);
     if (identifier === '66fa58601102367d5d528094') {
       doc._id = identifier;
       doc.suggestion.organizers = '';
@@ -576,6 +604,51 @@ try {
   assert(!/<noscript><article/.test(event.html), 'The full fallback is not repeated under a server-rendered page');
   const cancelledPage = await detailPage({ path: '/demonstration/cancelled-event' });
   assert(appText(cancelledPage.html).includes('class="detail-cancelled"'), 'A cancellation is in the first response');
+
+  // A cancellation shows on the very next request. The API clears its own caches
+  // when an event is cancelled; the host must not answer from a copy of its own.
+  const cancelNotice = 'class="detail-cancelled"';
+  const reminderButton = 'Tilaa muistutus';
+  const active = appText((await detailPage({ path: '/demonstration/flip-event' })).html);
+  assert(!active.includes(cancelNotice) && active.includes(reminderButton) && active.includes('Flip linked</a>'));
+  assert(!active.includes('class="is-cancelled"'), 'The linked event starts active');
+  live.flipCancelled = true;
+  live.flipLinkedCancelled = true;
+  const flipped = appText((await detailPage({ path: '/demonstration/flip-event' })).html);
+  assert(flipped.includes(cancelNotice), 'A cancelled event must never render as active, even right after a cached view');
+  assert(!flipped.includes(reminderButton), 'A cancelled event offers no reminder');
+  assert(flipped.includes('class="is-cancelled"'), 'A linked event cancelled since the last view shows as cancelled');
+  live.flipCancelled = false;
+  assert(!appText((await detailPage({ path: '/demonstration/flip-event' })).html).includes(cancelNotice),
+    'A restored event shows as active again at once');
+  // A brief API failure keeps the cached head (200) but not the body, which the
+  // browser then reads itself: never a stale body, never a needless 503.
+  live.flipDown = true;
+  const down = await detailPage({ path: '/demonstration/flip-event' });
+  live.flipDown = false;
+  assert.equal(down.status, 200, 'A recent head survives an API hiccup');
+  assert.equal(bootstrap(down.html).detail.event, undefined, 'Without a fresh read the server renders no body');
+  assert(!appText(down.html).includes(reminderButton) && down.html.includes('<title>Test event | Mielenosoitukset.fi</title>'));
+
+  // Escaping: the whole event is inlined in the bootstrap and rendered as markup.
+  const hostile = await detailPage({ path: '/demonstration/hostile-event' });
+  assert.equal(hostile.status, 200);
+  const scripts = [...hostile.html.matchAll(/<script type="application\/(?:ld\+)?json"[^>]*>([\s\S]*?)<\/script>/g)].map(match => match[1]);
+  assert.equal(scripts.length, 2, 'The bootstrap and the JSON-LD are both checked');
+  for (const text of scripts) {
+    assert(!/[<>&\u2028\u2029]/.test(text), 'Inline JSON carries no raw <, >, &, U+2028 or U+2029');
+  }
+  const hostileDetail = bootstrap(hostile.html).detail;
+  assert.equal(hostileDetail.event.title, hostileText, 'The bootstrap parses back to the exact title');
+  assert.equal(hostileDetail.related[0].title, hostileText);
+  const hostileBody = appText(hostile.html);
+  const urls = [...hostile.html.matchAll(/\b(?:href|src)="([^"]*)"/g)].map(match => match[1]);
+  for (const url of urls) {
+    assert(!/^\s*(javascript|data|vbscript):/i.test(url), `No executable link: ${url}`);
+    assert(!url.startsWith('//') && !/^https?:\/\/evil\.example/.test(url), `No off-site link from event data: ${url}`);
+  }
+  assert(!/<img[^>]*onerror|<svg[^>]*onload|<b>x<\/b>/i.test(hostileBody), 'Event text is never markup');
+  assert(hostileBody.includes('Paha &lt;/script&gt;&lt;!-- '), 'Event text is escaped where it is shown');
   // An older payload without description_html renders an empty description box; the browser fills it.
   const oldPayloadPage = await detailPage({ path: '/demonstration/old-payload' });
   const oldPayload = appText(oldPayloadPage.html);
@@ -639,11 +712,14 @@ try {
   }
   assert.equal(publicReads.length, 0, 'Server reads must use the local API address');
 
-  // A repeated view reuses the cached head instead of another API request.
+  // A repeated view reads the event again (its body shows the current status),
+  // but no more than once: one event read and one linked-events read.
   const readsBeforeRepeat = localReads.length;
   const repeated = await detailPage({ path: '/demonstration/may-day-2026' });
   assert.equal(repeated.status, 200);
-  assert.equal(localReads.length, readsBeforeRepeat, 'A repeat view must not re-read the head');
+  assert.deepEqual(localReads.slice(readsBeforeRepeat).map(read => read.split('?')[0]),
+    ['/api/demonstrations/may-day-2026', `/api/demonstrations/${detailId}/related`],
+    'A repeat view reads the event and its linked events once each');
 
   // The home batch is read once by the server and inlined for the browser.
   const homeFirst = await detailPage({ path: '/' });
@@ -666,6 +742,13 @@ try {
     'The series page renders the occurrence and its navigation on the server');
   assert.equal(seriesBootstrap.detail.canonicalUrl,
     `https://example.test/demonstration/${seriesParent}/children`, 'Sharing uses the series URL');
+  // The shown occurrence's status comes from a fresh read on a series page too.
+  assert(!appText(seriesPage.html).includes('class="detail-cancelled"'));
+  live.childCancelled = true;
+  const cancelledOccurrence = appText((await detailPage({ path: `/demonstration/${seriesParent}/children` })).html);
+  live.childCancelled = false;
+  assert(cancelledOccurrence.includes('class="detail-cancelled"') && !cancelledOccurrence.includes('Tilaa muistutus'),
+    'An occurrence cancelled since the last view never renders as active on its series page');
   assert.deepEqual(seriesBootstrap.series.occurrences.map(item => item.id),
     [childUpcoming, childCancelled, childPast], 'Upcoming, then cancelled and past occurrences');
   assert.equal(seriesBootstrap.series.occurrences[0].selected, true);

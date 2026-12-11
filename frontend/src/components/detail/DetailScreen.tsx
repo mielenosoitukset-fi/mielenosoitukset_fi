@@ -42,7 +42,15 @@ export function DetailScreen({ base, id, canonicalUrl, initialHref }: DetailScre
 
   const [route, setRoute] = useState<Route>(() => ({ id, href: startHref(initialHref) }));
   const trackedView = useRef<string | null>(null);
-  useEffect(() => { trackedView.current = null; }, [route.id]);
+  const trackedRoute = useRef(route.id);
+  useEffect(() => {
+    // Moving to another event counts its view again. The first run is skipped: on
+    // a server-rendered page the page's own effect runs before this one and has
+    // already counted the view, and clearing it here would count a refresh again.
+    if (trackedRoute.current === route.id) return;
+    trackedRoute.current = route.id;
+    trackedView.current = null;
+  }, [route.id]);
   const loaded = useCallback((event: DetailEvent) => {
     if (event._id !== route.id) return;
     document.title = `${event.title} | Mielenosoitukset.fi`;

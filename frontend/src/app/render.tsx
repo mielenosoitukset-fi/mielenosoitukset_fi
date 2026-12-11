@@ -11,7 +11,7 @@ import { submitProps } from './submit';
 import type { SubmitBootstrap } from './submit';
 import { detailMessages } from './detail';
 import { detailPath } from './detail';
-import { loadDetailHead, loadRelated, loadSeries, selectOccurrence, seriesNavigation, seriesPath } from './detail-route';
+import { loadDetailHead, loadDetailPage, loadRelated, loadSeries, selectOccurrence, seriesNavigation, seriesPath } from './detail-route';
 import type { DetailBootstrap, DetailSeries } from './detail-route';
 import { catalog } from './i18n';
 import { ttlCache } from './server-cache';
@@ -293,7 +293,7 @@ function earlyRelated(identifier: string, config: ReturnType<typeof appConfig>, 
 }
 
 /** Adds what the server needs to render the detail body; without a usable event the browser renders it. */
-async function withServerEvent(loaded: Extract<Awaited<ReturnType<typeof loadDetailHead>>, { status: 'ready' }>,
+async function withServerEvent(loaded: Extract<Awaited<ReturnType<typeof loadDetailPage>>, { status: 'ready' }>,
   config: ReturnType<typeof appConfig>, readBase: string, input: RenderInput,
   early: ReturnType<typeof earlyRelated> = null): Promise<DetailBootstrap> {
   if (!loaded.event) return loaded.bootstrap;
@@ -833,7 +833,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
 
   if (route.name === 'detail') {
     const related = earlyRelated(route.identifier, config, readBase);
-    const loaded = await loadDetailHead(route.identifier, config, readBase);
+    const loaded = await loadDetailPage(route.identifier, config, readBase);
     if (loaded.status === 'unavailable') {
       // Never answer a down backend with a page that looks fine to a crawler.
       return { status: 503, html: unavailableDocument(config.locale), headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } };
@@ -908,7 +908,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       return { status: 404, html: notFoundDocument(config.locale), headers: { 'X-Robots-Tag': 'noindex, follow' } };
     }
     const related = earlyRelated(selected.id, config, readBase);
-    const event = await loadDetailHead(selected.id, config, readBase);
+    const event = await loadDetailPage(selected.id, config, readBase);
     if (event.status === 'unavailable') {
       return { status: 503, html: unavailableDocument(config.locale), headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } };
     }
