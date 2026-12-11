@@ -112,6 +112,11 @@ commit a change before checking it.
   changing a route's `ssr` flag to anything but `true`. Only the maintainer
   approves it (the header of `acceptance-criteria.yaml`), by merging past the
   red check herself. Agents do not arm auto-merge on such a pull request.
+- **Always fails, "refused":** a definition file in a form the guard (YAML
+  1.1) and the harness (YAML 1.2) could read differently. A value either
+  reads as a non-string must be a plain decimal, `true`, `false` or a null,
+  with no anchors, aliases, tags, `<<` merge keys, directives or duplicate
+  keys. `lib/definitions.mjs` refuses the same forms.
 - **Fails unless `docs/performance/velocity/decision-log.md` gains a new dated
   entry** (`- **YYYY-MM-DD: ...**`): any other change to the definitions (the
   measurement block, a route's `page_type`), or any change to a protected

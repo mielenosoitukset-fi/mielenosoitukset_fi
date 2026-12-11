@@ -2,6 +2,17 @@
 
 Newest first. Decision, evidence, main alternative.
 
+- **2026-12-11: Definition files use only YAML both parsers read alike.** The
+  guard reads YAML 1.1 (PyYAML) and the harness YAML 1.2, and the review
+  found targets they read differently with no decision entry: `0144` (100 or
+  144), `1_00` and `5:00` (a number or a string, which turns the harness's
+  checks off), `.nan` (no comparison fails), and a `<<` merge key (a budget
+  or no budget). Both now refuse such forms: a plain scalar either version
+  reads as a non-string must be a plain decimal, `true`, `false` or a null,
+  and anchors, aliases, tags, directives and duplicate keys are refused; the
+  harness also requires every target to be a finite number. Alternative:
+  load YAML 1.2 in the guard, rejected because the guard would then depend
+  on a second parser to agree with the first.
 - **2026-12-11: The definitions guard judges commits, before any code from
   the change runs.** An independent review showed that the change's own
   guard tests ran before the base's guard in the same CI job, so they could

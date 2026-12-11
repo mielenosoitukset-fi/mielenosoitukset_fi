@@ -20,6 +20,15 @@ A loosened target always fails: only the maintainer can approve it
 (acceptance-criteria.yaml header), by merging past this check herself. Agents
 do not arm auto-merge on such pull requests.
 
+A definition file in a form this guard and the harness could read differently
+also always fails ("refused"). The guard reads YAML 1.1 (PyYAML) and the
+harness YAML 1.2 (the `yaml` package): 0144 is 100 or 144, 1_00 and 5:00 are
+numbers or strings, yes is a boolean or a string, << merges a mapping or is a
+key. So a plain scalar that either version reads as a non-string must be a
+plain decimal (100, 0.05), true, false or a null, and anchors, aliases, tags,
+directives and duplicate keys are refused. scripts/perf/lib/definitions.mjs
+refuses the same forms.
+
 Other changes fail unless docs/performance/velocity/decision-log.md gains a new
 dated entry ("- **YYYY-MM-DD: ...") that is not in the base; rewording or
 replacing an entry adds none. They are:
@@ -72,8 +81,69 @@ def at_commit(commit: str, path: str) -> str | None:
     return result.stdout if result.returncode == 0 else None
 
 
-LOOSENED, CHANGED, HARNESS = "loosened", "changed", "harness"
+LOOSENED, REFUSED, CHANGED, HARNESS = "loosened", "refused", "changed", "harness"
+ALWAYS_FAIL = (LOOSENED, REFUSED)
 Finding = tuple[str, str]
+
+# The only plain forms allowed for a scalar that YAML 1.1 or 1.2 reads as a
+# non-string; both read each of them alike.
+DECIMAL = re.compile(r"(?:0|[1-9][0-9]*)(?:\.[0-9]+)?")
+AGREED = {"true", "false", "", "~", "null", "Null", "NULL"}
+# Plain scalars YAML 1.2's core schema reads as a non-string (null, bool, int, float).
+YAML12_NON_STRING = re.compile(r"""
+    ~ | null | Null | NULL | true | True | TRUE | false | False | FALSE
+  | [-+]?[0-9]+ | 0o[0-7]+ | 0x[0-9a-fA-F]+
+  | [-+]?(?:\.[0-9]+ | [0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?
+  | [-+]?\.(?:inf|Inf|INF) | \.(?:nan|NaN|NAN)
+""", re.VERBOSE)
+STRING_TAG = "tag:yaml.org,2002:str"
+
+
+def yaml_form_findings(path: str, text: str) -> list[Finding]:
+    """Refuse every form that PyYAML (YAML 1.1) and the harness's YAML 1.2 parser
+    could read differently. A parse error is reported by the caller."""
+    findings: list[Finding] = []
+    resolver = yaml.SafeLoader("")
+    try:
+        for event in yaml.parse(text, Loader=yaml.SafeLoader):
+            where = f"{path} line {event.start_mark.line + 1}"
+            if isinstance(event, yaml.DocumentStartEvent) and (event.version or event.tags):
+                findings.append((REFUSED, f"{where}: a %YAML or %TAG directive"))
+            elif isinstance(event, yaml.AliasEvent):
+                findings.append((REFUSED, f"{where}: an alias (*{event.anchor})"))
+            elif isinstance(event, (yaml.ScalarEvent, yaml.CollectionStartEvent)):
+                if event.anchor is not None:
+                    findings.append((REFUSED, f"{where}: an anchor (&{event.anchor})"))
+                if event.tag is not None:
+                    findings.append((REFUSED, f"{where}: a tag ({event.tag})"))
+                if isinstance(event, yaml.ScalarEvent) and event.style is None:
+                    value = event.value
+                    if value == "<<":
+                        findings.append((REFUSED, f"{where}: a merge key (<<)"))
+                    elif ((resolver.resolve(yaml.ScalarNode, value, (True, False)) != STRING_TAG
+                           or YAML12_NON_STRING.fullmatch(value))
+                          and not (DECIMAL.fullmatch(value) or value in AGREED)):
+                        findings.append((REFUSED, f"{where}: {value!r} reads differently in YAML 1.1 and 1.2; "
+                                         "write a plain decimal, true or false, or quote a string"))
+        duplicate_keys(path, yaml.compose(text, Loader=yaml.SafeLoader), findings)
+    except yaml.YAMLError:
+        pass
+    return findings
+
+
+def duplicate_keys(path: str, node, findings: list[Finding]) -> None:
+    """PyYAML keeps the last of two equal keys; the harness's parser refuses them."""
+    if isinstance(node, yaml.MappingNode):
+        seen = set()
+        for key, value in node.value:
+            name = (key.tag, key.value) if isinstance(key, yaml.ScalarNode) else id(key)
+            if name in seen:
+                findings.append((REFUSED, f"{path} line {key.start_mark.line + 1}: duplicate key {key.value!r}"))
+            seen.add(name)
+            duplicate_keys(path, value, findings)
+    elif isinstance(node, yaml.SequenceNode):
+        for item in node.value:
+            duplicate_keys(path, item, findings)
 
 
 def compare_numbers(path: str, old, new, findings: list[Finding], stricter_up: bool = False) -> None:
@@ -155,10 +225,19 @@ def findings_for(base: str, head: str) -> list[Finding]:
         if new is None:
             findings.append((LOOSENED, f"{path}: deleted"))
             continue
+        findings.extend(yaml_form_findings(path, new))
         try:
-            check(yaml.safe_load(old) or {}, yaml.safe_load(new) or {}, findings)
+            old_data, new_data = yaml.safe_load(old) or {}, yaml.safe_load(new) or {}
         except yaml.YAMLError as error:
             findings.append((LOOSENED, f"{path}: does not parse ({error})"))
+            continue
+        if not isinstance(new_data, dict):
+            findings.append((LOOSENED, f"{path}: not a mapping"))
+            continue
+        try:
+            check(old_data, new_data, findings)
+        except (AttributeError, KeyError, TypeError) as error:
+            findings.append((LOOSENED, f"{path}: unexpected structure ({error!r})"))
     # --no-renames: a renamed or moved file is listed under its old path too, so
     # moving a protected file out of the protected set still counts. -z: paths
     # come unquoted, so a non-ASCII name still matches its pattern.
@@ -191,9 +270,13 @@ def main(argv: list[str] | None = None) -> int:
     print(f"VELOCITY definitions or harness changed against {base[:12]}:")
     for kind, text in findings:
         print(f"  - {kind}: {text}")
+    if any(kind == REFUSED for kind, _ in findings):
+        print(f"::error file={ACCEPTANCE}::A VELOCITY definition is in a form the guard refuses (see above): "
+              "rewrite it as a plain decimal, true or false, without anchors, aliases, tags or merge keys.")
     if any(kind == LOOSENED for kind, _ in findings):
         print(f"::error file={ACCEPTANCE}::A loosened VELOCITY target needs the maintainer's approval: this check "
               "stays red, and only the maintainer merges past it. Agents do not arm auto-merge on it.")
+    if any(kind in ALWAYS_FAIL for kind, _ in findings):
         return 1
     entries = new_entries(base, head)
     if entries:

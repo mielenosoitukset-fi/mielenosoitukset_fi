@@ -113,6 +113,41 @@ class GuardTest(unittest.TestCase):
         code, output = self.guard(commit=False)
         self.assertEqual(code, 0, output)
 
+    def test_forms_yaml_1_1_and_1_2_read_differently_fail_even_with_a_decision_entry(self) -> None:
+        budget = "initial_js_compressed_kib: 100"
+        home = '{route: "/", page_type: index, TTFB: 300,'
+        cases = {
+            # PyYAML reads 100, the harness 144.
+            "leading zero": (ACCEPTANCE, budget, "initial_js_compressed_kib: 0144", "'0144' reads differently"),
+            # PyYAML reads numbers, the harness strings, which turn its checks off.
+            "underscore": (ACCEPTANCE, budget, "initial_js_compressed_kib: 1_00", "'1_00' reads differently"),
+            "sexagesimal": (ACCEPTANCE, "initial_total_transfer_kib: 300", "initial_total_transfer_kib: 5:00",
+                            "'5:00' reads differently"),
+            # No comparison with NaN can fail.
+            "nan": (ROUTES, home, '{route: "/", page_type: index, TTFB: .nan,', "'.nan' reads differently"),
+            "inf": (ACCEPTANCE, budget, "initial_js_compressed_kib: .inf", "'.inf' reads differently"),
+            # PyYAML merges the budget in; the harness sees a "<<" key and no budget.
+            "merge key": (ACCEPTANCE, budget, "<<: {initial_js_compressed_kib: 100}", "a merge key (<<)"),
+            "anchor": (ROUTES, home, '{route: "/", page_type: index, TTFB: &home 300,', "an anchor (&home)"),
+            "alias": (ROUTES, "TTFB: 350", "TTFB: *home", "an alias (*home)"),
+            "tag": (ACCEPTANCE, budget, "initial_js_compressed_kib: !!int 100", "a tag (tag:yaml.org,2002:int)"),
+            # PyYAML reads True, the harness the string "yes", and its SSR check stops.
+            "yes": (ROUTES, "CLS: 0.10, ssr: true}", "CLS: 0.10, ssr: yes}", "'yes' reads differently"),
+            # PyYAML keeps the last key; the harness refuses the file.
+            "duplicate key": (ACCEPTANCE, budget, f"initial_js_compressed_kib: 900\n  {budget}",
+                              "duplicate key 'initial_js_compressed_kib'"),
+            "directive": (ACCEPTANCE, "measurement:", "%YAML 1.1\n---\nmeasurement:", "a %YAML or %TAG directive"),
+        }
+        for name, (path, old, new, needle) in cases.items():
+            with self.subTest(name):
+                if name == "alias":
+                    self.edit(ROUTES, home, '{route: "/", page_type: index, TTFB: &home 300,')
+                self.edit(path, old, new)
+                self.add_entry()
+                self.assertFails(f"refused: {path} line ")
+                self.assertFails(needle)
+                self.reset()
+
     def test_a_removed_route_or_route_target_fails_even_with_a_decision_entry(self) -> None:
         self.edit(ROUTES, '  - {route: "/submit"', '  # - {route: "/submit"')
         self.add_entry()
