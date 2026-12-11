@@ -958,16 +958,30 @@ def _web_vital_parts(metric, payload):
     return parts
 
 
+# CLS and INP can grow after the first hide and are replaced in place. LCP is
+# final when the page is first hidden and TTFB is reported once, so their
+# beacons are counted directly, without a deduplication record.
+_REPLACEABLE_WEB_VITALS = ("CLS", "INP")
+
+
 def _web_vital_sequence(payload):
-    """Return ``(nonce, seq)`` for a definition-2 beacon, else ``(None, None)``."""
+    """Return ``(nonce, seq)`` for a definition-2 beacon.
+
+    ``(None, None)`` means a beacon without either field (definition 1, or a
+    browser without crypto.getRandomValues). A beacon that sends either field
+    in an invalid form returns ``None`` and is rejected, rather than being
+    counted as a new definition-1 sample next to the visit's valid beacons.
+    """
     from mielenosoitukset_fi.utils.web_vitals_dedupe import MAX_SEQUENCE, NONCE_PATTERN
 
     nonce = payload.get("nonce")
     seq = payload.get("seq")
+    if nonce is None and seq is None:
+        return None, None
     if not isinstance(nonce, str) or not NONCE_PATTERN.fullmatch(nonce):
-        return None, None
+        return None
     if isinstance(seq, bool) or not isinstance(seq, int) or not 1 <= seq <= MAX_SEQUENCE:
-        return None, None
+        return None
     return nonce, seq
 
 
@@ -1014,7 +1028,9 @@ def _record_new_web_vital(dimensions, record, value, parts, definition, moment, 
         dimensions,
         {
             "$inc": increments,
-            "$min": {"min": value, f"release_seen.{record['r']}": moment},
+            # The first hour a release reported, not the exact time.
+        "$min": {"min": value,
+                 f"release_seen.{record['r']}": moment.replace(minute=0, second=0, microsecond=0)},
             "$max": {"max": value},
             "$set": {"last_seen_at": moment},
             "$setOnInsert": {**dimensions, "expires_at": expires_at},
@@ -1026,8 +1042,10 @@ def _record_new_web_vital(dimensions, record, value, parts, definition, moment, 
 def _replace_web_vital(previous, value, moment):
     """Move an already counted sample to the bucket of its newer value.
 
-    The filter requires the old bucket to still hold a sample, so a lost or
-    inconsistent record can never drive a bucket negative.
+    The filter requires every decremented key (the histogram bucket, each
+    marginal bucket and the overflow counter) to still hold at least one, so a
+    lost or inconsistent record can never drive a counter negative; such a
+    replacement does not match and changes nothing.
     """
     dimensions = {
         "date": previous["d"], "page_type": previous["p"],
@@ -1037,18 +1055,21 @@ def _replace_web_vital(previous, value, moment):
     old_bucket = previous["b"]
     new_bucket = web_vital_bucket_key(boundaries, value)
     increments = {"sum": value - float(previous["x"]), "quality.replaced": 1}
+    guards = {f"histogram.{old_bucket}": {"$gte": 1}}
     if new_bucket != old_bucket:
         for key in _web_vital_marginal_keys(previous, old_bucket):
             increments[key] = -1
+            guards[key] = {"$gte": 1}
         for key in _web_vital_marginal_keys(previous, new_bucket):
             increments[key] = 1
         overflow = web_vital_overflow_key(boundaries)
         if old_bucket == overflow:
             increments["quality.overflow"] = -1
+            guards["quality.overflow"] = {"$gte": 1}
         if new_bucket == overflow:
             increments["quality.overflow"] = 1
     result = _web_vitals_collection().update_one(
-        {**dimensions, f"histogram.{old_bucket}": {"$gte": 1}},
+        {**dimensions, **guards},
         {
             "$inc": increments,
             "$min": {"min": value},
@@ -1124,7 +1145,11 @@ def record_web_vital(payload, request=None, when=None):
             return False
 
         boundaries = _web_vital_buckets(metric)
-        nonce, seq = _web_vital_sequence(payload)
+        sequence = _web_vital_sequence(payload)
+        if sequence is None:
+            _web_vital_quality(dimensions, "bad_sequence", moment, expires_at)
+            return False
+        nonce, seq = sequence
         definition = WEB_VITALS_DEFINITION if nonce else 1
         record = {
             "d": dimensions["date"], "p": dimensions["page_type"],
@@ -1143,38 +1168,63 @@ def record_web_vital(payload, request=None, when=None):
             # client sends each metric once, so count it once.
             _record_new_web_vital(dimensions, record, value, parts, definition, moment, expires_at)
             return True
-
-        from mielenosoitukset_fi.utils import web_vitals_dedupe
-
-        store = web_vitals_dedupe.get_store()
-        status, previous = None, None
-        if store is not None:
-            try:
-                dims = {key: item for key, item in record.items() if key not in {"b", "x"}}
-                status, previous = store.claim(
-                    web_vitals_dedupe.dedupe_key(nonce, metric), seq,
-                    record["b"], value, dims,
-                )
-            except web_vitals_dedupe.DedupeUnavailable:
-                web_vitals_dedupe.mark_unavailable()
-                store = None
-        if store is None:
-            if seq == 1:
-                _record_new_web_vital(
-                    dimensions, record, value, parts, WEB_VITALS_DEFINITION, moment, expires_at,
-                    quality="dedupe_unavailable",
-                )
-                return True
-            _web_vital_quality(dimensions, "dedupe_unavailable", moment, expires_at)
-            return False
-        if status == "new":
+        if metric not in _REPLACEABLE_WEB_VITALS:
+            if seq != 1:
+                _web_vital_quality(dimensions, "replacement_unexpected", moment, expires_at)
+                return False
             _record_new_web_vital(
                 dimensions, record, value, parts, WEB_VITALS_DEFINITION, moment, expires_at
             )
             return True
+
+        from mielenosoitukset_fi.utils import web_vitals_dedupe
+
+        store = web_vitals_dedupe.get_store()
+        key = web_vitals_dedupe.dedupe_key(nonce, metric)
+        status, previous = None, None
+        fallback = "dedupe_unavailable"
+        if store is not None:
+            try:
+                dims = {name: item for name, item in record.items() if name not in {"b", "x"}}
+                status, previous = store.claim(key, seq, record["b"], value, dims)
+            except web_vitals_dedupe.DedupeUnavailable:
+                # A timeout can fire after the script already ran: drop that
+                # record if it is still ours, so later beacons are orphaned
+                # instead of moving a sample that was never counted there.
+                store.release(key, seq)
+                web_vitals_dedupe.mark_unavailable()
+                store = None
+            else:
+                if status == "full":
+                    store = None
+                    fallback = "dedupe_full"
+        if store is None:
+            # Without a record the first value is counted once: definition 1.
+            if seq == 1:
+                _record_new_web_vital(
+                    dimensions, {**record, "f": "v1"}, value, parts, 1, moment, expires_at,
+                    quality=fallback,
+                )
+                return True
+            _web_vital_quality(dimensions, fallback, moment, expires_at)
+            return False
+        if status == "new":
+            try:
+                _record_new_web_vital(
+                    dimensions, record, value, parts, WEB_VITALS_DEFINITION, moment, expires_at
+                )
+            except Exception:
+                store.release(key, seq)
+                raise
+            return True
         if status == "replace" and previous:
-            matched, _bucket = _replace_web_vital(previous, value, moment)
+            try:
+                matched, _bucket = _replace_web_vital(previous, value, moment)
+            except Exception:
+                store.release(key, seq)
+                raise
             if not matched:
+                store.release(key, seq)
                 _web_vital_quality(dimensions, "replacement_unmatched", moment, expires_at)
             return matched
         _web_vital_quality(
@@ -1203,6 +1253,35 @@ def _histogram_percentile(histogram, count, boundaries, percentile):
     return boundaries[-1]
 
 
+def _percentile_in_overflow(histogram, count, boundaries, percentile):
+    """Whether a nearest-rank percentile lies above the top bucket bound.
+
+    ``_histogram_percentile`` then returns the top bound, which must be shown
+    as "above", never as the measured value.
+    """
+    if count <= 0:
+        return False
+    target = math.ceil(count * percentile)
+    seen = sum(int(histogram.get(f"b{index:03d}", 0) or 0) for index in range(len(boundaries)))
+    return seen < target
+
+
+def _reader_sample(document, metric):
+    """``(histogram, count, excluded)`` of one daily document for the admin views.
+
+    CLS and INP use only measurement-definition-2 samples (``by.def.v2``):
+    definition 1 kept the value at the first hide, so the two are not
+    comparable. ``excluded`` counts the older samples left out. TTFB and LCP
+    use every sample.
+    """
+    count = max(0, int(document.get("count", 0) or 0))
+    if metric not in _REPLACEABLE_WEB_VITALS:
+        return document.get("histogram") or {}, count, 0
+    histogram = ((document.get("by") or {}).get("def") or {}).get("v2") or {}
+    selected = sum(max(0, int(number or 0)) for number in histogram.values())
+    return histogram, selected, max(0, count - selected)
+
+
 def get_web_vitals_summary(days=30, minimum_samples=10, page_type=None):
     """Summarize browser histograms site-wide or for one known page family."""
     match, _start, _end = _match_window(days=days)
@@ -1212,7 +1291,7 @@ def get_web_vitals_summary(days=30, minimum_samples=10, page_type=None):
         match["page_type"] = page_type
     documents = _web_vitals_collection().find(match)
     combined = {
-        metric: {"count": 0, "sum": 0.0, "histogram": {}}
+        metric: {"count": 0, "sum": 0.0, "histogram": {}, "excluded": 0}
         for metric in sorted(WEB_VITAL_NAMES)
     }
     for document in documents:
@@ -1220,9 +1299,11 @@ def get_web_vitals_summary(days=30, minimum_samples=10, page_type=None):
         if metric not in combined:
             continue
         target = combined[metric]
-        target["count"] += int(document.get("count", 0) or 0)
+        histogram, count, excluded = _reader_sample(document, metric)
+        target["count"] += count
+        target["excluded"] += excluded
         target["sum"] += float(document.get("sum", 0) or 0)
-        for bucket, bucket_count in (document.get("histogram") or {}).items():
+        for bucket, bucket_count in histogram.items():
             target["histogram"][bucket] = (
                 target["histogram"].get(bucket, 0) + int(bucket_count or 0)
             )
@@ -1236,8 +1317,11 @@ def get_web_vitals_summary(days=30, minimum_samples=10, page_type=None):
         row = {
             "metric": metric,
             "count": count,
+            "excluded": values["excluded"],
             "sufficient": sufficient,
-            "average": (values["sum"] / count) if count else None,
+            # The stored sum covers every sample, so there is no mean when
+            # older CLS/INP samples were left out.
+            "average": (values["sum"] / count) if count and not values["excluded"] else None,
         }
         for label, percentile in (("p50", 0.50), ("p75", 0.75), ("p95", 0.95), ("p99", 0.99)):
             row[label] = (
@@ -1246,6 +1330,9 @@ def get_web_vitals_summary(days=30, minimum_samples=10, page_type=None):
                 )
                 if sufficient
                 else None
+            )
+            row[f"{label}_overflow"] = sufficient and _percentile_in_overflow(
+                values["histogram"], count, boundaries, percentile
             )
         result.append(row)
     return result
@@ -1267,27 +1354,29 @@ def get_web_vitals_explorer(days=30, metric="TTFB", minimum_samples=10):
     while day <= end:
         labels.append(day.strftime("%Y-%m-%d"))
         day += timedelta(days=1)
-    scopes = {key: {"count": 0, "sum": 0.0, "histogram": {}, "days": {}}
+    scopes = {key: {"count": 0, "sum": 0.0, "histogram": {}, "days": {}, "excluded": 0}
               for key in ("", *PAGE_TYPE_LABELS)}
     for document in _web_vitals_collection().find(match, {
-        "page_type": 1, "date": 1, "count": 1, "sum": 1, "histogram": 1,
+        "page_type": 1, "date": 1, "count": 1, "sum": 1, "histogram": 1, "by.def": 1,
     }):
         page = document.get("page_type")
         date_key = document.get("date")
         if page not in PAGE_TYPE_LABELS or date_key not in labels:
             continue
-        count = int(document.get("count", 0) or 0)
+        histogram, count, excluded = _reader_sample(document, metric)
         total = float(document.get("sum", 0) or 0)
-        if count <= 0 or not math.isfinite(total) or total < 0:
+        if (count <= 0 and excluded <= 0) or not math.isfinite(total) or total < 0:
             continue
         for key in ("", page):
             target = scopes[key]
             target["count"] += count
+            target["excluded"] += excluded
             target["sum"] += total
-            daily = target["days"].setdefault(date_key, {"count": 0, "sum": 0.0})
+            daily = target["days"].setdefault(date_key, {"count": 0, "sum": 0.0, "excluded": 0})
             daily["count"] += count
             daily["sum"] += total
-            for bucket, number in (document.get("histogram") or {}).items():
+            daily["excluded"] += excluded
+            for bucket, number in histogram.items():
                 target["histogram"][bucket] = target["histogram"].get(bucket, 0) + int(number or 0)
     rows = []
     series = {}
@@ -1296,15 +1385,22 @@ def get_web_vitals_explorer(days=30, metric="TTFB", minimum_samples=10):
         count = values["count"]
         sufficient = count >= minimum_samples
         row = {"page_type": key, "metric": metric, "uri": PAGE_TYPE_PATHS.get(key),
-               "count": count, "sufficient": sufficient,
-               "average": values["sum"] / count if sufficient else None}
+               "count": count, "excluded": values["excluded"], "sufficient": sufficient,
+               # The stored sum covers every sample: no mean when older
+               # CLS/INP samples were left out.
+               "average": (values["sum"] / count
+                           if sufficient and not values["excluded"] else None)}
         for name, quantile in (("p50", 0.50), ("p95", 0.95), ("p99", 0.99)):
             row[name] = (_histogram_percentile(values["histogram"], count, boundaries, quantile)
                          if sufficient else None)
+            row[f"{name}_overflow"] = sufficient and _percentile_in_overflow(
+                values["histogram"], count, boundaries, quantile
+            )
         rows.append(row)
         series[key] = {
             "values": [round(values["days"][date_key]["sum"] / values["days"][date_key]["count"], 3)
-                       if values["days"].get(date_key, {}).get("count", 0) >= minimum_samples else None
+                       if values["days"].get(date_key, {}).get("count", 0) >= minimum_samples
+                       and not values["days"][date_key]["excluded"] else None
                        for date_key in labels],
             "counts": [values["days"].get(date_key, {}).get("count", 0) for date_key in labels],
         }

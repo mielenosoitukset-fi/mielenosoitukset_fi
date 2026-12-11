@@ -137,15 +137,40 @@ def test_vitals_summary_reports_bounded_histogram_percentiles(
     assert summary["LCP"] == {
         "metric": "LCP",
         "count": 10,
+        "excluded": 0,
         "sufficient": True,
         "average": 1450.0,
         "p50": 1400,
         "p75": 1700,
         "p95": 1900,
         "p99": 1900,
+        "p50_overflow": False,
+        "p75_overflow": False,
+        "p95_overflow": False,
+        "p99_overflow": False,
     }
     assert summary["INP"]["count"] == 0
     assert summary["INP"]["p50"] is None
+
+
+def test_summary_and_explorer_flag_percentiles_above_the_top_bucket(
+    client, db, seeded_data
+):
+    for value in [1000] * 8 + [70000] * 4:
+        client.post(
+            "/api/analytics/vitals",
+            json={"metric": "TTFB", "value": value},
+            headers=_headers("/demonstrations"),
+        )
+
+    summary = {
+        row["metric"]: row for row in site_analytics.get_web_vitals_summary(days=7)
+    }["TTFB"]
+    assert summary["p50"] == 1000 and summary["p50_overflow"] is False
+    assert summary["p95"] == 60000 and summary["p95_overflow"] is True
+    explorer = site_analytics.get_web_vitals_explorer(days=7, metric="TTFB")
+    site = explorer["rows"][0]
+    assert site["p99"] == 60000 and site["p99_overflow"] is True
 
 
 def test_web_vitals_migration_is_registered_and_bounded(db, seeded_data):
@@ -484,3 +509,33 @@ def test_bfcache_restore_ttfb_belongs_to_the_new_visit(browser_page):
     assert (restored["metric"], restored["value"], restored["nav"], restored["seq"]) == (
         "TTFB", 0, "back-forward-cache", 1)
     assert "parts" not in restored
+
+
+@pytest.mark.e2e
+def test_map_and_external_link_events_are_still_sent(browser_page):
+    browser_page.evaluate(
+        """() => {
+            const map = document.createElement("div");
+            map.className = "leaflet-container";
+            document.body.appendChild(map);
+            const link = document.createElement("a");
+            link.href = "https://www.facebook.com/some/private/path?x=1";
+            link.textContent = "Facebook";
+            link.addEventListener("click", event => event.preventDefault());
+            document.body.appendChild(link);
+        }"""
+    )
+    _install_vitals_harness(browser_page)
+    errors = []
+    browser_page.on("pageerror", lambda error: errors.append(str(error)))
+    browser_page.evaluate(
+        """() => {
+            document.querySelector(".leaflet-container").dispatchEvent(new PointerEvent("pointerdown"));
+            document.querySelector("a").click();
+        }"""
+    )
+    beacons = _beacons(browser_page)
+    assert errors == []
+    assert [beacon["url"] for beacon in beacons] == ["/api/analytics/event", "/api/analytics/event"]
+    assert [beacon["payload"]["event"] for beacon in beacons] == ["map_interaction", "external_link"]
+    assert beacons[1]["payload"]["resource_id"] == "www.facebook.com"

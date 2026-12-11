@@ -43,7 +43,10 @@ METRICS = ("TTFB", "LCP", "INP", "CLS")
 SEGMENTS = ("mobile", "desktop", "tablet")
 WINDOWS = ("24h", "7d", "28d")
 # Definition 2 changed how CLS and INP values are flushed; their percentiles
-# use only definition-2 samples (``by.def.v2``). TTFB and LCP did not change.
+# use only definition-2 samples (``by.def.v2``). TTFB and LCP keep their
+# meaning except at the tail: values from 60 s to 600 s were rejected before
+# and now go to the overflow bucket, so TTFB and LCP rows whose window spans
+# the first definition-2 day say so (``crosses_definition_marker``).
 DEFINITION_SENSITIVE = ("CLS", "INP")
 _Z95 = 1.959964
 
@@ -54,7 +57,13 @@ QUALITY_COUNTERS = (
     "replacement_stale",
     "replacement_orphaned",
     "replacement_unmatched",
+    "replacement_unexpected",
     "dedupe_unavailable",
+    "dedupe_full",
+    "bad_sequence",
+    # Derived when read, not stored: bucket cells below zero. The replacement
+    # guards keep this at zero; anything else means Redis and MongoDB disagreed.
+    "negative_buckets",
 )
 
 
@@ -81,6 +90,34 @@ def _bucket_counts(histogram, boundaries):
         except (TypeError, ValueError):
             continue
     return counts
+
+
+def negative_cells(document):
+    """Number of histogram, marginal and part bucket cells below zero.
+
+    Percentiles treat such a cell as empty; this count keeps the damage
+    visible instead of hiding it behind that clamp.
+    """
+    found = 0
+
+    def visit(node, depth):
+        nonlocal found
+        if not isinstance(node, dict):
+            return
+        for value in node.values():
+            if isinstance(value, dict):
+                if depth:
+                    visit(value, depth - 1)
+            else:
+                try:
+                    found += int(value or 0) < 0
+                except (TypeError, ValueError):
+                    continue
+
+    visit(document.get("histogram"), 0)
+    visit(document.get("by"), 2)
+    visit(document.get("parts"), 1)
+    return found
 
 
 def _rank_index(cumulative, rank):
@@ -148,6 +185,7 @@ def summarize(metric, histogram, count=None, total=None):
         "n": samples,
         "mean": None,
         "overflow_count": counts[-1],
+        "negative_buckets": negative_cells({"histogram": histogram}),
         "shares": _shares(metric, counts, boundaries),
     }
     if count and total is not None and count == samples:
@@ -221,8 +259,13 @@ def field_report(page_type=None, now=None):
     """
     now = now or sa._helsinki_today()
     start, end = _window_bounds("28d", now)
-    base = {"date": 1, "device": 1, "metric": 1, "count": 1, "sum": 1, "histogram": 1, "by.def": 1}
+    base = {"date": 1, "device": 1, "metric": 1, "count": 1, "sum": 1, "histogram": 1,
+            "by.def": 1, "defs": 1}
     documents = _documents(start, end, page_type, projection=base)
+    # The first day with definition-2 samples (from this page family's view).
+    marker = min((document.get("date") for document in documents
+                  if int((document.get("defs") or {}).get(f"v{sa.WEB_VITALS_DEFINITION}", 0) or 0) > 0),
+                 default=None)
     recent_start, _recent_end = _window_bounds("24h", now)
     hourly = _documents(recent_start, end, page_type, projection={**base, "by.hour": 1})
     current_hour = now.hour
@@ -241,8 +284,11 @@ def field_report(page_type=None, now=None):
                 continue
             target = combined.setdefault((device, metric), {
                 "count": 0, "sum": 0.0, "histogram": {}, "excluded": 0, "mixed": False,
+                "before_marker": False,
             })
             count = int(document.get("count", 0) or 0)
+            if marker and count > 0 and document.get("date") < marker:
+                target["before_marker"] = True
             older = 0
             if metric in DEFINITION_SENSITIVE:
                 older = max(0, count - _histogram_total(_definition_histogram(document)))
@@ -282,6 +328,7 @@ def field_report(page_type=None, now=None):
             for metric in METRICS:
                 values = combined.get((device, metric), {
                     "count": 0, "sum": 0.0, "histogram": {}, "excluded": 0, "mixed": False,
+                    "before_marker": False,
                 })
                 row = summarize(metric, values["histogram"], values["count"], values["sum"])
                 if metric in DEFINITION_SENSITIVE:
@@ -289,6 +336,10 @@ def field_report(page_type=None, now=None):
                     row["excluded_samples"] = values["excluded"]
                     if window == "24h":
                         row["mixed_definitions"] = values["mixed"]
+                else:
+                    # Samples from before the first definition-2 day had the
+                    # 60 s ingest ceiling; later ones keep values up to 600 s.
+                    row["crosses_definition_marker"] = values["before_marker"]
                 segments[device][metric] = row
         windows[window] = {
             "start": window_start.strftime("%Y-%m-%d"),
@@ -376,7 +427,7 @@ def data_quality(days=28, now=None):
     start = now - timedelta(days=days - 1)
     documents = _documents(start, now, projection={
         "page_type": 1, "device": 1, "metric": 1, "count": 1, "date": 1,
-        "quality": 1, "defs": 1, "release_seen": 1,
+        "quality": 1, "defs": 1, "release_seen": 1, "histogram": 1, "by": 1, "parts": 1,
     })
     pageviews = {}
     for row in _pageviews(start, now):
@@ -396,6 +447,9 @@ def data_quality(days=28, now=None):
             if name in QUALITY_COUNTERS:
                 group["quality"][name] += int(number or 0)
                 totals[name] += int(number or 0)
+        negative = negative_cells(document)
+        group["quality"]["negative_buckets"] += negative
+        totals["negative_buckets"] += negative
         for definition, number in (document.get("defs") or {}).items():
             definitions[definition] = definitions.get(definition, 0) + int(number or 0)
     rows = []
@@ -432,15 +486,28 @@ _EXPORT_FIELDS = (
 )
 
 
+# A daily document with fewer samples than this leaves out the fields that
+# could single out one visit: the exact minimum and maximum, the hour, the
+# release and the TTFB sub-parts. The histogram and counts stay.
+EXPORT_K_THRESHOLD = 5
+_SMALL_CELL_FIELDS = ("min", "max", "parts", "release_seen")
+_SMALL_CELL_MARGINALS = ("hour", "release")
+
+
 def _exportable(document):
     row = {}
+    small = int(document.get("count", 0) or 0) < EXPORT_K_THRESHOLD
     for field in _EXPORT_FIELDS:
-        if field not in document:
+        if field not in document or (small and field in _SMALL_CELL_FIELDS):
             continue
         value = document[field]
         if field == "release_seen":
             value = {key: moment.isoformat() for key, moment in (value or {}).items()}
+        if field == "by" and small and isinstance(value, dict):
+            value = {name: item for name, item in value.items() if name not in _SMALL_CELL_MARGINALS}
         row[field] = value
+    if small:
+        row["small_cell"] = True
     return row
 
 
