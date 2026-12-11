@@ -107,6 +107,32 @@ _WEB_VITAL_CLS_BUCKETS = tuple(
     [round(value / 100, 2) for value in range(1, 101)]
     + [round(value / 10, 1) for value in range(11, 51)]
 )
+# TTFB sub-parts from the web-vitals attribution build use their own finer
+# fixed buckets, because DNS and connection times are usually tens of ms.
+_WEB_VITAL_PART_BUCKETS = (
+    5, 10, 20, 30, 50, 75, 100, 150, 200, 300, 500, 750,
+    1000, 1500, 2000, 3000, 5000, 10000, 30000, 60000,
+)
+
+# Measurement definition 2 (December 2026): the browser sends final CLS/INP
+# values with a per-visit nonce, the server replaces earlier values of the
+# same visit, values above the top bucket go to an explicit overflow bucket,
+# and samples carry bounded navigation/connection/release/hour marginals.
+# Definition 1 counted the value present at the first hidden flush only.
+WEB_VITALS_DEFINITION = 2
+
+# Values above the top bucket are kept in the overflow bucket (key
+# ``b{len(boundaries):03d}``). Only values above these sanity ceilings are
+# rejected, and every rejection is counted in the daily document.
+_WEB_VITAL_CEILINGS = {"CLS": 100.0}
+_WEB_VITAL_MS_CEILING = 600000.0
+
+WEB_VITAL_NAVIGATION_TYPES = (
+    "navigate", "reload", "back-forward", "back-forward-cache", "prerender", "restore",
+)
+WEB_VITAL_CONNECTION_TYPES = ("slow-2g", "2g", "3g", "4g")
+WEB_VITAL_TTFB_PARTS = ("waiting", "cache", "dns", "connection", "request")
+_RELEASE_PATTERN = re.compile(r"[0-9a-f]{12}")
 
 # Maximum stored length for resource identifiers (demo ids, search terms,
 # external hostnames). Anything longer is truncated — analytics counters do
@@ -883,6 +909,155 @@ def _web_vital_buckets(metric):
     return _WEB_VITAL_CLS_BUCKETS if metric == "CLS" else _WEB_VITAL_MS_BUCKETS
 
 
+def web_vital_bucket_key(boundaries, value):
+    """Histogram key for a value; values above the top bound use the overflow key."""
+    return f"b{bisect_left(boundaries, value):03d}"
+
+
+def web_vital_overflow_key(boundaries):
+    return f"b{len(boundaries):03d}"
+
+
+def _web_vital_release():
+    """First 12 hex digits of the deployed build, or ``unknown``.
+
+    Flask, the Go API and the React host deploy together from one commit, so
+    the receiving worker's build identifies the release. A tab opened before a
+    deploy and reporting after it is attributed to the new release.
+    """
+    try:
+        from flask import current_app
+
+        build = str(current_app.config.get("BUILD_SHA") or "").strip().lower()
+    except Exception:
+        build = ""
+    release = build[:12]
+    return release if _RELEASE_PATTERN.fullmatch(release) else "unknown"
+
+
+def _web_vital_dimension(value, allowed, missing="unknown"):
+    if value is None or value == "":
+        return missing
+    value = str(value)[:32]
+    return value if value in allowed else "other"
+
+
+def _web_vital_parts(metric, payload):
+    """Validated TTFB sub-part durations from the attribution build, if any."""
+    raw = payload.get("parts")
+    if metric != "TTFB" or not isinstance(raw, dict):
+        return {}
+    parts = {}
+    for name in WEB_VITAL_TTFB_PARTS:
+        try:
+            value = float(raw.get(name))
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(value) and 0 <= value <= _WEB_VITAL_MS_CEILING:
+            parts[name] = value
+    return parts
+
+
+def _web_vital_sequence(payload):
+    """Return ``(nonce, seq)`` for a definition-2 beacon, else ``(None, None)``."""
+    from mielenosoitukset_fi.utils.web_vitals_dedupe import MAX_SEQUENCE, NONCE_PATTERN
+
+    nonce = payload.get("nonce")
+    seq = payload.get("seq")
+    if not isinstance(nonce, str) or not NONCE_PATTERN.fullmatch(nonce):
+        return None, None
+    if isinstance(seq, bool) or not isinstance(seq, int) or not 1 <= seq <= MAX_SEQUENCE:
+        return None, None
+    return nonce, seq
+
+
+def _web_vital_quality(dimensions, counter, moment, expires_at):
+    """Count a data-quality event without adding a sample."""
+    try:
+        _web_vitals_collection().update_one(
+            dimensions,
+            {
+                "$inc": {f"quality.{counter}": 1},
+                "$setOnInsert": {**dimensions, "expires_at": expires_at},
+            },
+            upsert=True,
+        )
+    except Exception:
+        pass
+
+
+def _web_vital_marginal_keys(record, bucket):
+    return [
+        f"histogram.{bucket}",
+        f"by.nav.{record['n']}.{bucket}",
+        f"by.ect.{record['e']}.{bucket}",
+        f"by.release.{record['r']}.{bucket}",
+        f"by.hour.{record['h']}.{bucket}",
+    ]
+
+
+def _record_new_web_vital(dimensions, record, value, parts, definition, moment, expires_at,
+                          quality=None):
+    boundaries = _web_vital_buckets(dimensions["metric"])
+    increments = {"count": 1, "sum": value, f"defs.v{definition}": 1}
+    if quality:
+        increments[f"quality.{quality}"] = 1
+    for key in _web_vital_marginal_keys(record, record["b"]):
+        increments[key] = 1
+    if value > boundaries[-1]:
+        increments["quality.overflow"] = 1
+    for name, part_value in parts.items():
+        part_key = web_vital_bucket_key(_WEB_VITAL_PART_BUCKETS, part_value)
+        increments[f"parts.{name}.{part_key}"] = 1
+    _web_vitals_collection().update_one(
+        dimensions,
+        {
+            "$inc": increments,
+            "$min": {"min": value, f"release_seen.{record['r']}": moment},
+            "$max": {"max": value},
+            "$set": {"last_seen_at": moment},
+            "$setOnInsert": {**dimensions, "expires_at": expires_at},
+        },
+        upsert=True,
+    )
+
+
+def _replace_web_vital(previous, value, moment):
+    """Move an already counted sample to the bucket of its newer value.
+
+    The filter requires the old bucket to still hold a sample, so a lost or
+    inconsistent record can never drive a bucket negative.
+    """
+    dimensions = {
+        "date": previous["d"], "page_type": previous["p"],
+        "device": previous["v"], "metric": previous["m"],
+    }
+    boundaries = _web_vital_buckets(previous["m"])
+    old_bucket = previous["b"]
+    new_bucket = web_vital_bucket_key(boundaries, value)
+    increments = {"sum": value - float(previous["x"]), "quality.replaced": 1}
+    if new_bucket != old_bucket:
+        for key in _web_vital_marginal_keys(previous, old_bucket):
+            increments[key] = -1
+        for key in _web_vital_marginal_keys(previous, new_bucket):
+            increments[key] = 1
+        overflow = web_vital_overflow_key(boundaries)
+        if old_bucket == overflow:
+            increments["quality.overflow"] = -1
+        if new_bucket == overflow:
+            increments["quality.overflow"] = 1
+    result = _web_vitals_collection().update_one(
+        {**dimensions, f"histogram.{old_bucket}": {"$gte": 1}},
+        {
+            "$inc": increments,
+            "$min": {"min": value},
+            "$max": {"max": value},
+            "$set": {"last_seen_at": moment},
+        },
+    )
+    return bool(result.matched_count), new_bucket
+
+
 def record_web_vital(payload, request=None, when=None):
     """Add one anonymous browser metric to a bounded daily histogram.
 
@@ -891,6 +1066,14 @@ def record_web_vital(payload, request=None, when=None):
     dimension, and no raw path, visitor, session, metric id, or DOM target is
     retained. Invalid input and storage failures are intentionally invisible
     to the page.
+
+    Definition-2 beacons carry a random per-visit ``nonce`` and a per-metric
+    ``seq``. The first beacon of a metric adds one sample; a later beacon with
+    a higher ``seq`` replaces that visit's value in place (see
+    ``web_vitals_dedupe``). Navigation type, effective connection type, the
+    deployed release and the Helsinki hour are kept as bounded per-document
+    marginal histograms, not as new document keys, so the existing unique
+    index and document count are unchanged.
     """
     try:
         if not isinstance(payload, dict):
@@ -899,8 +1082,7 @@ def record_web_vital(payload, request=None, when=None):
         if metric not in WEB_VITAL_NAMES:
             return False
         value = float(payload.get("value"))
-        maximum = 5.0 if metric == "CLS" else 60000.0
-        if not math.isfinite(value) or value < 0 or value > maximum:
+        if not math.isfinite(value) or value < 0:
             return False
 
         if request is None:
@@ -924,38 +1106,81 @@ def record_web_vital(payload, request=None, when=None):
         moment = when or utcnow()
         if moment.tzinfo is None:
             moment = moment.replace(tzinfo=timezone.utc)
+        moment = moment.astimezone(timezone.utc)
         local = moment.astimezone(HELSINKI_TZ)
-        expires_at = local.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(
-            days=WEB_VITALS_RETENTION_DAYS
-        )
-        boundaries = _web_vital_buckets(metric)
-        bucket_index = bisect_left(boundaries, value)
-        bucket_key = f"b{bucket_index:03d}"
+        expires_at = (
+            local.replace(hour=0, minute=0, second=0, microsecond=0)
+            + timedelta(days=WEB_VITALS_RETENTION_DAYS)
+        ).astimezone(timezone.utc)
         dimensions = {
             "date": local.strftime("%Y-%m-%d"),
             "page_type": classified["page_type"],
             "device": device,
             "metric": metric,
         }
-        _web_vitals_collection().update_one(
+        if value > _WEB_VITAL_CEILINGS.get(metric, _WEB_VITAL_MS_CEILING):
+            _web_vital_quality(dimensions, "over_ceiling", moment, expires_at)
+            return False
+
+        boundaries = _web_vital_buckets(metric)
+        record = {
+            "d": dimensions["date"], "p": dimensions["page_type"],
+            "v": device, "m": metric,
+            "b": web_vital_bucket_key(boundaries, value), "x": value,
+            "n": _web_vital_dimension(payload.get("nav"), WEB_VITAL_NAVIGATION_TYPES),
+            "e": _web_vital_dimension(payload.get("ect"), WEB_VITAL_CONNECTION_TYPES),
+            "r": _web_vital_release(),
+            "h": f"{local.hour:02d}",
+        }
+        parts = _web_vital_parts(metric, payload)
+
+        nonce, seq = _web_vital_sequence(payload)
+        if nonce is None:
+            # Definition 1 or a browser without crypto.getRandomValues: the
+            # client sends each metric once, so count it once.
+            _record_new_web_vital(dimensions, record, value, parts, 1, moment, expires_at)
+            return True
+
+        from mielenosoitukset_fi.utils import web_vitals_dedupe
+
+        store = web_vitals_dedupe.get_store()
+        status, previous = None, None
+        if store is not None:
+            try:
+                dims = {key: item for key, item in record.items() if key not in {"b", "x"}}
+                status, previous = store.claim(
+                    web_vitals_dedupe.dedupe_key(nonce, metric), seq,
+                    record["b"], value, dims,
+                )
+            except web_vitals_dedupe.DedupeUnavailable:
+                web_vitals_dedupe.mark_unavailable()
+                store = None
+        if store is None:
+            if seq == 1:
+                _record_new_web_vital(
+                    dimensions, record, value, parts, WEB_VITALS_DEFINITION, moment, expires_at,
+                    quality="dedupe_unavailable",
+                )
+                return True
+            _web_vital_quality(dimensions, "dedupe_unavailable", moment, expires_at)
+            return False
+        if status == "new":
+            _record_new_web_vital(
+                dimensions, record, value, parts, WEB_VITALS_DEFINITION, moment, expires_at
+            )
+            return True
+        if status == "replace" and previous:
+            matched, _bucket = _replace_web_vital(previous, value, moment)
+            if not matched:
+                _web_vital_quality(dimensions, "replacement_unmatched", moment, expires_at)
+            return matched
+        _web_vital_quality(
             dimensions,
-            {
-                "$inc": {
-                    "count": 1,
-                    "sum": value,
-                    f"histogram.{bucket_key}": 1,
-                },
-                "$min": {"min": value},
-                "$max": {"max": value},
-                "$set": {"last_seen_at": moment.astimezone(timezone.utc)},
-                "$setOnInsert": {
-                    **dimensions,
-                    "expires_at": expires_at.astimezone(timezone.utc),
-                },
-            },
-            upsert=True,
+            "replacement_orphaned" if status == "orphan" else "replacement_stale",
+            moment,
+            expires_at,
         )
-        return True
+        return False
     except (TypeError, ValueError):
         return False
     except Exception:
