@@ -779,6 +779,86 @@ try {
   assert.doesNotMatch(todayPage.html, /Ladataan mielenosoituksia/, 'Server-rendered today page must not show the loading placeholder');
   assert.doesNotMatch(todayPage.html, /<noscript><article/, 'The no-JavaScript list is not repeated under server-rendered events');
   assert.match(todayDocument.html, /class="[^"]*demo-card[^"]*"/, 'City today results are server-rendered');
+
+  // Cards decide their "Tänään" badge by Helsinki's day, the day the API and the
+  // browser use, so a host in another time zone renders what the browser hydrates.
+  // A separate fixture API serves rows dated the requested day, plus hostile rows
+  // under /hostile/, for the escaping checks.
+  const helsinkiToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Helsinki' }).format(new Date());
+  const hostileCardText = 'Paha </script><!-- \u2028 \u2029 <b>x</b> & "q" >';
+  const cardRows = (date, hostile) => hostile ? [
+    { _id: '66fa58601102367d5d5289b1', title: hostileCardText, date, start_time: '12:00', city: '"><img src=x onerror=alert(1)>',
+      address: hostileCardText, tags: ['"><img src=x onerror=alert(2)>'], detail_url: 'javascript:alert(3)' },
+    { _id: '66fa58601102367d5d5289b2', title: 'Off-site', date, start_time: '12:00', city: 'Helsinki', tags: [], detail_url: 'https://evil.example/x' },
+    { _id: '66fa58601102367d5d5289b3', title: 'Protocol-relative', date, start_time: '12:00', city: 'Helsinki', tags: [], detail_url: '//evil.example/y' },
+  ] : [
+    { _id: '66fa58601102367d5d5289a1', title: 'Päivän tapahtuma 1', date, start_time: '12:00', city: 'Helsinki', tags: [], detail_url: '/demonstration/paivan-1' },
+    { _id: '66fa58601102367d5d5289a2', title: 'Päivän tapahtuma 2', date, start_time: '13:00', city: 'Tampere', tags: [], detail_url: '/demonstration/paivan-2' },
+  ];
+  const cardApi = createServer((req, res) => {
+    const url = new URL(req.url, 'http://cards.test');
+    const hostile = url.pathname.startsWith('/hostile/');
+    const path = url.pathname.replace(/^\/hostile/, '');
+    const send = body => { res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(body)); };
+    const calendarMonth = /^\/api\/calendar\/(\d{4})\/(\d{1,2})$/.exec(path);
+    if (calendarMonth) return send({ year: Number(calendarMonth[1]), month: Number(calendarMonth[2]), total: 2, days: [{ date: helsinkiToday(), count: 2 }] });
+    if (path === '/api/demonstrations') {
+      const date = url.searchParams.get('date_start') || helsinkiToday();
+      const results = cardRows(date, hostile);
+      return send({ page: 1, per_page: Number(url.searchParams.get('per_page') || 12), total: results.length, total_pages: 1,
+        result_start: 1, result_end: results.length, day: helsinkiToday(), results });
+    }
+    send({});
+  });
+  await new Promise(resolve => cardApi.listen(0, '127.0.0.1', resolve));
+  const cardBase = `http://127.0.0.1:${cardApi.address().port}`;
+  const cardPage = (changes = {}, hostile = false) => detailPage({ apiBase: `${cardBase}/api`,
+    apiReadBase: `${cardBase}${hostile ? '/hostile' : ''}/api`, ...changes });
+  const badges = html => (html.replace(/<script[^]*?<\/script>/g, '').match(/today-badge/g) ?? []).length;
+  // Render at a fixed instant on a host whose zone is UTC: new Date() and Date.now()
+  // both move, as they would on a production host.
+  const RealDate = Date;
+  const hostZone = process.env.TZ;
+  const at = iso => {
+    const fixed = RealDate.parse(iso);
+    globalThis.Date = class extends RealDate {
+      constructor(...args) { if (args.length) super(...args); else super(fixed); }
+      static now() { return fixed; }
+    };
+  };
+  const restoreClock = () => {
+    globalThis.Date = RealDate;
+    if (hostZone === undefined) delete process.env.TZ; else process.env.TZ = hostZone;
+  };
+  // Inline JSON must not carry raw <, >, &, U+2028 or U+2029, and data links must
+  // never become executable or off-site.
+  const assertSafeCards = (html, title) => {
+    const scripts = [...html.matchAll(/<script type="application\/(?:ld\+)?json"[^>]*>([^]*?)<\/script>/g)].map(match => match[1]);
+    assert(scripts.length >= 1);
+    for (const text of scripts) assert(!/[<>&\u2028\u2029]/.test(text), `${title}: inline JSON carries no raw <, >, &, U+2028 or U+2029`);
+    assert(JSON.stringify(bootstrap(html)).includes(JSON.stringify(hostileCardText).slice(1, -1)), `${title}: the bootstrap parses back to the exact title`);
+    for (const [, url] of html.matchAll(/\b(?:href|src)="([^"]*)"/g)) {
+      assert(!/^\s*(javascript|data|vbscript):/i.test(url), `${title}: no executable link: ${url}`);
+      assert(!url.startsWith('//') && !/^https?:\/\/evil\.example/.test(url), `${title}: no off-site card link: ${url}`);
+    }
+    const app = html.replace(/<script[^]*?<\/script>/g, '');
+    assert(!/<img[^>]*onerror|<b>x<\/b>/i.test(app), `${title}: card text is never markup`);
+    assert(app.includes('Paha &lt;/script&gt;&lt;!-- '), `${title}: card text is escaped where it is shown`);
+  };
+  try {
+    process.env.TZ = 'UTC';
+    for (const [iso, moment] of [['2026-12-11T10:00:00Z', '12:00 Helsinki'], ['2026-12-11T23:30:00Z', '01:30 Helsinki, 12 Dec'],
+      ['2026-06-15T22:30:00Z', '01:30 Helsinki, 16 Jun'], ['2026-03-28T22:30:00Z', '00:30 Helsinki, 29 Mar (DST day)']]) {
+      at(iso);
+      const shifted = await cardPage({ path: '/mielenosoitukset-tanaan' });
+      assert.equal(shifted.status, 200);
+      assert.equal(badges(shifted.html), 2, `Both of today's cards carry the today badge at ${moment} on a UTC host`);
+    }
+  } finally { restoreClock(); }
+  const hostileToday = await cardPage({ path: '/mielenosoitukset-tanaan' }, true);
+  assert.equal(hostileToday.status, 200);
+  assertSafeCards(hostileToday.html, 'Today page');
+  cardApi.close();
   const unavailableCities = await detailPage({ path: '/cities', apiReadBase: `${apiReadBase}/missing-api` });
   assert.equal(unavailableCities.status, 503);
   assert.equal(bootstrap(unavailableCities.html).cities, null);
