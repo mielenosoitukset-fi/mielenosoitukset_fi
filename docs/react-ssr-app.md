@@ -98,6 +98,34 @@ It composes the document and reads the bounded Flask session summary. Public
 home data and event metadata come from the Go API through bounded caches;
 production uses `PUBLIC_API_LOCAL=http://127.0.0.1:8091/api` for those reads.
 
+### Client bundle and route chunks
+
+The client entry (`client.tsx`) carries React, the shell (header, footer,
+session) and the shared catalog only. Each page's screen is its own chunk:
+
+- The server resolves the route and sends it in the bootstrap (`route`); the
+  client does not import `routes.tsx`, so route copy, metadata and the city
+  catalog stay out of the entry.
+- `server.mjs` adds `modulepreload` links for the route chunk (`routeAssets`)
+  and `render.tsx` puts them in that route's head, so the chunk downloads in
+  parallel with the entry.
+- Server-rendered routes `import()` their screen before `hydrateRoot`.
+  Browser-rendered routes whose screen the shell renders itself (home, detail,
+  series) use `routeScreen` (`route-screen.tsx`): the client awaits
+  `preloadRouteScreen(route)` before `createRoot`, so the first render paints
+  the page, not a loading placeholder. A screen added this way needs both the
+  preload and the `routeAssets` entry.
+- Optional heavy code loads on use: the listing date picker (flatpickr) loads
+  when a visitor first focuses or points at the search form or opens its
+  filters, and opens the calendar if the date field still has focus.
+
+`node scripts/perf/bundle_budget.mjs` (run in CI after `npm run app:build`)
+sums the entry and route chunk closure from the build manifest, using the
+route keys from `server.mjs`, and fails when an essential page exceeds
+100 KiB gzip or a page listed as still over the budget grows past its
+recorded ceiling. `--all` also lists the other routes; `--json <file>` writes
+the numbers for the benchmark harness.
+
 ### Information pages
 
 The Apache include routes GET/HEAD `/info`, `/ohjeet` and `/ohjeet/`,

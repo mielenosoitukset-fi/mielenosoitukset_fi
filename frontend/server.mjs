@@ -65,6 +65,8 @@ function assetTags(manifest) {
       + [...styles].map(file => `<link rel="stylesheet" href="/app-assets/${file}">`).join('');
   }
   return {
+    home: routeAssets('src/pages/HomePage.tsx'),
+    detail: routeAssets('src/app/DetailRoute.tsx'),
     listing: routeAssets('src/app/ListingScreen.tsx'),
     organization: routeAssets('src/app/OrganizationScreen.tsx'),
     cities: routeAssets('src/pages/CitiesPage.tsx'),
