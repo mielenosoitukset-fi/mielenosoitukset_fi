@@ -235,8 +235,11 @@ order, in one sitting.
   and count in their transfer and request totals. This asymmetry slightly
   favours mielenosoitukset.fi in transfer and request counts, by its analytics
   calls only.
-- **Runs and order:** <!--RUNS--> runs for every site, step, profile and cache
-  state. Each run is five locked chunks: mobile home and list; mobile detail
+- **Runs and order:** 16 runs for every site, step, profile and cache state.
+  As in the mission harness, the first run of every cell is a warm-up: it is
+  measured and kept in the raw file but left out of all statistics, because it
+  pays for server-side caches that later runs do not. That leaves 15 counted
+  runs per cell. Each run is five locked chunks: mobile home and list; mobile detail
   and location; mobile search; desktop home, list and detail; desktop
   location and search. Within a chunk, for each
   step, every site gets its cold load in turn, starting from a different site
@@ -350,7 +353,7 @@ Read every number above with these limits in mind.
   are favoured by this.
 - **Headless Chromium only.** No Safari or Firefox, no real phone. Headless
   rendering can differ from a visible browser in paint timing.
-- **Small sample.** <!--RUNS--> runs per cell gives stable medians but wide
+- **Small sample.** 15 counted runs per cell give stable medians but wide
   95th percentiles. Differences whose bootstrap interval contains 0 are
   reported as no measured difference.
 - **Different pages, different content.** Each site shows its own events, so
