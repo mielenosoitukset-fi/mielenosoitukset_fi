@@ -255,6 +255,28 @@ def claim(db, key: str, manual: bool = False, now=None) -> bool:
     return doc is not None
 
 
+def remove(db, key: str, now=None) -> bool:
+    """Mark ``key`` as taken down (``removed``), unless a build holds a fresh claim on it.
+
+    A running build stores its objects before it marks the record done, so a
+    takedown that flipped the record under it would leave copies in storage
+    that nobody lists. Returns False when a build is running (nothing is
+    changed; try again in a minute). A claim older than ``STALE_CLAIM`` is
+    taken to be a crashed build.
+    """
+    now = now or utcnow()
+    unclaimed = {"$or": [{"status": {"$ne": "building"}}, {"claimed_at": {"$lt": now - STALE_CLAIM}}]}
+    try:
+        db[COLLECTION].update_one(
+            {"_id": key, **unclaimed},
+            {"$set": {"status": "removed", "version": VERSION, "removed_at": now}, "$unset": {"claimed_at": ""}},
+            upsert=True,
+        )
+    except DuplicateKeyError:  # the record exists and the filter did not match: a build holds it
+        return False
+    return True
+
+
 def build(db, client, bucket: str, key: str, cdn_base_url: str | None = None) -> dict:
     """Encode and store the variants of one claimed original, then record them as done.
 

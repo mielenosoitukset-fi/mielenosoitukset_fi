@@ -332,8 +332,8 @@ def _seed_backfill(db):
     })
 
 
-def _args(apply=False, limit=0, stop_file="/nonexistent/backfill.stop"):
-    return argparse.Namespace(apply=apply, limit=limit, rate=0, stop_file=stop_file)
+def _args(apply=False, limit=0, stop_file="/nonexistent/backfill.stop", retry_failed=False):
+    return argparse.Namespace(apply=apply, limit=limit, rate=0, stop_file=stop_file, retry_failed=retry_failed)
 
 
 def test_backfill_dry_run_counts_public_pictures_and_writes_nothing(variants_db):
@@ -369,6 +369,20 @@ def test_backfill_redoes_an_original_whose_recorded_variant_is_missing(variants_
     assert result["to_process"] == ["DEM/demo_pics-2.jpg"]
     rerun = backfill.run(_args(apply=True), variants_db, storage, "bucket", io.StringIO(), now=NIGHT)
     assert rerun["built"] == 1 and "DEM/v1/demo_pics-2/w400.webp" in storage.objects
+
+
+def test_backfill_skips_originals_that_failed_every_attempt_unless_asked(variants_db):
+    storage = _seed_backfill(variants_db)
+    variants_db[iv.COLLECTION].insert_one({"_id": "DEM/demo_pics-2.jpg", "status": "failed", "version": 1,
+                                           "attempts": iv.MAX_ATTEMPTS, "error": "bad file"})
+    out = io.StringIO()
+    result = backfill.run(_args(), variants_db, storage, "bucket", out, now=NIGHT)
+    assert "DEM/demo_pics-2.jpg" not in result["to_process"] and result["gave_up_on"] == 1
+    assert "--retry-failed" in out.getvalue()
+    retried = backfill.run(_args(retry_failed=True), variants_db, storage, "bucket", io.StringIO(), now=NIGHT)
+    assert "DEM/demo_pics-2.jpg" in retried["to_process"] and retried["gave_up_on"] == 0
+    built = backfill.run(_args(apply=True, retry_failed=True), variants_db, storage, "bucket", io.StringIO(), now=NIGHT)
+    assert built["built"] == 3 and iv.is_done(variants_db[iv.COLLECTION].find_one({"_id": "DEM/demo_pics-2.jpg"}))
 
 
 def test_backfill_stops_at_the_stop_file_and_at_the_end_of_the_night(variants_db, tmp_path):
@@ -411,17 +425,21 @@ def test_backfill_apply_needs_the_database_name_typed(variants_db, monkeypatch):
 def test_backfill_process_starts_no_app_or_email_worker_and_exits_by_itself():
     """The backfill must not import the web app: create_app() starts the email
     worker, which sends queued mail, and the rate limiter, whose storage keeps
-    the process from exiting. The test config may switch the worker off, so the
-    module check is the one that matters."""
+    the process from exiting. The probe sets the worker and the rate limiter to
+    their defaults (on) first, so the test does not depend on the test config."""
     probe = textwrap.dedent("""
         import json, sys, threading
         from datetime import datetime, timezone
+        from config import Config
         from scripts import backfill_image_variants as backfill
         from mielenosoitukset_fi.utils import s3
         s3._s3_client = object()
         backfill.run = lambda *args, **kwargs: {"failed": 0}
+        Config.ENABLE_EMAIL_WORKER = True  # the application's defaults, whatever the test config says
+        Config.ENFORCE_RATELIMIT = True
         rc = backfill.main([], now=lambda: datetime(2026, 12, 12, 1, 30, tzinfo=timezone.utc), out=sys.stderr)
-        print(json.dumps({"rc": rc, "threads": [t.name for t in threading.enumerate()],
+        print(json.dumps({"rc": rc, "worker": Config.ENABLE_EMAIL_WORKER, "ratelimit": Config.ENFORCE_RATELIMIT,
+                          "threads": [t.name for t in threading.enumerate()],
                           "modules": sorted(m for m in sys.modules if m.startswith("mielenosoitukset_fi."))}))
     """)
     done = subprocess.run([sys.executable, "-c", probe], cwd=ROOT, env={**os.environ, "PYTHONPATH": str(ROOT)},
@@ -429,6 +447,7 @@ def test_backfill_process_starts_no_app_or_email_worker_and_exits_by_itself():
     assert done.returncode == 0, done.stderr[-2000:]
     report = json.loads(done.stdout.strip().splitlines()[-1])
     assert report["rc"] == 0
+    assert report["worker"] is False and report["ratelimit"] is False  # switched off from their defaults
     assert "mielenosoitukset_fi.app" not in report["modules"]
     assert "mielenosoitukset_fi.basic_routes" not in report["modules"]
     assert not any(module.startswith("mielenosoitukset_fi.emailer") for module in report["modules"])
@@ -477,6 +496,91 @@ def test_takedown_apply_needs_the_database_name_typed(variants_db, monkeypatch):
     assert takedown.main(["DEM/demo_pics-1.jpg", "--apply"], ask=lambda prompt: "production", out=out) == 4
     assert storage.deletes == [] and variants_db[iv.COLLECTION].count_documents({}) == 0
     assert f"database: {variants_db.name}" in out.getvalue()
+
+
+class _BuildRace(FakeStorage):
+    """Runs a takedown in the middle of a build, as a second operator would."""
+
+    def __init__(self, objects, takedown_call):
+        super().__init__(objects)
+        self.takedown_call = takedown_call
+        self.during = None
+
+    def put_object(self, **kwargs):
+        super().put_object(**kwargs)
+        if self.during is None:
+            self.during = self.takedown_call()
+
+
+class _CopyReappears(FakeStorage):
+    """A build that was still running stores one more copy while the takedown deletes."""
+
+    def delete_object(self, Bucket, Key):
+        super().delete_object(Bucket, Key)
+        self.objects.setdefault("DEM/v1/demo_pics-1/w1600.webp", b"late")
+
+
+def _stored_copies(storage):
+    return sorted(key for key in storage.objects if key.startswith("DEM/v1/"))
+
+
+def test_takedown_refuses_while_a_build_holds_the_record_and_deletes_nothing(variants_db):
+    storage = _takedown_storage()
+    key = "DEM/demo_pics-1.jpg"
+    iv.queue(variants_db, key)
+    assert iv.claim(variants_db, key)
+    before = _stored_copies(storage)
+    out = io.StringIO()
+    result = takedown.run(key, variants_db, storage, "bucket", CDN, apply=True, out=out)
+    assert result["code"] == takedown.EXIT_BUILD_RUNNING and result["deleted"] == []
+    assert storage.deletes == [] and _stored_copies(storage) == before
+    assert variants_db[iv.COLLECTION].find_one({"_id": key})["status"] == "building"
+    assert "retry in a minute" in out.getvalue()
+    dry = takedown.run(key, variants_db, storage, "bucket", CDN, apply=False, out=io.StringIO())
+    assert dry["code"] == 0 and storage.deletes == []  # a dry run is always allowed
+
+
+def test_a_takedown_during_a_build_changes_nothing_and_the_retry_removes_every_copy(variants_db):
+    key = "DEM/demo_pics-14.jpg"
+    storage = _BuildRace({key: _jpeg()}, lambda: takedown.run(key, variants_db, storage, "bucket", CDN, apply=True, out=io.StringIO()))
+    iv.queue(variants_db, key)
+    assert iv.build_one_safely(variants_db, storage, "bucket", key) is True
+    assert storage.during["code"] == takedown.EXIT_BUILD_RUNNING and storage.during["deleted"] == []
+    assert variants_db[iv.COLLECTION].find_one({"_id": key})["status"] == "done"
+    copies = _stored_copies(storage)
+    assert len(copies) == 5
+    retry = takedown.run(key, variants_db, storage, "bucket", CDN, apply=True, out=io.StringIO())
+    assert retry["code"] == 0 and sorted(retry["deleted"]) == copies
+    assert _stored_copies(storage) == [] and key in storage.objects
+    assert variants_db[iv.COLLECTION].find_one({"_id": key})["status"] == "removed"
+
+
+def test_a_takedown_takes_over_a_claim_older_than_the_stale_window(variants_db):
+    storage = _takedown_storage()
+    key = "DEM/demo_pics-1.jpg"
+    iv.queue(variants_db, key)
+    assert iv.claim(variants_db, key, now=datetime.now(timezone.utc) - iv.STALE_CLAIM - timedelta(minutes=1))
+    result = takedown.run(key, variants_db, storage, "bucket", CDN, apply=True, out=io.StringIO())
+    assert result["code"] == 0 and len(result["deleted"]) == 2
+    assert variants_db[iv.COLLECTION].find_one({"_id": key})["status"] == "removed"
+
+
+def test_a_takedown_that_finds_copies_after_deleting_says_to_run_it_again(variants_db):
+    storage = _CopyReappears(_takedown_storage().objects)
+    out = io.StringIO()
+    result = takedown.run("DEM/demo_pics-1.jpg", variants_db, storage, "bucket", CDN, apply=True, out=out)
+    assert result["code"] == takedown.EXIT_COPIES_LEFT and result["left"] == ["DEM/v1/demo_pics-1/w1600.webp"]
+    assert "run this again" in out.getvalue() and f"{CDN}/DEM/v1/demo_pics-1/w1600.webp" in out.getvalue()
+
+
+def test_takedown_main_exits_with_the_busy_code(variants_db, monkeypatch):
+    storage = _takedown_storage()
+    _keep_config(monkeypatch)
+    monkeypatch.setattr(s3_module, "_s3_client", storage)
+    iv.queue(variants_db, "DEM/demo_pics-1.jpg")
+    assert iv.claim(variants_db, "DEM/demo_pics-1.jpg")
+    code = takedown.main(["DEM/demo_pics-1.jpg", "--apply"], ask=lambda prompt: variants_db.name, out=io.StringIO())
+    assert code == takedown.EXIT_BUILD_RUNNING and storage.deletes == []
 
 
 def test_takedown_accepts_a_cdn_address_and_refuses_anything_else():

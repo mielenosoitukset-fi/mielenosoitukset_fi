@@ -8,13 +8,18 @@ Dry run by default: it shows the record and lists the copies stored under
 name to be typed, then:
 
 1. sets the ``media_variants`` record to ``removed``, so the API stops linking
-   the copies and neither the job nor the backfill ever rebuilds them;
-2. deletes the listed copies, each checked to be a copy of this picture;
+   the copies and neither the job nor the backfill ever rebuilds them. If a
+   build of this picture is running it changes and deletes nothing and exits
+   with code 5: retry in a minute;
+2. only then lists and deletes the copies, each checked to be a copy of this
+   picture, and lists again: copies still present (exit code 6) mean run it
+   again;
 3. prints the copy addresses to purge from the CDN.
 
 It never touches the original (``DEM/<type>-<N>.jpg``); removing that is a
-separate decision. Pages still cached in the API or the browser may link a
-deleted copy for a while; such a card falls back to the original.
+separate decision. If the picture itself is the problem, take it off the
+event first. Pages still cached in the API or the browser may link a deleted
+copy for a while; such a card falls back to the original.
 
     sudo -u www-data env PYTHONPATH=. python3 scripts/remove_image_variants.py DEM/demo_pics-123.jpg
     sudo -u www-data env PYTHONPATH=. python3 scripts/remove_image_variants.py DEM/demo_pics-123.jpg --apply
@@ -27,6 +32,9 @@ import sys
 from typing import Callable, Iterable
 
 from config import Config
+
+EXIT_BUILD_RUNNING = 5  # a build holds the record: nothing was changed
+EXIT_COPIES_LEFT = 6  # copies were still in storage after the delete: run again
 
 
 def resolve_key(value: str) -> str | None:
@@ -52,28 +60,29 @@ def stored_copies(client, bucket: str, key: str) -> tuple[list[str], list[str]]:
 
 def run(key: str, db, client, bucket: str, cdn_base_url: str, apply: bool, out=sys.stdout) -> dict:
     from mielenosoitukset_fi.utils import image_variants as iv
-    from mielenosoitukset_fi.utils.time_utils import utcnow
 
+    stem = iv.original_stem(key)
     record = db[iv.COLLECTION].find_one({"_id": key})
-    copies, other = stored_copies(client, bucket, key)
+    status = record.get("status") if record else None
     print(f"picture: {key}", file=out)
-    print(f"record: {record.get('status') if record else 'none'}", file=out)
-    print(f"copies in storage: {len(copies)}", file=out)
-    for copy in copies:
-        print(f"  {copy}", file=out)
-    for item in other:
-        print(f"  left alone (not a copy of this picture): {item}", file=out)
+    print(f"record: {status or 'none'}", file=out)
     if not apply:
+        copies, other = stored_copies(client, bucket, key)
+        print_copies(copies, other, out)
+        if status == "building":
+            print("a build of this picture is running (or crashed); --apply waits for it to finish", file=out)
         print("dry run: nothing changed; pass --apply to take the copies down", file=out)
-        return {"copies": copies, "deleted": [], "record": record.get("status") if record else None}
-    db[iv.COLLECTION].update_one(
-        {"_id": key},
-        {"$set": {"status": "removed", "version": iv.VERSION, "removed_at": utcnow()}},
-        upsert=True,
-    )
+        return {"code": 0, "copies": copies, "deleted": [], "record": status}
+    # The record is flipped first, and only when no build holds it: a running build stores its copies
+    # before it marks the record done, so they would otherwise appear after the listing below.
+    if not iv.remove(db, key):
+        print("a build of this picture is running: nothing changed, nothing deleted; retry in a minute", file=out)
+        return {"code": EXIT_BUILD_RUNNING, "copies": [], "deleted": [], "record": "building"}
+    copies, other = stored_copies(client, bucket, key)
+    print_copies(copies, other, out)
     deleted = []
     for copy in copies:
-        if copy == key or not iv.is_variant_key(copy, iv.original_stem(key)):
+        if copy == key or not iv.is_variant_key(copy, stem):
             raise RuntimeError(f"refusing to delete {copy!r}")
         client.delete_object(Bucket=bucket, Key=copy)
         deleted.append(copy)
@@ -81,7 +90,21 @@ def run(key: str, db, client, bucket: str, cdn_base_url: str, apply: bool, out=s
     print("purge these addresses from the CDN:", file=out)
     for copy in deleted:
         print(f"  {cdn_base_url.rstrip('/')}/{copy}", file=out)
-    return {"copies": copies, "deleted": deleted, "record": "removed"}
+    left, _ = stored_copies(client, bucket, key)  # a crashed-claim build may still have been running
+    if left:
+        print(f"copies are still in storage ({len(left)}); run this again in a minute and purge these too:", file=out)
+        for copy in left:
+            print(f"  {cdn_base_url.rstrip('/')}/{copy}", file=out)
+        return {"code": EXIT_COPIES_LEFT, "copies": copies, "deleted": deleted, "record": "removed", "left": left}
+    return {"code": 0, "copies": copies, "deleted": deleted, "record": "removed"}
+
+
+def print_copies(copies: list[str], other: list[str], out) -> None:
+    print(f"copies in storage: {len(copies)}", file=out)
+    for copy in copies:
+        print(f"  {copy}", file=out)
+    for item in other:
+        print(f"  left alone (not a copy of this picture): {item}", file=out)
 
 
 def parse_args(argv: Iterable[str] | None = None) -> argparse.Namespace:
@@ -115,8 +138,7 @@ def main(argv: Iterable[str] | None = None, ask: Callable[[str], str] = input, o
     if args.apply and ask("type the database name to take the copies down: ").strip() != db.name:
         print("not confirmed; nothing changed", file=out)
         return 4
-    run(key, db, client, bucket, cdn, args.apply, out)
-    return 0
+    return run(key, db, client, bucket, cdn, args.apply, out)["code"]
 
 
 if __name__ == "__main__":

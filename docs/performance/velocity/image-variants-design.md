@@ -128,8 +128,9 @@ No code makes thumbnails, uses `srcset` or rewrites CDN URLs today.
   `media_variants`. Upcoming events' pictures go first. It lowers its own
   priority, and stops at 06:00 or as soon as the stop file exists
   (`--stop-file`, by default `backfill_image_variants.stop` in the system
-  temporary directory). Options: `--limit` and `--rate` (default 0.5
-  originals a second).
+  temporary directory). Options: `--limit`, `--rate` (default 0.5 originals
+  a second) and `--retry-failed`. Originals that failed on every attempt are
+  counted and skipped by default; `--retry-failed` tries them once more.
 - Expected scale from a sample: of the first 100 upcoming listing cards on
   2026-12-11, 5 had uploads (1.79 MB, 428 KB, 236 KB, 153 KB and 178 KB) and 99 had generated previews. The real counts come from the dry
   run.
@@ -213,18 +214,29 @@ No code makes thumbnails, uses `srcset` or rewrites CDN URLs today.
 
 For a picture whose copies must stop being served (a takedown request, a
 wrong or broken copy). This removes the copies only; removing the original is
-a separate decision.
+a separate decision. If the picture itself is the problem, take it off the
+event first (remove or replace it in the admin), otherwise the event keeps
+pointing at the original.
 
 1. Dry run on the app host, at any time; it changes nothing:
    `sudo -u www-data env PYTHONPATH=. python3 scripts/remove_image_variants.py <key or CDN address>`.
    It prints the database, the bucket, the record's status and the copies
    stored under `DEM/v1/<type>-<N>/`. Anything else under that prefix is
    listed as left alone.
-2. Run it again with `--apply` and type the database name. It sets the
-   record to `removed`, so the API stops linking the copies and neither the
-   job nor the backfill rebuilds them, then deletes each listed copy (each
-   one checked again to be a copy of this picture, never the original), and
-   prints the copy addresses.
+2. Run it again with `--apply` and type the database name. In this order, it:
+   - sets the record to `removed`, so the API stops linking the copies and
+     neither the job nor the backfill rebuilds them. If a build of this
+     picture holds the record (a claim younger than 30 minutes) it changes
+     and deletes nothing and exits with code 5: wait a minute and run it
+     again. A build stores its copies before it marks the record done, so the
+     record is never flipped under a running build;
+   - only then lists the copies, so none stored by a finished build is
+     missed, and deletes each one (each checked again to be a copy of this
+     picture, never the original);
+   - lists again. Copies still present (exit code 6, possible only after a
+     crashed claim was taken over while its build was still running) mean:
+     run it again;
+   - prints the copy addresses to purge from the CDN.
 3. Purge those addresses from the CDN.
 4. Wait about 30 minutes for the API's caches to stop linking the copies: in
    the Go process up to 2 minutes for lists and the home page (10 and 15
@@ -233,9 +245,7 @@ a separate decision.
    not clear these caches early. Meanwhile a card that still links a
    deleted copy falls back to the original.
 5. Run the dry run again: it should show the record as `removed` and no
-   copies. A build that was already running when the record changed can
-   still store its copies (it cannot mark them done, so they are not
-   linked); if copies are listed, run step 2 again.
+   copies.
 
 The copies are deleted right away rather than after the wait, so a takedown
 does not keep them served for half an hour; the card fallback covers the

@@ -22,7 +22,9 @@ Run on the production app host from the app directory with the app's Python:
 
 Stop it at any time by creating the stop file (see ``--stop-file``). It can be
 run again: originals whose variants are recorded as done and present in
-storage are skipped, and taken-down originals are never rebuilt.
+storage are skipped, originals that failed on every attempt are skipped
+unless ``--retry-failed`` is given, and taken-down originals are never
+rebuilt.
 
 Rollback: revert the code; delete the objects listed under ``DEM/v1/`` (compare
 the count with ``media_variants``); drop ``media_variants``.
@@ -86,12 +88,18 @@ def stored_objects(client, bucket: str) -> dict[str, int]:
     return sizes
 
 
-def plan(keys: dict[str, bool], sizes: dict[str, int], docs: dict[str, Any], is_done) -> dict:
+def plan(keys: dict[str, bool], sizes: dict[str, int], docs: dict[str, Any], is_done, retry_failed: bool = False) -> dict:
+    from mielenosoitukset_fi.utils.image_variants import MAX_ATTEMPTS
+
     stored = set(sizes)
     missing = sorted(key for key in keys if key not in stored)
     removed = {key for key in keys if (docs.get(key) or {}).get("status") == "removed"}
     done = {key for key in keys if key in stored and is_done(docs.get(key), stored)}
-    todo = [key for key in keys if key in stored and key not in done and key not in removed]
+    # Originals the job gave up on (all attempts used) are left alone unless --retry-failed is given.
+    exhausted = {key for key in keys if (docs.get(key) or {}).get("status") in ("failed", "building")
+                 and int((docs.get(key) or {}).get("attempts") or 0) >= MAX_ATTEMPTS}
+    skipped = set() if retry_failed else exhausted
+    todo = [key for key in keys if key in stored and key not in done and key not in removed and key not in skipped]
     todo.sort(key=lambda key: (not keys[key], key))  # upcoming events first
     buckets = {label: 0 for _, label in SIZE_BUCKETS}
     for key in todo:
@@ -105,6 +113,7 @@ def plan(keys: dict[str, bool], sizes: dict[str, int], docs: dict[str, Any], is_
         "missing_from_storage": missing,
         "already_done": len(done),
         "taken_down": len(removed),
+        "gave_up_on": len(exhausted - done - removed) if not retry_failed else 0,
         "to_process": todo,
         "to_process_upcoming": sum(1 for key in todo if keys[key]),
         "bytes_to_read": sum(sizes[key] for key in todo),
@@ -120,6 +129,8 @@ def report(result: dict, variants_per_original: int, out=sys.stdout) -> None:
         print(f"  {key}", file=out)
     print(f"already done: {result['already_done']}", file=out)
     print(f"taken down (never rebuilt): {result['taken_down']}", file=out)
+    if result["gave_up_on"]:
+        print(f"failed after every attempt, skipped: {result['gave_up_on']} (pass --retry-failed to try them again)", file=out)
     print(f"to process: {len(todo)} ({result['to_process_upcoming']} upcoming first)", file=out)
     for label, count in result["size_buckets"].items():
         print(f"  {label}: {count}", file=out)
@@ -135,7 +146,7 @@ def run(args: argparse.Namespace, db, client, bucket: str, out=sys.stdout,
     keys = referenced_keys(db, iv.original_key, iv.picture_urls)
     sizes = stored_objects(client, bucket)
     docs = {doc["_id"]: doc for doc in db[iv.COLLECTION].find({"_id": {"$in": list(keys)}})} if keys else {}
-    result = plan(keys, sizes, docs, iv.is_done)
+    result = plan(keys, sizes, docs, iv.is_done, retry_failed=getattr(args, "retry_failed", False))
     report(result, len(iv.WEBP_WIDTHS) + 1, out)
     todo = result["to_process"][: args.limit] if args.limit else result["to_process"]
     if not args.apply:
@@ -173,6 +184,7 @@ def parse_args(argv: Iterable[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--apply", action="store_true", help="write variants (needs the maintainer's approval)")
     parser.add_argument("--limit", type=int, default=0, help="process at most this many originals")
+    parser.add_argument("--retry-failed", action="store_true", help="also try originals that failed on every attempt")
     parser.add_argument("--rate", type=float, default=0.5, help="originals a second at most (default 0.5)")
     parser.add_argument("--stop-file", default=DEFAULT_STOP_FILE, help=f"stop when this file exists (default {DEFAULT_STOP_FILE})")
     return parser.parse_args(argv)
