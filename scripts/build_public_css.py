@@ -59,6 +59,16 @@ INTER_SUBSETS = {
 }
 WEIGHTS = (300, 400, 500, 600, 700, 800)
 FAMILIES = ("Inter", "Montserrat", "Roboto")
+FALLBACK_FAMILY = "Inter Fallback"
+# Arial scaled to Inter v21 (unitsPerEm 2048, ascender 1984, descender -494, no line gap). size-adjust is the
+# ratio of average advance widths over mixed Finnish and English text; the other overrides are Inter's
+# metrics divided by it (the fontaine/capsize method). Bold text gets Arial Bold against Inter at 700.
+FALLBACK_FACES = (
+    ("100 500", ("Arial", "ArialMT"), {"size-adjust": "106.58%", "ascent-override": "90.90%",
+                                       "descent-override": "22.63%", "line-gap-override": "0%"}),
+    ("600 900", ("Arial Bold", "Arial-BoldMT"), {"size-adjust": "103.16%", "ascent-override": "93.91%",
+                                                 "descent-override": "23.38%", "line-gap-override": "0%"}),
+)
 GOOGLE_IMPORT = re.compile(r'@import url\("https://fonts\.googleapis\.com/[^"]+"\);\n?')
 LOCAL_IMPORT = re.compile(r'^@import url\("([a-z0-9_-]+\.css)(?:\?[^"]*)?"\);\n?', re.M)
 
@@ -77,7 +87,20 @@ def fonts_css() -> str:
                     f"@font-face{{font-family:'{family}';font-style:normal;font-weight:{weight};font-display:swap;"
                     f"src:url({FONT_DIR}/inter-{subset}.woff2?{FONT_VERSION}) format('woff2');"
                     f"unicode-range:{unicode_range}}}")
+    lines.append("/* Metric-matched fallback used while Inter loads, so the swap barely moves text. */")
+    for weights, sources, metrics in FALLBACK_FACES:
+        src = ",".join(f'local("{name}")' for name in sources)
+        overrides = ";".join(f"{name}:{value}" for name, value in metrics.items())
+        lines.append(f"@font-face{{font-family:'{FALLBACK_FAMILY}';font-style:normal;font-weight:{weights};src:{src};"
+                     f"{overrides}}}")
     return "\n".join(lines) + "\n"
+
+
+def with_fallback(css: str) -> str:
+    """Add the metric-matched fallback right after Inter (or a family mapped to it) in each font stack."""
+    first = "|".join(FAMILIES)
+    stack = re.compile(rf"(font-family\s*:\s*)(['\"]?(?:{first})['\"]?)(\s*[,;}}!])")
+    return stack.sub(lambda m: f"{m.group(1)}{m.group(2)}, '{FALLBACK_FAMILY}'{m.group(3)}", css)
 
 
 BOOTSTRAP = ROOT / "mielenosoitukset_fi" / "static" / "vendor" / "bootstrap" / "5.3.0" / "bootstrap.min.css"
@@ -227,7 +250,7 @@ def base_css() -> str:
               "   Both purged to rules the React pages can match. */\n")
     style = purge(parse(strip_comments(style_bundle()))[0], tokens, prefixes)
     vendor = purge(parse(strip_comments(bootstrap))[0], tokens, prefixes)
-    return header + style + "\n" + vendor + "\n"
+    return with_fallback(header + style + "\n" + vendor + "\n")
 
 
 SHELL_SOURCES = ("home.css", "product-tokens.css", "user-workspace.css", "public-header.css", "flash.css",
@@ -240,7 +263,7 @@ def shell_css() -> str:
               f"   Sources, in cascade order: {', '.join(SHELL_SOURCES)}; purged to rules the React pages can match. */\n")
     parts = [purge(parse(strip_comments((CSS / name).read_text(encoding="utf-8")))[0], tokens, prefixes)
              for name in SHELL_SOURCES]
-    return header + "\n".join(part for part in parts if part) + "\n"
+    return with_fallback(header + "\n".join(part for part in parts if part) + "\n")
 
 
 OUTPUTS = {"public-fonts.css": fonts_css, "public-base.css": base_css, "public-shell.css": shell_css}

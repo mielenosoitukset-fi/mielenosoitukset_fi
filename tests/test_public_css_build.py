@@ -74,3 +74,13 @@ def test_purge_keeps_rules_for_classes_libraries_add_at_runtime():
     # flatpickr builds the date picker's markup itself; user-workspace.css styles it.
     shell = (STATIC / "css" / "public-shell.css").read_text(encoding="utf-8")
     assert ".flatpickr-weekday" in shell and ".numInputWrapper" in shell
+
+
+def test_inter_has_a_local_metric_matched_fallback():
+    fonts = (STATIC / "css" / "public-fonts.css").read_text(encoding="utf-8")
+    faces = re.findall(r"@font-face\{font-family:'Inter Fallback';[^}]*\}", fonts)
+    assert len(faces) == 2
+    for face in faces:
+        assert "url(" not in face and "local(" in face and "size-adjust" in face
+    shell = (STATIC / "css" / "public-shell.css").read_text(encoding="utf-8")
+    assert "font-family: Inter, 'Inter Fallback', " in shell
