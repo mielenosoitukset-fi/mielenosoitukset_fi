@@ -66,8 +66,9 @@ The tail sits outside the origin. Candidate causes, each marked:
 Finland, a dummy cookie (which made the page server ask Flask for the session)
 changed the median TTFB after TLS by 3.5 ms, 95% CI −30 to +30 ms (bootstrap of
 the median difference, 10,000 resamples). No measurable cost: the CI upper limit,
-about 30 ms, rules out the 160 ms that was suspected. The read is removed anyway in pull request #1623
-(merged on 11 December, not yet deployed at the time of writing).
+about 30 ms, rules out the 160 ms that was suspected. The read is removed anyway in pull request #1623,
+deployed on 11 December. A rerun after that deploy found a difference of −1.7 ms after
+TLS, 95% CI −4.6 to +4.8 ms (see below).
 
 ## Origin time per page family
 
@@ -117,11 +118,22 @@ At n = 20, each p95 and max rests on one or two requests. Connection setup was s
 in this run (TCP connect p50 about 20 ms): the run fell in a period when the
 measuring machine was overloaded (about 13:30–14:05 Helsinki time), which inflates
 client-side times. Interleaving keeps the comparison between the variants fair, but
-the absolute values are not a clean baseline; a rerun under the production testing
-protocol is pending. The time after TLS is the part the site controls. An earlier sequential run
+the absolute values are not a clean baseline; a rerun follows below. The time after TLS is the part the site controls. An earlier sequential run
 from the same client (13:24, n = 20 each, plus 40 requests to the edge-only
 `/cdn-cgi/trace`) put the edge to origin and back leg at about 15 ms at p50. Raw
 numbers: [experiments/20261211-ttfb-prod-probe-baseline.json](experiments/20261211-ttfb-prod-probe-baseline.json).
+
+A rerun under the production testing protocol, after #1623, #1624 and #1627 were
+deployed (11 December, 15:22–15:23 Helsinki time, 20 + 20 interleaved requests), put
+the median time after TLS at 26.6 ms anonymous and 24.9 ms with the dummy cookie
+(p95 46 and 40 ms). Cloudflare's own `Server-Timing` put the origin leg at a median of
+6 ms. This rerun is provisional too: the measuring machine was still
+overloaded, so a clean rerun on a dedicated lab host follows. The page server's own
+`Server-Timing` breakdown does reach the client: Cloudflare adds its entries as separate
+header lines, and the probe recorded only the last line, which is Cloudflare's. A check
+request through Cloudflare carried both, and the Go API's breakdown reaches clients on the
+API host. Raw numbers:
+[experiments/20261211-ttfb-prod-probe-rerun.json](experiments/20261211-ttfb-prod-probe-rerun.json).
 
 ## Traffic and peaks
 

@@ -1,0 +1,159 @@
+{
+  "id": "20261211-ttfb-prod-probe-rerun",
+  "lane": "ttfb",
+  "problem": "The first production probe (20261211-ttfb-prod-probe-baseline) ran while the measuring machine was overloaded and before #1623 was deployed; it needed a rerun under the production testing protocol, after the deploy.",
+  "baseline_commit": "96d027cb (the production build during the first probe)",
+  "candidate_commit": "7c020cb4 (the production build during this run, deployed 2026-12-11 15:20:05 Europe/Helsinki; contains #1623, #1624, #1627 and #1638)",
+  "mechanism": "#1623 stops the page server asking Flask for the session when the request's cookies hold no session (for example 'Cookie: foo=bar'), so a dummy cookie should cost nothing.",
+  "expected": "No difference after TLS between anonymous and dummy-cookie requests.",
+  "conditions": "Production https://mielenosoitukset.fi/demonstrations, GET, Accept text/html. Client: a client in Finland; a new curl process per request, so a new TCP and TLS connection every time. Cloudflare Helsinki colo on every request. Anonymous and 'Cookie: foo=bar' interleaved (ABAB), 20 pairs, then 4 GETs of /api/demonstrations on the same host (answered by Flask, not the Go API). Window 2026-12-11 15:22:18 to 15:23:27 Europe/Helsinki, run under the production testing protocol (ledger record, lab queue, within its request cap). All 44 answers were 200 from the origin (cf-cache-status DYNAMIC).",
+  "n": 44,
+  "results": {
+    "baseline": {
+      "anonymous": {
+        "ttfb": {
+          "n": 20,
+          "p50": 110.4,
+          "p75": 147.3,
+          "p95": 295.6,
+          "max": 553.1
+        },
+        "after_tls": {
+          "n": 20,
+          "p50": 34.6,
+          "p75": 76.6,
+          "p95": 121.3,
+          "max": 130.9
+        }
+      },
+      "dummy_cookie": {
+        "ttfb": {
+          "n": 20,
+          "p50": 119.1,
+          "p75": 181.3,
+          "p95": 300.5,
+          "max": 393.9
+        },
+        "after_tls": {
+          "n": 20,
+          "p50": 38.1,
+          "p75": 61.7,
+          "p95": 132.7,
+          "max": 232.0
+        }
+      },
+      "source": "20261211-ttfb-prod-probe-baseline.json, build 96d027cb, overloaded client"
+    },
+    "candidate": {
+      "anonymous": {
+        "ttfb": {
+          "n": 20,
+          "p50": 52.6,
+          "p75": 106.1,
+          "p95": 200.9,
+          "max": 479.4
+        },
+        "after_tls": {
+          "n": 20,
+          "p50": 26.6,
+          "p75": 30.0,
+          "p95": 46.4,
+          "max": 98.0
+        },
+        "connect": {
+          "n": 20,
+          "p50": 9.7,
+          "p75": 61.1,
+          "p95": 159.8,
+          "max": 433.4
+        },
+        "server_timing_cfEdge": {
+          "n": 20,
+          "p50": 4.5,
+          "p95": 13.3,
+          "max": 19.0
+        },
+        "server_timing_cfOrigin": {
+          "n": 20,
+          "p50": 6.0,
+          "p95": 12.2,
+          "max": 15.0
+        }
+      },
+      "dummy_cookie": {
+        "ttfb": {
+          "n": 20,
+          "p50": 66.0,
+          "p75": 109.6,
+          "p95": 127.5,
+          "max": 128.4
+        },
+        "after_tls": {
+          "n": 20,
+          "p50": 24.9,
+          "p75": 30.2,
+          "p95": 40.4,
+          "max": 41.1
+        },
+        "connect": {
+          "n": 20,
+          "p50": 9.9,
+          "p75": 22.7,
+          "p95": 36.8,
+          "max": 64.4
+        },
+        "server_timing_cfEdge": {
+          "n": 20,
+          "p50": 4.5,
+          "p95": 19.2,
+          "max": 22.0
+        },
+        "server_timing_cfOrigin": {
+          "n": 20,
+          "p50": 6.0,
+          "p95": 8.2,
+          "max": 11.0
+        }
+      },
+      "api_demonstrations": {
+        "ttfb": {
+          "n": 4,
+          "p50": 79.2,
+          "p75": 106.7,
+          "p95": 111.3,
+          "max": 112.5
+        },
+        "after_tls": {
+          "n": 4,
+          "p50": 32.2,
+          "p75": 35.8,
+          "p95": 37.4,
+          "max": 37.8
+        }
+      }
+    },
+    "cookie_minus_anonymous_median": {
+      "ttfb": {
+        "median_diff_ms": 13.4,
+        "ci95_ms": [
+          -39.0,
+          43.1
+        ]
+      },
+      "after_tls": {
+        "median_diff_ms": -1.7,
+        "ci95_ms": [
+          -4.6,
+          4.8
+        ]
+      }
+    },
+    "units": "milliseconds; ttfb = time to first byte, after_tls = TTFB minus the TLS handshake end, connect = TCP connect; server_timing_cfEdge and server_timing_cfOrigin are the durations Cloudflare reported in the Server-Timing header; ci95 = bootstrap of the difference of medians, 10000 resamples per variant, fixed seed; percentiles by linear interpolation"
+  },
+  "artifact": "docs/performance/velocity/ttfb-origin-tail.md",
+  "verdict": "inconclusive",
+  "side_effects": "None; 44 ordinary page and API loads under the production testing protocol.",
+  "reviewer": "not reviewed",
+  "notes": "PROVISIONAL: the measuring machine was overloaded during the run, above the protocol's limit for clean timing. Interleaving keeps the variant comparison fair, but connect and TLS times on the client are inflated; a clean rerun on a dedicated lab host is planned. The time after TLS, the part the site controls, had a median of 26.6 ms (anonymous) and 24.9 ms (dummy cookie), p95 46 and 40 ms, against 34.6 and 38.1 ms, p95 121 and 133 ms, in the first probe. Cloudflare's own Server-Timing put the origin leg (cfOrigin) at a median of 6 ms. Server-Timing from #1623 and #1627: the page server sends its header (a single request made on the origin host itself at 15:24:40 Europe/Helsinki carried gate, session, api-list, render, app and total), and page responses through Cloudflare carry it as well. Cloudflare adds its own entries (cfCacheStatus, cfEdge and cfOrigin) as separate header lines, and this probe kept only the last header line, so its recorded server_timing field holds Cloudflare's entries alone. A check request through Cloudflare at 15:58 Europe/Helsinki carried both the origin's line and Cloudflare's. The 4 API requests went to /api/demonstrations on the main host, which Flask answers without Server-Timing; the Go API's header (#1627) is served on the API host and was not measured in this run; one check request there at the same time carried redis, cache and total. The Apache configuration neither sets nor removes the header. Click path from #1624: the /demonstrations page links recurring occurrences as /demonstration/<series id>/children?occurrence=<slug> (21 links in the first response), none in the old form. At n = 20 per variant, each p95 and max rests on one or two requests.",
+  "conclusion": "With #1623 deployed, a dummy cookie has no measurable TTFB cost: the median difference after TLS was -1.7 ms, 95% CI -4.6 to 4.8 ms. The verdict stays inconclusive because the timing is provisional (client overload) and no gain is claimed from this run."
+}
