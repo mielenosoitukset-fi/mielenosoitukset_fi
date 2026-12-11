@@ -77,7 +77,11 @@ answers 200. A failed read for an explicit `?day=` URL is still a 503, and the
 host then sends no server markup; the client hydrates only when the bootstrap
 has a summary and no failed day read, the same test the server uses. The "today
 is" line reads the clock during render and carries `suppressHydrationWarning`,
-since it can differ across midnight. The rendered month works without
+since it can differ across midnight. The screen scrolls to the agenda and
+focuses its heading after the window `load` event, not on hydration: the
+server-rendered page can hydrate before the asynchronously loaded `style.css`
+makes `<body>` the scroll container, and a scroll made before that is lost
+(about one load in ten in the lab). The rendered month works without
 JavaScript (its day, month and page controls are links), so a server-rendered
 month sends no `<noscript>` fallback copy; the fallback stays for the year view
 and for a 503. Global pageview/Matomo

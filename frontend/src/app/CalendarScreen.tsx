@@ -27,11 +27,18 @@ export default function CalendarScreen({ calendar, config, session }: {
   const [attempt, setAttempt] = useState(0);
   const props = listingProps({ name: 'listing', scope: 'all' }, config, session);
   useEffect(() => {
-    if (window.location.hash === '#calendar-agenda') {
-      const heading = document.getElementById('calendar-day');
+    if (window.location.hash !== '#calendar-agenda') return;
+    const land = () => {
       document.getElementById('calendar-agenda')?.scrollIntoView({ block: 'start' });
-      heading?.focus({ preventScroll: true });
-    }
+      document.getElementById('calendar-day')?.focus({ preventScroll: true });
+    };
+    // A server-rendered month can hydrate before the asynchronously loaded style.css
+    // applies, and that stylesheet makes <body> the scroll container: a scroll made
+    // before it is lost, and it also cancels the browser's own fragment scroll. The
+    // load event waits for those stylesheets.
+    if (document.readyState === 'complete') { land(); return; }
+    window.addEventListener('load', land, { once: true });
+    return () => window.removeEventListener('load', land);
   }, [date, page]);
   useEffect(() => {
     if (calendar.events && attempt === 0) { setEvents(calendar.events); setFailed(false); return; }
