@@ -40,6 +40,7 @@ from mielenosoitukset_fi.database_manager import DatabaseManager
 from mielenosoitukset_fi.utils.logger import logger
 from mielenosoitukset_fi.utils.wrappers import (
     admin_required,
+    global_permission_required,
     has_admin_access,
     permission_required,
 )
@@ -1341,7 +1342,7 @@ def pseudonym_lookup():
 @admin_bp.route("/background-jobs")
 @login_required
 @admin_required
-@permission_required("VIEW_BACKGROUND_JOBS")
+@global_permission_required("VIEW_BACKGROUND_JOBS")
 def background_jobs():
     """Dashboard for observing and controlling background jobs."""
     job_manager = _get_job_manager_or_abort()
@@ -1398,7 +1399,7 @@ def background_jobs():
 @admin_bp.route("/background-jobs/<job_key>")
 @login_required
 @admin_required
-@permission_required("VIEW_BACKGROUND_JOBS")
+@global_permission_required("VIEW_BACKGROUND_JOBS")
 def background_job_detail(job_key):
     job_manager = _get_job_manager_or_abort()
     try:
@@ -1474,7 +1475,7 @@ def background_job_detail(job_key):
 @admin_bp.route("/background-jobs/<job_key>/run", methods=["POST"])
 @login_required
 @admin_required
-@permission_required("MANAGE_BACKGROUND_JOBS")
+@global_permission_required("MANAGE_BACKGROUND_JOBS")
 def run_background_job(job_key):
     """Trigger a background job to run immediately."""
     job_manager = _get_job_manager_or_abort()
@@ -1505,7 +1506,7 @@ def run_background_job(job_key):
 @admin_bp.route("/background-jobs/<job_key>/toggle", methods=["POST"])
 @login_required
 @admin_required
-@permission_required("MANAGE_BACKGROUND_JOBS")
+@global_permission_required("MANAGE_BACKGROUND_JOBS")
 def toggle_background_job(job_key):
     """Enable or disable a background job."""
     job_manager = _get_job_manager_or_abort()
@@ -1522,7 +1523,7 @@ def toggle_background_job(job_key):
 @admin_bp.route("/background-jobs/<job_key>/schedule", methods=["POST"])
 @login_required
 @admin_required
-@permission_required("MANAGE_BACKGROUND_JOBS")
+@global_permission_required("MANAGE_BACKGROUND_JOBS")
 def update_background_job_schedule(job_key):
     """Update the interval schedule for a job."""
     job_manager = _get_job_manager_or_abort()
