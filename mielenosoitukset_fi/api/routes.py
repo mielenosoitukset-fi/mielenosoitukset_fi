@@ -844,6 +844,13 @@ def invite_friends(demo_id):
         demo_obj_id = ObjectId(demo_id)
         demo_doc    = mongo.demonstrations.find_one({"_id": demo_obj_id}) or {}
         demo_title  = demo_doc.get("title") or "Demo"
+        # An occurrence of a public series links to the series page directly. A
+        # failed lookup keeps the demonstration's own link and sends the invites.
+        try:
+            invite_link = public_demo_path({**demo_doc, "_id": demo_obj_id}, mongo)
+        except Exception:
+            current_app.logger.warning("Series link lookup failed for invite to %s", demo_obj_id)
+            invite_link = f"/demonstration/{demo_obj_id}"
 
         inviter_id   = current_user._id
         inviter_user = mongo.users.find_one({"_id": ObjectId(inviter_id)})
@@ -878,7 +885,7 @@ def invite_friends(demo_id):
                     "demo_title": demo_title,
                     "inviter_name": inviter_name,
                 },
-                link=public_demo_path({**demo_doc, "_id": demo_obj_id}, mongo),
+                link=invite_link,
             )
 
             # (3) Chat message – unchanged
