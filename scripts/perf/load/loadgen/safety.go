@@ -78,7 +78,11 @@ func loopbackControl(network, address string, _ syscall.RawConn) error {
 
 var errNotLoopback = errors.New("not a loopback address")
 
+// dialResolver is nil (the system resolver) except in tests, which use it to
+// make a local-looking name resolve to another machine.
+var dialResolver *net.Resolver
+
 // localDialer is the only dialer loadgen and the fault proxy use.
 func localDialer(timeout time.Duration) *net.Dialer {
-	return &net.Dialer{Timeout: timeout, Control: loopbackControl}
+	return &net.Dialer{Timeout: timeout, Control: loopbackControl, Resolver: dialResolver}
 }

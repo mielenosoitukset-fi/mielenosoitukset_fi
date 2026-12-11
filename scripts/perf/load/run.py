@@ -29,6 +29,7 @@ import os
 import platform
 import re
 import socket
+import stat
 import subprocess
 import sys
 import threading
@@ -41,11 +42,48 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import stack  # noqa: E402
 
 from bson import ObjectId  # noqa: E402
-from pymongo import MongoClient  # noqa: E402
+sys.path.insert(1, str(stack.REPO))  # the repository root, after this folder
+from mielenosoitukset_fi.utils.audit_trail import mongo_client  # noqa: E402  (audited client factory)
 
 HERE = Path(__file__).resolve().parent
 ESSENTIAL_P95_BUDGET_MS = 1000   # a page read slower than this at p95 counts as degraded
 ESSENTIAL_FAIL_BUDGET = 0.01     # more than 1 % failed essential reads counts as degraded
+# Scenario names become result file names: letters, digits, '_', '-' and '.',
+# not starting with a dot.
+RESULT_NAME = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*")
+
+
+def check_scenario_names(names: list[str]) -> None:
+    for name in names:
+        if not RESULT_NAME.fullmatch(name):
+            raise SystemExit(f"scenario name {name!r} cannot be a result file name: use letters, digits, "
+                             "'_', '-' and '.', not starting with '.'")
+
+
+def check_result_path(path: Path, out: Path) -> Path:
+    """A result file lies directly in --out, and whatever already has its name
+    must be a regular file: a symbolic link there would send the result to
+    another place."""
+    if path.parent != out:
+        raise SystemExit(f"result file {path} is not directly inside {out}: refusing")
+    try:
+        mode = os.lstat(path).st_mode
+    except FileNotFoundError:
+        return path
+    if not stat.S_ISREG(mode):
+        raise SystemExit(f"{path} exists and is not a regular file (a symbolic link?): refusing to write a result there")
+    return path
+
+
+def write_result(path: Path, out: Path, text: str) -> None:
+    """Write a result file without following a symbolic link at its name."""
+    check_result_path(path, out)
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o644)
+    except OSError as exc:
+        raise SystemExit(f"cannot write {path} ({exc.strerror}): refusing") from exc
+    with os.fdopen(fd, "w") as handle:
+        handle.write(text)
 
 
 def redis_info(port: int) -> dict:
@@ -104,7 +142,7 @@ class Sampler(threading.Thread):
         self.workdir, self.t0 = workdir, t0
         self.samples: list[dict] = []
         self.stop_event = threading.Event()
-        self.mongo = MongoClient(f"mongodb://127.0.0.1:{stack.PORTS['mongo']}/?directConnection=true", serverSelectionTimeoutMS=500)
+        self.mongo = mongo_client(f"mongodb://127.0.0.1:{stack.PORTS['mongo']}/?directConnection=true", serverSelectionTimeoutMS=500)
 
     def run(self) -> None:
         prev_cpu: dict[str, float] = {}
@@ -173,7 +211,7 @@ def stack_summary(workdir: Path, via_apache: bool) -> dict:
 def apache_status() -> dict:
     """Busy and idle workers from mod_status; unreachable when every worker is taken."""
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{stack.PORTS['apache_status']}/server-status?auto", timeout=0.5) as r:
+        with stack.OPENER.open(f"http://127.0.0.1:{stack.PORTS['apache_status']}/server-status?auto", timeout=0.5) as r:
             text = r.read().decode()
     except Exception:
         return {"up": False}
@@ -186,7 +224,7 @@ def apache_status() -> dict:
 
 
 def get(url: str, timeout: float = 2) -> str:
-    with urllib.request.urlopen(url, timeout=timeout) as r:
+    with stack.OPENER.open(url, timeout=timeout) as r:
         return r.read().decode()
 
 
@@ -205,7 +243,12 @@ def do_action(action: dict, workdir: Path, args, t0: float, log: list) -> None:
         stack_cmd(args, verb, component)
         stamp["took_s"] = round(time.time() - started, 2)
     elif kind == "writes":
-        threading.Thread(target=writer, args=(action, workdir, t0, log), daemon=True).start()
+        # The identity check runs here, in the main thread: a refusal inside the
+        # writer's thread would end only that thread and the run would go on.
+        client = mongo_client(f"mongodb://127.0.0.1:{stack.PORTS['mongo']}/?directConnection=true",
+                             serverSelectionTimeoutMS=3000)
+        stack.check_mongo_identity(client, workdir)
+        threading.Thread(target=writer, args=(action, client[stack.DB], t0, log), daemon=True).start()
     elif kind == "invalidate":
         threading.Thread(target=invalidator, args=(action, workdir, t0, log), daemon=True).start()
     else:
@@ -218,10 +261,10 @@ def stack_cmd(args, verb: str, component: str) -> None:
                    stdout=subprocess.DEVNULL)
 
 
-def writer(action: dict, workdir: Path, t0: float, log: list) -> None:
-    """Edit one event a second and publish a new one every N seconds; time until it is listed."""
-    db = MongoClient(f"mongodb://127.0.0.1:{stack.PORTS['mongo']}/?directConnection=true")[stack.DB]
-    ids = [d["_id"] for d in db.demonstrations.find({}, {"_id": 1}).limit(200)]
+def writer(action: dict, db, t0: float, log: list) -> None:
+    """Edit one event a second and publish a new one every N seconds; time until it is listed.
+    db is the stack's database, on a server whose identity the caller checked."""
+    ids =[d["_id"] for d in db.demonstrations.find({}, {"_id": 1}).limit(200)]
     end = t0 + action["until_s"]
     n = 0
     next_publish = time.time()
@@ -269,7 +312,7 @@ def invalidator(action: dict, workdir: Path, t0: float, log: list) -> None:
         req = urllib.request.Request(f"http://127.0.0.1:{stack.PORTS['go']}/internal/cache/demonstration", data=body, method="POST",
                                      headers={"X-Cache-Token": stack.INVALIDATE_TOKEN, "Content-Type": "application/json"})
         try:
-            with urllib.request.urlopen(req, timeout=2) as r:
+            with stack.OPENER.open(req, timeout=2) as r:
                 ok += r.status < 300
                 bad += r.status >= 300
         except Exception:
@@ -278,7 +321,10 @@ def invalidator(action: dict, workdir: Path, t0: float, log: list) -> None:
     log.append({"t": round(time.time() - t0, 1), "do": "invalidate_done", "ok": ok, "failed": bad})
 
 
-def flush_redis() -> None:
+def flush_redis(workdir: Path) -> None:
+    """Empty the stack's Redis, after checking that the server on its port is
+    the one the stack started."""
+    stack.check_redis_identity(workdir)
     with socket.create_connection(("127.0.0.1", stack.PORTS["redis"]), timeout=2) as s:
         s.sendall(b"FLUSHALL\r\n")
         s.recv(64)
@@ -412,6 +458,7 @@ def main() -> None:
     args = parser.parse_args()
     args.workdir = stack.outside_repo(args.workdir, "--workdir")
     args.out = stack.outside_repo(args.out, "--out")
+    check_scenario_names(args.scenario)
     args.out.mkdir(parents=True, exist_ok=True)
     cfg = json.loads(Path(args.config).read_text())
     state = stack.load_state(args.workdir)
@@ -435,14 +482,15 @@ def main() -> None:
         for step in sc.get("prepare", []):
             verb, component = step.split(":")
             if verb == "flush":
-                flush_redis()
+                flush_redis(args.workdir)
             else:
                 stack_cmd(args, verb, component)
         for which in ("mongo", "flask"):
             stack.fault(state, which, delay_ms=0, down=0)
         time.sleep(args.settle)
         suffix = f"-cookie{int(args.cookie_share * 100)}" if args.cookie_share >= 0 else ""
-        raw_out = args.out / f"{name}{suffix}.loadgen.json"
+        # loadgen writes this file itself, so its name is checked here first.
+        raw_out = check_result_path(args.out / f"{name}{suffix}.loadgen.json", args.out)
         cmd = [loadgen, "run", "-config", args.config, "-scenario", name, "-data", str(run_data), "-out", str(raw_out),
                "-label", args.label, "-cookie-share", str(args.cookie_share)]
         if args.via_apache:
@@ -477,7 +525,7 @@ def main() -> None:
                   "loadgen": {k: result[k] for k in ("config_sha256", "seed", "started_at", "elapsed_s", "planned_requests",
                                                       "client_overflow", "max_inflight_seen")},
                   "samples": sampler.samples}
-        (args.out / f"{name}{suffix}.run.json").write_text(json.dumps(record, indent=1))
+        write_result(args.out / f"{name}{suffix}.run.json", args.out, json.dumps(record, indent=1))
         print(json.dumps({"scenario": name, "first_degraded_stage_rate": summary.get("first_degraded_stage_rate"),
                           "recovery_s": summary.get("recovery_s"),
                           "essential_success_during_fault": summary.get("essential_success_during_fault"),

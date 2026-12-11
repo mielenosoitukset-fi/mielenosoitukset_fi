@@ -4,15 +4,24 @@ The kit drops collections, starts and stops process groups and writes result
 files, so each guard that keeps it on this machine and out of the repository
 is tested here: the MongoDB URI and database checks in seed.py, the
 outside-the-repository check shared by stack.py and run.py, the start-time
-check before stack.py stops a process group, and the owner-only state file.
+check before stack.py stops a process group, the owner-only state file, the
+profile allowlists, the children's minimal environment, the proxy-free and
+redirect-free HTTP opener, the port and server identity checks before
+destructive steps, the early state save and the result file names.
 """
 
+import http.server
 import importlib.util
+import json
 import os
+import socket
 import stat
 import subprocess
 import sys
+import threading
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 import pytest
@@ -154,11 +163,16 @@ def test_run_refuses_an_output_directory_inside_the_repository(kit, tmp_path, mo
 def test_stack_refuses_a_workdir_inside_the_repository(kit, monkeypatch):
     _, stack, _ = kit
     target = stack.REPO / "load-stack"
-    monkeypatch.setattr(sys, "argv", ["stack.py", "status", "--workdir", str(target)])
+    monkeypatch.setattr(sys, "argv", ["stack.py", "up", "--workdir", str(target)])
     with pytest.raises(SystemExit) as raised:
         stack.main()
     assert "inside the repository" in str(raised.value)
     assert not target.exists()
+    # status and down act only on an existing state file and create nothing.
+    for command in ("status", "down"):
+        monkeypatch.setattr(sys, "argv", ["stack.py", command, "--workdir", str(target)])
+        stack.main()
+        assert not target.exists()
 
 
 def test_stop_leaves_a_process_it_did_not_start(kit):
@@ -188,3 +202,542 @@ def test_state_file_is_owner_only(kit, tmp_path):
     mode = stat.S_IMODE(os.stat(stack.paths(tmp_path)["state"]).st_mode)
     assert mode == 0o600
     assert stack.load_state(tmp_path)["args"]["control_token"] == "x" * 32
+
+
+# A value that must never appear in an error message: profile values are not
+# printed, only the name of the setting.
+MARKER = "MARKER-VALUE-9f2c"
+
+
+def _go_state(stack, profile=None):
+    return {"procs": {}, "started": {}, "args": {"profile": profile or stack.load_profile(None), "go_api": "api"}}
+
+
+@pytest.mark.parametrize("args", [
+    ["--bind", MARKER], ["-b", MARKER], [f"--bind={MARKER}"], [f"-b{MARKER}"],
+    ["-e", f"MONGO_URI={MARKER}"], ["--env", f"A={MARKER}"], [f"--env=A={MARKER}"], [f"-eA={MARKER}"],
+    ["-c", MARKER], ["--config", MARKER], [f"--config={MARKER}"], [f"-c{MARKER}"],
+    # Combined short forms and abbreviations, which Gunicorn's parser expands.
+    [f"-Db{MARKER}"], [f"-Rc{MARKER}"], ["--bi", MARKER], ["--conf", MARKER],
+    # Options that load other code or change the worker type, and a second application.
+    ["--chdir", MARKER], ["--pythonpath", MARKER], ["-k", "sync"], [MARKER],
+    # An allowed option with another option or nothing as its value.
+    ["--workers", f"--bind={MARKER}"], ["--workers"], ["-w=1"], ["--workers", "1", "--bind", MARKER],
+])
+def test_profile_gunicorn_args_cannot_bind_set_env_or_load_config(kit, args):
+    _, stack, _ = kit
+    with pytest.raises(SystemExit) as raised:
+        stack.check_profile({"gunicorn_args": args})
+    assert MARKER not in str(raised.value)
+
+
+@pytest.mark.parametrize("args,expected", [
+    ([], []),
+    (["--workers", "1"], ["--workers", "1"]),
+    (["--timeout=1"], ["--timeout", "1"]),
+    (["-w", "1", "--timeout", "1", "--worker-connections", "1"], ["-w", "1", "--timeout", "1", "--worker-connections", "1"]),
+])
+def test_profile_gunicorn_sizing_options_pass(kit, args, expected):
+    _, stack, _ = kit
+    assert stack.profile_gunicorn_args({"gunicorn_args": args}) == expected
+
+
+def test_profile_go_env_is_runtime_sizing_only(kit, tmp_path):
+    _, stack, _ = kit
+    allowed = sorted(stack.GO_ENV)[0]
+    assert stack.profile_go_env({"go_env": {allowed: 1}}) == {allowed: "1"}
+    profile = tmp_path / "profile.json"
+    # Keys outside the allowlist are refused even with a value that would pass.
+    for env in ({"API_ADDR": "1"}, {"MONGODB_URI": "1"}, {"PUBLIC_REDIS_URL": "1"}, {"GODEBUG": "1"},
+                {"API_ADDR": MARKER}, {allowed: f"1\n{MARKER}"}, {allowed: MARKER}):
+        profile.write_text(json.dumps({"go_env": env}))
+        with pytest.raises(SystemExit) as raised:
+            stack.load_profile(str(profile))
+        assert MARKER not in str(raised.value)
+
+
+def test_start_checks_the_profile_recorded_in_the_state(kit, tmp_path, monkeypatch):
+    _, stack, _ = kit
+    monkeypatch.setattr(stack, "spawn", lambda *a, **k: pytest.fail("started with a refused profile"))
+    # Independent of whatever listens on this machine's ports.
+    monkeypatch.setattr(stack, "require_free_ports", lambda component: None)
+    profile = stack.load_profile(None)
+    profile["go_env"] = {"API_ADDR": MARKER}  # as an older kit recorded it
+    # Every component refuses, including one that does not use the setting.
+    for component in ("go", "mongo"):
+        with pytest.raises(SystemExit) as raised:
+            stack.start(component, tmp_path, _go_state(stack, profile))
+        assert MARKER not in str(raised.value)
+
+
+def test_the_kits_go_settings_win_over_the_profile(kit, tmp_path, monkeypatch):
+    _, stack, _ = kit
+    # Even if the allowlist were widened, the kit's own address must win.
+    monkeypatch.setattr(stack, "GO_ENV", {*stack.GO_ENV, "API_ADDR"})
+    monkeypatch.setattr(stack, "require_free_ports", lambda component: None)
+    seen = {}
+
+    def fake_spawn(workdir, name, cmd, env=None, cwd=None):
+        seen.update(env)
+        raise SystemExit("stop before waiting")
+
+    monkeypatch.setattr(stack, "spawn", fake_spawn)
+    profile = stack.load_profile(None)
+    profile["go_env"] = {"API_ADDR": "1"}
+    with pytest.raises(SystemExit):
+        stack.start("go", tmp_path, _go_state(stack, profile))
+    assert seen["API_ADDR"] == f"127.0.0.1:{stack.PORTS['go']}"
+
+
+@pytest.mark.parametrize("line", [
+    f"Timeout 1\nInclude {MARKER}", f"Include {MARKER}", f'Timeout "{MARKER}"', f"<Location {MARKER}>",
+    f"LoadModule {MARKER} x", f"KeepAlive On {MARKER}", f"Listen {MARKER}", f"ProxyPass / {MARKER}",
+    "Timeout", "",
+])
+def test_profile_apache_directives_are_allowlisted(kit, line):
+    _, stack, _ = kit
+    for apache in ({"global": [line], "variants": {}},
+                   {"global": [], "variants": {"v": {"global": [line], "flask": ""}}}):
+        with pytest.raises(SystemExit) as raised:
+            stack.check_profile({"apache": apache})
+        assert MARKER not in str(raised.value)
+
+
+@pytest.mark.parametrize("params", [
+    f" max=1\nProxyPass /x {MARKER}", f' max="{MARKER}"', f" hostname={MARKER}", " max=1;",
+    f" max=1 {MARKER}", "max 1", " max=1\tretry=0",
+])
+def test_profile_proxypass_parameters_are_allowlisted(kit, params):
+    _, stack, _ = kit
+    with pytest.raises(SystemExit) as raised:
+        stack.check_profile({"apache": {"global": [], "variants": {"v": {"global": [], "flask": params}}}})
+    assert MARKER not in str(raised.value)
+
+
+def test_apache_config_uses_only_checked_profile_lines(kit, tmp_path):
+    _, stack, _ = kit
+    apache = {"global": ["KeepAlive On"], "variants": {"v": {"global": [f"Include {MARKER}"], "flask": " max=1"}}}
+    with pytest.raises(SystemExit):
+        stack.apache_config(tmp_path, "v", "/modules", apache)
+    apache["variants"]["v"]["global"] = ["Timeout 1"]
+    lines = stack.apache_config(tmp_path, "v", "/modules", apache).splitlines()
+    assert "KeepAlive On" in lines and "Timeout 1" in lines
+    assert next(line for line in lines if line.startswith('  ProxyPass "/" "unix:')).endswith('" max=1')
+
+
+def test_stack_processes_get_a_minimal_environment(kit, tmp_path, monkeypatch):
+    _, stack, _ = kit
+    leaks = {"http_proxy": "http://192.0.2.1:3128", "HTTPS_PROXY": "http://192.0.2.1:3128",
+             "MONGO_URI": "mongodb://db.example.org", "GUNICORN_CMD_ARGS": "--bind=192.0.2.1:80",
+             "NODE_OPTIONS": "--require=/tmp/x.js", "LOADGEN_CONTROL_TOKEN": "from-the-operator"}
+    for key, value in leaks.items():
+        monkeypatch.setenv(key, value)
+    calls = []
+
+    class FakeProc:
+        pid = 1
+
+    def fake_popen(cmd, **kwargs):
+        calls.append((cmd, kwargs.get("env")))
+        return FakeProc()
+
+    def fake_run(cmd, **kwargs):
+        calls.append((cmd, kwargs.get("env")))
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(stack.subprocess, "Popen", fake_popen)
+    monkeypatch.setattr(stack.subprocess, "run", fake_run)
+    monkeypatch.setattr(stack, "wait_file", lambda *a, **k: None)
+    state = {"procs": {}, "started": {}, "args": {"profile": stack.load_profile(None), "python": "python"}}
+    stack.start("flask", tmp_path, state)
+    stack.seed(tmp_path, state)
+    children = [(cmd, env) for cmd, env in calls if cmd[0] != "ps"]
+    assert len(children) == 3  # migrations, Gunicorn, seed
+    for cmd, env in children:
+        assert env is not None, cmd
+        assert env.get("PATH") == os.environ["PATH"]
+        assert not set(leaks) & set(env), cmd
+    assert children[1][1]["CONFIG_YAML_PATH"] == str(stack.paths(tmp_path)["config"])
+
+
+def _serve(answer):
+    """An HTTP server on 127.0.0.1 that answers every request with answer(handler)
+    and records what it was asked."""
+    seen = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def _any(self):
+            seen.append((self.command, self.path, dict(self.headers)))
+            status, headers, body = answer(self)
+            self.send_response(status)
+            for key, value in headers.items():
+                self.send_header(key, value)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        do_GET = do_POST = _any
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, seen
+
+
+def _listener(handle):
+    """A raw TCP listener on 127.0.0.1 that passes each connection to handle."""
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    sock.listen()
+
+    def loop():
+        while True:
+            try:
+                conn, _ = sock.accept()
+            except OSError:
+                return
+            with conn:
+                handle(conn)
+
+    threading.Thread(target=loop, daemon=True).start()
+    return sock
+
+
+@pytest.fixture
+def no_proxy_env(monkeypatch):
+    for name in ("http_proxy", "HTTP_PROXY", "no_proxy", "NO_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+    # urlopen caches its default opener; drop it so the proxy settings of this
+    # test are what a default opener would use.
+    monkeypatch.setattr(urllib.request, "_opener", None)
+    return monkeypatch
+
+
+def test_stack_requests_ignore_proxy_settings(kit, no_proxy_env):
+    _, _, run = kit
+    monkeypatch = no_proxy_env
+    server, seen = _serve(lambda h: (200, {"Content-Type": "application/json"}, b'{"delay_ms": 0}'))
+    hits = []
+    proxy = _listener(lambda conn: hits.append(1))
+    try:
+        for name in ("http_proxy", "HTTP_PROXY"):
+            monkeypatch.setenv(name, f"http://127.0.0.1:{proxy.getsockname()[1]}")
+        # The opener is built at import, so a fresh copy of stack.py is loaded
+        # under the proxy settings, as an operator's shell would have them.
+        stack = _load("perf_load_stack_proxied", "stack.py")
+        monkeypatch.setattr(run, "stack", stack)
+        port = server.server_address[1]
+        monkeypatch.setitem(stack.PORTS, "mongo_control", port)
+        assert stack.fault({"args": {"control_token": "t" * 24}}, "mongo", delay_ms=0) == {"delay_ms": 0}
+        assert run.get(f"http://127.0.0.1:{port}/") == '{"delay_ms": 0}'
+        assert hits == []
+        assert [s[0] for s in seen] == ["POST", "GET"]
+    finally:
+        server.shutdown()
+        server.server_close()
+        proxy.close()
+
+
+def test_stack_requests_refuse_redirects(kit, no_proxy_env):
+    _, stack, run = kit
+    elsewhere, hits = _serve(lambda h: (200, {}, b"{}"))
+    target = f"http://127.0.0.1:{elsewhere.server_address[1]}/stolen"
+    redirect, _ = _serve(lambda h: (302, {"Location": target}, b""))
+    try:
+        port = redirect.server_address[1]
+        no_proxy_env.setitem(stack.PORTS, "mongo_control", port)
+        with pytest.raises(urllib.error.HTTPError):
+            stack.fault({"args": {"control_token": "t" * 24}}, "mongo", delay_ms=0)
+        with pytest.raises(urllib.error.HTTPError):
+            run.get(f"http://127.0.0.1:{port}/")
+        assert hits == []
+    finally:
+        for server in (elsewhere, redirect):
+            server.shutdown()
+            server.server_close()
+
+
+def test_no_request_bypasses_the_shared_opener(kit):
+    for name in ("stack.py", "run.py"):
+        assert "urlopen(" not in (_LOAD / name).read_text(), name
+
+
+@pytest.mark.parametrize("uri", [
+    "mongodb://u%40EXAMPLE.ORG@127.0.0.1:27017/?authMechanism=GSSAPI"
+    "&authMechanismProperties=SERVICE_REALM:EXAMPLE.ORG,CANONICALIZE_HOST_NAME:true",
+    "mongodb://127.0.0.1:27017/?tls=true",
+    "mongodb://127.0.0.1:27017/?compressors=zlib",
+    "mongodb://127.0.0.1:27017/?directConnection=false",
+    "mongodb://127.0.0.1:27017/?authSource=admin",
+    "mongodb://127.0.0.1:27017/?appName=x",
+])
+def test_seed_refuses_uri_options_it_does_not_need(kit, uri):
+    seed, _, _ = kit
+    seed.parse_uri(uri)  # the URI itself is valid: the refusal comes from the option allowlist
+    with pytest.raises(SystemExit):
+        seed.check_local_uri(uri)
+
+
+def test_seed_accepts_its_own_uri_options(kit):
+    seed, _, _ = kit
+    seed.check_local_uri("mongodb://127.0.0.1:37117/?directConnection=true&serverSelectionTimeoutMS=500"
+                         "&connectTimeoutMS=500")
+
+
+def test_start_refuses_a_port_that_is_already_taken(kit, tmp_path, monkeypatch):
+    _, stack, _ = kit
+    other = socket.socket()
+    other.bind(("127.0.0.1", 0))
+    other.listen()
+    try:
+        monkeypatch.setitem(stack.PORTS, "go", other.getsockname()[1])
+        monkeypatch.setattr(stack, "PORT_GRACE_S", 0.3)
+        monkeypatch.setattr(stack, "spawn", lambda *a, **k: pytest.fail("started on a port another process holds"))
+        with pytest.raises(SystemExit) as raised:
+            stack.start("go", tmp_path, _go_state(stack))
+        assert "already in use" in str(raised.value)
+    finally:
+        other.close()
+    free = socket.socket()
+    free.bind(("127.0.0.1", 0))
+    port = free.getsockname()[1]
+    free.close()
+    assert not stack.port_answers(port)
+
+
+class _FakeMongo:
+    """A MongoDB client stand-in: getCmdLineOpts answers with opts (or raises
+    it), and collection drops are recorded."""
+
+    def __init__(self, opts):
+        self.opts, self.dropped = opts, []
+        self.admin = self
+
+    def command(self, name):
+        assert name == "getCmdLineOpts"
+        if isinstance(self.opts, Exception):
+            raise self.opts
+        return self.opts
+
+    def __getitem__(self, name):
+        return _FakeDatabase(self.dropped)
+
+
+class _FakeDatabase:
+    def __init__(self, dropped):
+        self.dropped = dropped
+
+    def __getitem__(self, name):
+        return _FakeCollection(name, self.dropped)
+
+
+class _FakeCollection:
+    def __init__(self, name, dropped):
+        self.name, self.dropped = name, dropped
+
+    def drop(self):
+        self.dropped.append(self.name)
+
+
+def _opts(dbpath):
+    return {"parsed": {"storage": {"dbPath": dbpath}}, "ok": 1}
+
+
+def test_mongodb_identity_needs_a_data_directory_inside_the_workdir(kit, tmp_path):
+    _, stack, _ = kit
+    workdir = tmp_path / "stack"
+    workdir.mkdir()
+    stack.check_mongo_identity(_FakeMongo(_opts(str(workdir / "mongo-data"))), workdir)
+    link = tmp_path / "link"
+    link.symlink_to(workdir)
+    stack.check_mongo_identity(_FakeMongo(_opts(str(workdir.resolve() / "mongo-data"))), link)
+    for opts in (_opts("/var/lib/mongodb"), _opts(str(tmp_path / "other")), _opts(str(workdir) + "-x/db"),
+                 _opts("mongo-data"), _opts(None), {"parsed": {}}, {}, RuntimeError("not authorized")):
+        with pytest.raises(SystemExit):
+            stack.check_mongo_identity(_FakeMongo(opts), workdir)
+
+
+def test_seed_drops_nothing_on_another_mongodb(kit, tmp_path, monkeypatch):
+    seed, _, _ = kit
+    client = _FakeMongo(_opts("/var/lib/mongodb"))
+    monkeypatch.setattr(seed, "mongo_client", lambda *a, **k: client)
+    argv = ["seed.py", "--uri", "mongodb://127.0.0.1:37117/?directConnection=true", "--db", "moso_load",
+            "--data-out", str(tmp_path / "data.json")]
+    monkeypatch.setattr(sys, "argv", argv + ["--workdir", str(tmp_path)])
+    with pytest.raises(SystemExit) as raised:
+        seed.main()
+    assert "not this stack's" in str(raised.value)
+    assert client.dropped == []
+    # Without the work directory the check cannot decide, so the seed refuses.
+    monkeypatch.setattr(sys, "argv", argv)
+    with pytest.raises(SystemExit):
+        seed.main()
+    assert client.dropped == []
+
+
+def test_seed_checks_the_uri_before_it_opens_a_client(kit, tmp_path, monkeypatch):
+    # The audited client factory also opens a client of its own for the audit
+    # records, on the same URI, so the URI check must come before any client.
+    seed, _, _ = kit
+    opened = []
+    monkeypatch.setattr(seed, "mongo_client", lambda *a, **k: opened.append(a) or _FakeMongo({}))
+    monkeypatch.setattr(sys, "argv", ["seed.py", "--uri", "mongodb://db.example.org:27017/?directConnection=true",
+                                      "--db", "moso_load", "--data-out", str(tmp_path / "data.json"),
+                                      "--workdir", str(tmp_path)])
+    with pytest.raises(SystemExit):
+        seed.main()
+    assert opened == []
+
+
+def test_the_kit_opens_mongodb_clients_only_through_the_audited_factory(kit):
+    seed, _, run = kit
+    from mielenosoitukset_fi.utils import audit_trail
+
+    assert seed.mongo_client is audit_trail.mongo_client
+    assert run.mongo_client is audit_trail.mongo_client
+
+
+def _fake_redis(directory):
+    """A loopback server that answers CONFIG GET dir like Redis (an error reply
+    when directory is None) and records every command it receives."""
+    commands = []
+
+    def handle(conn):
+        data = conn.recv(4096)
+        commands.append(data)
+        if b"CONFIG" in data and directory is None:
+            conn.sendall(b"-ERR unknown command 'CONFIG'\r\n")
+        elif b"CONFIG" in data:
+            encoded = os.fsencode(directory)
+            conn.sendall(b"*2\r\n$3\r\ndir\r\n$%d\r\n%s\r\n" % (len(encoded), encoded))
+        else:
+            conn.sendall(b"+OK\r\n")
+
+    return _listener(handle), commands
+
+
+def test_redis_is_flushed_only_when_it_is_the_stacks(kit, tmp_path, monkeypatch):
+    _, stack, run = kit
+    workdir = tmp_path / "stack"
+    own = stack.paths(workdir)["redis_data"]
+    own.mkdir(parents=True)
+    for directory, ours in ((str(own), True), (str(tmp_path / "elsewhere"), False), ("redis-data", False),
+                            (str(stack.REPO), False), (None, False)):
+        sock, commands = _fake_redis(directory)
+        try:
+            monkeypatch.setitem(stack.PORTS, "redis", sock.getsockname()[1])
+            if ours:
+                run.flush_redis(workdir)
+            else:
+                with pytest.raises(SystemExit):
+                    run.flush_redis(workdir)
+            deadline = time.time() + 2
+            while ours and len(commands) < 2 and time.time() < deadline:
+                time.sleep(0.01)
+            assert any(b"FLUSHALL" in c for c in commands) == ours, directory
+        finally:
+            sock.close()
+
+
+def test_event_writer_checks_mongodb_before_writing(kit, tmp_path, monkeypatch):
+    _, _, run = kit
+    monkeypatch.setattr(run, "mongo_client", lambda *a, **k: _FakeMongo(_opts("/var/lib/mongodb")))
+    started = []
+    monkeypatch.setattr(run, "writer", lambda *a: started.append(a))
+    action = {"do": "writes", "at_s": 0, "until_s": 1, "edit_per_s": 1, "publish_every_s": 1}
+    with pytest.raises(SystemExit):
+        run.do_action(action, tmp_path, None, time.time(), [])
+    assert started == []
+
+
+def test_start_saves_each_pid_before_waiting(kit, tmp_path, monkeypatch):
+    _, stack, _ = kit
+    proc = subprocess.Popen(["sleep", "30"], start_new_session=True)
+    try:
+        monkeypatch.setattr(stack, "spawn", lambda *a, **k: proc.pid)
+        monkeypatch.setattr(stack, "require_free_ports", lambda component: None)
+
+        def time_out(*args, **kwargs):
+            raise SystemExit("timed out waiting")
+
+        monkeypatch.setattr(stack, "wait_http", time_out)
+        with pytest.raises(SystemExit):
+            stack.start("go", tmp_path, _go_state(stack))
+        saved = stack.load_state(tmp_path)
+        assert saved["procs"]["go"] == proc.pid
+        assert saved["started"]["go"] == stack.process_start(proc.pid)
+    finally:
+        proc.kill()
+        proc.wait()
+
+
+@pytest.mark.parametrize("name", ["../escape", "a/b", ".hidden", "..", "", "x\ny", "x y"])
+def test_scenario_names_must_be_plain_file_names(kit, tmp_path, monkeypatch, name):
+    _, _, run = kit
+    out = tmp_path / "out"
+    monkeypatch.setattr(sys, "argv", ["run.py", "--workdir", str(tmp_path / "stack"), "--scenario", name,
+                                      "--out", str(out)])
+    with pytest.raises(SystemExit) as raised:
+        run.main()
+    assert "scenario name" in str(raised.value)
+    assert not out.exists()
+
+
+def test_plain_scenario_names_pass(kit):
+    _, _, run = kit
+    run.check_scenario_names(["busy", "burst-2", "spike_1.v2"])
+
+
+def test_result_files_never_follow_a_symbolic_link(kit, tmp_path):
+    _, _, run = kit
+    out = tmp_path / "out"
+    out.mkdir()
+    target = tmp_path / "elsewhere.txt"
+    target.write_text("original")
+    for name in ("busy.run.json", "busy.loadgen.json"):
+        (out / name).symlink_to(target)
+    with pytest.raises(SystemExit):
+        run.write_result(out / "busy.run.json", out, "{}")
+    with pytest.raises(SystemExit):
+        run.check_result_path(out / "busy.loadgen.json", out)
+    assert target.read_text() == "original"
+    with pytest.raises(SystemExit):
+        run.write_result(tmp_path / "busy.run.json", out, "{}")
+    (out / "old.run.json").write_text("old")
+    run.write_result(out / "old.run.json", out, "new")
+    run.write_result(out / "fresh.run.json", out, "{}")
+    assert (out / "old.run.json").read_text() == "new" and (out / "fresh.run.json").read_text() == "{}"
+
+
+def test_a_stale_worktree_git_file_is_refused(kit, tmp_path):
+    _, stack, _ = kit
+    moved = tmp_path / "moved-worktree"
+    moved.mkdir()
+    (moved / ".git").write_text("gitdir: /nonexistent/x\n")
+    for inside in (moved, moved / "out"):
+        with pytest.raises(SystemExit):
+            stack.outside_repo(inside, "--out")
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    assert stack.outside_repo(plain / "out", "--out") == (plain / "out").resolve()
+
+
+def test_down_and_status_work_on_a_stack_inside_a_work_tree(kit, tmp_path, monkeypatch, capsys):
+    _, stack, _ = kit
+    checkout = tmp_path / "checkout"
+    checkout.mkdir()
+    subprocess.run(["git", "init", "-q", str(checkout)], check=True)
+    workdir = checkout / "old-stack"
+    workdir.mkdir()
+    stack.save_state(workdir, {"procs": {}, "args": {}, "started": {}})
+    for argv in (["status"], ["stop", "go"], ["down"]):
+        monkeypatch.setattr(sys, "argv", ["stack.py", *argv, "--workdir", str(workdir)])
+        stack.main()
+    assert json.loads(capsys.readouterr().out.splitlines()[0]) == {}
+    for argv in (["up"], ["seed"], ["start", "go"], ["restart", "go"]):
+        monkeypatch.setattr(sys, "argv", ["stack.py", *argv, "--workdir", str(workdir)])
+        with pytest.raises(SystemExit) as raised:
+            stack.main()
+        assert "inside a git repository or work tree" in str(raised.value)

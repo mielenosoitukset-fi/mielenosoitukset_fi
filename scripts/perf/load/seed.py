@@ -5,12 +5,15 @@ the shape the public reads expect. No production data is copied.
 
 It drops and rewrites the seeded collections, so it refuses anything but a
 MongoDB on this machine: every host in the URI must be a loopback address,
-`localhost` or a Unix socket, `mongodb+srv` and replica sets are refused, and
-the client connects directly to that one server. It also writes only to a
+`localhost` or a Unix socket, `mongodb+srv` and replica sets are refused, only
+the direct-connection and timeout URI options are accepted, and the client
+connects directly to that one server. Before it drops anything, the server must
+report a data directory inside the stack's work directory (--workdir), so a
+different MongoDB listening on the port is left alone. It also writes only to a
 database named `moso_load` or `moso_load_<suffix>`.
 
     python scripts/perf/load/seed.py --uri mongodb://127.0.0.1:27117 --db moso_load \
-        --data-out /tmp/load/data.json
+        --workdir /tmp/load --data-out /tmp/load/data.json
 
 The data file lists the placeholder values the load generator fills in
 ({detail}, {city}, {tag}, {org}, {year}, {month}); the first detail is the hot
@@ -24,11 +27,17 @@ import hashlib
 import json
 import random
 import re
+import sys
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 from bson import ObjectId
-from pymongo import MongoClient
 from pymongo.uri_parser import parse_uri
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import stack  # noqa: E402
+sys.path.insert(1, str(stack.REPO))  # the repository root, after this folder
+from mielenosoitukset_fi.utils.audit_trail import mongo_client  # noqa: E402  (audited client factory)
 
 CITIES = [("Helsinki", 40), ("Tampere", 12), ("Turku", 10), ("Oulu", 6), ("Jyväskylä", 5), ("Espoo", 5),
           ("Vantaa", 4), ("Kuopio", 3), ("Lahti", 3), ("Joensuu", 3), ("Rovaniemi", 2), ("Vaasa", 2),
@@ -38,6 +47,11 @@ TAGS = ["ilmasto", "palestiina", "rauha", "ihmisoikeudet", "tyovoima", "koulutus
         "lakko", "nuoret", "kulttuuri", "liikenne", "vesi"]
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 LOAD_DB = re.compile(r"moso_load(_[A-Za-z0-9]+)*")
+# The only URI options the seed accepts (lower case): a direct connection and
+# its timeouts. Any other option, such as an authentication mechanism with a
+# service host, TLS settings or compressors, could make the driver reach or
+# negotiate with something off this machine.
+URI_OPTIONS = {"directconnection", "serverselectiontimeoutms", "connecttimeoutms"}
 
 
 def check_local_uri(uri: str) -> None:
@@ -59,6 +73,12 @@ def check_local_uri(uri: str) -> None:
             raise SystemExit(f"refusing non-local MongoDB host {host!r}")
     if any(k.lower() == "replicaset" for k in parsed["options"]):
         raise SystemExit("refusing MongoDB URI with replicaSet: the driver would discover other members")
+    for key, value in parsed["options"].items():
+        if key.lower() not in URI_OPTIONS:
+            raise SystemExit(f"refusing MongoDB URI option {key!r}: only directConnection, "
+                             "serverSelectionTimeoutMS and connectTimeoutMS are allowed")
+        if key.lower() == "directconnection" and value is not True:
+            raise SystemExit("refusing MongoDB URI with directConnection other than true")
 
 
 def check_load_db(name: str) -> None:
@@ -128,13 +148,17 @@ def main() -> None:
     parser.add_argument("--today", default=None, help="Helsinki date the dataset is centred on (default: today)")
     parser.add_argument("--demonstrations", type=int, default=200)
     parser.add_argument("--organizations", type=int, default=20)
+    parser.add_argument("--workdir", required=True, type=Path,
+                        help="the stack's work directory; the server's data directory must be inside it")
     parser.add_argument("--data-out", required=True)
     args = parser.parse_args()
     check_local_uri(args.uri)
     check_load_db(args.db)
     today = date.fromisoformat(args.today) if args.today else datetime.now(timezone(timedelta(hours=2))).date()
     orgs, demos, recommended = build(args.seed, today, args.demonstrations, args.organizations)
-    db = MongoClient(args.uri, serverSelectionTimeoutMS=3000, directConnection=True)[args.db]
+    client = mongo_client(args.uri, serverSelectionTimeoutMS=3000, directConnection=True)
+    stack.check_mongo_identity(client, args.workdir)
+    db = client[args.db]
     for name in ("demonstrations", "organizations", "recommended_demos", "panic"):
         db[name].drop()
     db.organizations.insert_many(orgs)

@@ -27,9 +27,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import secrets
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -41,14 +43,46 @@ REPO = Path(__file__).resolve().parents[3]
 PORTS = {"mongo": 37117, "mongo_proxy": 37118, "mongo_control": 37199, "flask_control": 37198,
          "redis": 36379, "go": 38091, "node": 38090,
          "apache_site": 38080, "apache_api": 38081, "apache_status": 38082}
+# The ports each component listens on. A component does not start while
+# another process answers on one of them.
+COMPONENT_PORTS = {"mongo": ["mongo"], "mongo_proxy": ["mongo_proxy", "mongo_control"], "redis": ["redis"],
+                   "flask_proxy": ["flask_control"], "go": ["go"], "node": ["node"],
+                   "apache": ["apache_site", "apache_api", "apache_status"]}
 DB = "moso_load"
 INVALIDATE_TOKEN = "local-load-test-only"
+
+# The variables a stack process takes from the operator's environment. Nothing
+# else is passed on, so settings such as http_proxy, MONGO_URI,
+# GUNICORN_CMD_ARGS or NODE_OPTIONS cannot redirect or reconfigure a process
+# the kit starts; each process gets the kit's own variables on top.
+PASS_ENV = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "USER")
+
+
+def child_env(extra: dict | None = None) -> dict:
+    env = {k: os.environ[k] for k in PASS_ENV if k in os.environ}
+    env.update(extra or {})
+    return env
+
+
+class _RefuseRedirect(urllib.request.HTTPRedirectHandler):
+    """Every endpoint of the stack answers directly. A redirect could carry the
+    fault proxies' control token to another address, so it is refused."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, f"redirect refused ({code})", headers, fp)
+
+
+# The one opener for every HTTP request the kit makes to its stack. It ignores
+# proxy settings in the environment (urllib applies http_proxy even to
+# 127.0.0.1) and refuses redirects.
+OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _RefuseRedirect())
 
 
 def paths(workdir: Path) -> dict:
     return {"state": workdir / "state.json", "flask_sock": workdir / "flask.sock",
             "flask_proxy_sock": workdir / "flask-proxy.sock", "config": workdir / "flask-config.yaml",
-            "data": workdir / "data.json", "logs": workdir / "logs"}
+            "data": workdir / "data.json", "logs": workdir / "logs",
+            "mongo_data": workdir / "mongo-data", "redis_data": workdir / "redis-data"}
 
 
 def outside_repo(path: Path, what: str) -> Path:
@@ -56,8 +90,10 @@ def outside_repo(path: Path, what: str) -> Path:
 
     Comparing path strings misses a letter-case variant of this checkout (the
     macOS file system ignores case) and every other checkout or worktree, so git
-    itself is asked about the nearest directory that exists. Without an answer
-    from git the path is refused.
+    itself is asked about the nearest directory that exists. Only git's own
+    discovery answer ("not a git repository (or any ...") clears a path: a
+    `.git` file that points to a missing directory (a stale or moved worktree)
+    gives a shorter message, and that and any other answer refuse the path.
     """
     path = path.resolve()
     if path == REPO or REPO in path.parents:
@@ -74,7 +110,7 @@ def outside_repo(path: Path, what: str) -> Path:
         raise SystemExit(f"{what} {path}: cannot ask git whether it is inside a work tree ({exc})") from exc
     if found.returncode == 0:
         raise SystemExit(f"{what} {path} is inside a git repository or work tree: use a directory outside it")
-    if "not a git repository" not in found.stderr:
+    if "not a git repository (or any" not in found.stderr:
         raise SystemExit(f"{what} {path}: git could not say whether it is inside a work tree: "
                          f"{found.stderr.strip()[:200]}")
     return path
@@ -104,7 +140,7 @@ def fault(state: dict, which: str, **params) -> dict:
     query = "&".join(f"{k}={v}" for k, v in params.items())
     req = urllib.request.Request(f"http://127.0.0.1:{PORTS[which + '_control']}/fault?{query}", method="POST",
                                  headers={"X-Fault-Token": state["args"]["control_token"]})
-    with urllib.request.urlopen(req, timeout=2) as r:
+    with OPENER.open(req, timeout=2) as r:
         return json.loads(r.read())
 
 
@@ -125,7 +161,7 @@ def wait_http(url: str, seconds: float = 30, any_status: bool = False) -> None:
     deadline = time.time() + seconds
     while time.time() < deadline:
         try:
-            with urllib.request.urlopen(url, timeout=2) as r:
+            with OPENER.open(url, timeout=2) as r:
                 if r.status < 500:
                     return
         except urllib.error.HTTPError:
@@ -146,19 +182,123 @@ def wait_file(path: Path, seconds: float = 60) -> None:
     raise SystemExit(f"timed out waiting for {path}")
 
 
+def port_answers(port: int) -> bool:
+    """Whether something accepts connections on 127.0.0.1:port. Only a refused
+    connection counts as a free port; any other outcome counts as taken."""
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=1):
+            return True
+    except ConnectionRefusedError:
+        return False
+    except OSError:
+        return True
+
+
+PORT_GRACE_S = 5
+
+
+def require_free_ports(component: str) -> None:
+    """Refuse to start a component while another process answers on one of its
+    ports: the stack's later steps would reach that process instead. A process
+    the stack has just stopped may hold its port for a moment, so each port gets
+    PORT_GRACE_S seconds to become free."""
+    for name in COMPONENT_PORTS.get(component, []):
+        deadline = time.time() + PORT_GRACE_S
+        while port_answers(PORTS[name]):
+            if time.time() >= deadline:
+                raise SystemExit(f"port {PORTS[name]} ({name}) is already in use: refusing to start {component}")
+            time.sleep(0.2)
+
+
+def exited(pid: int) -> bool:
+    """Whether a child this process spawned has exited."""
+    try:
+        done, _ = os.waitpid(pid, os.WNOHANG)
+    except ChildProcessError:
+        # Already reaped (or not our child): it has exited if the ID is gone.
+        return not alive(pid)
+    return done == pid
+
+
+def wait_port(port: int, pid: int, seconds: float = 30) -> None:
+    """Wait until the process the stack spawned accepts connections on port."""
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        if exited(pid):
+            raise SystemExit(f"process {pid} exited before it listened on port {port}; see its log")
+        if port_answers(port):
+            return
+        time.sleep(0.2)
+    raise SystemExit(f"timed out waiting for port {port}")
+
+
+def inside(path: object, directory: Path) -> bool:
+    """Whether path is an absolute path inside directory, after resolving links
+    on both sides (on macOS /tmp and /var are links into /private)."""
+    if not isinstance(path, str) or not os.path.isabs(path):
+        return False
+    resolved, directory = Path(path).resolve(), directory.resolve()
+    return resolved == directory or directory in resolved.parents
+
+
+def check_mongo_identity(client, workdir: Path) -> None:
+    """Refuse unless the MongoDB server behind client keeps its data inside the
+    stack's work directory (getCmdLineOpts). Loopback alone does not prove that
+    the server on the stack's port is the stack's, and the callers are about to
+    drop or rewrite collections."""
+    try:
+        dbpath = client.admin.command("getCmdLineOpts")["parsed"]["storage"]["dbPath"]
+    except Exception:  # noqa: BLE001 - a server that cannot say where its data is fails the check
+        dbpath = None
+    if not inside(dbpath, workdir):
+        raise SystemExit(f"the MongoDB server is not this stack's: its data directory is not inside {workdir}; refusing")
+
+
+def redis_dir(port: int) -> str | None:
+    """The Redis server's working directory (CONFIG GET dir), or None if it does
+    not answer that clearly."""
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=2) as s:
+            s.sendall(b"*3\r\n$6\r\nCONFIG\r\n$3\r\nGET\r\n$3\r\ndir\r\n")
+            data = b""
+            while not (data.startswith(b"-") and data.endswith(b"\r\n")):
+                chunk = s.recv(4096)
+                if not chunk:
+                    break
+                data += chunk
+                m = re.fullmatch(rb"\*2\r\n\$3\r\ndir\r\n\$(\d+)\r\n(.*)\r\n", data, re.S)
+                if m and len(m.group(2)) == int(m.group(1)):
+                    return os.fsdecode(m.group(2))
+    except OSError:
+        return None
+    return None
+
+
+def check_redis_identity(workdir: Path, port: int | None = None) -> None:
+    """Refuse unless the Redis server on the stack's port is the one this stack
+    started, whose working directory is the work directory's redis-data."""
+    port = PORTS["redis"] if port is None else port
+    found = redis_dir(port)
+    expected = paths(workdir)["redis_data"].resolve()
+    if found is None or not os.path.isabs(found) or Path(found).resolve() != expected:
+        raise SystemExit(f"the Redis server on port {port} is not this stack's: its directory is not {expected}; refusing")
+
+
 def spawn(workdir: Path, name: str, cmd: list[str], env: dict | None = None, cwd: Path | None = None) -> int:
     logs = paths(workdir)["logs"]
     logs.mkdir(parents=True, exist_ok=True)
     log = open(logs / f"{name}.log", "ab")
-    full_env = {**os.environ, **(env or {})}
-    proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, env=full_env, cwd=str(cwd or REPO),
+    proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, env=child_env(env), cwd=str(cwd or REPO),
                             start_new_session=True)
     return proc.pid
 
 
-def record(state: dict, name: str, pid: int) -> None:
+def record(workdir: Path, state: dict, name: str, pid: int) -> None:
+    """Note a spawned process and save the state at once, so `down` can stop it
+    even when a later step of its start (a readiness wait) fails."""
     state["procs"][name] = pid
     state["started"][name] = process_start(pid)
+    save_state(workdir, state)
 
 
 def process_start(pid: int) -> str | None:
@@ -243,7 +383,110 @@ def load_profile(path: str | None) -> dict:
         apache = {**profile["apache"], **given.get("apache", {})}
         profile.update(given)
         profile["apache"] = apache
+    check_profile(profile)
     return profile
+
+
+# A profile sizes the processes; it never chooses where they listen or connect.
+# Each setting below is checked against an allowlist, and an error names only
+# the setting, never its value.
+GO_ENV = {"GOMAXPROCS"}
+# Gunicorn options that take a whole number. Everything else is refused, in
+# particular the bind address, environment and configuration options (--bind,
+# -b, -e, --env, -c, --config, combined short forms) and abbreviated option
+# names, which Gunicorn's parser would accept.
+GUNICORN_OPTIONS = {"--workers", "-w", "--threads", "--worker-connections", "--backlog", "--timeout", "-t",
+                    "--graceful-timeout", "--keep-alive", "--max-requests", "--max-requests-jitter"}
+APACHE_DIRECTIVES = {d.lower() for d in (
+    "Timeout", "KeepAlive", "KeepAliveTimeout", "MaxKeepAliveRequests", "ServerLimit", "ThreadsPerChild",
+    "ThreadLimit", "MaxRequestWorkers", "StartServers", "MinSpareThreads", "MaxSpareThreads",
+    "MaxConnectionsPerChild", "ProxyTimeout")}
+PROXYPASS_PARAMS = {"max", "acquire", "timeout", "retry", "keepalive", "connectiontimeout", "ttl", "smax", "min",
+                    "disablereuse"}
+WHOLE_NUMBER = re.compile(r"[0-9]+")
+
+
+def profile_go_env(profile: dict) -> dict:
+    """The profile's extra environment for the Go API: runtime sizing only."""
+    given = profile.get("go_env", {})
+    if not isinstance(given, dict):
+        raise SystemExit("profile go_env must be an object")
+    out = {}
+    for key, value in given.items():
+        if key not in GO_ENV:
+            raise SystemExit(f"profile go_env key {key!r} is not allowed (allowed: {sorted(GO_ENV)})")
+        text = str(value) if isinstance(value, (int, str)) and not isinstance(value, bool) else ""
+        if not WHOLE_NUMBER.fullmatch(text):
+            raise SystemExit(f"profile go_env {key} must be a whole number")
+        out[key] = text
+    return out
+
+
+def profile_gunicorn_args(profile: dict) -> list[str]:
+    """The profile's extra Gunicorn arguments as `--name N`, `--name=N` or
+    `-w N`, returned as separate option and value."""
+    given = profile.get("gunicorn_args", [])
+    if not isinstance(given, list):
+        raise SystemExit("profile gunicorn_args must be a list")
+    out: list[str] = []
+    i = 0
+    while i < len(given):
+        item = given[i]
+        name, sep, value = item.partition("=") if isinstance(item, str) else ("", "", "")
+        if name not in GUNICORN_OPTIONS or (sep and not name.startswith("--")):
+            raise SystemExit(f"profile gunicorn_args item {i} is not an allowed option "
+                             f"(allowed: {sorted(GUNICORN_OPTIONS)}, each with a whole number)")
+        if not sep:
+            i += 1
+            value = given[i] if i < len(given) else None
+            value = str(value) if isinstance(value, int) and not isinstance(value, bool) else value
+        if not isinstance(value, str) or not WHOLE_NUMBER.fullmatch(value):
+            raise SystemExit(f"profile gunicorn_args item {i}: {name} needs a whole number")
+        out += [name, value]
+        i += 1
+    return out
+
+
+def profile_directives(given: object, where: str) -> list[str]:
+    """Global Apache directives from the profile: one allowed directive name and
+    one plain word or number each, so no line can add another directive, a
+    section or a quoted path."""
+    if not isinstance(given, list):
+        raise SystemExit(f"profile {where} must be a list")
+    for i, line in enumerate(given):
+        m = re.fullmatch(r"([A-Za-z]+) +([A-Za-z0-9]+)", line) if isinstance(line, str) else None
+        if not m or m.group(1).lower() not in APACHE_DIRECTIVES:
+            raise SystemExit(f"profile {where} item {i} is not an allowed Apache directive "
+                             f"(allowed: one of {sorted(APACHE_DIRECTIVES)} with one word or number)")
+    return given
+
+
+def profile_proxypass(given: object, where: str) -> str:
+    """ProxyPass worker parameters from the profile (`name=value` pairs with an
+    allowed name and a plain word or number), returned with a leading space."""
+    if not isinstance(given, str) or not re.fullmatch(r"[A-Za-z0-9= ]*", given):
+        raise SystemExit(f"profile {where} must be space-separated name=value pairs of letters and digits")
+    tokens = given.split()
+    for i, token in enumerate(tokens):
+        m = re.fullmatch(r"([A-Za-z]+)=([A-Za-z0-9]+)", token)
+        if not m or m.group(1).lower() not in PROXYPASS_PARAMS:
+            raise SystemExit(f"profile {where} parameter {i} is not allowed (allowed: {sorted(PROXYPASS_PARAMS)})")
+    return "".join(" " + token for token in tokens)
+
+
+def check_profile(profile: dict) -> None:
+    """Refuse a profile with any setting outside the allowlists above."""
+    profile_go_env(profile)
+    profile_gunicorn_args(profile)
+    apache = profile.get("apache", {})
+    if not isinstance(apache, dict) or not isinstance(apache.get("variants", {}), dict):
+        raise SystemExit("profile apache must be an object with a variants object")
+    profile_directives(apache.get("global", []), "apache.global")
+    for name, variant in apache.get("variants", {}).items():
+        if not isinstance(variant, dict):
+            raise SystemExit(f"profile apache variant {name!r} must be an object")
+        profile_directives(variant.get("global", []), f"apache.variants.{name}.global")
+        profile_proxypass(variant.get("flask", ""), f"apache.variants.{name}.flask")
 
 
 def apache_config(workdir: Path, variant: str, httpd_root: str, apache: dict) -> str:
@@ -268,10 +511,12 @@ def apache_config(workdir: Path, variant: str, httpd_root: str, apache: dict) ->
         f"Listen 127.0.0.1:{PORTS['apache_status']}",
         f'ErrorLog "{logs}/apache_error.log"', "LogLevel warn",
         'LogFormat "%a %t \\"%r\\" %>s %B %D" short', f'CustomLog "{logs}/apache_access.log" short',
-        *apache.get("global", []), "ExtendedStatus On", *v.get("global", []),
+        *profile_directives(apache.get("global", []), "apache.global"), "ExtendedStatus On",
+        *profile_directives(v.get("global", []), f"apache.variants.{variant}.global"),
         f"<VirtualHost 127.0.0.1:{PORTS['apache_site']}>",
         f'  Include "{workdir}/apache-routing.conf"',
-        f'  ProxyPass "/" "unix:{p["flask_proxy_sock"]}|http://localhost/"{v.get("flask", "")}',
+        f'  ProxyPass "/" "unix:{p["flask_proxy_sock"]}|http://localhost/"'
+        f'{profile_proxypass(v.get("flask", ""), f"apache.variants.{variant}.flask")}',
         '  ProxyPassReverse "/" "http://localhost/"',
         "</VirtualHost>",
         f"<VirtualHost 127.0.0.1:{PORTS['apache_api']}>",
@@ -286,24 +531,33 @@ def apache_config(workdir: Path, variant: str, httpd_root: str, apache: dict) ->
 def start(component: str, workdir: Path, state: dict) -> None:
     a = state["args"]
     p = paths(workdir)
+    # The profile in the state may come from an older kit, so it is checked on
+    # every start, not only when 'up' reads it.
+    check_profile(a["profile"])
+    require_free_ports(component)
     if component == "mongo":
-        dbpath = workdir / "mongo-data"
+        dbpath = p["mongo_data"]
         dbpath.mkdir(parents=True, exist_ok=True)
         # The dataset is far smaller than any realistic cache, so it stays in memory either way.
-        record(state, "mongo", spawn(workdir, "mongo", [a["mongod"], "--dbpath", str(dbpath), "--port", str(PORTS["mongo"]),
-                                                  "--bind_ip", "127.0.0.1", "--wiredTigerCacheSizeGB", str(a["profile"]["mongo_cache_gb"]),
-                                                  "--setParameter", "enableTestCommands=1"]))
-        time.sleep(1.5)
+        pid = spawn(workdir, "mongo", [a["mongod"], "--dbpath", str(dbpath), "--port", str(PORTS["mongo"]),
+                                       "--bind_ip", "127.0.0.1", "--wiredTigerCacheSizeGB", str(a["profile"]["mongo_cache_gb"]),
+                                       "--setParameter", "enableTestCommands=1"])
+        record(workdir, state, "mongo", pid)
+        wait_port(PORTS["mongo"], pid, 60)
     elif component == "mongo_proxy":
-        record(state, "mongo_proxy", spawn(workdir, "mongo_proxy", [a["loadgen"], "proxy", "-listen", f"tcp:127.0.0.1:{PORTS['mongo_proxy']}",
-                                                              "-upstream", f"tcp:127.0.0.1:{PORTS['mongo']}",
-                                                              "-control", f"127.0.0.1:{PORTS['mongo_control']}"],
-                                          env={"LOADGEN_CONTROL_TOKEN": a["control_token"]}))
+        record(workdir, state, "mongo_proxy", spawn(workdir, "mongo_proxy", [a["loadgen"], "proxy", "-listen", f"tcp:127.0.0.1:{PORTS['mongo_proxy']}",
+                                                                             "-upstream", f"tcp:127.0.0.1:{PORTS['mongo']}",
+                                                                             "-control", f"127.0.0.1:{PORTS['mongo_control']}"],
+                                                         env={"LOADGEN_CONTROL_TOKEN": a["control_token"]}))
         wait_http(f"http://127.0.0.1:{PORTS['mongo_control']}/fault", 10)
     elif component == "redis":
-        record(state, "redis", spawn(workdir, "redis", [a["redis_server"], "--port", str(PORTS["redis"]), "--bind", "127.0.0.1",
-                                                  "--save", "", "--appendonly", "no"]))
-        time.sleep(0.5)
+        # Its working directory identifies it before run.py flushes it.
+        p["redis_data"].mkdir(parents=True, exist_ok=True)
+        pid = spawn(workdir, "redis", [a["redis_server"], "--port", str(PORTS["redis"]), "--bind", "127.0.0.1",
+                                       "--save", "", "--appendonly", "no", "--dir", str(p["redis_data"])])
+        record(workdir, state, "redis", pid)
+        wait_port(PORTS["redis"], pid, 15)
+        check_redis_identity(workdir)
     elif component == "flask":
         p["config"].write_text(flask_config(workdir))
         if p["flask_sock"].exists():
@@ -311,24 +565,26 @@ def start(component: str, workdir: Path, state: dict) -> None:
         # Migrations run once before the workers start; several workers racing on
         # a fresh database collide on the migration records.
         subprocess.run([a["python"], "-c", "from mielenosoitukset_fi.app import create_app; create_app()"],
-                       env={**os.environ, "CONFIG_YAML_PATH": str(p["config"])}, cwd=str(REPO), check=True,
+                       env=child_env({"CONFIG_YAML_PATH": str(p["config"])}), cwd=str(REPO), check=True,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=300)
-        record(state, "flask", spawn(workdir, "flask", [a["python"], "-m", "gunicorn", "-k", "eventlet", *a["profile"].get("gunicorn_args", []),
-                                                  "--bind", f"unix:{p['flask_sock']}", "run:app"],
-                               env={"CONFIG_YAML_PATH": str(p["config"])}))
+        record(workdir, state, "flask", spawn(workdir, "flask", [a["python"], "-m", "gunicorn", "-k", "eventlet",
+                                                                 *profile_gunicorn_args(a["profile"]),
+                                                                 "--bind", f"unix:{p['flask_sock']}", "run:app"],
+                                              env={"CONFIG_YAML_PATH": str(p["config"])}))
         wait_file(p["flask_sock"], 120)
     elif component == "flask_proxy":
-        record(state, "flask_proxy", spawn(workdir, "flask_proxy", [a["loadgen"], "proxy", "-listen", f"unix:{p['flask_proxy_sock']}",
-                                                              "-upstream", f"unix:{p['flask_sock']}",
-                                                              "-control", f"127.0.0.1:{PORTS['flask_control']}"],
-                                          env={"LOADGEN_CONTROL_TOKEN": a["control_token"]}))
+        record(workdir, state, "flask_proxy", spawn(workdir, "flask_proxy", [a["loadgen"], "proxy", "-listen", f"unix:{p['flask_proxy_sock']}",
+                                                                             "-upstream", f"unix:{p['flask_sock']}",
+                                                                             "-control", f"127.0.0.1:{PORTS['flask_control']}"],
+                                                         env={"LOADGEN_CONTROL_TOKEN": a["control_token"]}))
         wait_http(f"http://127.0.0.1:{PORTS['flask_control']}/fault", 10)
     elif component == "go":
-        env = {"MONGODB_URI": f"mongodb://127.0.0.1:{PORTS['mongo_proxy']}/?directConnection=true", "MONGODB_DATABASE": DB,
+        # The kit's own settings come last, so the profile cannot replace them.
+        env = {**profile_go_env(a["profile"]),
+               "MONGODB_URI": f"mongodb://127.0.0.1:{PORTS['mongo_proxy']}/?directConnection=true", "MONGODB_DATABASE": DB,
                "API_ADDR": f"127.0.0.1:{PORTS['go']}", "PUBLIC_REDIS_URL": f"redis://127.0.0.1:{PORTS['redis']}/0",
                "PUBLIC_CACHE_INVALIDATE_TOKEN": INVALIDATE_TOKEN, "SITE_ANALYTICS_ENABLED": "true"}
-        env.update({k: str(v) for k, v in a["profile"].get("go_env", {}).items()})
-        record(state, "go", spawn(workdir, "go", [a["go_api"]], env=env, cwd=workdir))
+        record(workdir, state, "go", spawn(workdir, "go", [a["go_api"]], env=env, cwd=workdir))
         wait_http(f"http://127.0.0.1:{PORTS['go']}/health", 30, any_status=True)
     elif component == "node":
         env = {"NODE_ENV": "production", "APP_ORIGIN": f"http://127.0.0.1:{PORTS['node']}",
@@ -340,13 +596,13 @@ def start(component: str, workdir: Path, state: dict) -> None:
             # A very large budget reproduces the old gate, where every request
             # awaited the pending status read.
             env["PUBLIC_GATE_WAIT_MS"] = str(a["node_gate_wait_ms"])
-        record(state, "node", spawn(workdir, "node", [a["node"], "frontend/server.mjs"], env=env))
+        record(workdir, state, "node", spawn(workdir, "node", [a["node"], "frontend/server.mjs"], env=env))
         wait_http(f"http://127.0.0.1:{PORTS['node']}/health", 30, any_status=True)
     elif component == "apache":
         conf = workdir / "httpd.conf"
         conf.write_text(apache_config(workdir, a.get("apache_variant") or "default", a.get("httpd_modules", "/usr/libexec/apache2"),
                                       a["profile"]["apache"]))
-        record(state, "apache", spawn(workdir, "apache", [a.get("httpd", "/usr/sbin/httpd"), "-f", str(conf), "-DFOREGROUND"]))
+        record(workdir, state, "apache", spawn(workdir, "apache", [a.get("httpd", "/usr/sbin/httpd"), "-f", str(conf), "-DFOREGROUND"]))
         wait_http(f"http://127.0.0.1:{PORTS['apache_status']}/server-status?auto", 15)
     else:
         raise SystemExit(f"unknown component {component}")
@@ -383,8 +639,18 @@ def main() -> None:
     parser.add_argument("--mongod", default=shutil.which("mongod") or "mongod")
     parser.add_argument("--redis-server", default=shutil.which("redis-server") or "redis-server")
     args = parser.parse_args()
-    workdir = outside_repo(args.workdir, "--workdir")
-    workdir.mkdir(parents=True, exist_ok=True)
+    if args.command in ("down", "stop", "status"):
+        # These act only on the processes the state file records and never
+        # create a work directory, state or data, so they skip the work-tree
+        # check: a stack that an older kit started inside a work tree must
+        # still be stoppable through the kit.
+        workdir = args.workdir.resolve()
+        if not paths(workdir)["state"].is_file():
+            print(f"no stack state in {workdir}: nothing to do", file=sys.stderr)
+            return
+    else:
+        workdir = outside_repo(args.workdir, "--workdir")
+        workdir.mkdir(parents=True, exist_ok=True)
     state = load_state(workdir)
     if args.command == "up":
         state["args"] = {"profile": load_profile(args.profile), "loadgen": args.loadgen, "go_api": args.go_api or "api", "python": args.python, "node": args.node,
@@ -428,7 +694,8 @@ def seed(workdir: Path, state: dict) -> None:
     counts = [f"--{k}={int(size[k])}" for k in ("demonstrations", "organizations") if k in size]
     subprocess.run([state["args"]["python"], str(REPO / "scripts/perf/load/seed.py"),
                     "--uri", f"mongodb://127.0.0.1:{PORTS['mongo']}/?directConnection=true", "--db", DB,
-                    "--data-out", str(paths(workdir)["data"]), *counts], check=True)
+                    "--workdir", str(workdir), "--data-out", str(paths(workdir)["data"]), *counts],
+                   env=child_env(), check=True)
 
 
 if __name__ == "__main__":

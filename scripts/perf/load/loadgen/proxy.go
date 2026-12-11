@@ -106,7 +106,9 @@ func proxy(args []string) error {
 func listenLoopback(raw string) (net.Listener, error) {
 	network, address := splitAddr(raw)
 	if network == "unix" {
-		_ = os.Remove(address)
+		if err := removeStaleSocket(address); err != nil {
+			return nil, err
+		}
 		return net.Listen("unix", address)
 	}
 	host, _, err := net.SplitHostPort(address)
@@ -114,6 +116,27 @@ func listenLoopback(raw string) (net.Listener, error) {
 		return nil, fmt.Errorf("listen %q must be a loopback address", raw)
 	}
 	return net.Listen("tcp", address)
+}
+
+// removeStaleSocket clears the way for a unix listener. A socket left by an
+// earlier run is removed; any other file at the path (a regular file, a
+// directory or a symbolic link, even one to a socket) is left alone and the
+// listen is refused, so a mistyped path cannot delete someone's file.
+func removeStaleSocket(path string) error {
+	info, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("listen unix:%s: %v", path, err)
+	}
+	if info.Mode()&os.ModeSocket == 0 {
+		return fmt.Errorf("listen unix:%s: something other than a socket is at that path: refused", path)
+	}
+	if err := os.Remove(path); err != nil {
+		return fmt.Errorf("listen unix:%s: removing the stale socket: %v", path, err)
+	}
+	return nil
 }
 
 func (s *faultState) track(c net.Conn, add bool) {

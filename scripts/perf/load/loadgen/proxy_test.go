@@ -4,10 +4,66 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"testing"
 )
+
+func TestListenLoopbackReplacesOnlyAStaleSocket(t *testing.T) {
+	// macOS caps socket paths at 104 bytes, so t.TempDir() is too long here.
+	dir, err := os.MkdirTemp("/tmp", "lg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+
+	// A stale socket: Go unlinks a socket on Close unless told otherwise.
+	staleSocket := func(name string) string {
+		path := filepath.Join(dir, name)
+		ln, err := net.Listen("unix", path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ln.(*net.UnixListener).SetUnlinkOnClose(false)
+		ln.Close()
+		return path
+	}
+
+	file := filepath.Join(dir, "file.sock")
+	if err := os.WriteFile(file, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sub := filepath.Join(dir, "dir.sock")
+	if err := os.Mkdir(sub, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "link.sock")
+	if err := os.Symlink(staleSocket("target.sock"), link); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{file, sub, link} {
+		if ln, err := listenLoopback("unix:" + path); err == nil {
+			ln.Close()
+			t.Fatalf("listenLoopback replaced %s, which is not a socket", filepath.Base(path))
+		}
+		if _, err := os.Lstat(path); err != nil {
+			t.Fatalf("%s was removed: %v", filepath.Base(path), err)
+		}
+	}
+	if b, err := os.ReadFile(file); err != nil || string(b) != "keep" {
+		t.Fatalf("the regular file changed: %q, %v", b, err)
+	}
+
+	for _, path := range []string{staleSocket("stale.sock"), filepath.Join(dir, "new.sock")} {
+		ln, err := listenLoopback("unix:" + path)
+		if err != nil {
+			t.Fatalf("listenLoopback(%s): %v", filepath.Base(path), err)
+		}
+		ln.Close()
+	}
+}
 
 func TestCheckUpstreamAllowsOnlyThisMachine(t *testing.T) {
 	for _, ok := range []string{"tcp:127.0.0.1:27017", "127.0.0.1:1", "tcp:[::1]:6379", "tcp:localhost:5000", "unix:/tmp/x.sock"} {
