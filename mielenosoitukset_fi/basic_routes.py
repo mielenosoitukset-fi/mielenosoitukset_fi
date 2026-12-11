@@ -10,6 +10,7 @@ import time
 import uuid
 import hashlib
 from mielenosoitukset_fi.utils.public_gate import PublicGate
+from mielenosoitukset_fi.utils.public_links import parent_series_publicly_visible
 
 # Served during a lockdown: Hallinto sign-in (OIDC issuer and the internal
 # backchannel) and the campaign pages the maintenance page links to.
@@ -314,24 +315,7 @@ def _demo_detail_identifier(demo):
 
 def _parent_series_publicly_visible(parent_id):
     """Whether the recurring parent series is publicly visible (sitemap rule)."""
-    if not parent_id or not ObjectId.is_valid(str(parent_id)):
-        return False
-
-    parent_oid = ObjectId(str(parent_id))
-    cache = None
-    if has_app_context():
-        cache = getattr(g, "_series_visibility_cache", None)
-        if cache is None:
-            cache = g._series_visibility_cache = {}
-        elif str(parent_oid) in cache:
-            return cache[str(parent_oid)]
-
-    visible = bool(
-        mongo.recu_demos.find_one({"_id": parent_oid, **DEMO_FILTER}, {"_id": 1})
-    )
-    if cache is not None:
-        cache[str(parent_oid)] = visible
-    return visible
+    return parent_series_publicly_visible(parent_id, mongo)
 
 
 def _demo_public_path(demo):

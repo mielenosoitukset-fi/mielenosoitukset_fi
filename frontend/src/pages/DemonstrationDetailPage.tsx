@@ -173,7 +173,9 @@ function RelatedDemonstrations({ props, id }: { props: DetailProps; id: string }
   return <nav className="detail-related" aria-label={props.messages.relatedTo}>
     <strong>{props.messages.relatedTo}</strong>
     <ul>{rows.map(row => {
-      const href = safeHref(`${props.urls.detailPrefix}${encodeURIComponent(row.slug || row.id)}`);
+      // An occurrence of a public series links to its series page directly,
+      // which the occurrence path would only redirect to.
+      const href = safeHref(row.detail_url ?? `${props.urls.detailPrefix}${encodeURIComponent(row.slug || row.id)}`);
       const meta = [dateLabel(row.date ?? null, props.locale), row.city].filter(Boolean).join(', ');
       return <li key={row.id}>{href ? <a href={href} className={row.cancelled ? 'is-cancelled' : ''}>{row.title}</a> : row.title}
         {meta && <small>{meta}</small>}{row.cancelled && <small>{props.messages.cancelled}</small>}</li>;
