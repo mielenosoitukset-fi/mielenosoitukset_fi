@@ -107,7 +107,7 @@ _WEB_VITAL_CLS_BUCKETS = tuple(
     [round(value / 100, 2) for value in range(1, 101)]
     + [round(value / 10, 1) for value in range(11, 51)]
 )
-# TTFB sub-parts from the web-vitals attribution build use their own finer
+# TTFB sub-parts (computed in the page from its navigation entry) use finer
 # fixed buckets, because DNS and connection times are usually tens of ms.
 _WEB_VITAL_PART_BUCKETS = (
     5, 10, 20, 30, 50, 75, 100, 150, 200, 300, 500, 750,
@@ -943,7 +943,7 @@ def _web_vital_dimension(value, allowed, missing="unknown"):
 
 
 def _web_vital_parts(metric, payload):
-    """Validated TTFB sub-part durations from the attribution build, if any."""
+    """Validated TTFB sub-part durations sent by the page, if any."""
     raw = payload.get("parts")
     if metric != "TTFB" or not isinstance(raw, dict):
         return {}

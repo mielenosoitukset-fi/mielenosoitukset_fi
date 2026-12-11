@@ -299,11 +299,12 @@ def test_later_cls_growth_is_sent_as_a_replacement_with_the_same_nonce(browser_p
             window.vitalCallbacks.CLS({ name: "CLS", value: 0.05, navigationType: "reload" });
             window.vitalCallbacks.TTFB({
                 name: "TTFB", value: 420, navigationType: "reload",
-                attribution: {
-                    waitingDuration: 3.04, cacheDuration: 0, dnsDuration: 12.26,
-                    connectionDuration: 40, requestDuration: 364.7,
-                    navigationEntry: { name: "https://example.invalid/private?q=1" },
-                },
+                entries: [{
+                    entryType: "navigation", name: "https://example.invalid/private?q=1",
+                    activationStart: 0, workerStart: 0, fetchStart: 3.04,
+                    domainLookupStart: 3.04, connectStart: 15.3, connectEnd: 55.3,
+                    responseStart: 420,
+                }],
             });
         }"""
     )
@@ -375,3 +376,76 @@ def test_admin_overview_reads_vitals_once_and_preserves_devices(
     assert render.call_args.kwargs["vitals_explorer"] == (None if summary_fails else summary)
     assert render.call_args.kwargs["range_days"] == 7
     assert breakdown.call_args_list[1].args == ("device",)
+
+
+# Fixture navigation entries and the parts the web-vitals 6.2.2 attribution
+# build's onTTFB formulas give for them (src/attribution/onTTFB.ts), worked out
+# by hand. The library's TTFB value is max(responseStart - activationStart, 0).
+_TTFB_FIXTURES = {
+    "navigate": (
+        {"fetchStart": 2.5, "workerStart": 0, "domainLookupStart": 5,
+         "connectStart": 17.3, "connectEnd": 57.3, "responseStart": 420},
+        420,
+        {"waiting": 2.5, "cache": 2.5, "dns": 12.3, "connection": 40, "request": 362.7},
+    ),
+    "service worker: waiting ends at workerStart": (
+        {"fetchStart": 4, "workerStart": 1.2, "domainLookupStart": 30,
+         "connectStart": 30, "connectEnd": 30, "responseStart": 95},
+        95,
+        {"waiting": 1.2, "cache": 28.8, "dns": 0, "connection": 0, "request": 65},
+    ),
+    "prerender activated during the connection": (
+        {"activationStart": 100, "fetchStart": 3, "domainLookupStart": 6,
+         "connectStart": 10, "connectEnd": 130, "responseStart": 300},
+        200,
+        {"waiting": 0, "cache": 0, "dns": 0, "connection": 30, "request": 170},
+    ),
+    "prerender activated after the response": (
+        {"activationStart": 1000, "fetchStart": 3, "domainLookupStart": 6,
+         "connectStart": 10, "connectEnd": 30, "responseStart": 200},
+        0,
+        {"waiting": 0, "cache": 0, "dns": 0, "connection": 0, "request": 0},
+    ),
+    "inconsistent timings are clamped at zero": (
+        {"fetchStart": 2, "workerStart": 8, "domainLookupStart": 5,
+         "connectStart": 9, "connectEnd": 60, "responseStart": 50},
+        50,
+        {"waiting": 8, "cache": 0, "dns": 4, "connection": 51, "request": 0},
+    ),
+}
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("case", list(_TTFB_FIXTURES))
+def test_ttfb_parts_follow_the_web_vitals_attribution_formulas(browser_page, case):
+    entry, value, expected = _TTFB_FIXTURES[case]
+    _install_vitals_harness(browser_page)
+    browser_page.evaluate(
+        """([entry, value]) => window.vitalCallbacks.TTFB({
+            name: "TTFB", value, navigationType: entry.activationStart ? "prerender" : "navigate",
+            entries: [{ entryType: "navigation", name: "https://example.invalid/x", ...entry }],
+        })""",
+        [entry, value],
+    )
+    _hide(browser_page)
+    (beacon,) = [b["payload"] for b in _beacons(browser_page)]
+    assert beacon["value"] == value
+    assert beacon["parts"] == expected
+    assert "example.invalid" not in str(beacon)
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("metric", [
+    {"name": "TTFB", "value": 0, "navigationType": "back-forward-cache", "entries": []},
+    {"name": "TTFB", "value": 0, "navigationType": "back-forward-cache",
+     "entries": [{"entryType": "navigation", "fetchStart": 1, "responseStart": 9}]},
+    {"name": "TTFB", "value": 300, "navigationType": "navigate", "entries": []},
+    {"name": "TTFB", "value": 300, "navigationType": "navigate",
+     "entries": [{"entryType": "soft-navigation", "responseStart": 9}]},
+])
+def test_ttfb_without_a_navigation_entry_sends_no_parts(browser_page, metric):
+    _install_vitals_harness(browser_page)
+    browser_page.evaluate("metric => window.vitalCallbacks.TTFB(metric)", metric)
+    _hide(browser_page)
+    (beacon,) = [b["payload"] for b in _beacons(browser_page)]
+    assert "parts" not in beacon

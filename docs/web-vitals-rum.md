@@ -33,9 +33,15 @@ a later hide:
   is never stored in the browser and never reaches MongoDB.
 - `seq` counts the beacons of that metric in the visit.
 - A TTFB beacon also carries `parts` with the numeric `waiting`, `cache`,
-  `dns`, `connection` and `request` durations when the web-vitals attribution
-  build is loaded. No other attribution field (URLs, entries, elements,
-  selectors) is read.
+  `dns`, `connection` and `request` durations. The page computes them from
+  the navigation timing entry the standard web-vitals build reports with
+  TTFB, using the attribution build's formulas (web-vitals 6.2.2,
+  `src/attribution/onTTFB.ts`): times are measured from `activationStart`
+  for a prerendered page, the waiting part ends at `workerStart` or
+  `fetchStart`, and the request part runs from `connectEnd` to the TTFB
+  value. Every part is clamped at zero. A bfcache restore has no navigation
+  entry and sends no parts. Only the five numbers leave the page, never the
+  entry, its URL or any other timing field.
 
 It does not send the library's metric ID, the page URL, a DOM selector, a
 user or session identifier, or any browser fingerprint. Without

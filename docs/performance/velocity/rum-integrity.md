@@ -108,6 +108,27 @@ trusting a client-supplied string. Limitation: a tab opened before a deploy
 and hidden after it is attributed to the new release. The first time each
 release reports a sample (`release_seen`) is the deployment annotation.
 
+### TTFB sub-parts from the navigation entry, not the attribution build
+
+Chosen (option B, approved by the VELOCITY lead on 11 December 2026): the
+page computes the five TTFB parts itself from the navigation timing entry
+that the standard web-vitals build already passes with TTFB, using the
+attribution build's formulas. Loading the attribution build instead would
+need a new file on cdn2 and a change to the page head, which belongs to the
+critical-path lane.
+
+- **Same formulas as the library.** Times relative to `activationStart`, each
+  clamped at zero; waiting ends at `workerStart || fetchStart`; request runs
+  from `connectEnd` to the TTFB value. Tests pin the result for fixture
+  entries (normal, service worker, prerender during and after the response,
+  inconsistent timings).
+- **One difference.** The library can return a negative part when a browser
+  reports timings out of order; the page clamps every part at zero, so the
+  parts can add up to slightly more than the TTFB value in that case.
+- **bfcache restores** report TTFB 0 with no navigation entry of their own and
+  send no parts; their TTFB value is still recorded under the
+  `back-forward-cache` navigation type.
+
 ### Rolling 24 hours from hour marginals
 
 Chosen: `by.hour.<HH>` lets the report build a true rolling 24-hour window
