@@ -506,7 +506,8 @@ def test_calendar_is_finnish_and_reachable_with_the_keyboard(app, live_server, b
     fill_page_two(page)
     page.locator("#date-display").focus()
     page.keyboard.press("ArrowDown")
-    assert page.evaluate("document.activeElement.classList.contains('flatpickr-day')") is True
+    # Flatpickr may still be loading: the calendar opens on a day once it attaches.
+    page.wait_for_function("document.activeElement.classList.contains('flatpickr-day')")
     labels = page.evaluate(
         "[...document.querySelectorAll('.flatpickr-calendar [aria-label]')].map(e => e.getAttribute('aria-label'))"
     )
