@@ -4,6 +4,7 @@ from importlib import import_module
 from inspect import unwrap
 from pathlib import Path
 from unittest.mock import Mock
+import re
 
 import pytest
 
@@ -187,10 +188,18 @@ def test_public_pages_load_pinned_first_party_vitals_without_identifiers():
     assert "window.crypto.getRandomValues(bytes)" in script
     for storage in ("localStorage", "sessionStorage", "document.cookie", "indexedDB"):
         assert storage not in script
-    # Only the allowlisted metric fields are read: no metric id, entries,
-    # URLs, elements or selectors from the web-vitals attribution build.
+    # Only the allowlisted metric fields are read: no metric id, URLs,
+    # elements or selectors, and nothing from the attribution build. The one
+    # performance entry read is TTFB's navigation entry, and from it only the
+    # timing fields the sub-parts need (never its name, which is the URL).
     assert "metric.id" not in script
-    assert "metric.entries" not in script
+    assert "metric.attribution" not in script
+    assert script.count("metric.entries") == 2
+    assert "var navEntry = metric.entries && metric.entries[0];" in script
+    assert set(re.findall(r"\bnavEntry\.(\w+)", script)) == {
+        "entryType", "activationStart", "workerStart", "fetchStart",
+        "domainLookupStart", "connectStart", "connectEnd",
+    }
     for attribution_field in (
         "lcpEntry", "lcpResourceEntry", "url", "target", "largestShiftTarget",
         "interactionTarget", "navigationEntry", "longAnimationFrameEntries",
@@ -198,9 +207,6 @@ def test_public_pages_load_pinned_first_party_vitals_without_identifiers():
     ):
         assert f"attribution.{attribution_field}" not in script
         assert f'"{attribution_field}"' not in script
-    assert "var attribution = metric.attribution;" in script
-    assert 'waiting: "waitingDuration"' in script
-    assert 'request: "requestDuration"' in script
 
 
 def _install_vitals_harness(browser_page, crypto=True):

@@ -85,16 +85,16 @@
   // own and sends no parts.
   function ttfbParts(metric) {
     if (metric.name !== "TTFB" || metric.navigationType === "back-forward-cache") return null;
-    var entry = metric.entries && metric.entries[0];
-    if (!entry || entry.entryType !== "navigation") return null;
-    var activationStart = nonNegative(entry.activationStart);
+    var navEntry = metric.entries && metric.entries[0];
+    if (!navEntry || navEntry.entryType !== "navigation") return null;
+    var activationStart = nonNegative(navEntry.activationStart);
     var since = function (time) {
       return nonNegative(nonNegative(time) - activationStart);
     };
-    var waitEnd = since(entry.workerStart || entry.fetchStart || 0);
-    var dnsStart = since(entry.domainLookupStart);
-    var connectStart = since(entry.connectStart);
-    var connectEnd = since(entry.connectEnd);
+    var waitEnd = since(navEntry.workerStart || navEntry.fetchStart || 0);
+    var dnsStart = since(navEntry.domainLookupStart);
+    var connectStart = since(navEntry.connectStart);
+    var connectEnd = since(navEntry.connectEnd);
     var spans = {
       waiting: waitEnd,
       cache: dnsStart - waitEnd,
