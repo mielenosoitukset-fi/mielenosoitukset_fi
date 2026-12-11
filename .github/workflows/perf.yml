@@ -49,7 +49,17 @@ jobs:
           python -m unittest scripts/perf/test_definitions_guard.py
 
       - name: Targets are not loosened, and other changes carry a decision-log entry
-        run: python scripts/perf/definitions_guard.py --base "$PERF_BASE"
+        run: |
+          # The base's copy of the guard judges the change, so a change cannot
+          # weaken the guard and loosen a target at once. The change's own copy
+          # runs only when the base has none (the change that adds the guard).
+          if git show "$PERF_BASE:scripts/perf/definitions_guard.py" > "$RUNNER_TEMP/definitions_guard.py" 2>/dev/null; then
+            echo "Running the guard from $PERF_BASE"
+            python "$RUNNER_TEMP/definitions_guard.py" --base "$PERF_BASE"
+          else
+            echo "The base has no guard; running this change's copy"
+            python scripts/perf/definitions_guard.py --base "$PERF_BASE"
+          fi
 
   perf-budgets:
     runs-on: ubuntu-22.04

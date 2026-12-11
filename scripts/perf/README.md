@@ -119,8 +119,10 @@ its tests: `python -m unittest scripts/perf/test_definitions_guard.py`).
   count; a renamed file counts under its old path too. Rewording or replacing
   an existing entry does not count.
 
-The `status:` subtree is free to change. The repository has no CODEOWNERS
-file by maintainer decision, so this check is the protection.
+CI runs the base commit's copy of the guard, so a change that edits the guard
+is still judged by the guard it replaces. The `status:` subtree is free to
+change. The repository has no CODEOWNERS file by maintainer decision, so this
+check is the protection.
 
 ## CI
 
