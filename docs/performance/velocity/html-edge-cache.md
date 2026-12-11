@@ -108,9 +108,10 @@ otherwise every hook is a no-op.
 | Public availability gate closes (lockdown) | everything | the same |
 | Public app deploy (`deploy/public-app/deploy.sh`, `/internal/cache/edge-purge`) | `html` | the same |
 
-Other writers change demonstrations directly in the database and bump only
-`last_modified` (bulk admin actions, city assignment, maintenance scripts). They
-trigger no purge: their pages refresh when the edge copy expires and the host and Go
+Other writers change demonstrations directly in the database without
+`Demonstration.save()`: applying a change suggestion, merging demonstrations,
+content version rollback, related-demonstration links, editor lists, account
+erasure, city assignment and maintenance scripts. They trigger no purge: their pages refresh when the edge copy expires and the host and Go
 caches have expired (see the bounds below). Moving such a writer to
 `Demonstration.save()` or calling `invalidate_public_demo` from it removes the gap.
 

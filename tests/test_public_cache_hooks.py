@@ -16,10 +16,23 @@ class _Sender:
         return True
 
 
+class _Calls(list):
+    seen: dict
+
+
 @pytest.fixture
-def invalidated(monkeypatch):
-    calls = []
-    monkeypatch.setattr(public_cache, "invalidate_public_demo", lambda demo_id, **kwargs: calls.append(str(demo_id)) or True)
+def invalidated(monkeypatch, db):
+    calls = _Calls()
+    seen = {}
+
+    def record(demo_id, **kwargs):
+        # What the Go API would reload at this moment: the write must be done.
+        calls.append(str(demo_id))
+        seen[str(demo_id)] = db.demonstrations.find_one({"_id": ObjectId(str(demo_id))})
+        return True
+
+    monkeypatch.setattr(public_cache, "invalidate_public_demo", record)
+    calls.seen = seen
     return calls
 
 
@@ -44,7 +57,7 @@ def test_save_invalidates_after_the_write(app, db, seeded_data, invalidated):
         demo.title = "Muokattu otsikko"
         demo.save()
     assert invalidated == [str(demo_id)]
-    assert db.demonstrations.find_one({"_id": demo_id})["title"] == "Muokattu otsikko"
+    assert invalidated.seen[str(demo_id)]["title"] == "Muokattu otsikko"
 
 
 def test_decisions_invalidate(app, db, invalidated):
@@ -60,7 +73,7 @@ def test_decisions_invalidate(app, db, invalidated):
         decisions.apply_demo_decision(db, demo_id, "taken_down", actor=_actor(), source="test", reason="testi",
                                       email_sender=_Sender(), notify_submitter=False)
     assert invalidated == [str(demo_id)] * 4
-    assert db.demonstrations.find_one({"_id": demo_id})["taken_down"] is True
+    assert invalidated.seen[str(demo_id)]["taken_down"] is True
 
 
 def test_failed_decisions_do_not_invalidate(app, db, invalidated):
