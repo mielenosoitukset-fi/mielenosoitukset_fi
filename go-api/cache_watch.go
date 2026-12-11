@@ -123,11 +123,13 @@ func (s *cachedDetailStore) demonstrationsChanged(batch batchSource, hooks []fun
 	go s.warmAll()
 }
 
-// listsChangedDelay coalesces invalidations: a loop of saves or decisions
-// reloads the lists at most about once a second, not once per demonstration.
-// It is shorter than the edge purge debounce (2 s), so the lists are already
-// stale when the purge clears the host and the edge.
-const listsChangedDelay = time.Second
+// listsChangedDelay coalesces the reloads after invalidations: a loop of saves
+// or decisions reloads the lists at most about once a second, not once per
+// demonstration. The lists are marked changed at once (copies from before the
+// change are not stored in shared caches); only the reload waits. It is
+// shorter than the edge purge debounce, so the reload usually ends before the
+// purge clears the host and the edge (a test keeps it shorter).
+var listsChangedDelay = time.Second
 
 // coalescer runs fn once after delay, however many times trigger is called
 // meanwhile. A trigger that arrives while fn runs schedules one more run, so
@@ -144,11 +146,57 @@ func (c *coalescer) trigger(delay time.Duration, fn func()) {
 	})
 }
 
-// listsChanged marks every cached list stale and reloads the most-read ones,
-// as a detected change does. The invalidate route calls it for changes the
-// watch cannot see (writes that do not bump updated_at).
-func (s *cachedDetailStore) listsChanged() {
-	s.listsCoalesce.trigger(listsChangedDelay, func() { s.demonstrationsChanged(nil, nil) })
+// listsChanged is the invalidate route's list refresh, for changes the watch
+// cannot see (writes that do not bump updated_at). It marks every cached list
+// changed at once, without loading anything: from then on their copies are
+// still answered but not stored in Redis or marked cacheable. One coalesced
+// reload follows; after it, after runs (the route clears Redis again there, so
+// a copy read just before the mark and stored after the first clear is gone).
+func (s *cachedDetailStore) listsChanged(after func()) {
+	s.markListsChanged()
+	s.listsCoalesce.trigger(listsChangedDelay, func() {
+		s.reloadChangedLists()
+		if after != nil {
+			after()
+		}
+	})
+}
+
+// markListsChanged raises every list's generation without loading anything.
+func (s *cachedDetailStore) markListsChanged() {
+	if s.listing != nil {
+		s.listing.markStale()
+	}
+	if s.cities != nil {
+		s.cities.markStale()
+	}
+	if s.calendar != nil {
+		s.calendar.markStale()
+	}
+	if s.home != nil {
+		s.home.markChanged()
+	}
+	if s.series != nil {
+		s.series.markStale()
+	}
+}
+
+// reloadChangedLists reloads the lists visitors read most and returns when they
+// are from the current generation. Unlike the timer's warm, it does not age the
+// read counts, so a burst of invalidations does not push lists out of the hot set.
+func (s *cachedDetailStore) reloadChangedLists() {
+	if s.home != nil {
+		s.home.reload()
+	}
+	if s.listing != nil {
+		s.listing.reloadChanged()
+	}
+	if s.cities != nil {
+		s.cities.warm()
+	}
+	if s.calendar != nil {
+		s.calendar.warm()
+	}
 }
 
 // kickBatch refreshes the detail entries that changed, at most once per

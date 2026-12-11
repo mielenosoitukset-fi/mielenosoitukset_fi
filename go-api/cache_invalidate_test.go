@@ -21,7 +21,7 @@ type fakeDetailWithLists struct {
 	listsMarked int
 }
 
-func (f *fakeDetailWithLists) listsChanged() { f.listsMarked++ }
+func (f *fakeDetailWithLists) listsChanged(func()) { f.listsMarked++ }
 
 // The real detail store marks its lists stale through the invalidate route.
 var _ listInvalidator = (*cachedDetailStore)(nil)
