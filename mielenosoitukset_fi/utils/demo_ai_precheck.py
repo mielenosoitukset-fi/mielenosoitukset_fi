@@ -269,6 +269,14 @@ def basic_info_problems(demo: Dict[str, Any], today: str) -> List[str]:
 # Claude call and cost cap
 # ---------------------------------------------------------------------------
 
+def helsinki_today(now: datetime) -> str:
+    """The Finnish calendar day of a naive UTC time (a demonstration date is a Finnish day)."""
+    from datetime import timezone
+    from zoneinfo import ZoneInfo
+
+    return now.replace(tzinfo=timezone.utc).astimezone(ZoneInfo("Europe/Helsinki")).date().isoformat()
+
+
 def month_key(now: datetime) -> str:
     return now.strftime("%Y-%m")
 
@@ -292,7 +300,7 @@ def spent_this_month(db, now: datetime) -> float:
 
 def _calls_today(db, now: datetime) -> int:
     start = datetime(now.year, now.month, now.day)
-    return db[RUNS].count_documents({"claimed_at": {"$gte": start}})
+    return db[RUNS].count_documents({"called_at": {"$gte": start}})
 
 
 def budget_left(db, now: datetime) -> Optional[str]:
@@ -458,7 +466,7 @@ def process_demo(db, demo: Dict[str, Any], case: Dict[str, Any], *, now: datetim
     if claim is None:
         return "claimed"
     run_mode = mode()
-    today = now.date().isoformat()
+    today = helsinki_today(now)
     local_flags: List[str] = []
     notes: List[str] = []
 
@@ -468,7 +476,7 @@ def process_demo(db, demo: Dict[str, Any], case: Dict[str, Any], *, now: datetim
         block = moderation_blocks.demo_block(db, demo)
     except Exception:
         logger.exception("AI precheck: block lookup failed for demo %s", demo["_id"])
-        block = None
+        block = {"reason": "lookup failed"}  # never approve what could not be checked
     if block:
         local_flags.append("publishing_block")
     problems = basic_info_problems(demo, today)
@@ -490,7 +498,7 @@ def process_demo(db, demo: Dict[str, Any], case: Dict[str, Any], *, now: datetim
     else:
         refused = budget_left(db, now)
         if refused:
-            db[RUNS].update_one({"_id": demo["_id"]}, {"$set": {"status": "skipped", "reason": refused, "at": now}})
+            db[RUNS].delete_one({"_id": demo["_id"], "status": "running"})  # try again when the cap allows
             logger.warning("AI precheck skipped for demo %s: %s", demo["_id"], refused)
             return refused
         submitter = db.submitters.find_one({"demonstration_id": demo["_id"]}, {"submitter_role": 1}) or {}
@@ -498,6 +506,7 @@ def process_demo(db, demo: Dict[str, Any], case: Dict[str, Any], *, now: datetim
         payload = listing_payload(demo, submitter_role)
         try:
             called = True
+            db[RUNS].update_one({"_id": demo["_id"]}, {"$set": {"called_at": now}})  # counts toward the daily cap even if it fails
             verdict = ask_claude(payload, client=client)
             usd = verdict.pop("usage_usd", 0.0)
         except Exception as exc:
@@ -565,7 +574,10 @@ def process_demo(db, demo: Dict[str, Any], case: Dict[str, Any], *, now: datetim
             outcome = "note_only"
         except Exception:
             logger.exception("AI precheck: approval failed for demo %s", demo["_id"])
-            outcome = "approve_failed"
+            after = db.demonstrations.find_one({"_id": demo["_id"]}, {"approved": 1, "moderation_decision.source": 1}) or {}
+            # The service can raise after the atomic approval committed: report what is true.
+            published = bool(after.get("approved")) and (after.get("moderation_decision") or {}).get("source") == "ai_precheck"
+            outcome = "auto_approve" if published else "approve_failed"
         else:
             if not result.changed:
                 outcome = "already_decided"
@@ -586,7 +598,7 @@ def candidate_demos(db, now: datetime, limit: int = 50) -> List[Dict[str, Any]]:
         row["_id"]
         for row in db[RUNS].find(
             {"$or": [
-                {"status": {"$in": ["done", "skipped"]}},
+                {"status": "done"},
                 {"status": "running", "claimed_at": {"$gte": stale}},
                 {"attempts": {"$gte": MAX_ATTEMPTS}},
             ]},
@@ -598,7 +610,7 @@ def candidate_demos(db, now: datetime, limit: int = 50) -> List[Dict[str, Any]]:
         "approved": {"$ne": True},
         "rejected": {"$ne": True},
         "cancelled": {"$ne": True},
-        "date": {"$gte": now.date().isoformat()},
+        "date": {"$gte": helsinki_today(now)},
     }
     out = []
     for demo in db.demonstrations.find(query).sort("_id", 1).limit(500):

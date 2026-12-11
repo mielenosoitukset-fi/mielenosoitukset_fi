@@ -249,7 +249,7 @@ def test_approval_is_conditional_in_the_decision_service(db, seeded_data):
         db, demo["_id"], "approved", actor=mod.SYSTEM_ACTOR, source="ai_precheck", email_sender=_Mail(),
         only_if={"rejected": {"$ne": True}},
     )
-    assert result.changed is False
+    assert result.changed is False and result.decision_id == "" and result.tokens_revoked == 0
     assert db.demonstrations.find_one({"_id": demo["_id"]})["approved"] is False
 
 
@@ -264,7 +264,7 @@ def test_crashed_run_is_retried_after_the_stale_time(db, seeded_data, monkeypatc
 
 def test_daily_cap_counts_every_claimed_run(db, seeded_data, monkeypatch):
     _settings(monkeypatch, DEMO_AI_PRECHECK_DAILY_LIMIT=1)
-    db.ai_precheck_runs.insert_one({"_id": ObjectId(), "status": "failed", "attempts": 1, "claimed_at": NOW - timedelta(hours=1)})
+    db.ai_precheck_runs.insert_one({"_id": ObjectId(), "status": "failed", "attempts": 1, "claimed_at": NOW - timedelta(hours=1), "called_at": NOW - timedelta(hours=1)})
     _demo(db)
     client = _Client()
 
@@ -318,3 +318,66 @@ def test_shadow_report_counts_false_approvals_and_takedowns(db, seeded_data, mon
 
     assert report["agree_approve"] == 1 and report["false_approve"] == 2
     assert set(report["false_approve_ids"]) == {str(bad), str(down)}
+
+
+def test_daily_cap_boundary_allows_exactly_the_limit(db, seeded_data, monkeypatch):
+    _settings(monkeypatch, DEMO_AI_PRECHECK_DAILY_LIMIT=1)
+    _demo(db)
+    client = _Client()
+
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=client) == {"auto_approve": 1}
+    assert client.calls == 1
+
+
+def test_cap_releases_the_claim_so_the_demo_is_checked_later(db, seeded_data, monkeypatch):
+    _settings(monkeypatch, DEMO_AI_PRECHECK_MONTHLY_CAP_USD=1)
+    demo = _demo(db)
+    db.ai_precheck_usage.insert_one({"_id": "2026-12", "usd": 1.0, "calls": 10})
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=_Client()) == {"monthly_cap": 1}
+    assert db.ai_precheck_runs.find_one({"_id": demo["_id"]}) is None
+
+    _settings(monkeypatch)
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=_Client()) == {"auto_approve": 1}
+
+
+def test_failing_block_lookup_never_approves(db, seeded_data, monkeypatch):
+    from mielenosoitukset_fi.utils import moderation_blocks
+
+    _settings(monkeypatch)
+    demo = _demo(db)
+
+    def boom(*_args):
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(moderation_blocks, "demo_block", boom)
+    client = _Client()
+
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=client) == {"note_only": 1}
+    assert client.calls == 0 and db.demonstrations.find_one({"_id": demo["_id"]})["approved"] is False
+
+
+def test_service_error_after_commit_is_reported_as_published(db, seeded_data, monkeypatch):
+    from mielenosoitukset_fi.demonstrations import decisions
+
+    _settings(monkeypatch)
+    demo = _demo(db)
+    real = decisions.apply_demo_decision
+
+    def commit_then_raise(*args, **kwargs):
+        real(*args, **kwargs)
+        raise RuntimeError("Case changed repeatedly")
+
+    monkeypatch.setattr(decisions, "apply_demo_decision", commit_then_raise)
+
+    assert mod.run_once(db, now=NOW, email_sender=_Mail(), client=_Client()) == {"auto_approve": 1}
+    assert db.demonstrations.find_one({"_id": demo["_id"]})["approved"] is True
+
+
+def test_same_finnish_day_just_after_midnight_goes_to_people(db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    late = datetime(2026, 12, 11, 22, 30)  # 00:30 on 12 Dec in Helsinki
+    _demo(db, date="2026-12-12")
+    client = _Client()
+
+    assert mod.run_once(db, now=late, email_sender=_Mail(), client=client) == {"note_only": 1}
+    assert client.calls == 0
