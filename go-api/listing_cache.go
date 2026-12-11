@@ -130,12 +130,12 @@ func (c *listingCache) put(key string, query listingQuery, data []byte, gen uint
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if old := c.items[key]; old != nil {
-		c.remove(old)
-	}
+	// A reload keeps the entry's read count, so a list visitors read stays in the
+	// set that the timer and invalidations reload.
 	hits := 0
 	if old := c.items[key]; old != nil {
 		hits = old.Value.(*listingEntry).hits
+		c.remove(old)
 	}
 	c.items[key] = c.order.PushFront(&listingEntry{key: key, query: query, data: data, loaded: c.now(), gen: gen, hits: hits})
 	c.bytes += len(key) + len(data)

@@ -1,9 +1,13 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"log"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -18,10 +22,11 @@ import (
 // version, read when the load starts. A load can be held open with hold.
 type versionedSource struct {
 	fakeStore
-	version atomic.Int64
-	mu      sync.Mutex
-	hold    chan struct{} // when set, the next home load waits for it to close
-	entered chan struct{} // closed when a held load has read its version
+	version  atomic.Int64
+	mu       sync.Mutex
+	hold     chan struct{} // when set, the next home load waits for it to close
+	entered  chan struct{} // closed when a held load has read its version
+	onCities func()        // when set, runs at the start of each city directory load
 }
 
 func (s *versionedSource) wait() {
@@ -42,7 +47,22 @@ func (s *versionedSource) FindHome(context.Context, string) (bson.M, error) {
 }
 
 func (s *versionedSource) FindCities(_ context.Context, day string) (citiesPayload, error) {
+	s.mu.Lock()
+	hook := s.onCities
+	s.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
 	return citiesPayload{Day: day + "-v" + strconv.FormatInt(s.version.Load(), 10)}, nil
+}
+
+func (s *versionedSource) FindListing(context.Context, listingQuery) (listingPage, error) {
+	return listingPage{Page: 1, PerPage: 20, Total: s.version.Load(), TotalPages: 1, Results: []bson.M{}}, nil
+}
+
+func (s *versionedSource) FindSeries(_ context.Context, parent bson.ObjectID) (seriesPayload, error) {
+	id := "v" + strconv.FormatInt(s.version.Load(), 10)
+	return seriesPayload{ID: parent.Hex(), Occurrences: []seriesOccurrence{{ID: id}}}, nil
 }
 
 func (s *versionedSource) FindCalendar(_ context.Context, month calendarMonth) (calendarPayload, error) {
@@ -118,6 +138,7 @@ func TestInvalidateGapDoesNotStoreOldLists(t *testing.T) {
 		"/api/home":            {"/api/home:", `"version":1`, `"version":2`},
 		"/api/cities":          {"/api/cities:", `-v1"`, `-v2"`},
 		"/api/calendar/2026/5": {"/api/calendar/v2:", `"total":1`, `"total":2`},
+		"/api/demonstrations":  {"/api/demonstrations:", `"total":1`, `"total":2`},
 	}
 	for path, want := range paths {
 		if body := get(path).Body.String(); !strings.Contains(body, want.old) {
@@ -302,3 +323,208 @@ func TestBurstOfInvalidationsMarksListsTwice(t *testing.T) {
 		t.Fatalf("after the run the lists were marked %d times, want 2", got)
 	}
 }
+
+func invalidate(t *testing.T, handler http.Handler) {
+	t.Helper()
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodPost, cacheInvalidatePath, strings.NewReader(`{"id":"`+bson.NewObjectID().Hex()+`"}`))
+	r.Header.Set("X-Cache-Token", "secret-token")
+	handler.ServeHTTP(w, r)
+	if w.Code != http.StatusOK {
+		t.Fatalf("invalidate: %d", w.Code)
+	}
+}
+
+// The coalesced run reloads the front page and the lists visitors read, without
+// waiting for a visitor: a list reloaded once keeps its read count, so it is
+// reloaded again after the next change.
+func TestInvalidateRunReloadsReadListsWithoutVisitors(t *testing.T) {
+	shortListsDelay(t, 100*time.Millisecond)
+	source := &versionedSource{}
+	source.version.Store(1)
+	store := newCachedDetailStore(source)
+	t.Cleanup(store.cancel)
+	handler := cacheInvalidateHandler(http.NotFoundHandler(), "secret-token", store, nil)
+	ctx := context.Background()
+	query, err := parseListingQuery("", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, _ := jsonKey(query)
+	if _, _, err := store.home.GetState(ctx, "fi"); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 { // a miss, then a read that counts
+		if _, _, err := store.listing.get(ctx, query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	listing := func() (string, bool) {
+		store.listing.mu.Lock()
+		defer store.listing.mu.Unlock()
+		element := store.listing.items[key]
+		if element == nil {
+			return "", false
+		}
+		entry := element.Value.(*listingEntry)
+		return string(entry.data), entry.gen == store.listing.gen
+	}
+	for version := int64(2); version <= 3; version++ {
+		source.version.Store(version)
+		invalidate(t, handler)
+		want := `"total":` + strconv.FormatInt(version, 10)
+		waitFor(t, func() bool {
+			data, current := listing()
+			home := store.home.slots[homeSlotIndex("fi")].cur.Load()
+			return current && strings.Contains(data, want) && home != nil &&
+				strings.Contains(string(home.data), `"version":`+strconv.FormatInt(version, 10))
+		})
+	}
+}
+
+// The route marks series pages too: the next read answers the old list while it
+// reloads, and the read after it gets the new one.
+func TestInvalidateMarksSeriesStale(t *testing.T) {
+	shortListsDelay(t, 100*time.Millisecond)
+	source := &versionedSource{}
+	source.version.Store(1)
+	store := newCachedDetailStore(source)
+	t.Cleanup(store.cancel)
+	handler := cacheInvalidateHandler(http.NotFoundHandler(), "secret-token", store, nil)
+	parent := bson.NewObjectID()
+	if got, err := store.FindSeries(context.Background(), parent); err != nil || got.Occurrences[0].ID != "v1" {
+		t.Fatalf("warm-up: %+v %v", got, err)
+	}
+	source.version.Store(2)
+	invalidate(t, handler)
+	waitFor(t, func() bool {
+		got, err := store.FindSeries(context.Background(), parent)
+		return err == nil && got.Occurrences[0].ID == "v2"
+	})
+}
+
+// gatedResponses holds back one store into the shared tier until released, to
+// stand for a request whose answer was computed before the run's mark but stored
+// while the run reloads.
+type gatedResponses struct {
+	memoryResponses
+	gate    chan struct{}
+	entered chan struct{}
+	landed  chan struct{}
+}
+
+func (g *gatedResponses) put(ctx context.Context, key string, value cachedResponse) {
+	g.memoryResponses.mu.Lock()
+	gate, entered, landed := g.gate, g.entered, g.landed
+	g.gate = nil
+	g.memoryResponses.mu.Unlock()
+	if gate != nil {
+		close(entered)
+		<-gate
+		defer close(landed)
+	}
+	g.memoryResponses.put(ctx, key, value)
+}
+
+// The clear after the reload removes a copy stored late by a request that read
+// the lists before the run's mark (a later call of the burst did not mark them):
+// the clear must come after the reload, not before it.
+func TestClearAfterReloadRemovesLateStores(t *testing.T) {
+	shortListsDelay(t, 500*time.Millisecond)
+	source := &versionedSource{}
+	source.version.Store(1)
+	store := newCachedDetailStore(source)
+	t.Cleanup(store.cancel)
+	shared := &gatedResponses{memoryResponses: memoryResponses{items: map[string]cachedResponse{}}}
+	handler := cacheInvalidateHandler(publicResponseCache((&API{store: store}).handler(), shared), "secret-token", store, shared)
+	get := func() {
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/cities", nil))
+		if w.Code != http.StatusOK {
+			t.Errorf("cities: %d", w.Code)
+		}
+	}
+	get()
+	source.version.Store(2)
+	invalidate(t, handler) // first call of the burst: marks, the run follows
+	get()                  // answers the old copy, reloads version 2 in the background
+	waitFor(t, func() bool {
+		data, fresh, _ := store.cities.read(localDay(time.Now()))
+		return fresh && strings.Contains(string(data), "-v2")
+	})
+	source.version.Store(3)
+	invalidate(t, handler) // a later call of the burst: no mark until the run
+
+	gate, entered, landed := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	var gateOnce sync.Once
+	release := func() { gateOnce.Do(func() { close(gate) }) }
+	t.Cleanup(release)
+	shared.mu.Lock()
+	shared.gate, shared.entered, shared.landed = gate, entered, landed
+	shared.mu.Unlock()
+	source.mu.Lock()
+	source.onCities = func() { // the run's reload: let the held store land now
+		release()
+		select {
+		case <-landed:
+		case <-time.After(2 * time.Second):
+		}
+	}
+	source.mu.Unlock()
+	go get() // version 2 counts as current until the run marks: its store is held
+	select {
+	case <-entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("version 2 was not answered as current before the run")
+	}
+
+	waitFor(t, func() bool {
+		data, fresh, _ := store.cities.read(localDay(time.Now()))
+		if !fresh || !strings.Contains(string(data), "-v3") {
+			return false
+		}
+		for _, body := range shared.stored("/api/cities:") {
+			if strings.Contains(body, "-v2") {
+				return false
+			}
+		}
+		return true
+	})
+}
+
+type failingClearer struct {
+	memoryResponses
+	calls atomic.Int32
+}
+
+func (f *failingClearer) clear(context.Context) error {
+	f.calls.Add(1)
+	return errors.New("redis unavailable")
+}
+
+// A failed clear after the reload leaves burst-window copies in Redis for their
+// lifetime, so it is logged, as the watcher's clear is.
+func TestFailedClearAfterReloadIsLogged(t *testing.T) {
+	shortListsDelay(t, 50*time.Millisecond)
+	var logs bytes.Buffer
+	var logsMu sync.Mutex
+	log.SetOutput(writerFunc(func(b []byte) (int, error) {
+		logsMu.Lock()
+		defer logsMu.Unlock()
+		return logs.Write(b)
+	}))
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	store := newCachedDetailStore(&versionedSource{})
+	t.Cleanup(store.cancel)
+	clearer := &failingClearer{memoryResponses: memoryResponses{items: map[string]cachedResponse{}}}
+	invalidate(t, cacheInvalidateHandler(http.NotFoundHandler(), "secret-token", store, clearer))
+	waitFor(t, func() bool {
+		logsMu.Lock()
+		defer logsMu.Unlock()
+		return clearer.calls.Load() == 2 && strings.Contains(logs.String(), "clear after the list reload failed")
+	})
+}
+
+type writerFunc func([]byte) (int, error)
+
+func (f writerFunc) Write(b []byte) (int, error) { return f(b) }

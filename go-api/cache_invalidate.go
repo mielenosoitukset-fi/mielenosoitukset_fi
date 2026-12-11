@@ -18,6 +18,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"time"
@@ -85,13 +86,17 @@ func cacheInvalidateHandler(next http.Handler, token string, detail cacheInvalid
 		detail.Invalidate(id)
 		// The lists are marked changed before Redis is cleared, so a copy read
 		// from them after the clear is not stored again. Redis is cleared once
-		// more after the reload, for a copy read just before the mark.
+		// more after the reload, for a copy stored before the run's mark (a read
+		// just before the mark, or during a burst whose later calls do not mark).
 		if lists, ok := detail.(listInvalidator); ok {
 			lists.listsChanged(func() {
 				if clearer != nil {
 					ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
-					_ = clearer.clear(ctx)
-					cancel()
+					defer cancel()
+					if err := clearer.clear(ctx); err != nil {
+						// Such copies then stay until their Redis lifetime ends (5 minutes).
+						log.Print("Cache invalidate: shared cache clear after the list reload failed")
+					}
 				}
 			})
 		}
