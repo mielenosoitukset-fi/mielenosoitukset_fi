@@ -125,7 +125,11 @@ if [[ "$rollback" == true ]]; then
 else
   if [[ "$main_sha" != "$expected_sha" ]]; then
     echo "production_deploy.sh: requested ${expected_sha}, but origin/main is ${main_sha}; refusing a stale deployment" >&2
-    exit 1
+    # Exit 3 plus this marker: a neutral skip for the workflow, nothing was touched.
+    # CONTRACT with deploy/classify_deploy_result.py: print this line only
+    # immediately before a pre-effect stale exit, never on any failure path.
+    echo "deploy_skipped=stale ${expected_sha}" >&2
+    exit 3
   fi
 
   # All admission checks precede tracked overlays, dependency changes or reloads.
