@@ -229,6 +229,37 @@ this; `scripts/perf/field_report.py` needs the same treatment and must use
   listing routes count pageviews with a JavaScript beacon, which is gated on
   JavaScript like the vitals themselves.
 
+## Data notes by date
+
+Days whose field data is known to be distorted. Exclude them from baselines
+and before/after claims for the segments named.
+
+### 11 December 2026: desktop beacons from the maintainer's address
+
+The Apache access log on moso-prod (read-only, aggregate counts, through
+15:08 EET) shows 49 `POST /api/analytics/vitals` requests from the
+maintainer's own address that day:
+
+- 6 with a VELOCITY lab user-agent marker (13:19 EET), lab runs that did not
+  yet block beacons;
+- 3 with a headless user agent (13:51 EET), dropped by the device
+  classification and never counted;
+- 40 with an ordinary desktop browser user agent (00:33 to 14:16 EET), on the
+  front page, the demonstration list and detail pages and a city page. These
+  cannot be told apart from the maintainer's own browsing; the lab ledger
+  (`prod-test-windows.jsonl`) starts at 14:35 EET, after all of them.
+
+Of the 202 desktop beacons with a non-bot user agent that day, 46 (23 %)
+came from this address; mobile has none. **Treat 11 December desktop data as
+distorted**; mobile and tablet are unaffected. 10 December has 2 such
+beacons (23:37 EET), which is not material. Since the production testing
+protocol of 11 December, lab runs block beacons and mark their user agent,
+and field population 2 (pull request #1651) keeps lab user agents out.
+
+The same logs show `ShapBot/0.1.0` sending 1 618 beacons on 11 December
+(5 on 10 December) with its own user agent. The device classification drops
+every user agent containing "bot", so none of them reached the histograms.
+
 ## Field investigations
 
 ### Desktop slower than mobile on /tag, /organization and /calendar
