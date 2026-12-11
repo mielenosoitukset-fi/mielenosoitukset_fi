@@ -18,11 +18,18 @@
 # takes. If production shows trouble (challenge, 403, 429, 5xx, failed load,
 # slow TTFB, changed address, overrun), journeys.mjs exits 82 and the driver
 # stops for good.
+#
+# The lock is not fair, so after every chunk the driver waits GAP seconds
+# (default 10) outside the lock, giving other lanes a turn. RUNS (default 16:
+# the first run is the warm-up the mission harness leaves out of the statistics)
+# and START_RUN (default 0, for resuming) choose the runs.
 set -u
 self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 here="$(dirname "$self")"
 lock="${MOSO_BENCH_LOCK:-/tmp/moso-velocity-bench.lock}"
-runs="${RUNS:-15}"
+runs="${RUNS:-16}"
+start_run="${START_RUN:-0}"
+gap="${GAP:-10}"
 max_load="${MAX_LOAD:-$(sysctl -n hw.ncpu)}"
 busy=80
 stopped=82
@@ -74,9 +81,10 @@ chunk() {
     exit "$stopped"
   fi
   [ "$rc" -eq 0 ] || echo "$(date '+%H:%M:%S %Z') chunk failed (exit ${rc}): $*" >&2
+  sleep "$gap"
 }
 
-for ((run = 0; run < runs; run++)); do
+for ((run = start_run; run < runs; run++)); do
   chunk --run-offset "$run" --runs 1 --profiles mobile --steps home,list
   chunk --run-offset "$run" --runs 1 --profiles mobile --steps detail,location
   chunk --run-offset "$run" --runs 1 --profiles mobile --steps search
