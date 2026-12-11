@@ -1,12 +1,13 @@
 // node --test 'scripts/perf/test/*.test.mjs' (needs `npm run app:build` first; CI runs it after the build)
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { connect } from 'node:net';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { repoRoot } from '../lib/definitions.mjs';
-import { startStack } from '../fixtures/stack.mjs';
+import { appCommit, startStack } from '../fixtures/stack.mjs';
 
 const built = existsSync(join(repoRoot, 'frontend/dist/client/.vite/manifest.json'));
 const skip = built ? false : 'needs a client build (npm run app:build)';
@@ -16,6 +17,17 @@ const gone = async (pid, ms) => {
   while (alive(pid) && Date.now() < until) await new Promise(done => setTimeout(done, 50));
   return !alive(pid);
 };
+
+test('a target built from an unpacked commit names its commit from .lab-commit', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'app-commit-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  assert.equal(appCommit(dir), null);
+  writeFileSync(join(dir, '.lab-commit'), 'a8655e25\n');
+  assert.equal(appCommit(dir), null, 'only a full commit id counts');
+  writeFileSync(join(dir, '.lab-commit'), 'a8655e256ebdd2dbe97f80015125a0026e7223ed\n');
+  assert.equal(appCommit(dir), 'a8655e256ebdd2dbe97f80015125a0026e7223ed');
+  assert.match(appCommit(repoRoot), /^[0-9a-f]{40}$/);
+});
 
 test('stop ends the host even while a request is still open', { skip, timeout: 60000 }, async () => {
   const stack = await startStack({ appRoot: repoRoot, repoRoot });

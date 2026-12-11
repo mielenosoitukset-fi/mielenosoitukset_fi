@@ -2,6 +2,63 @@
 
 Newest first. Decision, evidence, main alternative.
 
+- **2026-12-11: Lab timing harness conditions.** `scripts/perf/bench.mjs`
+  applies the protocol profiles with DevTools-protocol emulation in Chromium
+  145 (Playwright 1.58.0) and injects the web-vitals 6.2.2 attribution build.
+  Chromium delivers response headers before the emulated delay, so lab TTFB
+  excludes emulated latency; TTFB claims use field data or the TTFB lane's
+  server timings. Analytics and Cloudflare Web Analytics beacons never
+  leave the browser, so lab runs never enter production statistics: after
+  production `track_view` beacons got past the blocked URLs on 2026-12-11,
+  the page's own `sendBeacon`, `fetch` and XHR calls to them are answered in
+  the page and counted, the rest stay blocked, pages close before the browser,
+  and a load whose analytics left the browser is invalid. After an independent
+  review, a load is invalid when its final status is not 2xx, it carries
+  `cf-mitigated`, its title is an interstitial, or it ends on another host:
+  invalid samples are counted per arm and never enter statistics, and the run
+  exits 3. Arm order rotates (ABBA for two arms), the first run per cell is a
+  discarded warm-up, and a comparison interval needs equal n of at least 15
+  per arm (an A/A simulation showed 34 % false intervals at n=2, 5.7 % at
+  n=10). Every sample records the host's load and the lock wait,
+  because on 2026-12-11 parallel lane harnesses overloaded the lab
+  workstation. Results
+  go outside the repository by default, and a copy written inside a git
+  work tree, which could be committed, leaves out the load, the kernel
+  release and the processor count. Timing
+  runs there take `/tmp/moso-velocity-bench.lock` per chunk through the lab's
+  ticket queue, the one the lab's job wrapper uses, because the bare lock is
+  not fair. The queue goes in the wrapper's order: the running job, the head,
+  short jobs (at most 15 minutes, or waiting an hour), then long jobs; a
+  chunk declares 15 minutes and its time cap counts from the lock. Fixture runs
+  rewrite links to the site's subdomains to a local mirror that answers
+  cdn2's vendor files from hash-checked npm copies, and make the site's hosts
+  unresolvable in the browser, so lab and CI runs send nothing to the site.
+  A run against the live site is refused unless it follows the VELOCITY
+  production testing protocol: `--prod`, a gate file, a run ledger, a counted
+  request budget over a rolling minute with waits before each load, a user
+  agent marker, and a stop at the first challenged, 403, 429 or 5xx response
+  from any of the site's hosts, slow HTML TTFB, gate change, address change,
+  planned end or night window. Other remote hosts are refused, because the
+  harness counts requests only to the site's hosts. The ledger's source address
+  is rebuilt from the numbers of a valid IPv4 address in the trace answer, so the
+  answer's own text never reaches the ledger. A stop reason in the end record can
+  still name a response header value or a request path, cut to 300 characters.
+  Alternative: Lighthouse, rejected because it cannot interleave two
+  targets or report the LCP subparts and CLS sources per run in one file.
+- **2026-12-11: Local runs never reach the live site.** After another lab
+  sent unmarked requests to production, the lead accepted the fixture safety
+  net on conditions, which the harness now enforces. In every run that is not
+  on the live site, a load that sends or tries to send a request to the
+  site's hosts is invalid and the run exits 3; a loopback or fixture target
+  never shares a run with the live site. The fixture stack's React host gets
+  loopback API URLs only and runs under `fixtures/loopback-only.mjs`, which
+  refuses any connection that is not to a loopback address, voids the load
+  and exits the run 3, and which checks itself before the host starts (exit
+  70 if it cannot catch a test connection). CI's A/A calibration fails unless
+  its results show no contact with the site (`assert-no-site-contact.mjs`).
+  Alternative: dropping the safety net so blocked requests could not hide a
+  leak, rejected because a void run shows the leak as plainly and the net
+  still keeps the request from going out.
 - **2026-12-11: Every file under `scripts/perf/` but its README is
   protected, and symlinks there are refused.** The review added files the
   guard's name patterns missed (`.npmrc`, `lib/*.cjs`, `*.ts`, `*.sh`) and a
