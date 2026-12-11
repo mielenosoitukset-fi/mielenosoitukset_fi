@@ -20,6 +20,7 @@ from mielenosoitukset_fi.database_manager import DatabaseManager
 from mielenosoitukset_fi.emailer.EmailSender import EmailSender
 from mielenosoitukset_fi.utils.logger import logger
 from mielenosoitukset_fi.utils.public_cache import invalidate_public_demo
+from mielenosoitukset_fi.utils.public_links import occurrence_page_url
 from mielenosoitukset_fi.utils.notifications import create_notification
 from mielenosoitukset_fi.utils.classes import Case
 
@@ -249,7 +250,11 @@ def trigger_cancellation_notifications(demo_doc: dict, kind: str = "cancelled") 
     recipients = set()
 
     try:
-        detail_link = url_for("demonstration_detail", demo_id=str(demo_id), _external=True)
+        # An occurrence of a public series links to its series page directly;
+        # the occurrence path would only redirect there.
+        detail_link = occurrence_page_url(demo, mongo, external=True) or url_for(
+            "demonstration_detail", demo_id=str(demo_id), _external=True
+        )
     except Exception:
         detail_link = f"/demonstration/{demo_id}"
 

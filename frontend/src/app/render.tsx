@@ -902,7 +902,8 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     };
     detail = { ...event.bootstrap, canonicalUrl: canonical };
     series = seriesNavigation(config, { ...loaded, occurrences }, selected.id, messages.series);
-    jsonLd = event.jsonLd;
+    // The occurrence lives on this page: its own path would only redirect here.
+    jsonLd = { ...event.jsonLd, url: `${config.origin}${seriesPath(config, route.parent, selected.slug ?? selected.id)}` };
     extraHead = `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
     if (!loaded.indexable) headers['X-Robots-Tag'] = 'noindex, follow';
     noscript = `<noscript><article class="public-detail container-main-content">`

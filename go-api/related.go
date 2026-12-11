@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"log/slog"
 	"net/http"
 	"sort"
 	"strings"
@@ -31,7 +32,10 @@ type relatedDemonstration struct {
 	Slug          string `json:"slug,omitempty"`
 	RunningNumber int64  `json:"running_number,omitempty"`
 	Parent        string `json:"parent,omitempty"`
-	Cancelled     bool   `json:"cancelled"`
+	// DetailURL is set for an occurrence of a public series: the series page,
+	// where the occurrence path would redirect. Empty means the occurrence path.
+	DetailURL string `json:"detail_url,omitempty"`
+	Cancelled bool   `json:"cancelled"`
 }
 
 type relatedPayload struct {
@@ -75,6 +79,7 @@ func (s mongoStore) FindRelated(ctx context.Context, id bson.ObjectID, lang stri
 		return nil, err
 	}
 	defer cursor.Close(ctx)
+	docs := []bson.M{}
 	for cursor.Next(ctx) {
 		var doc bson.M
 		if err := cursor.Decode(&doc); err != nil {
@@ -82,10 +87,17 @@ func (s mongoStore) FindRelated(ctx context.Context, id bson.ObjectID, lang stri
 		}
 		if entry, ok := relatedEntry(doc, lang); ok {
 			result = append(result, entry)
+			docs = append(docs, doc)
 		}
 	}
 	if err := cursor.Err(); err != nil {
 		return nil, err
+	}
+	public, err := s.publicSeriesParents(ctx, docs)
+	if err != nil {
+		slog.Warn("series link lookup failed; related links keep occurrence paths", "kind", dbErrorKind(err))
+	} else {
+		linkRelatedOccurrences(docs, result, public)
 	}
 	sortRelated(result)
 	return result, nil
@@ -111,6 +123,20 @@ func relatedEntry(doc bson.M, lang string) (relatedDemonstration, bool) {
 		entry.Parent = parent
 	}
 	return entry, true
+}
+
+// linkRelatedOccurrences points each related occurrence of a public series at
+// the series page, as linkSeriesOccurrences does for cards. docs and items are
+// parallel.
+func linkRelatedOccurrences(docs []bson.M, items []relatedDemonstration, public map[bson.ObjectID]bool) {
+	for index, doc := range docs {
+		if index >= len(items) {
+			return
+		}
+		if parent, ok := seriesParentID(doc["parent"]); ok && public[parent] {
+			items[index].DetailURL = seriesOccurrenceURL(parent, doc)
+		}
+	}
 }
 
 func sortRelated(items []relatedDemonstration) {
