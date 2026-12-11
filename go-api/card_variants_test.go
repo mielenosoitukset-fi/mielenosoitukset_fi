@@ -71,6 +71,46 @@ func TestPictureVariantsRefusesUnfinishedOrForeignRecords(t *testing.T) {
 			return d, variantOriginal
 		},
 		"no size": func(d bson.M) (bson.M, string) { delete(d, "width"); return d, variantOriginal },
+		"another picture's copy": func(d bson.M) (bson.M, string) {
+			d["variants"] = bson.A{bson.M{"w": int32(400), "format": "webp", "key": "DEM/v1/demo_pics-70/w400.webp"}, bson.M{"w": int32(800), "format": "jpg", "key": "DEM/v1/demo_pics-7/w800.jpg"}}
+			return d, variantOriginal
+		},
+		"copy of another type": func(d bson.M) (bson.M, string) {
+			d["variants"] = bson.A{bson.M{"w": int32(400), "format": "webp", "key": "DEM/v1/demo_preview-7/w400.webp"}, bson.M{"w": int32(800), "format": "jpg", "key": "DEM/v1/demo_pics-7/w800.jpg"}}
+			return d, variantOriginal
+		},
+		"width differs from key": func(d bson.M) (bson.M, string) {
+			d["variants"] = bson.A{bson.M{"w": int32(400), "format": "webp", "key": "DEM/v1/demo_pics-7/w800.webp"}, bson.M{"w": int32(800), "format": "jpg", "key": "DEM/v1/demo_pics-7/w800.jpg"}}
+			return d, variantOriginal
+		},
+		"format differs from key": func(d bson.M) (bson.M, string) {
+			d["variants"] = bson.A{bson.M{"w": int32(400), "format": "webp", "key": "DEM/v1/demo_pics-7/w400.jpg"}, bson.M{"w": int32(800), "format": "jpg", "key": "DEM/v1/demo_pics-7/w800.jpg"}}
+			return d, variantOriginal
+		},
+		"trailing newline": func(d bson.M) (bson.M, string) {
+			d["variants"] = bson.A{bson.M{"w": int32(400), "format": "webp", "key": "DEM/v1/demo_pics-7/w400.webp\n"}, bson.M{"w": int32(800), "format": "jpg", "key": "DEM/v1/demo_pics-7/w800.jpg"}}
+			return d, variantOriginal
+		},
+		"dot segment": func(d bson.M) (bson.M, string) {
+			d["variants"] = bson.A{bson.M{"w": int32(400), "format": "webp", "key": "DEM/v1/demo_pics-7/../demo_pics-8/w400.webp"}, bson.M{"w": int32(800), "format": "jpg", "key": "DEM/v1/demo_pics-7/w800.jpg"}}
+			return d, variantOriginal
+		},
+		"empty segment": func(d bson.M) (bson.M, string) {
+			d["variants"] = bson.A{bson.M{"w": int32(400), "format": "webp", "key": "DEM/v1//demo_pics-7/w400.webp"}, bson.M{"w": int32(800), "format": "jpg", "key": "DEM/v1/demo_pics-7/w800.jpg"}}
+			return d, variantOriginal
+		},
+		"encoded dots": func(d bson.M) (bson.M, string) {
+			d["variants"] = bson.A{bson.M{"w": int32(400), "format": "webp", "key": "DEM/v1/%2e%2e/demo_pics-7/w400.webp"}, bson.M{"w": int32(800), "format": "jpg", "key": "DEM/v1/demo_pics-7/w800.jpg"}}
+			return d, variantOriginal
+		},
+		"unknown format": func(d bson.M) (bson.M, string) {
+			d["variants"] = bson.A{bson.M{"w": int32(400), "format": "avif", "key": "DEM/v1/demo_pics-7/w400.avif"}, bson.M{"w": int32(800), "format": "jpg", "key": "DEM/v1/demo_pics-7/w800.jpg"}}
+			return d, variantOriginal
+		},
+		"record id not an original": func(d bson.M) (bson.M, string) {
+			d["_id"] = "demo_pics-7.jpg"
+			return d, "https://cdn.example/demo_pics-7.jpg"
+		},
 		"missing": func(bson.M) (bson.M, string) { return nil, variantOriginal },
 	}
 	for name, change := range cases {

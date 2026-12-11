@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -19,7 +20,12 @@ import (
 
 const pictureVariantsVersion = 1
 
-var originalPicturePath = regexp.MustCompile(`^/(DEM/[a-z_]+-[0-9]+\.jpg)$`)
+var (
+	originalPicturePath = regexp.MustCompile(`^/(DEM/[a-z_]+-[0-9]+\.jpg)$`)
+	originalPictureKey  = regexp.MustCompile(`^DEM/([a-z_]+-[0-9]+)\.jpg$`)
+	// A copy's key names its original's stem, its width and its format.
+	pictureVariantKey = regexp.MustCompile(`^DEM/v1/([a-z_]+-[0-9]+)/w([0-9]+)\.(webp|jpg)$`)
+)
 
 // pictureKey returns the storage key of an original CDN picture URL.
 func pictureKey(raw string) (string, bool) {
@@ -48,8 +54,9 @@ func pictureVariants(doc bson.M, original string) (bson.M, bool) {
 	if status, _ := doc["status"].(string); status != "done" || version != pictureVariantsVersion || key == "" || recorded != original {
 		return nil, false
 	}
+	stem := originalPictureKey.FindStringSubmatch(key)
 	base, found := strings.CutSuffix(original, "/"+key)
-	if !found || base == "" {
+	if stem == nil || !found || base == "" {
 		return nil, false
 	}
 	width, okWidth := positiveInt(doc["width"])
@@ -62,18 +69,19 @@ func pictureVariants(doc bson.M, original string) (bson.M, bool) {
 	for _, item := range array(doc["variants"]) {
 		variant := object(item)
 		variantKey, _ := variant["key"].(string)
+		format, _ := variant["format"].(string)
 		w, okW := positiveInt(variant["w"])
-		if !okW || !strings.HasPrefix(variantKey, "DEM/v1/") {
+		// Only a copy of this record's own picture, at the width and in the
+		// format the record states, is linked.
+		parts := pictureVariantKey.FindStringSubmatch(variantKey)
+		if !okW || parts == nil || parts[1] != stem[1] || parts[2] != strconv.FormatInt(w, 10) || parts[3] != format {
 			return nil, false
 		}
 		entry := bson.M{"url": base + "/" + variantKey, "w": w}
-		switch variant["format"] {
-		case "webp":
+		if format == "webp" {
 			webp = append(webp, entry)
-		case "jpg":
+		} else {
 			jpeg = entry
-		default:
-			return nil, false
 		}
 	}
 	if len(webp) == 0 || jpeg == nil {
