@@ -1,6 +1,9 @@
 # Human-only paths for this repo. A pull request that changes (or renames away from)
 # a path matching any line below needs explicit maintainer approval before merge;
-# automation may not merge it. A small set of always-on rules applies on top of this
+# automation may not merge it. One exception exists today:
+# .github/workflows/dependabot-automerge.yml auto-merges Dependabot's non-major pip,
+# npm and Go module updates once required checks pass, even though manifests and
+# lockfiles are listed here. A small set of always-on rules applies on top of this
 # list (.github, agent config, Dockerfiles, compose, auth, token code, migrations,
 # deploy, infra, payments, .env); the section at the end repeats them so this file
 # is complete on its own. One extended regex per line, matched against the
