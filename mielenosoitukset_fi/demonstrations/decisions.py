@@ -433,6 +433,11 @@ def apply_demo_decision(
         update,
         return_document=ReturnDocument.BEFORE,
     )
+    if before is not None:
+        # The decision is committed. Moderation bumps only last_modified, which
+        # the Go API's change watch does not read, so drop the demonstration from
+        # the public caches now: before any follow-up write that could fail.
+        public_cache.invalidate_public_demo(demo_oid)
     if before is None:
         current = db.demonstrations.find_one({"_id": demo_oid})
         if not current:
@@ -475,11 +480,6 @@ def apply_demo_decision(
         }
 
     decision_id = decision_meta["id"]
-
-    # The decision is written. Moderation bumps only last_modified, which the Go
-    # API's change watch does not read, so a take-down must leave the public
-    # caches now, not when they expire.
-    public_cache.invalidate_public_demo(demo_oid)
 
     # A resolved demo no longer belongs to the city admins' queue.
     try:
@@ -674,6 +674,9 @@ def undo_demo_approval(db, demo_id, *, actor: dict, source: str, minutes=None) -
         if not db.demonstrations.find_one({"_id": demo_oid}, {"_id": 1}):
             raise LookupError("Demonstration not found")
         raise UndoWindowClosed("The approval can no longer be undone")
+    # The undo is committed and the demonstration is no longer public: drop it
+    # from the public caches now, before any follow-up write that could fail.
+    public_cache.invalidate_public_demo(demo_oid)
 
     undone = before.get("moderation_decision") or {}
     undone_id = undone.get("id")
@@ -683,8 +686,6 @@ def undo_demo_approval(db, demo_id, *, actor: dict, source: str, minutes=None) -
     )
     decision_meta["undone_decision_id"] = undone_id
     current = {**before, **UNDO_APPROVAL_STATE, "last_modified": now, "moderation_decision": decision_meta}
-    # The demonstration is no longer public: drop it from the public caches now.
-    public_cache.invalidate_public_demo(demo_oid)
     actor_name = _actor_label(actor or {})
 
     cases = db.cases.update_many(

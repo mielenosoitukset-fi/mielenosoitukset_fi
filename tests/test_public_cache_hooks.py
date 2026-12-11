@@ -85,3 +85,47 @@ def test_failed_decisions_do_not_invalidate(app, db, invalidated):
         with pytest.raises(decisions.UndoWindowClosed):
             decisions.undo_demo_approval(db, demo_id, actor=_actor(), source="test")
     assert invalidated == []
+
+
+class _FailingFollowUp:
+    """A database whose demonstrations collection fails every update_one.
+
+    The decision's own conditional write (find_one_and_update) still goes
+    through, so this is a database error after the decision is committed.
+    """
+
+    def __init__(self, db):
+        self._db = db
+
+    def __getattr__(self, name):
+        if name == "demonstrations":
+            return _FailingCollection(self._db.demonstrations)
+        return getattr(self._db, name)
+
+    def __getitem__(self, name):
+        return self.demonstrations if name == "demonstrations" else self._db[name]
+
+
+class _FailingCollection:
+    def __init__(self, collection):
+        self._collection = collection
+
+    def update_one(self, *args, **kwargs):
+        raise RuntimeError("database error after the decision")
+
+    def __getattr__(self, name):
+        return getattr(self._collection, name)
+
+
+def test_committed_decisions_invalidate_even_if_a_later_write_fails(app, db, invalidated):
+    demo_id = _pending(db)
+    with app.app_context():
+        with pytest.raises(RuntimeError):
+            decisions.apply_demo_decision(_FailingFollowUp(db), demo_id, "approved", actor=_actor(), source="test",
+                                          email_sender=_Sender(), notify_submitter=False)
+        assert invalidated == [str(demo_id)]
+        assert invalidated.seen[str(demo_id)]["approved"] is True
+        with pytest.raises(RuntimeError):
+            decisions.undo_demo_approval(_FailingFollowUp(db), demo_id, actor=_actor(), source="test")
+    assert invalidated == [str(demo_id)] * 2
+    assert invalidated.seen[str(demo_id)]["approved"] is False
