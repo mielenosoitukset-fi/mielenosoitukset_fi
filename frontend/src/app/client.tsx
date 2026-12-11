@@ -1,10 +1,11 @@
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { useEffect, useRef } from 'react';
-import { App } from './App';
+import { App, preloadRouteScreen } from './App';
 import type { AppProps } from './App';
-import { routeForPath } from './routes';
+import type { AppRoute } from './routes';
 
-type Bootstrap = Omit<AppProps, 'route'>;
+/** The server resolves the route and sends it in the bootstrap, so the client needs no route table. */
+type Bootstrap = Omit<AppProps, 'route'> & { route: AppRoute | null };
 
 /** Normal document navigation owns routes, metadata and browser history.
  * React owns in-page search, filters and pagination. No home-only navigation
@@ -12,11 +13,11 @@ type Bootstrap = Omit<AppProps, 'route'>;
  */
 function Root(props: Bootstrap) {
   const tracked = useRef(false);
-  const { path, session } = props;
+  const { route, session } = props;
   useEffect(() => {
     function activate() {
       if ((document as Document & { prerendering?: boolean }).prerendering || navigator.doNotTrack === '1') return;
-      const name = routeForPath(path)?.name;
+      const name = route?.name;
       // Pages whose address carries a secret token never load the third-party tracker,
       // which would send the full URL off-site.
       const secretPath = name === 'password-reset' || name === 'case-answer' || name === 'cancel-link' || name === 'volunteer-confirm'
@@ -42,8 +43,7 @@ function Root(props: Bootstrap) {
     activate();
     document.addEventListener('prerenderingchange', activate);
     return () => document.removeEventListener('prerenderingchange', activate);
-  }, [path, session.siteAnalyticsEnabled, session.matomoEnabled]);
-  const route = routeForPath(path);
+  }, [route, session.siteAnalyticsEnabled, session.matomoEnabled]);
   return route ? <App {...props} route={route} /> : null;
 }
 
@@ -53,7 +53,7 @@ if (container) {
   try {
     if (!bootstrap) throw new Error('Missing app bootstrap');
     const props = JSON.parse(bootstrap) as Bootstrap;
-    const route = routeForPath(props.path);
+    const route = props.route;
     if (route?.name === 'api-docs') {
       const html = document.getElementById('api-docs-page')?.innerHTML;
       if (!html) throw new Error('Missing API documentation');
@@ -198,8 +198,11 @@ if (container) {
       void import('./CampaignScreen').then(({ default: CampaignScreen }) => {
         hydrateRoot(container, <Root {...props} serverPage={<CampaignScreen config={props.config} today={props.today ?? ''} data={props.fundraising} />} />);
       }).catch(error => console.error('Could not start campaign page forms', error));
-    } else {
-      createRoot(container).render(<Root {...props} />);
+    } else if (route) {
+      // Browser-rendered routes: load the route's screen first (its chunk is preloaded in the head),
+      // so the first render paints the page instead of a loading placeholder.
+      void preloadRouteScreen(route).then(() => createRoot(container).render(<Root {...props} />))
+        .catch(error => console.error('Could not start the page', error));
     }
   } catch (error) {
     console.error('Could not start the public app', error);

@@ -6,6 +6,18 @@ ends at the newest date in the export, not today. The bucket tables mirror
 ``mielenosoitukset_fi/utils/site_analytics.py``; a test keeps them equal.
 Bucket ``b000`` holds every value up to the first bound (CLS <= 0.01), so a
 reported CLS percentile of 0.01 means "<= 0.01", not zero.
+
+Measurement definition 2 (December 2026) adds two things this script reads
+when they are present, and ignores otherwise, so a definition-1 export gives
+byte-identical output:
+
+- The overflow bucket ``b{len(bounds):03d}`` counts values above the top
+  bound. A percentile whose rank lands there is reported as ``pNN: null`` with
+  ``pNN_above: <top bound>``, never as the clipped top bound.
+- ``by.def.v2`` histograms. When any document carries ``by.def``, CLS and INP
+  use only definition-2 samples (``n`` is their count, ``excluded_older`` the
+  rest), because older samples measured a different value. A group whose
+  samples are all older keeps a row with ``n: 0`` and null percentiles.
 """
 import datetime, hashlib, json, math, sys
 from collections import defaultdict
@@ -25,31 +37,96 @@ def pct(hist, count, bounds, p):
     return bounds[-1]
 
 
-def summarize(docs):
+DEFINITION_SENSITIVE = ("CLS", "INP")
+
+
+def overflow_key(bounds):
+    return f"b{len(bounds):03d}"
+
+
+def quantile(hist, count, bounds, p):
+    """``(value, above)``: ``pct`` with the overflow bucket made explicit.
+
+    When the rank lies in the overflow bucket, ``value`` is None and ``above``
+    is the top bound. Otherwise ``above`` is None and ``value`` is exactly what
+    ``pct`` returns (including its top-bound fall-through for a short histogram).
+    """
+    target = math.ceil(count * p)
+    within = sum(hist.get(f"b{i:03d}", 0) for i in range(len(bounds)))
+    if within < target <= within + hist.get(overflow_key(bounds), 0):
+        return None, bounds[-1]
+    return pct(hist, count, bounds, p), None
+
+
+def _histogram(d, definition_2):
+    if definition_2 and d["metric"] in DEFINITION_SENSITIVE:
+        return ((d.get("by") or {}).get("def") or {}).get("v2") or {}
+    return d.get("histogram") or {}
+
+
+def _valid_total(hist, bounds):
+    """Samples in real buckets (the overflow bucket included); bad keys are ignored."""
+    return sum(hist.get(f"b{i:03d}", 0) for i in range(len(bounds) + 1))
+
+
+def summarize(docs, definition_2=False):
     agg = {}
     for d in docs:
         a = agg.setdefault(d["metric"], {"count": 0, "sum": 0.0, "hist": defaultdict(int)})
         a["count"] += d.get("count", 0)
         a["sum"] += d.get("sum", 0)
-        for k, v in (d.get("histogram") or {}).items():
+        for k, v in _histogram(d, definition_2).items():
             a["hist"][k] += v
     out = {}
     for m, a in agg.items():
         bounds = CLS if m == "CLS" else MS
-        if a["count"] == 0:
+        selected = definition_2 and m in DEFINITION_SENSITIVE
+        n = _valid_total(a["hist"], bounds) if selected else a["count"]
+        excluded = max(a["count"] - n, 0) if selected else 0
+        if n == 0 and not excluded:
             continue
-        out[m] = {"n": a["count"], "mean": round(a["sum"] / a["count"], 3 if m == "CLS" else 0)}
+        out[m] = {"n": n}
+        if n == a["count"]:
+            # The stored sum covers every sample, so a mean is only exact when
+            # nothing was left out.
+            out[m]["mean"] = round(a["sum"] / a["count"], 3 if m == "CLS" else 0)
+        if selected:
+            out[m]["definition"] = 2
+            out[m]["excluded_older"] = excluded
+        if n == 0:
+            # Only samples of the older definition: keep the row, so "no
+            # traffic" and "not comparable yet" stay distinguishable.
+            out[m].update({f"p{int(p*100)}": None for p in PCTS})
+            continue
         for p in PCTS:
-            out[m][f"p{int(p*100)}"] = pct(a["hist"], a["count"], bounds, p)
+            value, above = quantile(a["hist"], n, bounds, p)
+            out[m][f"p{int(p*100)}"] = value
+            if above is not None:
+                out[m][f"p{int(p*100)}_above"] = above
+        if a["hist"].get(overflow_key(bounds), 0):
+            out[m]["overflow_n"] = a["hist"][overflow_key(bounds)]
         if m == "CLS":
-            out[m]["le_first_bucket_share"] = round(a["hist"].get("b000", 0) / a["count"], 3)
+            out[m]["le_first_bucket_share"] = round(a["hist"].get("b000", 0) / n, 3)
     return out
+
+
+def _check_boundaries(data, path):
+    """Fail clearly when the export's bucket bounds differ from this script's."""
+    bounds = data.get("boundaries")
+    if not bounds:
+        return
+    if not isinstance(bounds, dict):
+        raise SystemExit(f"{path}: export boundaries are not an object")
+    if list(bounds.get("ms", MS)) != MS or list(bounds.get("cls", CLS)) != CLS:
+        raise SystemExit(f"{path}: export bucket boundaries differ from field_report.py; update MS/CLS first")
 
 
 def main(path, days, group):
     data = json.load(open(path))
     if not data.get("vitals"):
         raise SystemExit(f"{path}: export contains no web_vitals_daily documents")
+    _check_boundaries(data, path)
+    definition_2 = any("def" in (d.get("by") or {}) for d in data["vitals"])
     end = max(d["date"] for d in data["vitals"])
     start = (datetime.date.fromisoformat(end) - datetime.timedelta(days=days - 1)).isoformat()
     docs = [d for d in data["vitals"] if start <= d["date"] <= end]
@@ -59,7 +136,7 @@ def main(path, days, group):
         groups[key].append(d)
     result = {"window": [start, end], "group_by": group, "groups": {}}
     for key, ds in sorted(groups.items()):
-        result["groups"]["/".join(key)] = summarize(ds)
+        result["groups"]["/".join(key)] = summarize(ds, definition_2)
     return result
 
 
@@ -101,4 +178,12 @@ if __name__ == "__main__":
                 if m in mets:
                     s = mets[m]
                     extra = f" le0.01={s['le_first_bucket_share']}" if "le_first_bucket_share" in s else ""
-                    print(f"{k:28s} {m:4s} n={s['n']:6d} mean={s['mean']:>8} p50={s['p50']:>6} p75={s['p75']:>6} p90={s['p90']:>6} p95={s['p95']:>6} p99={s['p99']:>6}{extra}")
+                    if s.get("excluded_older"):
+                        extra += f" excluded_older={s['excluded_older']}"
+                    def cell(name):
+                        if s[name] is not None:
+                            return str(s[name])
+                        return ">" + str(s[name + "_above"]) if name + "_above" in s else "-"
+
+                    cells = " ".join(f"{name}={cell(name):>6}" for name in ("p50", "p75", "p90", "p95", "p99"))
+                    print(f"{k:28s} {m:4s} n={s['n']:6d} mean={s.get('mean', '-'):>8} {cells}{extra}")
