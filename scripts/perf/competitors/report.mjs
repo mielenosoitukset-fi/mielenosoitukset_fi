@@ -29,7 +29,7 @@ const cell = (row, metric, format = ms) => {
 const range = d => (d?.n ? `p50 ${fixed(d.p50, 1)}, p95 ${fixed(d.p95, 1)}, max ${fixed(d.max, 1)}` : 'not recorded');
 const challenged = (meta.mielenosoitukset_home ?? []).filter(check => check.cf_mitigated).length;
 out.push(`Run: ${meta.started_helsinki} to ${meta.finished_helsinki}, ${meta.chunks} locked chunks${meta.chunk_errors?.length ? `, ${meta.chunk_errors.length} with errors` : ''}; Chromium ${meta.browser}, Playwright ${meta.playwright}, web-vitals ${meta.web_vitals}; ${meta.os}, ${meta.host_cpus} CPUs.`);
-out.push(`Host load (1-minute average, per sample): ${range(meta.host_load_1m)}; a chunk started only below ${meta.load_gate_1m ?? 'no gate'}, after taking the lock. CPU index per chunk (ms, lower is faster): ${range(meta.cpu_index_ms)}.`);
+out.push(`Host load (1-minute average, per sample): ${range(meta.host_load_1m)}${meta.load_gate_1m ? `; a chunk started only below ${meta.load_gate_1m}, after taking the lock` : '; no load gate'}. CPU index per chunk (ms, lower is faster): ${range(meta.cpu_index_ms)}.`);
 out.push(`Conditions: \`${meta.conditions_file}\` (SHA-256 ${meta.conditions_sha256.slice(0, 12)}), collector \`${meta.collector_file}\` (SHA-256 ${meta.collector_sha256.slice(0, 12)}). Runs per cell: ${meta.runs}. mielenosoitukset.fi builds seen: ${(meta.mielenosoitukset_build_sha ?? []).filter(Boolean).join(', ') || 'unknown'}. Production \`/\` answered with \`cf-mitigated\` in ${challenged} of ${(meta.mielenosoitukset_home ?? []).length} checks.`);
 out.push('');
 out.push('Each cell is p50 / p75 / p95 in milliseconds (CLS unitless, transfer in KiB, requests as a count). n is the number of successful samples; blocked and failed samples are excluded and counted separately.');

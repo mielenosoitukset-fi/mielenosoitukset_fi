@@ -199,6 +199,7 @@ async function measure(page, tracker, url, guard) {
     if (production) await guard.beforeLoad(PRODUCTION_RESERVE); else guard.gate();
   }
   const countedBefore = guard?.requests ?? 0;
+  const navigationAt = new Date().toISOString();
   const response = await page.goto(url, { waitUntil: 'load', timeout: observation.max_ms });
   // Fail closed: the document request itself must have been counted.
   if (production && guard.requests === countedBefore) throw new Paused('production request counting is not working', false);
@@ -211,7 +212,7 @@ async function measure(page, tracker, url, guard) {
   const mitigated = response ? (await response.allHeaders().catch(() => ({})))['cf-mitigated'] ?? null : null;
   const blocked = status >= 400 || BLOCK_TITLE.test(title) || mitigated ? `status ${status}${mitigated ? `, cf-mitigated ${mitigated}` : ''}, title "${title.slice(0, 60)}"` : null;
   const result = {
-    status, final_url: data.url, title: title.slice(0, 120), blocked,
+    navigation_at: navigationAt, status, final_url: data.url, title: title.slice(0, 120), blocked,
     essential_ms: essential?.frame_ms ?? null, essential_dom_ms: essential?.dom_ms ?? null,
     essential_found: essential ? essential.frame_ms != null : null,
     ...metrics(data, tracker.snapshot()),
