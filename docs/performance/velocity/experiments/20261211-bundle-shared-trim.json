@@ -1,0 +1,39 @@
+{
+ "id": "20261211-bundle-shared-trim",
+ "lane": "bundle",
+ "problem": "Event cards imported clockLabel from the detail page content helpers (with the description sanitizer), and the event and organization pages carried the suggestion notice and its copy although it shows only after a ?suggestion= redirect.",
+ "baseline_commit": "7c401c99 (PR 1634 source)",
+ "candidate_commit": "73825a78 + 0abf5c2b (PR 1637)",
+ "mechanism": "Module-level chunking pulls a whole module into every route that imports any export. clockLabel moves to its own module; the notice loads through a small wrapper only when the flag is present.",
+ "expected": "About 0.8 KiB less on card pages and 1.6 KiB less on detail and organization; today within the 100 KiB budget.",
+ "conditions": "Byte measurement only (bundle_budget.mjs on a fresh app client build, local Node 26; CI with Node 22 gave the same candidate sizes to 0.1 KiB: organization 104.9, today 99.3). No lab timing run: the changes are under 2 KiB and below the lab noise floor.",
+ "n": 1,
+ "results": {
+  "bytes_gzip_kib": {
+   "baseline": {
+    "home": 87.2,
+    "detail": 97.1,
+    "listing": 99.8,
+    "cities": 90.6,
+    "today": 100.0,
+    "calendar": 97.3,
+    "organization": 107.3,
+    "submit": 110.0
+   },
+   "candidate": {
+    "home": 86.5,
+    "detail": 95.3,
+    "listing": 99.1,
+    "cities": 90.6,
+    "today": 99.3,
+    "calendar": 96.5,
+    "organization": 104.9,
+    "submit": 110.0
+   }
+  }
+ },
+ "artifact": "PR https://github.com/mielenosoitukset-fi/mielenosoitukset_fi/pull/1637",
+ "verdict": "kept",
+ "side_effects": "One extra tiny modulepreloaded chunk (the notice wrapper) on detail and organization pages. No rendered change.",
+ "reviewer": "No visual review needed: no rendered change (same function body; notice behaviour checked in a browser with and without the flag)."
+}
