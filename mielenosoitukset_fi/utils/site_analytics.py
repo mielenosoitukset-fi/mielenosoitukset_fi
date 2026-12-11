@@ -567,11 +567,36 @@ def _public_app_listing_path(path):
     ))
 
 
+# Other pages the React host renders and counts with the pageview beacon. Keep
+# this in step with the pageview route list in frontend/src/app/client.tsx and
+# the React routes in deploy/apache/react-ssr-routing.conf: Flask never sees
+# these HTML responses, so the beacon is their only pageview. Paths are as the
+# Referer carries them, so non-ASCII letters arrive percent-encoded.
+# The organization fill and change-suggestion forms stay out: classify_path
+# would file them as the organization page itself.
+_PUBLIC_APP_PAGE_PATHS = frozenset({
+    "/info", "/privacy", "/terms", "/ohjeet", "/ohjeet/", "/upcoming/translations/",
+    "/kampanja/", "/pride-nakyvaksi", "/pride", "/pride/", "/contact",
+    "/ker%C3%A4ys", "/ker%c3%a4ys", "/kaupunkiadmin", "/api-docs/",
+})
+_PUBLIC_APP_CALENDAR = re.compile(
+    r"(?:/city/[^/]+)?/calendar(?:/[0-9]{4}(?:/[0-9]{1,2})?)?/?"
+)
+
+
+def _public_app_page_path(path):
+    """Whether a React-rendered page may record a pageview through the beacon."""
+    return (path == "/" or _public_app_listing_path(path)
+            or path in _PUBLIC_APP_PAGE_PATHS
+            or bool(_PUBLIC_APP_CALENDAR.fullmatch(path)))
+
+
 def record_public_app_pageview(payload, request):
     """Record a displayed migrated page from a bounded, same-origin beacon.
 
-    Only explicitly migrated home, directory and listing routes are accepted. Legacy Flask pages must not
-    send this beacon, since their HTML responses already record their views.
+    Only pages the React host renders are accepted (home, listings, directories,
+    calendars and information pages). Legacy Flask pages must not send this
+    beacon, since their HTML responses already record their views.
     The page location comes from the same-origin Referer, never a payload URL.
     Raw locations and referrers are reduced to existing aggregate dimensions.
     """
@@ -591,7 +616,7 @@ def record_public_app_pageview(payload, request):
         if (landing.scheme not in {"http", "https"}
                 or (landing.scheme.lower(), landing.netloc.lower())
                 != (origin.scheme.lower(), origin.netloc.lower())
-                or not (landing.path == "/" or _public_app_listing_path(landing.path))
+                or not _public_app_page_path(landing.path)
                 or landing.username or landing.password):
             return False
         supplied_origin = request.headers.get("Origin")

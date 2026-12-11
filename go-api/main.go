@@ -212,7 +212,7 @@ func main() {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	// Every write through this client is recorded in audit_events (audit_trail.go).
-	client, err := mongo.Connect(options.Client().ApplyURI(uri).SetMaxPoolSize(20).SetServerSelectionTimeout(3 * time.Second).SetMonitor(audit.monitor()))
+	client, err := mongo.Connect(options.Client().ApplyURI(uri).SetMaxPoolSize(20).SetServerSelectionTimeout(3 * time.Second).SetMonitor(combineMonitors(audit.monitor(), timingMonitor())))
 	if err == nil {
 		err = client.Ping(ctx, nil)
 	}
@@ -319,6 +319,7 @@ func main() {
 	})
 	handler = edgePurgeTriggerHandler(handler, cacheInvalidateTokenFromEnv(), purger)
 	handler = auditRequestHandler(handler)
+	handler = serverTimingHandler(handler)
 	server := &http.Server{Addr: env("API_ADDR", "127.0.0.1:8080"), Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024}
 	shutdownDone := make(chan struct{})
 	stopped := make(chan os.Signal, 1)
@@ -345,7 +346,9 @@ func writeCodedError(w http.ResponseWriter, status int, code, message string) {
 	writeJSON(w, status, map[string]string{"error": message, "code": code})
 }
 func writeJSON(w http.ResponseWriter, status int, value any) {
+	started := time.Now()
 	data, err := json.Marshal(value)
+	recordEncode(w, time.Since(started))
 	if err != nil {
 		status = 500
 		data = []byte(`{"error":"response unavailable"}`)
