@@ -193,10 +193,15 @@ async function measure(page, tracker, url, guard) {
   const { observation } = conditions;
   tracker.reset();
   await pace(url);
+  const production = guard && isZone(url);
   if (guard) {
-    if (isZone(url)) await guard.beforeLoad(PRODUCTION_RESERVE); else guard.gate();
+    guard.assertHealthy();
+    if (production) await guard.beforeLoad(PRODUCTION_RESERVE); else guard.gate();
   }
+  const countedBefore = guard?.requests ?? 0;
   const response = await page.goto(url, { waitUntil: 'load', timeout: observation.max_ms });
+  // Fail closed: the document request itself must have been counted.
+  if (production && guard.requests === countedBefore) throw new Paused('production request counting is not working', false);
   await page.waitForLoadState('networkidle', { timeout: observation.network_idle_timeout_ms }).catch(() => {});
   await page.waitForTimeout(observation.after_load_quiet_ms);
   const data = await page.evaluate(readPage);
@@ -415,16 +420,17 @@ async function main() {
     try { guard.gate(); await guard.checkAddress(); } catch (error) {
       if (!(error instanceof Paused)) throw error;
       if (error.retry) { reportBusy(error.reason); process.exit(EXIT_RETRY); }
+      guard.record(productionUrls.map(url => { const u = new URL(url); return `${u.pathname}${u.search}`; }), `paused:${error.reason}`);
       process.stderr.write(`PAUSED before start: ${error.reason}\n`);
       process.exit(EXIT_STOPPED);
     }
   }
 
+  const targets = [...productionUrls.map(url => { const u = new URL(url); return `${u.pathname}${u.search}`; }), '/health', '/'];
   let browser = await chromium.launch();
-  guard?.open([...productionUrls.map(url => { const u = new URL(url); return `${u.pathname}${u.search}`; }), '/health', '/']);
   if (args.verify) {
     let result = 'ok';
-    try { await verify(browser, sites, steps, guard); } catch (error) { result = error instanceof Paused ? `paused:${error.reason}` : `error:${String(error?.message ?? error).split('\n')[0]}`; throw error; } finally { guard?.close(result); await browser.close(); }
+    try { guard?.open(targets); await verify(browser, sites, steps, guard); } catch (error) { result = error instanceof Paused ? `paused:${error.reason}` : `error:${String(error?.message ?? error).split('\n')[0]}`; throw error; } finally { guard?.close(result); await browser.close(); }
     return;
   }
 
@@ -470,12 +476,16 @@ async function main() {
     } catch (error) {
       if (error instanceof Paused) throw error;
       sample.error = String(error?.message ?? error).split('\n')[0];
+      // A production load that fails or times out is origin trouble: stop.
+      if (guard && isZone(url)) guard.trip(`load failed on ${new URL(url).pathname}: ${sample.error.slice(0, 120)}`);
     }
     samples.push(sample);
     log(sample);
+    guard?.assertHealthy();
   };
   try {
     if (guard) {
+      guard.open(targets);
       chunk.mielenosoitukset_build_sha_start = await buildSha(guard);
       chunk.mielenosoitukset_home_start = await homeChallenge(guard);
       guard.assertHealthy();

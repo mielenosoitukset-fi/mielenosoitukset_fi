@@ -226,7 +226,9 @@ order, in one sitting.
 - **Beacons:** requests matching `*/api/analytics/*`,
   `*static.cloudflareinsights.com/*` and `*/cdn-cgi/rum*` are blocked on every
   site, as in the harness, so lab runs do not enter mielenosoitukset.fi's own
-  statistics. The patterns are the harness's, so they block mielenosoitukset.fi's
+  statistics. They cover every beacon the site sends (`/api/analytics/event`,
+  `/pageview`, `/vitals` and `/track_view`, checked in its source on
+  2026-12-11); the site registers no service worker. The patterns are the harness's, so they block mielenosoitukset.fi's
   first-party analytics and Cloudflare Web Analytics on any site, but not other
   analytics such as Google Analytics. The other sites' analytics load as they
   would for a visitor who has not yet answered (cold) or has declined (warm),

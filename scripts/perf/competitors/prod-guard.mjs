@@ -106,6 +106,11 @@ export function createGuard() {
       if (isZone(url) && Number.isFinite(ttfb) && ttfb > TTFB_LIMIT_MS && !tripped) tripped = `document TTFB ${Math.round(ttfb)} ms on ${new URL(url).pathname}`;
     },
 
+    /** Stop the run at the next check, e.g. after a production load that failed or timed out. */
+    trip(reason) {
+      if (!tripped) tripped = reason;
+    },
+
     assertHealthy() {
       if (tripped) throw new Paused(tripped, false);
     },
@@ -123,6 +128,13 @@ export function createGuard() {
     open(targets) {
       window = { start: new Date().toISOString(), lane: LANE, targets };
       appendFileSync(windowsFile, `${JSON.stringify({ ...window, end: null, requests: 0, max_rpm: 0, budget_rpm: budget, ua_marker: MARKER, result: 'running' })}\n`);
+    },
+
+    /** A stop before any request was made: one closed record with no traffic. */
+    record(targets, result) {
+      if (!windowsFile) return;
+      const now = new Date().toISOString();
+      appendFileSync(windowsFile, `${JSON.stringify({ start: now, lane: LANE, targets, end: now, requests: 0, max_rpm: 0, budget_rpm: budget, ua_marker: MARKER, result })}\n`);
     },
 
     close(result) {
