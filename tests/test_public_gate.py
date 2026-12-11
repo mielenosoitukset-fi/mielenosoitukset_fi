@@ -291,36 +291,134 @@ def test_stuck_read_counts_as_failed_and_late_answer_is_dropped():
         slow.locked = False
     finally:
         slow.hold.set()
-    wait_until(lambda: gate._abandoned == 0)
+    wait_until(lambda: not gate._abandoned and not read_pending(gate))
     assert gate.locked() is False, "the stuck read's late 'locked' was dropped"
     slow.t += 1.5
     gate.locked()
     wait_until(lambda: not read_pending(gate))
     assert gate.locked() is False
-    assert slow.calls == 3
+    assert slow.calls >= 3
 
 
-def test_no_new_read_while_an_abandoned_one_runs():
-    slow = SlowRead()
-    gate = slow.gate(wait_budget=0.01, stuck_after=2.0)
+class Scripted:
+    """Each read takes the next step: a value, or an Event to block on first."""
+
+    def __init__(self, steps):
+        self.t = 1000.0
+        self.steps = list(steps)
+        self.calls = 0
+
+    def read(self):
+        self.calls += 1
+        step = self.steps.pop(0)
+        if isinstance(step, tuple):
+            hold, after = step
+            hold.wait(10)
+            if isinstance(after, BaseException):
+                raise after
+            return after
+        return step
+
+    def gate(self, spawn=None):
+        kw = {} if spawn is None else {"spawn": spawn}
+        return PublicGate(self.read, clock=lambda: self.t, override=lambda: False,
+                          wait_budget=0.01, stuck_after=2.0, **kw)
+
+
+def test_gate_recovers_while_an_abandoned_read_still_hangs():
+    """A read that ignores its timeout and never ends must not keep the site
+    closed after the database is back: a new read still starts."""
+    hung, next_read = threading.Event(), threading.Event()
+    script = Scripted([False, (hung, False), (next_read, False)])
+    gate = script.gate()
     try:
         assert gate.locked() is False
-        slow.hold.clear()
-        slow.t += 1.5
+        script.t += 1.5
         gate.locked()
-        slow.t += 2.5
-        gate.locked()  # abandoned as stuck
-        assert gate.failures == 1
-        for _ in range(5):
-            slow.t += 3
-            gate.locked()
-        assert slow.calls == 2, "stuck reads do not pile up"
+        script.t += 2.5
+        gate.locked()  # abandoned as stuck; it keeps hanging
+        assert gate.failures == 1 and len(gate._abandoned) == 1
+        script.t += stale_window() + 10
+        assert gate.locked() is True, "failed past the stale window: closed"
+        assert script.calls == 3, "a new read started beside the hung one"
+        next_read.set()
+        wait_until(lambda: not read_pending(gate))
+        assert gate.locked() is False, "the new read answered open: the site reopens"
+        assert len(gate._abandoned) == 1, "the hung read is still running"
     finally:
-        slow.hold.set()
-    wait_until(lambda: gate._abandoned == 0)
-    slow.t += 1.5
+        hung.set()
+        next_read.set()
+
+
+def test_two_abandoned_reads_stop_further_reads_until_one_ends():
+    first, second = threading.Event(), threading.Event()
+    script = Scripted([False, (first, False), (second, False), False])
+    gate = script.gate()
+    try:
+        assert gate.locked() is False
+        for _ in range(2):
+            script.t += 1.5
+            gate.locked()
+            script.t += 2.5
+            gate.locked()
+        assert len(gate._abandoned) == public_gate.MAX_ABANDONED == 2
+        for _ in range(5):
+            script.t += 3
+            gate.locked()
+        assert script.calls == 3, "stuck reads do not pile up"
+        first.set()
+        wait_until(lambda: len(gate._abandoned) == 1)
+        script.t += 1.5
+        gate.locked()
+        assert script.calls == 4, "reads resume once an abandoned one has ended"
+    finally:
+        first.set()
+        second.set()
+
+
+class Killed(BaseException):
+    """Stands in for a green thread being killed (GreenletExit is a BaseException)."""
+
+
+def swallow_spawn(fn, *args):
+    def run():
+        try:
+            fn(*args)
+        except Killed:
+            pass
+
+    threading.Thread(target=run, daemon=True).start()
+
+
+def test_abandoned_read_ended_by_base_exception_frees_its_slot():
+    hung = threading.Event()
+    script = Scripted([False, (hung, Killed()), False])
+    gate = script.gate(spawn=swallow_spawn)
+    assert gate.locked() is False
+    script.t += 1.5
     gate.locked()
-    assert slow.calls == 3, "reads resume once the abandoned one has ended"
+    script.t += 2.5
+    gate.locked()
+    assert len(gate._abandoned) == 1
+    hung.set()
+    wait_until(lambda: not gate._abandoned)
+
+
+def test_read_ended_by_base_exception_counts_as_failed():
+    hung = threading.Event()
+    script = Scripted([False, (hung, Killed()), False])
+    gate = script.gate(spawn=swallow_spawn)
+    assert gate.locked() is False
+    script.t += 1.5
+    gate.locked()
+    hung.set()
+    wait_until(lambda: not read_pending(gate))
+    assert gate.failures == 1, "the killed read counts as failed, not as an answer"
+    assert gate.locked() is False, "open within the stale window"
+    script.t += 1.5
+    gate.locked()
+    wait_until(lambda: not read_pending(gate))
+    assert script.calls == 3 and gate.failures == 1
 
 
 def test_failed_thread_start_counts_as_failed_read():

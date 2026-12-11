@@ -25,8 +25,10 @@ A slow read that finishes is a successful read, however slow: the read is
 bounded by ``READ_TIMEOUT`` (the caller passes it to the database driver), so
 only a read that fails or exceeds that bound counts as failed, as before. A read
 still running ``STUCK_AFTER`` seconds after it started has ignored that bound:
-it counts as a failed read and its late answer is dropped. No new read starts
-while such an abandoned read is still running, so stuck reads cannot pile up.
+it counts as a failed read and its late answer is dropped. A new read may start
+while one abandoned read is still running, so the gate recovers as soon as the
+database answers again; no new read starts while ``MAX_ABANDONED`` (two) are, so
+at most two reads run at once and stuck reads cannot drain the connection pool.
 """
 
 import logging
@@ -45,6 +47,8 @@ DEFAULT_OVERRIDE_FILE = "/etc/mielenosoitukset/lockdown-override"
 READ_TIMEOUT = 10.0
 # A read still running this long after it started has ignored READ_TIMEOUT.
 STUCK_AFTER = READ_TIMEOUT + 2.0
+# No new read starts while this many abandoned reads are still running.
+MAX_ABANDONED = 2
 
 
 def stale_window():
@@ -103,7 +107,7 @@ class PublicGate:
         self._inflight = None  # threading.Event set when the current read is applied or abandoned
         self._read_started = 0.0
         self._generation = 0
-        self._abandoned = 0  # abandoned reads whose threads are still running
+        self._abandoned = set()  # generations of abandoned reads whose threads still run
 
     def _apply(self, value, exc):
         """Record one read's outcome. Called with the lock held."""
@@ -124,18 +128,22 @@ class PublicGate:
         self._read_once = True
 
     def _run(self, done, mine):
+        # The default covers a read ended by something other than an Exception
+        # (a killed green thread): it still counts as failed and frees its slot.
+        value, exc = False, StuckRead("status read ended without an answer")
         try:
             value, exc = bool(self._read()), None
         except Exception as error:
-            value, exc = False, error
-        with self._lock:
-            if mine != self._generation:
-                # Abandoned as stuck: its answer is dropped, and new reads may start again.
-                self._abandoned = max(0, self._abandoned - 1)
-                return
-            self._apply(value, exc)
-            self._inflight = None
-            done.set()
+            exc = error
+        finally:
+            with self._lock:
+                if mine in self._abandoned:
+                    # Abandoned as stuck: its answer is dropped and its slot is free again.
+                    self._abandoned.discard(mine)
+                elif mine == self._generation:
+                    self._apply(value, exc)
+                    self._inflight = None
+                    done.set()
 
     def _abandon_stuck(self, force=False):
         """Count a read that is still running after ``stuck_after`` as failed. Lock held."""
@@ -143,9 +151,12 @@ class PublicGate:
             return
         if not force and self._clock() - self._read_started < self._stuck_after:
             return
+        self._abandoned.add(self._generation)
         self._generation += 1
-        self._abandoned += 1
         self._apply(False, StuckRead(f"status read still running after {self._stuck_after:g} s"))
+        if len(self._abandoned) >= MAX_ABANDONED:
+            log.error("public gate: %d abandoned status reads still running; no new read starts until one ends",
+                      len(self._abandoned))
         self._inflight.set()
         self._inflight = None
 
@@ -162,9 +173,10 @@ class PublicGate:
         start = None
         with self._lock:
             self._abandon_stuck()
-            # While an abandoned read still runs, no new read starts: the last
-            # outcome (a failed read) stands under the rules above.
-            if self._inflight is None and self._abandoned == 0 and self._clock() - self._checked >= 1:
+            # While MAX_ABANDONED abandoned reads still run, no new read starts:
+            # the last outcome (a failed read) stands under the rules above.
+            if (self._inflight is None and len(self._abandoned) < MAX_ABANDONED
+                    and self._clock() - self._checked >= 1):
                 self._generation += 1
                 self._inflight, self._read_started = threading.Event(), self._clock()
                 start = (self._inflight, self._generation)
