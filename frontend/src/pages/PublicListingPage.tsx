@@ -16,6 +16,12 @@ export type PublicListingProps = ListingProps & {
   initialSearch?: string;
   /** Deliberate first-page searches, independent of the public content cache. */
   onSearch?: (search: string) => void;
+  /**
+   * Load the first card's picture eagerly at high priority. Set it only where the
+   * first card is on the first screen (the listing and Today pages); elsewhere an
+   * early off-screen picture would compete with the page's own largest content.
+   */
+  priorityFirst?: boolean;
 };
 
 const MAX_PAGES = 5;
@@ -241,7 +247,7 @@ export function PublicListingPage(props: PublicListingProps) {
       <div ref={grid} id="demos-grid" className="demos-grid public-list-window" aria-busy={loading}
         hidden={!loading && !count} style={{ '--public-list-first-column': column } as CSSProperties}>
         {pages.map(batch => <div key={batch.page} className="demos-grid public-list-page" data-list-page={batch.page}>
-          <DemonstrationCards events={batch.results} props={props} />
+          <DemonstrationCards events={batch.results} props={props} priorityFirst={props.priorityFirst === true && batch === first} />
         </div>)}
         {loading && !pages.length && <p className="loading-container" role="status">{text.loading}</p>}
       </div>

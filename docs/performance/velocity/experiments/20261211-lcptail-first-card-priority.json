@@ -1,0 +1,178 @@
+{
+  "id": "20261211-lcptail-first-card-priority",
+  "lane": "lcp-tail",
+  "problem": "Listing (/demonstrations) mobile LCP p99 is in the 15-30 s bucket and 13 of 1709 mobile samples (28 d) fall in 30-60 s; the LCP element is the first card's picture, which is loading=lazy.",
+  "baseline_commit": "96d027cb (deployed markup, frozen)",
+  "candidate_commit": "07a07f14 (renders the same markup change the eager arm applies: first card loading=eager fetchpriority=high)",
+  "mechanism": "A lazy image is requested only after the render-blocking stylesheets load and layout runs, then shares a thin link with the app bundle, Font Awesome webfonts and the next card picture. Eager plus high priority removes the load delay and asks the browser to favour it.",
+  "expected": "Resource load delay near zero; LCP falls by most of the load delay on slow profiles.",
+  "conditions": "scripts/perf/lcp_tail/arms.mjs; Playwright 1.63, Chromium 153 headless; mobile and slow profiles at 390x844, DPR 3, touch; desktop at 1440x900, DPR 1. Production /demonstrations markup frozen at 2026-12-11 13:40 Europe/Helsinki (deployed 96d027cb), served to every arm with a modelled document TTFB (3 RTT + gzipped HTML / bandwidth). Every subresource from a local mirror (mirror_server.mjs): app assets rebuilt from 96d027cb, vendor files from npm, Google Fonts and card pictures copied once; Chromium resolves the production host names to the mirror only, so no run reaches production. Profiles: mobile = benchmark-protocol mobile (150 ms, 1.6 Mbit/s down, 750 kbit/s up, 4x CPU, ECT 4G); 400k = 400 ms, 400 kbit/s, 6x CPU, ECT 3G; 128k = 800 ms, 128 kbit/s down, 6x CPU, ECT 2G; desktop = 40 ms, 10 Mbit/s, 1x CPU. Cold context per run. Arm order rotated every repetition; bootstrap 95% CI of the median difference. Run 2026-12-11 from 14:45 Europe/Helsinki through the shared lab queue, one browser at a time. Labels: a run is PROVISIONAL when host load exceeded the lab limit or other browsers ran beside the lab queue; a cell is VALID when at most 10 % of its runs are PROVISIONAL; a difference is VALID only when both cells are. PROVISIONAL cells are to be repeated on a dedicated lab host. Network model: DevTools throttling shares bandwidth equally between requests, so the lab understates fetchpriority and overstates the cost of concurrent downloads.",
+  "n": 15,
+  "results": {
+    "128k/128k/cold/base": {
+      "status": "VALID",
+      "provisional_samples": 0,
+      "n": 4,
+      "p50": 39576,
+      "p75": 39576,
+      "p95": 39672,
+      "max": 39672,
+      "fcp_p50": 11516,
+      "decomposition_median": {
+        "ttfb": 2837,
+        "resource_load_delay": 8654,
+        "resource_load_time": 28059,
+        "element_render_delay": 6
+      }
+    },
+    "128k/128k/cold/eager": {
+      "status": "PROVISIONAL",
+      "provisional_samples": 1,
+      "provisional_reason": [
+        "host load above the lab limit"
+      ],
+      "n": 4,
+      "p50": 33580,
+      "p75": 33580,
+      "p95": 33668,
+      "max": 33668,
+      "fcp_p50": 12348,
+      "decomposition_median": {
+        "ttfb": 2838,
+        "resource_load_delay": 25,
+        "resource_load_time": 30706,
+        "element_render_delay": 6
+      },
+      "vs": "base",
+      "diff_status": "PROVISIONAL",
+      "median_diff": -5952,
+      "median_diff_ci95": null,
+      "median_diff_ci95_note": "not meaningful at n=4; no interval is given below 10 runs"
+    },
+    "400k/400k/cold/base": {
+      "status": "PROVISIONAL",
+      "provisional_samples": 15,
+      "provisional_reason": [
+        "host load above the lab limit",
+        "other browsers ran beside the lab queue"
+      ],
+      "n": 15,
+      "p50": 13356,
+      "p75": 13360,
+      "p95": 13380,
+      "max": 13388,
+      "fcp_p50": 4420,
+      "decomposition_median": {
+        "ttfb": 1345,
+        "resource_load_delay": 3062,
+        "resource_load_time": 8935,
+        "element_render_delay": 8
+      }
+    },
+    "400k/400k/cold/eager": {
+      "status": "PROVISIONAL",
+      "provisional_samples": 15,
+      "provisional_reason": [
+        "host load above the lab limit",
+        "other browsers ran beside the lab queue"
+      ],
+      "n": 15,
+      "p50": 11200,
+      "p75": 11212,
+      "p95": 11232,
+      "max": 11288,
+      "fcp_p50": 4696,
+      "decomposition_median": {
+        "ttfb": 1345,
+        "resource_load_delay": 29,
+        "resource_load_time": 9822,
+        "element_render_delay": 6
+      },
+      "vs": "base",
+      "diff_status": "PROVISIONAL",
+      "median_diff": -2156,
+      "median_diff_ci95": [
+        -2160,
+        -2128
+      ]
+    },
+    "desktop/desktop/cold/base": {
+      "status": "VALID",
+      "provisional_samples": 0,
+      "n": 15,
+      "p50": 1144,
+      "p75": 1152,
+      "p95": 1176,
+      "max": 1176,
+      "fcp_p50": 332,
+      "decomposition_median": null
+    },
+    "desktop/desktop/cold/eager": {
+      "status": "VALID",
+      "provisional_samples": 0,
+      "n": 15,
+      "p50": 1128,
+      "p75": 1132,
+      "p95": 1144,
+      "max": 1412,
+      "fcp_p50": 348,
+      "decomposition_median": null,
+      "vs": "base",
+      "diff_status": "VALID",
+      "median_diff": -16,
+      "median_diff_ci95": [
+        -28,
+        -8
+      ]
+    },
+    "mobile/mobile/cold/base": {
+      "status": "PROVISIONAL",
+      "provisional_samples": 14,
+      "provisional_reason": [
+        "host load above the lab limit"
+      ],
+      "n": 15,
+      "p50": 4424,
+      "p75": 4448,
+      "p95": 4572,
+      "max": 4580,
+      "fcp_p50": 1412,
+      "decomposition_median": {
+        "ttfb": 489,
+        "resource_load_delay": 910,
+        "resource_load_time": 3020,
+        "element_render_delay": 6
+      }
+    },
+    "mobile/mobile/cold/eager": {
+      "status": "PROVISIONAL",
+      "provisional_samples": 14,
+      "provisional_reason": [
+        "host load above the lab limit"
+      ],
+      "n": 15,
+      "p50": 3616,
+      "p75": 3636,
+      "p95": 3656,
+      "max": 3672,
+      "fcp_p50": 1480,
+      "decomposition_median": {
+        "ttfb": 490,
+        "resource_load_delay": 18,
+        "resource_load_time": 3100,
+        "element_render_delay": 8
+      },
+      "vs": "base",
+      "diff_status": "PROVISIONAL",
+      "median_diff": -808,
+      "median_diff_ci95": [
+        -836,
+        -784
+      ]
+    }
+  },
+  "artifact": "benchmark-results/20261211-lcptail-mirror.jsonl, benchmark-results/20261211-lcptail-mirror-summary.json; docs/performance/velocity/lcp-tail.md",
+  "verdict": "kept. Eager vs base, LCP median difference: mobile -808 ms (CI -836..-784, PROVISIONAL); 400k -2156 ms (CI -2160..-2128, PROVISIONAL); 128k -5952 ms (n=4, no CI, PROVISIONAL); desktop -16 ms (CI -28..-8, VALID) (on desktop the LCP element is the second card's picture). A warm second visit was not measured: Playwright disables the HTTP cache while request routing is on. Part of the gain is lost to a longer load time because the picture now downloads alongside the stylesheets and the app bundle. Lab only: status IMPLEMENTED_AWAITING_FIELD_VALIDATION. Supersedes the first version of this record, whose series loaded subresources from production during a contended window and is withdrawn.",
+  "side_effects": "None visible: before/after screenshots byte-identical at 390 and 1440, light and dark. Other card pictures stay lazy; appended pages, home page, calendar and the legacy Flask listing are unchanged (prop defaults to false). Only the listing and Today pages opt in; the Pride and organization pages, whose list starts below a map or a profile, keep every picture lazy. After 'load previous' or an eviction the new top batch's first card becomes eager (harmless for a picture already loaded).",
+  "reviewer": "Independent Sonnet visual reviewer: SHIP (8 before/after pairs byte-identical; attributes verified in diff and built chunk). Lead review pending."
+}

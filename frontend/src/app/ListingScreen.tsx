@@ -13,7 +13,7 @@ export default function ListingScreen({ route, config, session, listing }: {
   // Nationally managed cities (Helsinki) and full local teams never recruit here.
   const status = route.scope === 'city' ? listing?.cityAdminStatus : undefined;
   const recruiting = status === 'none' || status === 'single' ? status : undefined;
-  return <PublicListingPage {...listingProps(route, config, session)}
+  return <PublicListingPage {...listingProps(route, config, session)} priorityFirst
     notice={recruiting ? <CityAdminRecruiting status={recruiting} text={catalog(config.locale).cityAdmin}
       href={`${config.urls.cityAdmin}?city=${encodeURIComponent(route.scope === 'city' ? route.value ?? '' : '')}`} />
       : status === 'national' ? <NationalTeamNotice text={catalog(config.locale).cityAdmin} /> : undefined}

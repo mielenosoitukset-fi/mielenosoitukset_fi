@@ -31,8 +31,14 @@ export type CardProps = Pick<ListingProps, 'seriesUrl' | 'detailUrl' | 'tagUrl' 
 };
 
 /** Card image that tries the next stored image when one fails and drops the
- * image area when none load, instead of showing a broken picture (#579). */
-export function CardImage({ sources, alt }: { sources: string[]; alt: string }) {
+ * image area when none load, instead of showing a broken picture (#579).
+ *
+ * `priority` marks the list's first card, whose image is normally the page's
+ * largest contentful paint. A lazy image is requested only after the
+ * stylesheets have loaded and the page has been laid out; on a slow mobile
+ * connection that wait, plus competing downloads at the default low priority,
+ * delayed the first picture by several seconds (docs/performance/velocity/lcp-tail.md). */
+export function CardImage({ sources, alt, priority = false }: { sources: string[]; alt: string; priority?: boolean }) {
   const [index, setIndex] = useState(0);
   const image = useRef<HTMLImageElement>(null);
   const src = sources[index];
@@ -42,12 +48,13 @@ export function CardImage({ sources, alt }: { sources: string[]; alt: string }) 
     if (element && element.complete && element.naturalWidth === 0) setIndex(current => current + 1);
   }, [src]);
   if (!src) return null;
-  return <div className="demo-card-image"><img ref={image} src={src} alt={alt} loading="lazy"
+  return <div className="demo-card-image"><img ref={image} src={src} alt={alt}
+    loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined}
     onError={() => setIndex(current => current + 1)} /></div>;
 }
 
-export function DemonstrationCard({ event, props, friends }: {
-  event: Demonstration; props: CardProps; friends: Friend[] | null;
+export function DemonstrationCard({ event, props, friends, priority = false }: {
+  event: Demonstration; props: CardProps; friends: Friend[] | null; priority?: boolean;
 }) {
   const text = props.messages;
   const tags = Array.isArray(event.tags) ? event.tags.filter(tag => typeof tag === 'string') : [];
@@ -72,7 +79,7 @@ export function DemonstrationCard({ event, props, friends }: {
       {event.date === localDate && <span className="demo-badge today-badge">{text.today}</span>}
       {pride && <span className="demo-badge pride-badge">Pride</span>}
     </div>
-    {covers.length > 0 && <CardImage key={covers.join('\n')} sources={covers} alt={event.title || ''} />}
+    {covers.length > 0 && <CardImage key={covers.join('\n')} sources={covers} alt={event.title || ''} priority={priority} />}
     <div className="demo-card-title"><a href={href}><span>{event.title}</span></a></div>
     <div className="demo-card-details">
       <div className="demo-card-date-time">
@@ -97,8 +104,12 @@ export function DemonstrationCard({ event, props, friends }: {
   </article>;
 }
 
-/** One batch per mounted page. Eviction/unmount aborts only that page's request. */
-export function DemonstrationCards({ events, props }: { events: Demonstration[]; props: CardProps }) {
+/** One batch per mounted page. Eviction/unmount aborts only that page's request.
+ * `priorityFirst` loads the first card's image eagerly at high priority; pass it
+ * only for the batch at the top of the list, never for appended pages. */
+export function DemonstrationCards({ events, props, priorityFirst = false }: {
+  events: Demonstration[]; props: CardProps; priorityFirst?: boolean;
+}) {
   const [friends, setFriends] = useState<Record<string, Friend[]> | null>(null);
   useEffect(() => {
     if (!props.authenticated || !events.length) return;
@@ -127,6 +138,6 @@ export function DemonstrationCards({ events, props }: { events: Demonstration[];
     void load();
     return () => controller.abort();
   }, [events, props]);
-  return <>{events.map(event => <DemonstrationCard key={event._id} event={event} props={props}
-    friends={friends ? friends[event._id] || [] : null} />)}</>;
+  return <>{events.map((event, index) => <DemonstrationCard key={event._id} event={event} props={props}
+    friends={friends ? friends[event._id] || [] : null} priority={priorityFirst && index === 0} />)}</>;
 }
