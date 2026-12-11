@@ -141,7 +141,8 @@ check is the protection.
 
 ## CI
 
-`.github/workflows/perf.yml` runs both on every pull request and merge group,
-on GitHub-hosted runners. Neither is a required check yet; the budget job's
-summary is in the run's step summary and its JSON in the `perf-budgets`
-artifact.
+`.github/workflows/perf.yml` runs the guard (`perf-definitions`), its tests
+(`perf-guard-tests`) and the budget check (`perf-budgets`) on every pull
+request and merge group, on GitHub-hosted runners. None is a required check
+yet; the budget job's summary is in the run's step summary and its JSON in
+the `perf-budgets` artifact.
