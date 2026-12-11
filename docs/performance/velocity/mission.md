@@ -55,3 +55,9 @@ intermediate milestones.
 
 `scripts/perf/field_report.py` turns an export of `web_vitals_daily`
 documents into percentiles by any of `device`, `page_type`.
+
+`baseline.json` is reproducible byte for byte:
+`python3 scripts/perf/field_report.py --baseline <export.json> 2026-12-11T11:10Z`.
+Its `export_sha256` identifies the export. The export holds daily per-route
+sample counts, so it stays outside the public repository, read-only, with the
+lead (`web_vitals_export_2026-12-11T1110Z.json`).
