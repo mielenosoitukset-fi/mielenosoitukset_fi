@@ -691,6 +691,104 @@ def test_a_build_that_lost_its_claim_is_not_recorded_as_a_failure(variants_db, m
     assert record["status"] == "removed" and "error" not in record and storage.puts == []
 
 
+class _OnPut(FakeStorage):
+    """Runs ``hook`` once, while the ``at``-th put is in flight."""
+
+    def __init__(self, objects, at, hook):
+        super().__init__(objects)
+        self.at, self.hook, self.calls = at, hook, 0
+
+    def put_object(self, **kwargs):
+        self.calls += 1
+        if self.calls == self.at:
+            self.hook()
+        super().put_object(**kwargs)
+
+
+class _OnRead(FakeStorage):
+    def __init__(self, objects, hook):
+        super().__init__(objects)
+        self.hook = hook
+
+    def get_object(self, Bucket, Key):
+        self.hook()
+        return super().get_object(Bucket=Bucket, Key=Key)
+
+
+def test_an_old_build_that_resumes_while_a_newer_claim_is_building_writes_nothing(variants_db):
+    key = "DEM/demo_pics-20.jpg"
+    storage = FakeStorage({key: _jpeg()})
+    old_claim = _stale_claim(variants_db, key)
+    newer_claim = iv.claim(variants_db, key)  # the job takes the stale claim over and is still building
+    assert newer_claim and newer_claim != old_claim
+    with pytest.raises(iv.ClaimLost):
+        iv.build(variants_db, storage, "bucket", key, old_claim)
+    assert storage.puts == []
+    record = variants_db[iv.COLLECTION].find_one({"_id": key})
+    assert record["status"] == "building" and record["claim_id"] == newer_claim and record["attempts"] == 2
+    iv.build(variants_db, storage, "bucket", key, newer_claim)  # the newer build is unaffected and finishes
+    record = variants_db[iv.COLLECTION].find_one({"_id": key})
+    assert iv.is_done(record, set(storage.objects)) and "claim_id" not in record
+
+
+def test_an_old_build_that_ends_while_a_newer_claim_is_building_does_not_finish_the_record(variants_db):
+    key = "DEM/demo_pics-21.jpg"
+    taken = {}
+    storage = _OnPut({key: _jpeg()}, 5, lambda: taken.setdefault("id", iv.claim(variants_db, key)))  # during the last put
+    old_claim = _stale_claim(variants_db, key)
+    with pytest.raises(iv.ClaimLost):
+        iv.build(variants_db, storage, "bucket", key, old_claim)
+    assert storage.calls == 5 and taken["id"] and taken["id"] != old_claim
+    record = variants_db[iv.COLLECTION].find_one({"_id": key})
+    assert record["status"] == "building" and record["claim_id"] == taken["id"] and "variants" not in record
+    iv.build(variants_db, storage, "bucket", key, taken["id"])
+    assert iv.is_done(variants_db[iv.COLLECTION].find_one({"_id": key}), set(storage.objects))
+
+
+def test_an_old_build_that_fails_while_a_newer_claim_is_building_does_not_mark_it_failed(variants_db, monkeypatch):
+    key = "DEM/demo_pics-22.jpg"
+    iv.queue(variants_db, key)
+    claim = iv.claim
+    taken = {}
+    stale = datetime.now(timezone.utc) - iv.STALE_CLAIM - timedelta(minutes=1)
+    monkeypatch.setattr(iv, "claim", lambda db, k, manual=False, now=None: claim(db, k, manual=manual, now=stale))
+    storage = _OnRead({key: b"not a picture"}, lambda: taken.setdefault("id", claim(variants_db, key)))
+    assert iv.build_one_safely(variants_db, storage, "bucket", key) is False  # the old build's own result
+    record = variants_db[iv.COLLECTION].find_one({"_id": key})
+    assert record["status"] == "building" and record["claim_id"] == taken["id"] and "error" not in record
+    assert record["attempts"] == 2
+
+
+class _ForbiddenClient:
+    """The upload client: the job, the backfill and the takedown must not use it."""
+
+    def __getattr__(self, name):
+        raise AssertionError(f"the picture copy code used the upload client ({name})")
+
+
+def _only_the_copy_client(monkeypatch, storage):
+    monkeypatch.setattr(s3_module, "_s3_client", _ForbiddenClient())
+    monkeypatch.setattr(s3_module, "s3_variants_client", lambda: storage)
+
+
+def test_the_job_the_backfill_and_the_takedown_use_the_short_timeout_copy_client(variants_db, monkeypatch):
+    _keep_config(monkeypatch)
+    storage = FakeStorage({"DEM/demo_pics-23.jpg": _jpeg()})
+    _only_the_copy_client(monkeypatch, storage)
+    iv.queue(variants_db, "DEM/demo_pics-23.jpg")
+    assert iv.run_job() == {"built": 1, "failed": 0} and len(storage.puts) == 5
+
+    seeded = _seed_backfill(variants_db)
+    _only_the_copy_client(monkeypatch, seeded)
+    assert backfill.main(["--apply"], now=NIGHT, ask=lambda prompt: variants_db.name, out=io.StringIO()) == 0
+    assert seeded.puts
+
+    taken_down = _takedown_storage()
+    _only_the_copy_client(monkeypatch, taken_down)
+    code = takedown.main(["DEM/demo_pics-1.jpg", "--apply"], ask=lambda prompt: variants_db.name, out=io.StringIO())
+    assert code == 0 and taken_down.deletes
+
+
 class _RecordsStatusAtListing(FakeStorage):
     def __init__(self, objects, db, key):
         super().__init__(objects)
