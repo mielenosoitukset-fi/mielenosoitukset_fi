@@ -236,24 +236,31 @@ order, in one sitting.
   favours mielenosoitukset.fi in transfer and request counts, by its analytics
   calls only.
 - **Runs and order:** <!--RUNS--> runs for every site, step, profile and cache
-  state. Each run is four locked chunks: mobile home and list; mobile detail
-  and location; mobile search; desktop, all steps. Within a chunk, for each
+  state. Each run is five locked chunks: mobile home and list; mobile detail
+  and location; mobile search; desktop home, list and detail; desktop
+  location and search. Within a chunk, for each
   step, every site gets its cold load in turn, starting from a different site
   each run, and then every site its warm load in the same order, so drift over
   the hours of the run spreads evenly across sites. A chunk is all or nothing:
   if it is paused, none of its samples are kept and it is run again.
 - **Production protocol:** mielenosoitukset.fi was loaded only under the
   mission's production testing protocol, enforced in
-  `scripts/perf/competitors/prod-guard.mjs`. Production requests were made only
-  while the shared production gate was open (it is closed while the site's
-  shield has Under Attack mode on and when production health is in doubt),
-  only from the address production tests are allowed from (checked before every
-  chunk), and within a fleet-wide budget of requests a minute to the zone,
-  counted per request, subresources and service-worker requests included. Any
-  production response with `cf-mitigated`, HTTP 403, 429 or 5xx, or a document
-  TTFB above 3 s, stops the whole run. Every chunk wrote its start and end,
-  routes, request count and peak rate to the mission's shared test-window log,
-  so the site's traffic guard can match the traffic to this test.
+  `scripts/perf/competitors/prod-guard.mjs`. Production requests were made
+  only while the shared production gate was open (it is closed while the
+  site's shield has Under Attack mode on and when production health is in
+  doubt), never between 22:00 and 10:00 Helsinki time, and within a
+  fleet-wide budget of 60 requests a minute to all `*.mielenosoitukset.fi`
+  hosts, counted per request (subresources and service-worker requests
+  included) over a rolling minute; in practice at most one mielenosoitukset.fi
+  page load a minute. The source address was read before each chunk and
+  re-checked every minute. Any production response with `cf-mitigated`, HTTP
+  403, 429 or 5xx, a failed production load, a document TTFB above 3 s, a
+  changed source address or a chunk running past its planned end stops the
+  whole run. Every chunk wrote a start record (routes, planned end, rate cap,
+  stop conditions) and an end record (requests and peak rate counted) to the
+  mission's shared test-window ledger, so the site's traffic guard can match
+  the traffic to this test. Because of the night closure the run spans more
+  than one day; every chunk still measures all sites side by side.
 - **Politeness:** ordinary page loads only, never more than one navigation per
   host every 30 s, no forms, no accounts, no search typing: search and
   filter pages are opened by URL. Each site's `robots.txt` was read on
@@ -326,8 +333,9 @@ measured are the same event (Kyiv Classic Ballet: Joutsenlampi, 31.1.2027).
 
 Read every number above with these limits in mind.
 
-- **One machine, one place, one day.** All lab data comes from one Mac in
-  Helsinki on 2026-12-11. Visitors elsewhere in Finland, on other networks or
+- **One machine, one place, two days.** All lab data comes from one Mac in
+  Helsinki; the run started on 2026-12-11 and, because production testing
+  stops overnight, continued the next day (see the run line in 3.4). Visitors elsewhere in Finland, on other networks or
   devices, can see a different order. Each site's distance from Helsinki is
   part of its result.
 - **Shared and loaded machine.** Other mission work ran on the same Mac. The
@@ -380,7 +388,7 @@ Read every number above with these limits in mind.
   benchmark does not measure. CrUX may count the challenge navigation, so the
   field values for `/` can include it (see section 2).
 - **No claim beyond the sample.** "Fastest" below means fastest among these
-  five sites, for these pages, under these conditions, on this day.
+  five sites, for these pages, under these conditions, on these days.
 
 ## 5. Reproducing
 
@@ -395,12 +403,12 @@ node scripts/perf/competitors/journeys.mjs --verify
 ```
 
 ```bash
-MOSO_PROD_GATE=<gate file> MOSO_PROD_WINDOWS=<window log> MOSO_PROD_HOME_IP=<allowed address> scripts/perf/competitors/run-chunks.sh docs/performance/velocity/benchmark-results/competitors/lab-<date>
+MOSO_PROD_GATE=<gate file> MOSO_PROD_WINDOWS=<ledger> MOSO_OWNER_SESSION=<session id> scripts/perf/competitors/run-chunks.sh docs/performance/velocity/benchmark-results/competitors/lab-<date>
 ```
 
-The three `MOSO_PROD_*` values are the mission's private production-testing
-gate file, test-window log and allowed address on the maintainer's machine.
-Without them no production page is loaded; to run the competitor sites alone,
+The three values are the mission's private production-testing gate file and
+test-window ledger on the maintainer's machine and the session that owns the
+run. Without them no production page is loaded; to run the competitor sites alone,
 call `journeys.mjs` with `--sites` that leaves out `mielenosoitukset`.
 
 ```bash
