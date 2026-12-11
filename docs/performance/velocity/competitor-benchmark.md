@@ -199,10 +199,12 @@ order, in one sitting.
   one-minute load average above the CPU count (18) is provisional: above that
   the 4x-slowed mobile renderer may not get a full core. A provisional chunk's
   samples are kept apart, in `<base>.provisional.samples.ndjson`, and are not
-  in any table; after every chunk had been taken once, each provisional
-  chunk was taken again up to three more times. Chunks still provisional after
-  that are to be taken again on the mission's second lab machine once it is
-  available; section 3.4 says which, if any, were. Only chunks below the threshold count. The warm-up run is not taken
+  in any table. After every chunk had been taken once, each provisional chunk
+  was taken again on the Mac at most once, and only if the one-minute load
+  was 18 or lower when the retake would start; otherwise the retake was
+  skipped and recorded. Chunks still provisional after that are left for the
+  mission's second lab machine; section 3.4 says which, if any, were taken
+  there. Only chunks below the threshold count. The warm-up run is not taken
   again, as its samples are left out anyway. Every sample records the host's
   one- and five-minute load average and CPU count, and every chunk records a
   short CPU index (a fixed JavaScript loop timed in the browser), so a reader

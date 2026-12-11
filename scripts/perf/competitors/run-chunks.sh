@@ -27,9 +27,13 @@
 #
 # A chunk whose samples ran on a busy machine (1-minute load p50 above the CPU
 # count) is provisional: journeys.mjs keeps its samples apart. After every
-# chunk has been taken once, provisional chunks are taken again, each up to
-# RETAKE_ROUNDS more times (default 3). Provisional chunks of the warm-up run
-# are not taken again; its samples are left out of the statistics anyway.
+# chunk has been taken once, each provisional chunk is taken again at most
+# RETAKE_ROUNDS times (default 1), and only if the 1-minute load when it would
+# start is RETAKE_MAX_LOAD or lower (default the CPU count). Otherwise the
+# retake is skipped and recorded in <base>.retake-skipped.ndjson, and the chunk
+# is left for the mission's second lab machine (CT 1003); the driver lists
+# those chunks when it finishes. Provisional chunks of the warm-up run are not
+# taken again; its samples are left out of the statistics anyway.
 # MAX_LOAD, when set, also keeps a chunk from starting at or above that
 # 1-minute load.
 #
@@ -46,7 +50,8 @@ runs="${RUNS:-16}"
 start_run="${START_RUN:-0}"
 gap="${GAP:-10}"
 warmup_runs="${WARMUP_RUNS:-1}"
-retake_rounds="${RETAKE_ROUNDS:-3}"
+retake_rounds="${RETAKE_ROUNDS:-1}"
+retake_max_load="${RETAKE_MAX_LOAD:-$(sysctl -n hw.ncpu)}"
 max_load="${MAX_LOAD:-}"
 lab_queue="${LAB_QUEUE:-velocity-lab-run}"
 batch_max_minutes="${BATCH_MAX_MINUTES:-45}"
@@ -72,12 +77,14 @@ if [ "${1:-}" = "__chunk" ]; then
   exec node "$here/journeys.mjs" --out "$base" "$@"
 fi
 
-# Several chunks ("run profiles steps") under one hold of the lab lock.
+# Several chunks ("run profiles steps") under one hold of the lab lock; mode
+# is "todo" or "retake".
 if [ "${1:-}" = "__batch" ]; then
   shift
   base="$1"
   limit_minutes="$2"
-  shift 2
+  mode="$3"
+  shift 3
   started="$(date +%s)"
   for spec in "$@"; do
     if [ $(( $(date +%s) - started + chunk_need_minutes * 60 )) -gt $(( limit_minutes * 60 )) ]; then
@@ -85,6 +92,14 @@ if [ "${1:-}" = "__batch" ]; then
       break
     fi
     read -r run profiles steps <<< "$spec"
+    if [ "$mode" = retake ]; then
+      load="$(sysctl -n vm.loadavg | awk '{print $2}')"
+      if ! awk -v l="$load" -v m="$retake_max_load" 'BEGIN { exit !(l <= m) }'; then
+        printf '{"chunk":"%s","at":"%s","load_1m":%s,"max_load":%s}\n' "$spec" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$load" "$retake_max_load" >> "$base.retake-skipped.ndjson"
+        echo "$(date '+%H:%M:%S %Z') retake skipped at load ${load} > ${retake_max_load}, left for the second lab: run ${run} ${profiles} ${steps}" >&2
+        continue
+      fi
+    fi
     MOSO_BENCH_LOCK="$lock" "$self" __chunk "$base" --run-offset "$run" --runs 1 --profiles "$profiles" --steps "$steps"
     rc=$?
     case "$rc" in
@@ -128,17 +143,19 @@ next_chunks() {
     const tries = new Map();
     const provisional = read(`${base}.provisional.ndjson`).map(key);
     for (const k of provisional) tries.set(k, (tries.get(k) ?? 0) + 1);
+    const skippedLines = read(`${base}.retake-skipped.ndjson`);
+    const skipped = new Set(skippedLines.map(s => s.chunk));
     const all = [];
     for (let run = Number(startRun); run < Number(runs); run++) for (const [profiles, steps] of SPECS) all.push(`${run} ${profiles} ${steps}`);
     let kind = "todo";
     let list = all.filter(k => !done.has(k) && !tries.has(k));
     if (!list.length) {
       kind = "retake";
-      list = all.filter(k => !done.has(k) && tries.has(k) && Number(k.split(" ")[0]) >= Number(warmup) && tries.get(k) <= Number(rounds));
+      list = all.filter(k => !done.has(k) && tries.has(k) && !skipped.has(k) && Number(k.split(" ")[0]) >= Number(warmup) && tries.get(k) <= Number(rounds));
     }
     if (!list.length) kind = "finished";
     const left = all.filter(k => !done.has(k) && tries.has(k) && Number(k.split(" ")[0]) >= Number(warmup));
-    fs.writeFileSync(out, [`${kind} ${accepted.length + provisional.length}`, ...(kind === "finished" ? left.map(k => `still provisional: ${k}`) : list.slice(0, Number(limit)))].join("\n") + "\n");
+    fs.writeFileSync(out, [`${kind} ${accepted.length + provisional.length + skippedLines.length}`, ...(kind === "finished" ? left.map(k => `still provisional, for the second lab (CT 1003): ${k}`) : list.slice(0, Number(limit)))].join("\n") + "\n");
   ' "$base" "$start_run" "$runs" "$warmup_runs" "$retake_rounds" "$batch_chunks" "$list_file"
 }
 
@@ -155,9 +172,9 @@ while :; do
   while IFS= read -r line; do specs+=("$line"); done < <(tail -n +2 "$list_file")
   [ "$kind" = retake ] && [ "$tries" -eq 0 ] && echo "$(date '+%H:%M:%S %Z') retaking provisional chunks: ${specs[*]}" >&2
   if [ "$lab_queue" = lockf ]; then
-    /usr/bin/lockf -k "$lock" "$self" __batch "$base" "$batch_max_minutes" "${specs[@]}"
+    /usr/bin/lockf -k "$lock" "$self" __batch "$base" "$batch_max_minutes" "$kind" "${specs[@]}"
   else
-    "$lab_queue" competitors "$batch_max_minutes" -- "$self" __batch "$base" "$batch_max_minutes" "${specs[@]}"
+    "$lab_queue" competitors "$batch_max_minutes" -- "$self" __batch "$base" "$batch_max_minutes" "$kind" "${specs[@]}"
   fi
   rc=$?
   if [ "$rc" -eq "$busy" ]; then
