@@ -1,0 +1,1 @@
+- Public API responses now carry a `Server-Timing` header (database, Redis, encoding, cache outcome, total) so slow pages can be traced to their cause.
