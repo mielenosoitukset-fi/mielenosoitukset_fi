@@ -1,0 +1,2 @@
+- Public pages load faster for visitors whose browser carries only analytics, Cloudflare or layout cookies: the page server now asks Flask for the session only when the Flask session cookie is present.
+- Every public page response now carries a `Server-Timing` header (session read, API reads, render, total) so slow responses can be traced to their cause.
