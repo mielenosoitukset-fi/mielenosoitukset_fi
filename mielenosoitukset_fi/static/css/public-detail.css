@@ -12,6 +12,12 @@
   font-size:1rem;
   line-height:1.6
 }
+/* The event loads after the shell paints. Reserve the viewport in every state so
+   the footer never shows above the fold and then jumps when the event arrives. */
+.public-detail-main:not(.demo-preview-embed) > .public-detail {
+  min-height:100vh;
+  min-height:100svh
+}
 .public-detail * {
   box-sizing:border-box
 }
@@ -375,10 +381,15 @@
   background:var(--product-surface-muted);
   cursor:zoom-in
 }
+/* Keep room for the picture before its size is known. On a first screen the
+   gallery starts low enough that a 4:3 box already puts the description below
+   the fold, so the picture arriving moves nothing in view. Once the picture's
+   own size is known it is used, so every picture keeps the full width. */
 .detail-gallery__cover img {
   display:block;
   width:100%;
   height:auto;
+  aspect-ratio:auto 4 / 3;
   max-height:530px;
   object-fit:contain
 }
