@@ -46,7 +46,10 @@ a later hide:
   and `render_delay` (web-vitals 6.2.2, `src/attribution/onLCP.ts`): time to
   first byte, the wait until the LCP resource's request started, its load
   time, and the render delay after it arrived, each measured from
-  `activationStart` and clamped at zero; they add up to the LCP value. The
+  `activationStart` and clamped at zero. Each is rounded to 0.1 ms, and they
+  add up to the LCP value except when the resource entry found starts after
+  the LCP value: its load duration is then clamped to zero and the sum is
+  larger. The
   page finds the LCP element's resource timing entry by its URL, but sends
   only two classes: `lh`, where the resource came from (`self` the page's
   host, `cdn2` the image host, `other`, `inline` for data: and blob: URLs,
@@ -54,7 +57,10 @@ a later hide:
   (`hit` no bytes transferred but a body, `revalidated` fewer bytes than the
   body, `network`, `opaque` a cross-origin resource without
   Timing-Allow-Origin, `missing` no resource entry, `none` no resource). A
-  bfcache restore, or a page without a navigation entry, sends neither.
+  bfcache restore, or a page without a valid navigation entry (its
+  `responseStart` must be above zero and in the past, the library's own
+  check), sends neither. The server stores a class value outside these lists
+  as `unknown`.
 
 It does not send the library's metric ID, the page URL, a DOM selector, a
 user or session identifier, or any browser fingerprint. Without

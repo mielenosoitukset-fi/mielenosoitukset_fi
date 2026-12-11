@@ -272,8 +272,11 @@ loaded. The resource is classified, never named: `lh` (host class) and `lc`
 (cache state) are bounded enums stored as LCP marginals. The cache state
 uses the transferred bytes: none with a body is a cache hit, fewer than the
 body a revalidation (a 304 carries headers only). A rule based on
-`encodedBodySize < decodedBodySize` was considered and rejected: that means
-compression, which most network responses use, not a cache. Cross-origin
+`encodedBodySize < decodedBodySize` was considered and rejected: it means
+the body was compressed, and says nothing about a cache. Images, most LCP
+resources, are rarely compressed, so the rule would miss almost every cache
+hit, and it would mark a compressed SVG fetched over the network as cached.
+Cross-origin
 resources without `Timing-Allow-Origin` hide their sizes and request start
 (`opaque`); cdn2 sends the header since 11 December 2026 12:39:15 UTC, but
 browser-cached copies from before then stay `opaque` until they expire, so

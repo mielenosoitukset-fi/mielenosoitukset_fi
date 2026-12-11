@@ -977,11 +977,11 @@ def _web_vital_release():
     return release if _RELEASE_PATTERN.fullmatch(release) else "unknown"
 
 
-def _web_vital_dimension(value, allowed, missing="unknown"):
+def _web_vital_dimension(value, allowed, missing="unknown", invalid="other"):
     if value is None or value == "":
         return missing
     value = str(value)[:32]
-    return value if value in allowed else "other"
+    return value if value in allowed else invalid
 
 
 def _web_vital_parts(metric, payload):
@@ -1263,8 +1263,12 @@ def record_web_vital(payload, request=None, when=None):
         }
         parts = _web_vital_parts(metric, payload)
         if metric == "LCP" and parts:
-            record["lh"] = _web_vital_dimension(payload.get("lh"), WEB_VITAL_LCP_HOSTS)
-            record["lc"] = _web_vital_dimension(payload.get("lc"), WEB_VITAL_LCP_CACHE)
+            # "other" is a real host class, so a value outside the lists
+            # counts as "unknown", not as another host.
+            record["lh"] = _web_vital_dimension(payload.get("lh"), WEB_VITAL_LCP_HOSTS,
+                                                invalid="unknown")
+            record["lc"] = _web_vital_dimension(payload.get("lc"), WEB_VITAL_LCP_CACHE,
+                                                invalid="unknown")
 
         if nonce is None:
             # Definition 1 or a browser without crypto.getRandomValues: the

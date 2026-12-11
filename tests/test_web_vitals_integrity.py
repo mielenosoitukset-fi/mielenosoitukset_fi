@@ -881,7 +881,8 @@ def test_lcp_classes_need_parts_and_unknown_values_are_bounded(app, db, seeded_d
     assert _record(app, _beacon("LCP", 1800, nonce=OTHER_NONCE, parts=_LCP_PARTS,
                                 lh="https://cdn2.mielenosoitukset.fi/x.jpg", lc=None))
     doc = _doc(db, "LCP")
-    assert set(doc["by"]["lh"]) == {"other"}
+    # An invalid host class is "unknown", never the real "other" class.
+    assert set(doc["by"]["lh"]) == {"unknown"}
     assert set(doc["by"]["lc"]) == {"unknown"}
     assert "https" not in repr(doc)
 
@@ -897,9 +898,14 @@ def test_export_small_cells_leave_out_the_lcp_classes(app, db, seeded_data, stor
     monkeypatch.setattr(site_analytics, "_helsinki_today", lambda: datetime(2026, 12, 11, 12, 30))
     _record(app, _beacon("LCP", 2000, parts=_LCP_PARTS, lh="cdn2", lc="network"))
     with app.app_context():
-        (row,) = web_vitals_report.export(days=7, now=datetime(2026, 12, 11, 12, 30))["vitals"]
+        data = web_vitals_report.export(days=7, now=datetime(2026, 12, 11, 12, 30))
+    (row,) = data["vitals"]
     assert row["small_cell"] is True
     assert not {"lh", "lc"} & set(row["by"])
+    # The export names the LCP parts and every class value it can hold.
+    assert data["dimensions"]["lcp_parts"] == list(site_analytics.WEB_VITAL_LCP_PARTS)
+    assert data["dimensions"]["lcp_host"][-1] == data["dimensions"]["lcp_cache"][-1] == "unknown"
+    assert data["part_boundaries"] == {"TTFB": "ttfb_parts", "LCP": "ttfb_parts"}
     assert "parts" not in row
 
 

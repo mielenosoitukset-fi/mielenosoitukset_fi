@@ -196,6 +196,12 @@
     var url = typeof lcpEntry.url === "string" ? lcpEntry.url : "";
     try {
       lcpNav = performance.getEntriesByType("navigation")[0] || null;
+      // The library's validity check (getNavigationEntry): some browsers
+      // report a zero or future responseStart, and then the library sends no
+      // TTFB and puts all of LCP into render delay. Send no parts instead.
+      if (lcpNav && !(lcpNav.responseStart > 0 && lcpNav.responseStart < performance.now())) {
+        lcpNav = null;
+      }
       if (url) {
         var resources = performance.getEntriesByType("resource");
         for (var i = resources.length - 1; i >= 0 && !resource; i--) {

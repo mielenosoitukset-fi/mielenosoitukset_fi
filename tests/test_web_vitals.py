@@ -667,14 +667,16 @@ _LCP_FIXTURES = {
 }
 
 
-def _stub_performance(browser_page, navigation, resources):
+def _stub_performance(browser_page, navigation, resources, now=60000):
+    # A fixed clock: the page checks responseStart < performance.now().
     browser_page.evaluate(
-        """([navigation, resources]) => {
+        """([navigation, resources, now]) => {
             performance.getEntriesByType = type =>
                 type === "navigation" ? (navigation ? [navigation] : [])
                 : type === "resource" ? resources : [];
+            performance.now = () => now;
         }""",
-        [navigation, resources],
+        [navigation, resources, now],
     )
 
 
@@ -719,6 +721,51 @@ def test_lcp_without_entries_sends_no_parts_or_classes(browser_page, metric, nav
     _hide(browser_page)
     (beacon,) = [b["payload"] for b in _beacons(browser_page)]
     assert not {"parts", "lh", "lc"} & set(beacon)
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("navigation,now", [
+    ({"activationStart": 0, "responseStart": 0}, 60000),     # no response time
+    ({"activationStart": 0, "responseStart": 5000}, 3000),   # in the future (web-vitals #275)
+])
+def test_lcp_with_an_invalid_navigation_entry_sends_no_parts(browser_page, navigation, now):
+    # web-vitals 6.2.2 ignores such an entry (getNavigationEntry); the page
+    # sends no parts rather than a TTFB part larger than LCP itself.
+    _install_vitals_harness(browser_page)
+    _stub_performance(browser_page, navigation, [
+        {"name": _CDN_IMAGE, "requestStart": 900, "startTime": 850, "responseEnd": 1500,
+         "transferSize": 30000, "encodedBodySize": 29700, "decodedBodySize": 29700}], now=now)
+    browser_page.evaluate(
+        """image => window.vitalCallbacks.LCP({ name: "LCP", value: 2000, navigationType: "navigate",
+            entries: [{ entryType: "largest-contentful-paint", url: image }] })""",
+        _CDN_IMAGE,
+    )
+    _hide(browser_page)
+    (beacon,) = [b["payload"] for b in _beacons(browser_page)]
+    assert beacon["value"] == 2000
+    assert not {"parts", "lh", "lc"} & set(beacon)
+
+
+@pytest.mark.e2e
+def test_lcp_uses_the_last_resource_entry_for_its_url(browser_page):
+    # Like the library's findLast: a refetch of the same URL wins.
+    _install_vitals_harness(browser_page)
+    _stub_performance(browser_page, _LCP_NAV, [
+        {"name": _CDN_IMAGE, "requestStart": 450, "startTime": 450, "responseEnd": 700,
+         "transferSize": 30000, "encodedBodySize": 29700, "decodedBodySize": 29700},
+        {"name": _CDN_IMAGE, "requestStart": 1000, "startTime": 1000, "responseEnd": 1200,
+         "transferSize": 0, "encodedBodySize": 29700, "decodedBodySize": 29700},
+    ])
+    browser_page.evaluate(
+        """image => window.vitalCallbacks.LCP({ name: "LCP", value: 1600, navigationType: "navigate",
+            entries: [{ entryType: "largest-contentful-paint", url: image }] })""",
+        _CDN_IMAGE,
+    )
+    _hide(browser_page)
+    (beacon,) = [b["payload"] for b in _beacons(browser_page)]
+    assert beacon["parts"] == {"ttfb": 400, "load_delay": 600, "load_duration": 200,
+                               "render_delay": 400}
+    assert (beacon["lh"], beacon["lc"]) == ("cdn2", "hit")
 
 
 @pytest.mark.e2e
