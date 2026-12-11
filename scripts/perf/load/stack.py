@@ -144,22 +144,32 @@ def audited_mongo_client(uri: str, workdir: Path, **kwargs):
     return _audited_client(uri, **kwargs)
 
 
+def mode_problem(info, directory: bool) -> str | None:
+    """Why a path with this stat result is not trusted, or None. The stack acts
+    on what its work directory and the files in it say, so each must be of the
+    expected kind (a directory, or a regular file), belong to the current user
+    and not be writable by group or others."""
+    if not (stat.S_ISDIR if directory else stat.S_ISREG)(info.st_mode):
+        return "is not a directory" if directory else "is not a regular file"
+    if info.st_uid != os.geteuid():
+        return "is not owned by the current user"
+    if info.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+        return "can be written by other users"
+    return None
+
+
 def check_trusted_dir(path: Path) -> None:
-    """Refuse a stack work directory that another user could change: the
-    stop commands act on what the state file in it says, so it must belong to
-    the current user and not be writable by group or others. A directory that
-    does not exist yet passes (the caller creates it with mode 0700)."""
+    """Refuse a stack work directory that another user could change (see
+    mode_problem). A directory that does not exist yet passes (the caller
+    creates it with mode 0700)."""
     try:
         info = os.lstat(path)
     except FileNotFoundError:
         return
-    if not stat.S_ISDIR(info.st_mode):
-        raise SystemExit(f"{path} is not a directory: refusing")
-    if info.st_uid != os.geteuid():
-        raise SystemExit(f"{path} is not owned by the current user: refusing")
-    if info.st_mode & 0o022:
-        raise SystemExit(f"{path} can be written by other users: remove that access (chmod go-w) "
-                         f"or use another directory")
+    problem = mode_problem(info, directory=True)
+    if problem:
+        raise SystemExit(f"{path} {problem}: refusing (the work directory must be yours and closed to "
+                         f"other writers, as one from mktemp -d is)")
 
 
 def open_private(path: Path, mode: str) -> int:
@@ -173,10 +183,10 @@ def open_private(path: Path, mode: str) -> int:
         fd = os.open(path, flags | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
     except OSError as exc:
         raise SystemExit(f"cannot open {path} ({exc.strerror}): refusing") from exc
-    info = os.fstat(fd)
-    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o022:
+    problem = mode_problem(os.fstat(fd), directory=False)
+    if problem:
         os.close(fd)
-        raise SystemExit(f"{path} is not a regular file owned by the current user and closed to other writers: refusing")
+        raise SystemExit(f"{path} {problem}: refusing")
     if mode != "r":
         os.fchmod(fd, 0o600)
     if mode == "w":

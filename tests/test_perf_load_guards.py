@@ -21,6 +21,7 @@ import subprocess
 import sys
 import threading
 import time
+import types
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -792,18 +793,82 @@ def _work_dir(tmp_path, name="work"):
     return directory
 
 
-def _private_file(path, text="{}", mode=0o600):
+def _private_file(path, text="{}"):
     path.write_text(text)
-    os.chmod(path, mode)
+    os.chmod(path, 0o600)
     return path
 
 
-@pytest.mark.parametrize("mode", [0o770, 0o707, 0o777, 0o720, 0o702])
-def test_a_work_directory_other_users_can_write_is_refused(kit, tmp_path, mode):
+def _add_mode(path, bits):
+    """Add permission bits to a real path. The tests only ever add group bits:
+    no test file or directory is made readable or writable by the world. The
+    world bits are covered with injected stat results (see _widened)."""
+    os.chmod(path, stat.S_IMODE(os.stat(path).st_mode) | bits)
+
+
+def _widened(info, extra):
+    """The stat result with more permission bits, a full os.stat_result so that
+    every caller can read it."""
+    return os.stat_result((info.st_mode | extra,) + tuple(info)[1:])
+
+
+# Permission bits that let group or others write, as stat results can carry them.
+OTHERS_CAN_WRITE = [stat.S_IWGRP, stat.S_IWOTH, stat.S_IWGRP | stat.S_IWOTH, stat.S_IRWXG, stat.S_IRWXO]
+
+
+@pytest.mark.parametrize("directory", [True, False])
+@pytest.mark.parametrize("extra", OTHERS_CAN_WRITE)
+def test_a_stat_result_others_can_write_is_not_trusted(kit, extra, directory):
+    _, stack, _ = kit
+    kind = stat.S_IFDIR if directory else stat.S_IFREG
+    info = types.SimpleNamespace(st_mode=kind | stat.S_IRWXU | extra, st_uid=os.geteuid())
+    assert stack.mode_problem(info, directory) == "can be written by other users"
+
+
+@pytest.mark.parametrize("directory", [True, False])
+@pytest.mark.parametrize("extra", [0, stat.S_IRGRP, stat.S_IROTH, stat.S_IRGRP | stat.S_IXGRP | stat.S_IROTH | stat.S_IXOTH])
+def test_a_stat_result_others_can_only_read_is_trusted(kit, extra, directory):
+    _, stack, _ = kit
+    kind = stat.S_IFDIR if directory else stat.S_IFREG
+    info = types.SimpleNamespace(st_mode=kind | stat.S_IRWXU | extra, st_uid=os.geteuid())
+    assert stack.mode_problem(info, directory) is None
+
+
+def test_a_stat_result_of_another_owner_or_kind_is_not_trusted(kit):
+    _, stack, _ = kit
+    mine = os.geteuid()
+    owned_elsewhere = types.SimpleNamespace(st_mode=stat.S_IFREG | stat.S_IRWXU, st_uid=mine + 1)
+    assert "not owned by the current user" in stack.mode_problem(owned_elsewhere, False)
+    as_dir = types.SimpleNamespace(st_mode=stat.S_IFDIR | stat.S_IRWXU, st_uid=mine)
+    as_file = types.SimpleNamespace(st_mode=stat.S_IFREG | stat.S_IRWXU, st_uid=mine)
+    link = types.SimpleNamespace(st_mode=stat.S_IFLNK | stat.S_IRWXU, st_uid=mine)
+    assert "not a regular file" in stack.mode_problem(as_dir, False)
+    assert "not a directory" in stack.mode_problem(as_file, True)
+    assert stack.mode_problem(link, True) and stack.mode_problem(link, False)
+
+
+@pytest.mark.parametrize("extra", OTHERS_CAN_WRITE)
+def test_a_work_directory_other_users_can_write_is_refused(kit, tmp_path, monkeypatch, extra):
     _, stack, _ = kit
     directory = _work_dir(tmp_path)
     stack.check_trusted_dir(directory)
-    os.chmod(directory, mode)
+    real_lstat = os.lstat
+
+    def lstat(path, *args, **kwargs):
+        info = real_lstat(path, *args, **kwargs)
+        return _widened(info, extra) if Path(path) == directory else info
+
+    monkeypatch.setattr(stack.os, "lstat", lstat)
+    with pytest.raises(SystemExit) as raised:
+        stack.check_trusted_dir(directory)
+    assert "written by other users" in str(raised.value)
+
+
+def test_a_real_work_directory_that_group_can_write_is_refused(kit, tmp_path):
+    _, stack, _ = kit
+    directory = _work_dir(tmp_path)
+    stack.check_trusted_dir(directory)
+    _add_mode(directory, stat.S_IWGRP)
     with pytest.raises(SystemExit) as raised:
         stack.check_trusted_dir(directory)
     assert "written by other users" in str(raised.value)
@@ -830,7 +895,7 @@ def test_a_work_directory_that_others_can_write_stops_every_command(kit, tmp_pat
     _, stack, _ = kit
     directory = _work_dir(tmp_path)
     stack.save_state(directory, {"procs": {}, "args": {}, "started": {}})
-    os.chmod(directory, 0o777)
+    _add_mode(directory, stat.S_IWGRP)
     for command in ("status", "down", "stop"):
         monkeypatch.setattr(sys, "argv", ["stack.py", command, "go", "--workdir", str(directory)])
         with pytest.raises(SystemExit) as raised:
@@ -850,11 +915,26 @@ def test_a_symbolic_link_as_the_state_file_is_never_followed(kit, tmp_path):
     assert target.read_text() == '{"procs": {"go": 5}}'
 
 
-@pytest.mark.parametrize("mode", [0o660, 0o606, 0o666])
-def test_a_state_file_other_users_can_write_is_refused_and_left_alone(kit, tmp_path, mode):
+@pytest.mark.parametrize("extra", OTHERS_CAN_WRITE)
+def test_a_state_file_other_users_can_write_is_refused_and_left_alone(kit, tmp_path, monkeypatch, extra):
     _, stack, _ = kit
     directory = _work_dir(tmp_path)
-    state = _private_file(directory / "state.json", '{"procs": {"go": 5}}', mode)
+    state = _private_file(directory / "state.json", '{"procs": {"go": 5}}')
+    real_fstat = os.fstat
+    monkeypatch.setattr(stack.os, "fstat", lambda fd: _widened(real_fstat(fd), extra))
+    with pytest.raises(SystemExit) as raised:
+        stack.load_state(directory)
+    assert "written by other users" in str(raised.value)
+    with pytest.raises(SystemExit):
+        stack.save_state(directory, {"procs": {}, "args": {}, "started": {}})
+    assert state.read_text() == '{"procs": {"go": 5}}'  # not emptied on the way in
+
+
+def test_a_real_state_file_that_group_can_write_is_refused_and_left_alone(kit, tmp_path):
+    _, stack, _ = kit
+    directory = _work_dir(tmp_path)
+    state = _private_file(directory / "state.json", '{"procs": {"go": 5}}')
+    _add_mode(state, stat.S_IWGRP)
     with pytest.raises(SystemExit):
         stack.load_state(directory)
     with pytest.raises(SystemExit):
@@ -888,7 +968,9 @@ def test_a_state_file_that_is_not_a_json_object_is_refused(kit, tmp_path, text):
 def test_saving_state_closes_a_file_that_others_can_read(kit, tmp_path):
     _, stack, _ = kit
     directory = _work_dir(tmp_path)
-    state = _private_file(directory / "state.json", '{"old": true}', 0o644)
+    state = _private_file(directory / "state.json", '{"old": true}')
+    _add_mode(state, stat.S_IRGRP)
+    assert stat.S_IMODE(os.stat(state).st_mode) != 0o600
     stack.save_state(directory, {"procs": {}, "args": {"control_token": "t"}, "started": {}})
     assert stat.S_IMODE(os.stat(state).st_mode) == 0o600
     assert json.loads(state.read_text())["args"]["control_token"] == "t"
