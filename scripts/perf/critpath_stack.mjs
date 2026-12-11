@@ -18,6 +18,9 @@
 // Usage:
 //   node scripts/perf/critpath_stack.mjs --store DIR --arm NAME=CHECKOUT:PORT [--arm ...] [--cdn-port 28460] [--offline]
 //   --offline answers 404 for anything not yet recorded instead of fetching it.
+//   --cdn-file /PATH=FILE serves a local file for that cdn2 path instead of the store, for files
+//     that were never recorded and exist in the repository byte for byte, such as the pinned
+//     /vendor/bootstrap/5.3.0/bootstrap.min.css (check the SHA-256 in upload_vendor_assets.py).
 //     (DIR is a private directory of your own; it is created with mode 0700)
 //     [--replay-port 28099] [--internal-port 28090]
 //
@@ -40,6 +43,13 @@ const store = resolve(option('--store'));
 const replayPort = Number(option('--replay-port') ?? 28099);
 const cdnPort = option('--cdn-port') ? Number(option('--cdn-port')) : null;
 const offline = args.includes('--offline');
+const cdnFiles = new Map();
+for (let i = 0; i < args.length; i += 1) {
+  if (args[i] !== '--cdn-file') continue;
+  const match = /^(\/[^=]+)=(.+)$/.exec(args[i + 1] ?? '');
+  if (!match) throw new Error(`--cdn-file wants /PATH=FILE, got ${JSON.stringify(args[i + 1])}`);
+  cdnFiles.set(match[1], readFileSync(resolve(match[2])));
+}
 // Each arm's React host listens on internalBase + arm index.
 const internalBase = Number(option('--internal-port') ?? 28090);
 const arms = [];
@@ -179,13 +189,26 @@ if (cdnPort) {
     try {
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end(); return; }
       const url = new URL(req.url, UPSTREAMS.cdn2);
-      const entry = await replay('cdn2', `${url.pathname}${url.search}`);
+      const local = cdnFiles.get(url.pathname);
+      const entry = local
+        ? { status: 200, type: TYPES[extname(url.pathname)] ?? 'application/octet-stream', allowOrigin: '*',
+            binary: true, body: local.toString('base64') }
+        : await replay('cdn2', `${url.pathname}${url.search}`);
       const headers = { 'content-type': entry.type, 'cache-control': entry.cacheControl ?? 'public, max-age=86400' };
       if (entry.location) headers.location = entry.location;
       // crossorigin loads (the baseline's Bootstrap) need the upstream CORS answer.
       if (entry.allowOrigin) headers['access-control-allow-origin'] = entry.allowOrigin;
+      let body = entry.binary ? Buffer.from(entry.body, 'base64') : Buffer.from(entry.body ?? '');
+      // The CDN compresses text like the front servers do; without this the baseline's cdn2
+      // stylesheet would cost its raw size on the throttled link.
+      if (/\bgzip\b/.test(req.headers['accept-encoding'] ?? '') && body.length > 0
+          && /^(text\/|application\/(javascript|json))/.test(entry.type)) {
+        body = gzipSync(body, { level: 6 });
+        headers['content-encoding'] = 'gzip';
+        headers.vary = 'accept-encoding';
+      }
       res.writeHead(entry.status, headers);
-      res.end(entry.binary ? Buffer.from(entry.body, 'base64') : entry.body);
+      res.end(body);
     } catch (error) {
       console.error('cdn replay failed', JSON.stringify(req.url), error);
       res.writeHead(502); res.end();
