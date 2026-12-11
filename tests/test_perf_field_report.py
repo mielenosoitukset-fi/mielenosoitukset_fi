@@ -383,3 +383,19 @@ def test_text_output_lists_challenge_hours_and_json_flag_is_not_a_group(tmp_path
     data = json.loads(subprocess.run([sys.executable, str(_SCRIPT), str(path), "7", "--json"],
                                      capture_output=True, text=True, check=True).stdout)
     assert data["group_by"] == [] and "all" in data["groups"]
+
+
+def test_bfcache_restores_are_reported_beside_ttfb_not_in_it(tmp_path):
+    import subprocess
+    import sys
+
+    restored = _doc("2026-12-11", "mobile", "TTFB", 2, 600.0, {"b005": 2})
+    restored["quality"] = {"bfcache_restore": 3}
+    path = _export(tmp_path, [restored, _doc("2026-12-11", "mobile", "LCP", 1, 900.0, {"b017": 1})])
+    report = _load().main(str(path), 7, ["device"])
+    ttfb = report["groups"]["mobile"]["TTFB"]
+    assert (ttfb["n"], ttfb["p50"], ttfb["bfcache_restores"]) == (2, 300, 3)
+    assert "bfcache_restores" not in report["groups"]["mobile"]["LCP"]
+    output = subprocess.run([sys.executable, str(_SCRIPT), str(path), "7"],
+                            capture_output=True, text=True, check=True).stdout
+    assert "bfcache_restores=3 (not in TTFB)" in output

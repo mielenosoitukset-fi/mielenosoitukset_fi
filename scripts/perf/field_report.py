@@ -84,10 +84,14 @@ def _valid_total(hist, bounds):
 
 def summarize(docs, definition_2=False):
     agg = {}
+    restores = 0
     for d in docs:
         a = agg.setdefault(d["metric"], {"count": 0, "sum": 0.0, "hist": defaultdict(int)})
         a["count"] += d.get("count", 0)
         a["sum"] += d.get("sum", 0)
+        if d["metric"] == "TTFB":
+            # bfcache restores: counted by the server, never TTFB samples.
+            restores += int((d.get("quality") or {}).get("bfcache_restore", 0) or 0)
         for k, v in _histogram(d, definition_2).items():
             a["hist"][k] += v
     out = {}
@@ -120,6 +124,8 @@ def summarize(docs, definition_2=False):
             out[m]["overflow_n"] = a["hist"][overflow_key(bounds)]
         if m == "CLS":
             out[m]["le_first_bucket_share"] = round(a["hist"].get("b000", 0) / n, 3)
+    if restores and "TTFB" in out:
+        out["TTFB"]["bfcache_restores"] = restores
     return out
 
 
@@ -284,6 +290,8 @@ if __name__ == "__main__":
                     extra = f" le0.01={s['le_first_bucket_share']}" if "le_first_bucket_share" in s else ""
                     if s.get("excluded_older"):
                         extra += f" excluded_older={s['excluded_older']}"
+                    if s.get("bfcache_restores"):
+                        extra += f" bfcache_restores={s['bfcache_restores']} (not in TTFB)"
                     def cell(name):
                         if s[name] is not None:
                             return str(s[name])
