@@ -1,7 +1,12 @@
 #!/bin/bash
-# Full competitor benchmark as lock-wrapped chunks of at most about ten minutes,
-# so lab runs on the shared workstation never overlap (VELOCITY rule: one
-# browser at a time, /usr/bin/lockf on /tmp/moso-velocity-bench.lock).
+# Full competitor benchmark as chunks of about ten minutes, each run through the
+# mission's first-come-first-served lab queue (`velocity-lab-run`, which takes
+# /tmp/moso-velocity-bench.lock), so lab runs on the shared workstation never
+# overlap (VELOCITY rule: one browser at a time, no direct lockf on the lab
+# lock). On a machine without the queue, LAB_QUEUE=lockf runs each chunk under
+# a plain `lockf -k` on the lock instead. CHUNK_MAX_MINUTES (default 16) is the
+# queue's hard limit for one chunk: chunks take about 6 to 9 minutes, and the
+# production guard ends a chunk itself at 15 minutes.
 #
 #   MOSO_PROD_GATE=... MOSO_PROD_WINDOWS=... MOSO_OWNER_SESSION=... \
 #     scripts/perf/competitors/run-chunks.sh <output base path without extension>
@@ -39,11 +44,13 @@ gap="${GAP:-10}"
 warmup_runs="${WARMUP_RUNS:-1}"
 retake_rounds="${RETAKE_ROUNDS:-3}"
 max_load="${MAX_LOAD:-}"
+lab_queue="${LAB_QUEUE:-velocity-lab-run}"
+chunk_max_minutes="${CHUNK_MAX_MINUTES:-16}"
 busy=80
 provisional=81
 stopped=82
 
-# Runs under the lock.
+# Runs under the lab lock (taken by the queue or by lockf).
 if [ "${1:-}" = "__chunk" ]; then
   shift
   base="$1"
@@ -67,6 +74,13 @@ for name in MOSO_PROD_GATE MOSO_PROD_WINDOWS MOSO_OWNER_SESSION; do
     exit 2
   fi
 done
+case "$lab_queue" in
+  lockf) ;;
+  *) if ! command -v "$lab_queue" >/dev/null; then
+       echo "${lab_queue} not found; on a machine without the VELOCITY lab queue set LAB_QUEUE=lockf." >&2
+       exit 2
+     fi ;;
+esac
 status_file="$(mktemp -t moso-chunk-status)"
 export MOSO_CHUNK_STATUS="$status_file"
 requeue=()
@@ -92,7 +106,11 @@ chunk() {
     return
   fi
   while :; do
-    /usr/bin/lockf -k "$lock" "$self" __chunk "$base" --run-offset "$run" --runs 1 --profiles "$profiles" --steps "$steps"
+    if [ "$lab_queue" = lockf ]; then
+      /usr/bin/lockf -k "$lock" "$self" __chunk "$base" --run-offset "$run" --runs 1 --profiles "$profiles" --steps "$steps"
+    else
+      "$lab_queue" competitors "$chunk_max_minutes" -- "$self" __chunk "$base" --run-offset "$run" --runs 1 --profiles "$profiles" --steps "$steps"
+    fi
     rc=$?
     [ "$rc" -eq "$busy" ] || break
     tries=$((tries + 1))

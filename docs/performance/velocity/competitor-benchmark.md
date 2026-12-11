@@ -184,9 +184,12 @@ order, in one sitting.
 - **Machine and place:** the maintainer's Mac in Helsinki on its usual
   connection. The network path from Helsinki to each site's servers is part of
   the result.
-- **Shared machine:** other work ran on the same Mac. Every lab timing run of
-  the mission takes the same lock (`/usr/bin/lockf -k
-  /tmp/moso-velocity-bench.lock`), so no two browser benchmarks ran at once.
+- **Shared machine:** other work ran on the same Mac. Every browser job of the
+  mission takes the same lock (`/tmp/moso-velocity-bench.lock`) through the
+  mission's first-come-first-served queue (`velocity-lab-run`, which also stops
+  a job that runs past its declared limit), so no two browser benchmarks ran
+  at once. The first chunks of this run took the lock with a plain `lockf`,
+  before the queue existed.
   The run was split into chunks of at most about ten minutes per lock. Work
   that does not take the lock (builds, other sessions) still loaded the
   machine, so under the mission's rule a chunk whose samples ran at a
