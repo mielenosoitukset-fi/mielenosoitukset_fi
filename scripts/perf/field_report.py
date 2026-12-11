@@ -1,4 +1,12 @@
-"""Percentiles from web_vitals_daily histogram exports (upper bucket bounds)."""
+"""Percentiles from web_vitals_daily histogram exports (upper bucket bounds).
+
+Input: a JSON file ``{"vitals": [<web_vitals_daily documents>]}``. The window
+ends at the newest date in the export, not today. The bucket tables mirror
+``_WEB_VITAL_MS_BUCKETS`` / ``_WEB_VITAL_CLS_BUCKETS`` in
+``mielenosoitukset_fi/utils/site_analytics.py``; a test keeps them equal.
+Bucket ``b000`` holds every value up to the first bound (CLS <= 0.01), so a
+reported CLS percentile of 0.01 means "<= 0.01", not zero.
+"""
 import json, math, sys, datetime
 from collections import defaultdict
 
@@ -34,12 +42,14 @@ def summarize(docs):
         for p in PCTS:
             out[m][f"p{int(p*100)}"] = pct(a["hist"], a["count"], bounds, p)
         if m == "CLS":
-            out[m]["zero_share"] = round(a["hist"].get("b000", 0) / a["count"], 3)
+            out[m]["le_first_bucket_share"] = round(a["hist"].get("b000", 0) / a["count"], 3)
     return out
 
 
 def main(path, days, group):
     data = json.load(open(path))
+    if not data.get("vitals"):
+        raise SystemExit(f"{path}: export contains no web_vitals_daily documents")
     end = max(d["date"] for d in data["vitals"])
     start = (datetime.date.fromisoformat(end) - datetime.timedelta(days=days - 1)).isoformat()
     docs = [d for d in data["vitals"] if start <= d["date"] <= end]
@@ -65,5 +75,5 @@ if __name__ == "__main__":
             for m in ("TTFB", "LCP", "INP", "CLS"):
                 if m in mets:
                     s = mets[m]
-                    extra = f" zero={s['zero_share']}" if "zero_share" in s else ""
+                    extra = f" le0.01={s['le_first_bucket_share']}" if "le_first_bucket_share" in s else ""
                     print(f"{k:28s} {m:4s} n={s['n']:6d} mean={s['mean']:>8} p50={s['p50']:>6} p75={s['p75']:>6} p95={s['p95']:>6} p99={s['p99']:>6}{extra}")

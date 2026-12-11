@@ -30,7 +30,10 @@ intermediate milestones.
   database indexes) without the maintainer's approval; prepare it with
   evidence, rollback and tests instead.
 - Rendered UI changes need the independent visual SHIP (`AGENTS.md`).
-- Never put secrets, personal data or internal topology in artifacts.
+- Never put secrets, personal data or new internal topology (private
+  addresses, host names, credentials, paths beyond what public docs already
+  state) in artifacts. The coarse request path below is already public in
+  `docs/react-ssr-app.md` and `docs/production-deployment.md`.
 - "Impossible" needs a report in `impossibility-reports/` per the protocol.
 
 ## Files

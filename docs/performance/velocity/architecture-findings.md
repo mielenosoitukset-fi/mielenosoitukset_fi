@@ -56,7 +56,8 @@ the same markup is `hidden`.
 
 ## Field data (28 days to 2026-12-11)
 
-See `baseline.json`. Notable:
+See `baseline.json`. A CLS percentile of 0.01 there means "at or below
+0.01" (first bucket), not zero. Notable:
 
 - Desktop is slower than mobile at the median on `/tag` (TTFB p50 900 vs
   200 ms), `/organization` (800 vs 300), `/calendar` (500 vs 150). Network
@@ -64,8 +65,8 @@ See `baseline.json`. Notable:
   automated non-bot-UA client, or desktop-only page variants. Unresolved.
 - CLS samples are about half of TTFB samples (mobile 6160 vs 12618): Safari
   has no Layout Instability API, so iOS visitors are absent from CLS.
-- Demonstration detail desktop CLS p50 0.20 (only 12% of views at 0):
-  systematic, reproducible.
+- Demonstration detail desktop CLS p50 0.20 (only 12% of views at or below
+  0.01, the first histogram bucket): systematic, reproducible.
 - Calendar desktop CLS p50 0.13.
 - Listing CLS p99 0.95-1.0. Filter interactions replace the list after a
   fetch; shifts more than 500 ms after input count toward CLS.

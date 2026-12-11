@@ -22,7 +22,7 @@ measurement:
 
 site_wide:
   TTFB: {mean: 150, p50: 100, p75: 250, p95: 350, p99: 800}
-  LCP: {p50: 750, p75: 1500, p95: 1500, p99: 3000}
+  LCP: {p50: 750, p75: 1500, p95: 1500, p99: 3000}  # p75 = p95 by design: both must hold
   INP: {p75: 100, p95: 100, p99: 200}
   CLS: {p50: 0.01, p75: 0.05, p95: 0.10, p99: 0.20}
 

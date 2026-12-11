@@ -1,4 +1,5 @@
 {
+ "cls_note": "CLS percentile 0.01 and le_first_bucket_share mean <= 0.01 (first histogram bucket), not exactly zero",
  "commit_deployed_note": "field data spans many releases; not attributable to one commit",
  "pulled_at": "2026-12-11T11:10Z",
  "source": "web_vitals_daily (prod, aggregate fixed-bucket histograms; percentiles are bucket upper bounds)",
@@ -7,13 +8,13 @@
    "by_device": {
     "desktop": {
      "CLS": {
+      "le_first_bucket_share": 0.439,
       "mean": 0.111,
       "n": 3111,
       "p50": 0.02,
       "p75": 0.19,
       "p95": 0.41,
-      "p99": 0.58,
-      "zero_share": 0.439
+      "p99": 0.58
      },
      "INP": {
       "mean": 28.0,
@@ -42,13 +43,13 @@
     },
     "mobile": {
      "CLS": {
+      "le_first_bucket_share": 0.774,
       "mean": 0.07,
       "n": 6160,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.49,
-      "p99": 0.66,
-      "zero_share": 0.774
+      "p99": 0.66
      },
      "INP": {
       "mean": 59.0,
@@ -115,13 +116,13 @@
    "by_page_type": {
     "calendar": {
      "CLS": {
+      "le_first_bucket_share": 0.661,
       "mean": 0.076,
       "n": 1041,
       "p50": 0.01,
       "p75": 0.14,
       "p95": 0.43,
-      "p99": 0.58,
-      "zero_share": 0.661
+      "p99": 0.58
      },
      "INP": {
       "mean": 38.0,
@@ -150,13 +151,13 @@
     },
     "campaign": {
      "CLS": {
+      "le_first_bucket_share": 1.0,
       "mean": 0.0,
       "n": 1,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.01,
-      "p99": 0.01,
-      "zero_share": 1.0
+      "p99": 0.01
      },
      "INP": {
       "mean": 31.0,
@@ -185,13 +186,13 @@
     },
     "cities": {
      "CLS": {
+      "le_first_bucket_share": 0.635,
       "mean": 0.156,
       "n": 52,
       "p50": 0.01,
       "p75": 0.39,
       "p95": 0.54,
-      "p99": 0.72,
-      "zero_share": 0.635
+      "p99": 0.72
      },
      "INP": {
       "mean": 73.0,
@@ -220,13 +221,13 @@
     },
     "city": {
      "CLS": {
+      "le_first_bucket_share": 0.764,
       "mean": 0.07,
       "n": 2080,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.5,
-      "p99": 0.64,
-      "zero_share": 0.764
+      "p99": 0.64
      },
      "INP": {
       "mean": 45.0,
@@ -255,13 +256,13 @@
     },
     "demonstration": {
      "CLS": {
+      "le_first_bucket_share": 0.437,
       "mean": 0.14,
       "n": 1945,
       "p50": 0.14,
       "p75": 0.27,
       "p95": 0.39,
-      "p99": 0.44,
-      "zero_share": 0.437
+      "p99": 0.44
      },
      "INP": {
       "mean": 43.0,
@@ -290,13 +291,13 @@
     },
     "demonstrations": {
      "CLS": {
+      "le_first_bucket_share": 0.621,
       "mean": 0.132,
       "n": 1476,
       "p50": 0.01,
       "p75": 0.16,
       "p95": 0.65,
-      "p99": 1.0,
-      "zero_share": 0.621
+      "p99": 1.0
      },
      "INP": {
       "mean": 87.0,
@@ -325,13 +326,13 @@
     },
     "index": {
      "CLS": {
+      "le_first_bucket_share": 0.836,
       "mean": 0.008,
       "n": 1896,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.04,
-      "p99": 0.15,
-      "zero_share": 0.836
+      "p99": 0.15
      },
      "INP": {
       "mean": 45.0,
@@ -360,13 +361,13 @@
     },
     "organization": {
      "CLS": {
+      "le_first_bucket_share": 0.617,
       "mean": 0.12,
       "n": 149,
       "p50": 0.01,
       "p75": 0.22,
       "p95": 0.51,
-      "p99": 0.61,
-      "zero_share": 0.617
+      "p99": 0.61
      },
      "INP": {
       "mean": 58.0,
@@ -395,13 +396,13 @@
     },
     "page": {
      "CLS": {
+      "le_first_bucket_share": 0.889,
       "mean": 0.031,
       "n": 63,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.05,
-      "p99": 1.6,
-      "zero_share": 0.889
+      "p99": 1.6
      },
      "INP": {
       "mean": 44.0,
@@ -430,13 +431,13 @@
     },
     "submit": {
      "CLS": {
+      "le_first_bucket_share": 0.474,
       "mean": 0.133,
       "n": 38,
       "p50": 0.07,
       "p75": 0.28,
       "p95": 0.49,
-      "p99": 0.61,
-      "zero_share": 0.474
+      "p99": 0.61
      },
      "INP": {
       "mean": 83.0,
@@ -465,13 +466,13 @@
     },
     "tag": {
      "CLS": {
+      "le_first_bucket_share": 0.424,
       "mean": 0.045,
       "n": 262,
       "p50": 0.02,
       "p75": 0.02,
       "p95": 0.21,
-      "p99": 0.68,
-      "zero_share": 0.424
+      "p99": 0.68
      },
      "INP": {
       "mean": 49.0,
@@ -500,13 +501,13 @@
     },
     "today": {
      "CLS": {
+      "le_first_bucket_share": 0.713,
       "mean": 0.087,
       "n": 268,
       "p50": 0.01,
       "p75": 0.03,
       "p95": 0.49,
-      "p99": 0.6,
-      "zero_share": 0.713
+      "p99": 0.6
      },
      "INP": {
       "mean": 46.0,
@@ -537,13 +538,13 @@
    "by_page_type_device": {
     "calendar/desktop": {
      "CLS": {
+      "le_first_bucket_share": 0.387,
       "mean": 0.108,
       "n": 447,
       "p50": 0.13,
       "p75": 0.15,
       "p95": 0.33,
-      "p99": 0.44,
-      "zero_share": 0.387
+      "p99": 0.44
      },
      "INP": {
       "mean": 27.0,
@@ -572,13 +573,13 @@
     },
     "calendar/mobile": {
      "CLS": {
+      "le_first_bucket_share": 0.867,
       "mean": 0.052,
       "n": 594,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.49,
-      "p99": 0.61,
-      "zero_share": 0.867
+      "p99": 0.61
      },
      "INP": {
       "mean": 41.0,
@@ -607,13 +608,13 @@
     },
     "campaign/desktop": {
      "CLS": {
+      "le_first_bucket_share": 1.0,
       "mean": 0.0,
       "n": 1,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.01,
-      "p99": 0.01,
-      "zero_share": 1.0
+      "p99": 0.01
      },
      "INP": {
       "mean": 32.0,
@@ -668,13 +669,13 @@
     },
     "cities/desktop": {
      "CLS": {
+      "le_first_bucket_share": 0.667,
       "mean": 0.15,
       "n": 33,
       "p50": 0.01,
       "p75": 0.38,
       "p95": 0.55,
-      "p99": 0.72,
-      "zero_share": 0.667
+      "p99": 0.72
      },
      "INP": {
       "mean": 37.0,
@@ -703,13 +704,13 @@
     },
     "cities/mobile": {
      "CLS": {
+      "le_first_bucket_share": 0.579,
       "mean": 0.166,
       "n": 19,
       "p50": 0.01,
       "p75": 0.43,
       "p95": 0.49,
-      "p99": 0.49,
-      "zero_share": 0.579
+      "p99": 0.49
      },
      "INP": {
       "mean": 122.0,
@@ -764,13 +765,13 @@
     },
     "city/desktop": {
      "CLS": {
+      "le_first_bucket_share": 0.482,
       "mean": 0.096,
       "n": 417,
       "p50": 0.02,
       "p75": 0.14,
       "p95": 0.5,
-      "p99": 0.86,
-      "zero_share": 0.482
+      "p99": 0.86
      },
      "INP": {
       "mean": 25.0,
@@ -799,13 +800,13 @@
     },
     "city/mobile": {
      "CLS": {
+      "le_first_bucket_share": 0.835,
       "mean": 0.063,
       "n": 1663,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.51,
-      "p99": 0.6,
-      "zero_share": 0.835
+      "p99": 0.6
      },
      "INP": {
       "mean": 47.0,
@@ -860,13 +861,13 @@
     },
     "demonstration/desktop": {
      "CLS": {
+      "le_first_bucket_share": 0.123,
       "mean": 0.195,
       "n": 766,
       "p50": 0.2,
       "p75": 0.27,
       "p95": 0.4,
-      "p99": 0.44,
-      "zero_share": 0.123
+      "p99": 0.44
      },
      "INP": {
       "mean": 23.0,
@@ -895,13 +896,13 @@
     },
     "demonstration/mobile": {
      "CLS": {
+      "le_first_bucket_share": 0.64,
       "mean": 0.105,
       "n": 1179,
       "p50": 0.01,
       "p75": 0.26,
       "p95": 0.38,
-      "p99": 0.45,
-      "zero_share": 0.64
+      "p99": 0.45
      },
      "INP": {
       "mean": 53.0,
@@ -956,13 +957,13 @@
     },
     "demonstrations/desktop": {
      "CLS": {
+      "le_first_bucket_share": 0.504,
       "mean": 0.158,
       "n": 417,
       "p50": 0.01,
       "p75": 0.26,
       "p95": 0.56,
-      "p99": 1.0,
-      "zero_share": 0.504
+      "p99": 1.0
      },
      "INP": {
       "mean": 37.0,
@@ -991,13 +992,13 @@
     },
     "demonstrations/mobile": {
      "CLS": {
+      "le_first_bucket_share": 0.668,
       "mean": 0.122,
       "n": 1059,
       "p50": 0.01,
       "p75": 0.14,
       "p95": 0.65,
-      "p99": 0.95,
-      "zero_share": 0.668
+      "p99": 0.95
      },
      "INP": {
       "mean": 105.0,
@@ -1052,13 +1053,13 @@
     },
     "index/desktop": {
      "CLS": {
+      "le_first_bucket_share": 0.778,
       "mean": 0.007,
       "n": 577,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.03,
-      "p99": 0.07,
-      "zero_share": 0.778
+      "p99": 0.07
      },
      "INP": {
       "mean": 22.0,
@@ -1087,13 +1088,13 @@
     },
     "index/mobile": {
      "CLS": {
+      "le_first_bucket_share": 0.862,
       "mean": 0.009,
       "n": 1319,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.06,
-      "p99": 0.16,
-      "zero_share": 0.862
+      "p99": 0.16
      },
      "INP": {
       "mean": 53.0,
@@ -1158,13 +1159,13 @@
     },
     "organization/desktop": {
      "CLS": {
+      "le_first_bucket_share": 0.575,
       "mean": 0.13,
       "n": 113,
       "p50": 0.01,
       "p75": 0.23,
       "p95": 0.54,
-      "p99": 0.61,
-      "zero_share": 0.575
+      "p99": 0.61
      },
      "INP": {
       "mean": 22.0,
@@ -1193,13 +1194,13 @@
     },
     "organization/mobile": {
      "CLS": {
+      "le_first_bucket_share": 0.75,
       "mean": 0.088,
       "n": 36,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.47,
-      "p99": 0.51,
-      "zero_share": 0.75
+      "p99": 0.51
      },
      "INP": {
       "mean": 90.0,
@@ -1228,13 +1229,13 @@
     },
     "page/desktop": {
      "CLS": {
+      "le_first_bucket_share": 0.853,
       "mean": 0.053,
       "n": 34,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.1,
-      "p99": 1.6,
-      "zero_share": 0.853
+      "p99": 1.6
      },
      "INP": {
       "mean": 44.0,
@@ -1263,13 +1264,13 @@
     },
     "page/mobile": {
      "CLS": {
+      "le_first_bucket_share": 0.931,
       "mean": 0.006,
       "n": 29,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.04,
-      "p99": 0.15,
-      "zero_share": 0.931
+      "p99": 0.15
      },
      "INP": {
       "mean": 44.0,
@@ -1324,13 +1325,13 @@
     },
     "submit/desktop": {
      "CLS": {
+      "le_first_bucket_share": 0.333,
       "mean": 0.126,
       "n": 24,
       "p50": 0.08,
       "p75": 0.25,
       "p95": 0.32,
-      "p99": 0.32,
-      "zero_share": 0.333
+      "p99": 0.32
      },
      "INP": {
       "mean": 97.0,
@@ -1359,13 +1360,13 @@
     },
     "submit/mobile": {
      "CLS": {
+      "le_first_bucket_share": 0.714,
       "mean": 0.144,
       "n": 14,
       "p50": 0.01,
       "p75": 0.47,
       "p95": 0.61,
-      "p99": 0.61,
-      "zero_share": 0.714
+      "p99": 0.61
      },
      "INP": {
       "mean": 62.0,
@@ -1412,13 +1413,13 @@
     },
     "tag/desktop": {
      "CLS": {
+      "le_first_bucket_share": 0.333,
       "mean": 0.034,
       "n": 216,
       "p50": 0.02,
       "p75": 0.02,
       "p95": 0.13,
-      "p99": 0.51,
-      "zero_share": 0.333
+      "p99": 0.51
      },
      "INP": {
       "mean": 16.0,
@@ -1447,13 +1448,13 @@
     },
     "tag/mobile": {
      "CLS": {
+      "le_first_bucket_share": 0.848,
       "mean": 0.094,
       "n": 46,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.66,
-      "p99": 0.68,
-      "zero_share": 0.848
+      "p99": 0.68
      },
      "INP": {
       "mean": 57.0,
@@ -1482,13 +1483,13 @@
     },
     "today/desktop": {
      "CLS": {
+      "le_first_bucket_share": 0.621,
       "mean": 0.091,
       "n": 66,
       "p50": 0.01,
       "p75": 0.14,
       "p95": 0.44,
-      "p99": 0.56,
-      "zero_share": 0.621
+      "p99": 0.56
      },
      "INP": {
       "mean": 30.0,
@@ -1517,13 +1518,13 @@
     },
     "today/mobile": {
      "CLS": {
+      "le_first_bucket_share": 0.743,
       "mean": 0.085,
       "n": 202,
       "p50": 0.01,
       "p75": 0.02,
       "p95": 0.5,
-      "p99": 0.6,
-      "zero_share": 0.743
+      "p99": 0.6
      },
      "INP": {
       "mean": 50.0,
@@ -1580,13 +1581,13 @@
    "by_site": {
     "all": {
      "CLS": {
+      "le_first_bucket_share": 0.661,
       "mean": 0.084,
       "n": 9271,
       "p50": 0.01,
       "p75": 0.11,
       "p95": 0.47,
-      "p99": 0.65,
-      "zero_share": 0.661
+      "p99": 0.65
      },
      "INP": {
       "mean": 51.0,
@@ -1623,13 +1624,13 @@
    "by_device": {
     "desktop": {
      "CLS": {
+      "le_first_bucket_share": 0.66,
       "mean": 0.057,
       "n": 826,
       "p50": 0.01,
       "p75": 0.04,
       "p95": 0.28,
-      "p99": 0.81,
-      "zero_share": 0.66
+      "p99": 0.81
      },
      "INP": {
       "mean": 26.0,
@@ -1658,13 +1659,13 @@
     },
     "mobile": {
      "CLS": {
+      "le_first_bucket_share": 0.868,
       "mean": 0.033,
       "n": 2030,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.31,
-      "p99": 0.44,
-      "zero_share": 0.868
+      "p99": 0.44
      },
      "INP": {
       "mean": 51.0,
@@ -1721,13 +1722,13 @@
    "by_page_type": {
     "calendar": {
      "CLS": {
+      "le_first_bucket_share": 0.925,
       "mean": 0.022,
       "n": 240,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.16,
-      "p99": 0.42,
-      "zero_share": 0.925
+      "p99": 0.42
      },
      "INP": {
       "mean": 35.0,
@@ -1756,13 +1757,13 @@
     },
     "cities": {
      "CLS": {
+      "le_first_bucket_share": 1.0,
       "mean": 0.001,
       "n": 15,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.01,
-      "p99": 0.01,
-      "zero_share": 1.0
+      "p99": 0.01
      },
      "INP": {
       "mean": 48.0,
@@ -1791,13 +1792,13 @@
     },
     "city": {
      "CLS": {
+      "le_first_bucket_share": 0.936,
       "mean": 0.015,
       "n": 963,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.03,
-      "p99": 0.45,
-      "zero_share": 0.936
+      "p99": 0.45
      },
      "INP": {
       "mean": 48.0,
@@ -1826,13 +1827,13 @@
     },
     "demonstration": {
      "CLS": {
+      "le_first_bucket_share": 0.47,
       "mean": 0.132,
       "n": 602,
       "p50": 0.09,
       "p75": 0.27,
       "p95": 0.38,
-      "p99": 0.44,
-      "zero_share": 0.47
+      "p99": 0.44
      },
      "INP": {
       "mean": 45.0,
@@ -1861,13 +1862,13 @@
     },
     "demonstrations": {
      "CLS": {
+      "le_first_bucket_share": 0.887,
       "mean": 0.019,
       "n": 364,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.05,
-      "p99": 0.84,
-      "zero_share": 0.887
+      "p99": 0.84
      },
      "INP": {
       "mean": 59.0,
@@ -1896,13 +1897,13 @@
     },
     "index": {
      "CLS": {
+      "le_first_bucket_share": 0.82,
       "mean": 0.008,
       "n": 455,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.04,
-      "p99": 0.16,
-      "zero_share": 0.82
+      "p99": 0.16
      },
      "INP": {
       "mean": 39.0,
@@ -1931,13 +1932,13 @@
     },
     "organization": {
      "CLS": {
+      "le_first_bucket_share": 0.926,
       "mean": 0.005,
       "n": 27,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.03,
-      "p99": 0.08,
-      "zero_share": 0.926
+      "p99": 0.08
      },
      "INP": {
       "mean": 51.0,
@@ -1966,13 +1967,13 @@
     },
     "page": {
      "CLS": {
+      "le_first_bucket_share": 0.833,
       "mean": 0.092,
       "n": 18,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 1.6,
-      "p99": 1.6,
-      "zero_share": 0.833
+      "p99": 1.6
      },
      "INP": {
       "mean": 48.0,
@@ -2001,13 +2002,13 @@
     },
     "submit": {
      "CLS": {
+      "le_first_bucket_share": 0.714,
       "mean": 0.023,
       "n": 7,
       "p50": 0.01,
       "p75": 0.08,
       "p95": 0.08,
-      "p99": 0.08,
-      "zero_share": 0.714
+      "p99": 0.08
      },
      "INP": {
       "mean": 45.0,
@@ -2036,13 +2037,13 @@
     },
     "tag": {
      "CLS": {
+      "le_first_bucket_share": 0.798,
       "mean": 0.027,
       "n": 84,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.04,
-      "p99": 0.85,
-      "zero_share": 0.798
+      "p99": 0.85
      },
      "INP": {
       "mean": 31.0,
@@ -2071,13 +2072,13 @@
     },
     "today": {
      "CLS": {
+      "le_first_bucket_share": 0.975,
       "mean": 0.002,
       "n": 81,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.01,
-      "p99": 0.06,
-      "zero_share": 0.975
+      "p99": 0.06
      },
      "INP": {
       "mean": 46.0,
@@ -2108,13 +2109,13 @@
    "by_page_type_device": {
     "calendar/desktop": {
      "CLS": {
+      "le_first_bucket_share": 0.919,
       "mean": 0.011,
       "n": 99,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.15,
-      "p99": 0.17,
-      "zero_share": 0.919
+      "p99": 0.17
      },
      "INP": {
       "mean": 17.0,
@@ -2143,13 +2144,13 @@
     },
     "calendar/mobile": {
      "CLS": {
+      "le_first_bucket_share": 0.929,
       "mean": 0.03,
       "n": 141,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.38,
-      "p99": 0.5,
-      "zero_share": 0.929
+      "p99": 0.5
      },
      "INP": {
       "mean": 38.0,
@@ -2178,13 +2179,13 @@
     },
     "cities/desktop": {
      "CLS": {
+      "le_first_bucket_share": 1.0,
       "mean": 0.002,
       "n": 10,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.01,
-      "p99": 0.01,
-      "zero_share": 1.0
+      "p99": 0.01
      },
      "INP": {
       "mean": 27.0,
@@ -2213,13 +2214,13 @@
     },
     "cities/mobile": {
      "CLS": {
+      "le_first_bucket_share": 1.0,
       "mean": 0.0,
       "n": 5,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.01,
-      "p99": 0.01,
-      "zero_share": 1.0
+      "p99": 0.01
      },
      "INP": {
       "mean": 63.0,
@@ -2248,13 +2249,13 @@
     },
     "city/desktop": {
      "CLS": {
+      "le_first_bucket_share": 0.794,
       "mean": 0.031,
       "n": 136,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.17,
-      "p99": 0.86,
-      "zero_share": 0.794
+      "p99": 0.86
      },
      "INP": {
       "mean": 30.0,
@@ -2283,13 +2284,13 @@
     },
     "city/mobile": {
      "CLS": {
+      "le_first_bucket_share": 0.959,
       "mean": 0.013,
       "n": 827,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.01,
-      "p99": 0.45,
-      "zero_share": 0.959
+      "p99": 0.45
      },
      "INP": {
       "mean": 50.0,
@@ -2344,13 +2345,13 @@
     },
     "demonstration/desktop": {
      "CLS": {
+      "le_first_bucket_share": 0.179,
       "mean": 0.161,
       "n": 201,
       "p50": 0.17,
       "p75": 0.23,
       "p95": 0.33,
-      "p99": 0.43,
-      "zero_share": 0.179
+      "p99": 0.43
      },
      "INP": {
       "mean": 24.0,
@@ -2379,13 +2380,13 @@
     },
     "demonstration/mobile": {
      "CLS": {
+      "le_first_bucket_share": 0.616,
       "mean": 0.117,
       "n": 401,
       "p50": 0.01,
       "p75": 0.28,
       "p95": 0.39,
-      "p99": 0.44,
-      "zero_share": 0.616
+      "p99": 0.44
      },
      "INP": {
       "mean": 54.0,
@@ -2440,13 +2441,13 @@
     },
     "demonstrations/desktop": {
      "CLS": {
+      "le_first_bucket_share": 0.788,
       "mean": 0.038,
       "n": 104,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.08,
-      "p99": 0.84,
-      "zero_share": 0.788
+      "p99": 0.84
      },
      "INP": {
       "mean": 40.0,
@@ -2475,13 +2476,13 @@
     },
     "demonstrations/mobile": {
      "CLS": {
+      "le_first_bucket_share": 0.927,
       "mean": 0.011,
       "n": 260,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.04,
-      "p99": 0.07,
-      "zero_share": 0.927
+      "p99": 0.07
      },
      "INP": {
       "mean": 65.0,
@@ -2536,13 +2537,13 @@
     },
     "index/desktop": {
      "CLS": {
+      "le_first_bucket_share": 0.755,
       "mean": 0.007,
       "n": 147,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.03,
-      "p99": 0.07,
-      "zero_share": 0.755
+      "p99": 0.07
      },
      "INP": {
       "mean": 17.0,
@@ -2571,13 +2572,13 @@
     },
     "index/mobile": {
      "CLS": {
+      "le_first_bucket_share": 0.851,
       "mean": 0.009,
       "n": 308,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.07,
-      "p99": 0.16,
-      "zero_share": 0.851
+      "p99": 0.16
      },
      "INP": {
       "mean": 45.0,
@@ -2632,13 +2633,13 @@
     },
     "organization/desktop": {
      "CLS": {
+      "le_first_bucket_share": 0.95,
       "mean": 0.005,
       "n": 20,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.01,
-      "p99": 0.08,
-      "zero_share": 0.95
+      "p99": 0.08
      },
      "INP": {
       "mean": 32.0,
@@ -2667,13 +2668,13 @@
     },
     "organization/mobile": {
      "CLS": {
+      "le_first_bucket_share": 0.857,
       "mean": 0.004,
       "n": 7,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.03,
-      "p99": 0.03,
-      "zero_share": 0.857
+      "p99": 0.03
      },
      "INP": {
       "mean": 57.0,
@@ -2702,13 +2703,13 @@
     },
     "page/desktop": {
      "CLS": {
+      "le_first_bucket_share": 0.818,
       "mean": 0.147,
       "n": 11,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 1.6,
-      "p99": 1.6,
-      "zero_share": 0.818
+      "p99": 1.6
      },
      "INP": {
       "mean": 28.0,
@@ -2737,13 +2738,13 @@
     },
     "page/mobile": {
      "CLS": {
+      "le_first_bucket_share": 0.857,
       "mean": 0.005,
       "n": 7,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.04,
-      "p99": 0.04,
-      "zero_share": 0.857
+      "p99": 0.04
      },
      "INP": {
       "mean": 69.0,
@@ -2798,13 +2799,13 @@
     },
     "submit/desktop": {
      "CLS": {
+      "le_first_bucket_share": 0.667,
       "mean": 0.027,
       "n": 6,
       "p50": 0.01,
       "p75": 0.08,
       "p95": 0.08,
-      "p99": 0.08,
-      "zero_share": 0.667
+      "p99": 0.08
      },
      "INP": {
       "mean": 52.0,
@@ -2833,13 +2834,13 @@
     },
     "submit/mobile": {
      "CLS": {
+      "le_first_bucket_share": 1.0,
       "mean": 0.0,
       "n": 1,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.01,
-      "p99": 0.01,
-      "zero_share": 1.0
+      "p99": 0.01
      },
      "INP": {
       "mean": 39.0,
@@ -2868,13 +2869,13 @@
     },
     "tag/desktop": {
      "CLS": {
+      "le_first_bucket_share": 0.77,
       "mean": 0.031,
       "n": 74,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.04,
-      "p99": 0.85,
-      "zero_share": 0.77
+      "p99": 0.85
      },
      "INP": {
       "mean": 0.0,
@@ -2903,13 +2904,13 @@
     },
     "tag/mobile": {
      "CLS": {
+      "le_first_bucket_share": 1.0,
       "mean": 0.0,
       "n": 10,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.01,
-      "p99": 0.01,
-      "zero_share": 1.0
+      "p99": 0.01
      },
      "INP": {
       "mean": 42.0,
@@ -2938,13 +2939,13 @@
     },
     "today/desktop": {
      "CLS": {
+      "le_first_bucket_share": 1.0,
       "mean": 0.002,
       "n": 18,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.01,
-      "p99": 0.01,
-      "zero_share": 1.0
+      "p99": 0.01
      },
      "INP": {
       "mean": 10.0,
@@ -2973,13 +2974,13 @@
     },
     "today/mobile": {
      "CLS": {
+      "le_first_bucket_share": 0.968,
       "mean": 0.001,
       "n": 63,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.01,
-      "p99": 0.06,
-      "zero_share": 0.968
+      "p99": 0.06
      },
      "INP": {
       "mean": 52.0,
@@ -3036,13 +3037,13 @@
    "by_site": {
     "all": {
      "CLS": {
+      "le_first_bucket_share": 0.808,
       "mean": 0.04,
       "n": 2856,
       "p50": 0.01,
       "p75": 0.01,
       "p95": 0.29,
-      "p99": 0.44,
-      "zero_share": 0.808
+      "p99": 0.44
      },
      "INP": {
       "mean": 46.0,
