@@ -614,6 +614,21 @@ def test_admin_readers_use_definition_2_for_cls_and_flag_overflow(app, db, seede
     assert explorer["series"][""]["values"][-1] is None
 
 
+
+def test_withheld_mean_is_explained_to_screen_readers(app, admin_client, db, seeded_data, store, monkeypatch):
+    monkeypatch.setattr(site_analytics, "_helsinki_today", lambda: datetime(2026, 12, 11, 12, 30))
+    for index in range(12):
+        _record(app, {"metric": "CLS", "value": 0.02})  # definition 1
+    for index in range(10):
+        _record(app, _beacon("CLS", 0.3, nonce=f"{index:032x}"))
+    response = admin_client.get("/admin/analytics/?range=7&vitals_metric=CLS")
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    reason = "Keskiarvoa ei näytetä, koska osa aikavälin otoksista on kerätty vanhalla mittaustavalla."
+    assert f'aria-hidden="true">-</span><span class="visually-hidden">{reason}</span>' in html
+    assert "Vanhoja otoksia jätetty pois:\u00a012" in html
+    assert "Keskiarvo näkyy viivana, jos osa aikavälin CLS- tai INP-otoksista" in html
+
 def test_negative_cells_are_counted_not_hidden(app, db, seeded_data, store, monkeypatch):
     monkeypatch.setattr(site_analytics, "_helsinki_today", lambda: datetime(2026, 12, 11, 12, 30))
     _record(app, _beacon("CLS", 0.05, nav="navigate"))
