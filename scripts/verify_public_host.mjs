@@ -779,7 +779,7 @@ try {
   assert.doesNotMatch(todayPage.html, /Ladataan mielenosoituksia/, 'Server-rendered today page must not show the loading placeholder');
   assert.doesNotMatch(todayPage.html, /<noscript><article/, 'The no-JavaScript list is not repeated under server-rendered events');
   assert.match(todayDocument.html, /class="[^"]*demo-card[^"]*"/, 'City today results are server-rendered');
-
+  { // Own scope: the today and calendar pages each carry this check.
   // Cards decide their "Tänään" badge by Helsinki's day, the day the API and the
   // browser use, so a host in another time zone renders what the browser hydrates.
   // A separate fixture API serves rows dated the requested day, plus hostile rows
@@ -801,7 +801,13 @@ try {
     const path = url.pathname.replace(/^\/hostile/, '');
     const send = body => { res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(body)); };
     const calendarMonth = /^\/api\/calendar\/(\d{4})\/(\d{1,2})$/.exec(path);
-    if (calendarMonth) return send({ year: Number(calendarMonth[1]), month: Number(calendarMonth[2]), total: 2, days: [{ date: helsinkiToday(), count: 2 }] });
+    if (calendarMonth) {
+      // Every day of the month has events, so the selected day always reads its batch.
+      const [year, month] = [Number(calendarMonth[1]), Number(calendarMonth[2])];
+      const days = Array.from({ length: new Date(Date.UTC(year, month, 0)).getUTCDate() },
+        (_, index) => ({ date: `${year}-${String(month).padStart(2, '0')}-${String(index + 1).padStart(2, '0')}`, count: 2 }));
+      return send({ year, month, total: days.length * 2, days });
+    }
     if (path === '/api/demonstrations') {
       const date = url.searchParams.get('date_start') || helsinkiToday();
       const results = cardRows(date, hostile);
@@ -859,6 +865,8 @@ try {
   assert.equal(hostileToday.status, 200);
   assertSafeCards(hostileToday.html, 'Today page');
   cardApi.close();
+  }
+
   const unavailableCities = await detailPage({ path: '/cities', apiReadBase: `${apiReadBase}/missing-api` });
   assert.equal(unavailableCities.status, 503);
   assert.equal(bootstrap(unavailableCities.html).cities, null);
