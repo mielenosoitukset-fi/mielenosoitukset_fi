@@ -182,7 +182,9 @@ def test_public_pages_load_pinned_first_party_vitals_without_identifiers():
     assert 'document.addEventListener("visibilitychange"' in script
     assert 'document.visibilityState === "hidden"' in script
     assert 'window.addEventListener("pageshow"' in script
-    assert "if (event.persisted) visit = newVisit();" in script
+    # A capture listener, so the new visit exists before web-vitals reports a
+    # restored page's TTFB from its own capture-phase listener.
+    assert "if (event.persisted) visit = newVisit();\n  }, true);" in script
     assert "visit = newVisit();" in script
     # The per-visit nonce lives only in memory and comes from the crypto API.
     assert "window.crypto.getRandomValues(bytes)" in script

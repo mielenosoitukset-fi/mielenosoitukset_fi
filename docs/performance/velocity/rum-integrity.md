@@ -133,6 +133,12 @@ critical-path lane.
   page's own non-capture listener started the new visit, so the value went
   into the discarded previous visit. The page's listener is now a capture
   listener registered before the web-vitals callbacks.
+- **A break in TTFB at release.** Production has never recorded a bfcache
+  TTFB sample, so after this change every restore adds a TTFB of 0 (the
+  library's definition, also used by CrUX). The overall TTFB percentiles drop
+  at the release without any page getting faster. Compare TTFB across the
+  release without `by.nav.back-forward-cache`, or quote non-bfcache
+  navigations only.
 
 ### Rolling 24 hours from hour marginals
 
