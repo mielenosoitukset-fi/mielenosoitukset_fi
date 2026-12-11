@@ -1,0 +1,43 @@
+{
+  "id": "20261211-lcptail-stop-semantics",
+  "lane": "lcp-tail",
+  "problem": "Listing mobile LCP p99 is in the 15-30 s bucket (28 d); hypothesis H1: LCP keeps updating while the visitor scrolls or auto-load appends cards, because web-vitals 6.2.2 finalizes only on keydown, click and visibilitychange.",
+  "baseline_commit": "96d027cb (deployed, /health build_sha)",
+  "candidate_commit": null,
+  "mechanism": "If the browser does not stop LCP on user scroll, scroll-revealed or appended larger card pictures would become late LCP entries.",
+  "expected": "If H1 holds: new candidates painted after a wheel/touch scroll are still reported.",
+  "conditions": "scripts/perf/lcp_tail/stop_semantics.mjs; Playwright 1.63, Chromium 153.0.8010.12 headless, WebKit 26.6; local synthetic page 390x844; appended image 0.5 s after the input; pending image laid out before the input with its response 3 s after load start; plus WebKit source reading (LargestContentfulPaintData.cpp since 56565b0ae7, WebPageCocoa.mm updateVisibleContentRects -> applyScrollUpdate(ScrollType::User))",
+  "n": 3,
+  "results": {
+    "final_lcp_element_at_ms": {
+      "chromium/append-after-input/none": "appended@1336",
+      "chromium/append-after-input/wheel": "a@12",
+      "chromium/append-after-input/programmatic": "appended@1332",
+      "chromium/append-after-input/click": "a@12",
+      "chromium/append-after-input/keydown": "a@20",
+      "chromium/scroll-to-lazy/wheel": "a@20",
+      "chromium/scroll-to-lazy/programmatic": "a@12",
+      "chromium/pending-before-input/none": "pending@3016",
+      "chromium/pending-before-input/wheel": "t@20",
+      "chromium/pending-before-input/click": "t@16",
+      "chromium/pending-before-input/keydown": "t@12",
+      "webkit/append-after-input/none": "appended@1388",
+      "webkit/append-after-input/wheel": "a@36",
+      "webkit/append-after-input/programmatic": "appended@1344",
+      "webkit/append-after-input/click": "a@44",
+      "webkit/append-after-input/keydown": "a@24",
+      "webkit/scroll-to-lazy/wheel": "a@28",
+      "webkit/scroll-to-lazy/programmatic": "a@40",
+      "webkit/pending-before-input/none": "pending@3036",
+      "webkit/pending-before-input/wheel": "t@12",
+      "webkit/pending-before-input/click": "t@10",
+      "webkit/pending-before-input/keydown": "t@12"
+    },
+    "repeatability": "3 independent runs; the final LCP element was identical in all 22 engine/scenario/input combinations (timestamps vary by a few ms).",
+    "listing_touch_scroll_400k": "Real listing markup, 400k profile, touch scrolls from first paint + 1 s (arms.mjs JOURNEY=scroll, n=3): final LCP h1#listing-title at 5252/5168/5064 ms (= FCP); untouched base 13996 ms (n=8). The first card's picture completed later in all three runs and was not reported. Rows: benchmark-results/20261211-lcptail-arms.jsonl series scroll."
+  },
+  "artifact": "benchmark-results/20261211-lcptail-stop-semantics.json (3 runs x 22 combinations); lcp-tail.md H1 table",
+  "verdict": "kept: H1 rejected. Chromium and WebKit stop new candidates after wheel scroll, click and keydown, including an image already laid out but not yet painted; only programmatic scroll does not stop LCP.",
+  "side_effects": "none (local page, no network)",
+  "reviewer": "lead adversarial review pending"
+}

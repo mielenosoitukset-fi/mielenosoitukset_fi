@@ -1,0 +1,1080 @@
+[
+ {
+  "run": 1,
+  "engine": "chromium",
+  "scenario": "append-after-input",
+  "input": "none",
+  "entries": [
+   {
+    "t": 20,
+    "size": 24000,
+    "el": "a"
+   },
+   {
+    "t": 1336,
+    "size": 114000,
+    "el": "appended"
+   }
+  ]
+ },
+ {
+  "run": 1,
+  "engine": "chromium",
+  "scenario": "append-after-input",
+  "input": "wheel",
+  "entries": [
+   {
+    "t": 12,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 1,
+  "engine": "chromium",
+  "scenario": "append-after-input",
+  "input": "programmatic",
+  "entries": [
+   {
+    "t": 20,
+    "size": 8769,
+    "el": "t"
+   },
+   {
+    "t": 32,
+    "size": 24000,
+    "el": "a"
+   },
+   {
+    "t": 1332,
+    "size": 114000,
+    "el": "appended"
+   }
+  ]
+ },
+ {
+  "run": 1,
+  "engine": "chromium",
+  "scenario": "append-after-input",
+  "input": "click",
+  "entries": [
+   {
+    "t": 12,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 1,
+  "engine": "chromium",
+  "scenario": "append-after-input",
+  "input": "keydown",
+  "entries": [
+   {
+    "t": 20,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 1,
+  "engine": "chromium",
+  "scenario": "scroll-to-lazy",
+  "input": "wheel",
+  "entries": [
+   {
+    "t": 20,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 1,
+  "engine": "chromium",
+  "scenario": "scroll-to-lazy",
+  "input": "programmatic",
+  "entries": [
+   {
+    "t": 12,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 1,
+  "engine": "chromium",
+  "scenario": "pending-before-input",
+  "input": "none",
+  "entries": [
+   {
+    "t": 20,
+    "size": 8769,
+    "el": "t"
+   },
+   {
+    "t": 3016,
+    "size": 114000,
+    "el": "pending"
+   }
+  ]
+ },
+ {
+  "run": 1,
+  "engine": "chromium",
+  "scenario": "pending-before-input",
+  "input": "wheel",
+  "entries": [
+   {
+    "t": 20,
+    "size": 8769,
+    "el": "t"
+   }
+  ]
+ },
+ {
+  "run": 1,
+  "engine": "chromium",
+  "scenario": "pending-before-input",
+  "input": "click",
+  "entries": [
+   {
+    "t": 16,
+    "size": 8769,
+    "el": "t"
+   }
+  ]
+ },
+ {
+  "run": 1,
+  "engine": "chromium",
+  "scenario": "pending-before-input",
+  "input": "keydown",
+  "entries": [
+   {
+    "t": 12,
+    "size": 8769,
+    "el": "t"
+   }
+  ]
+ },
+ {
+  "run": 1,
+  "engine": "webkit",
+  "scenario": "append-after-input",
+  "input": "none",
+  "entries": [
+   {
+    "t": 110,
+    "size": 8748,
+    "el": "t"
+   },
+   {
+    "t": 148,
+    "size": 24000,
+    "el": "a"
+   },
+   {
+    "t": 1388,
+    "size": 114000,
+    "el": "appended"
+   }
+  ]
+ },
+ {
+  "run": 1,
+  "engine": "webkit",
+  "scenario": "append-after-input",
+  "input": "wheel",
+  "entries": [
+   {
+    "t": 8,
+    "size": 8748,
+    "el": "t"
+   },
+   {
+    "t": 36,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 1,
+  "engine": "webkit",
+  "scenario": "append-after-input",
+  "input": "programmatic",
+  "entries": [
+   {
+    "t": 8,
+    "size": 8748,
+    "el": "t"
+   },
+   {
+    "t": 36,
+    "size": 24000,
+    "el": "a"
+   },
+   {
+    "t": 1344,
+    "size": 114000,
+    "el": "appended"
+   }
+  ]
+ },
+ {
+  "run": 1,
+  "engine": "webkit",
+  "scenario": "append-after-input",
+  "input": "click",
+  "entries": [
+   {
+    "t": 15,
+    "size": 8748,
+    "el": "t"
+   },
+   {
+    "t": 44,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 1,
+  "engine": "webkit",
+  "scenario": "append-after-input",
+  "input": "keydown",
+  "entries": [
+   {
+    "t": 9,
+    "size": 8748,
+    "el": "t"
+   },
+   {
+    "t": 24,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 1,
+  "engine": "webkit",
+  "scenario": "scroll-to-lazy",
+  "input": "wheel",
+  "entries": [
+   {
+    "t": 13,
+    "size": 8748,
+    "el": "t"
+   },
+   {
+    "t": 28,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 1,
+  "engine": "webkit",
+  "scenario": "scroll-to-lazy",
+  "input": "programmatic",
+  "entries": [
+   {
+    "t": 11,
+    "size": 8748,
+    "el": "t"
+   },
+   {
+    "t": 40,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 1,
+  "engine": "webkit",
+  "scenario": "pending-before-input",
+  "input": "none",
+  "entries": [
+   {
+    "t": 39,
+    "size": 8748,
+    "el": "t"
+   },
+   {
+    "t": 3036,
+    "size": 114000,
+    "el": "pending"
+   }
+  ]
+ },
+ {
+  "run": 1,
+  "engine": "webkit",
+  "scenario": "pending-before-input",
+  "input": "wheel",
+  "entries": [
+   {
+    "t": 12,
+    "size": 8748,
+    "el": "t"
+   }
+  ]
+ },
+ {
+  "run": 1,
+  "engine": "webkit",
+  "scenario": "pending-before-input",
+  "input": "click",
+  "entries": [
+   {
+    "t": 10,
+    "size": 8748,
+    "el": "t"
+   }
+  ]
+ },
+ {
+  "run": 1,
+  "engine": "webkit",
+  "scenario": "pending-before-input",
+  "input": "keydown",
+  "entries": [
+   {
+    "t": 12,
+    "size": 8748,
+    "el": "t"
+   }
+  ]
+ },
+ {
+  "run": 2,
+  "engine": "chromium",
+  "scenario": "append-after-input",
+  "input": "none",
+  "entries": [
+   {
+    "t": 20,
+    "size": 8769,
+    "el": "t"
+   },
+   {
+    "t": 32,
+    "size": 24000,
+    "el": "a"
+   },
+   {
+    "t": 1332,
+    "size": 114000,
+    "el": "appended"
+   }
+  ]
+ },
+ {
+  "run": 2,
+  "engine": "chromium",
+  "scenario": "append-after-input",
+  "input": "wheel",
+  "entries": [
+   {
+    "t": 20,
+    "size": 8769,
+    "el": "t"
+   },
+   {
+    "t": 32,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 2,
+  "engine": "chromium",
+  "scenario": "append-after-input",
+  "input": "programmatic",
+  "entries": [
+   {
+    "t": 28,
+    "size": 24000,
+    "el": "a"
+   },
+   {
+    "t": 1344,
+    "size": 114000,
+    "el": "appended"
+   }
+  ]
+ },
+ {
+  "run": 2,
+  "engine": "chromium",
+  "scenario": "append-after-input",
+  "input": "click",
+  "entries": [
+   {
+    "t": 28,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 2,
+  "engine": "chromium",
+  "scenario": "append-after-input",
+  "input": "keydown",
+  "entries": [
+   {
+    "t": 64,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 2,
+  "engine": "chromium",
+  "scenario": "scroll-to-lazy",
+  "input": "wheel",
+  "entries": [
+   {
+    "t": 20,
+    "size": 8769,
+    "el": "t"
+   },
+   {
+    "t": 32,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 2,
+  "engine": "chromium",
+  "scenario": "scroll-to-lazy",
+  "input": "programmatic",
+  "entries": [
+   {
+    "t": 20,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 2,
+  "engine": "chromium",
+  "scenario": "pending-before-input",
+  "input": "none",
+  "entries": [
+   {
+    "t": 24,
+    "size": 8769,
+    "el": "t"
+   },
+   {
+    "t": 3016,
+    "size": 114000,
+    "el": "pending"
+   }
+  ]
+ },
+ {
+  "run": 2,
+  "engine": "chromium",
+  "scenario": "pending-before-input",
+  "input": "wheel",
+  "entries": [
+   {
+    "t": 24,
+    "size": 8769,
+    "el": "t"
+   }
+  ]
+ },
+ {
+  "run": 2,
+  "engine": "chromium",
+  "scenario": "pending-before-input",
+  "input": "click",
+  "entries": [
+   {
+    "t": 24,
+    "size": 8769,
+    "el": "t"
+   }
+  ]
+ },
+ {
+  "run": 2,
+  "engine": "chromium",
+  "scenario": "pending-before-input",
+  "input": "keydown",
+  "entries": [
+   {
+    "t": 24,
+    "size": 8769,
+    "el": "t"
+   }
+  ]
+ },
+ {
+  "run": 2,
+  "engine": "webkit",
+  "scenario": "append-after-input",
+  "input": "none",
+  "entries": [
+   {
+    "t": 193,
+    "size": 8748,
+    "el": "t"
+   },
+   {
+    "t": 220,
+    "size": 24000,
+    "el": "a"
+   },
+   {
+    "t": 1460,
+    "size": 114000,
+    "el": "appended"
+   }
+  ]
+ },
+ {
+  "run": 2,
+  "engine": "webkit",
+  "scenario": "append-after-input",
+  "input": "wheel",
+  "entries": [
+   {
+    "t": 18,
+    "size": 8748,
+    "el": "t"
+   },
+   {
+    "t": 40,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 2,
+  "engine": "webkit",
+  "scenario": "append-after-input",
+  "input": "programmatic",
+  "entries": [
+   {
+    "t": 11,
+    "size": 8748,
+    "el": "t"
+   },
+   {
+    "t": 40,
+    "size": 24000,
+    "el": "a"
+   },
+   {
+    "t": 1356,
+    "size": 114000,
+    "el": "appended"
+   }
+  ]
+ },
+ {
+  "run": 2,
+  "engine": "webkit",
+  "scenario": "append-after-input",
+  "input": "click",
+  "entries": [
+   {
+    "t": 29,
+    "size": 8748,
+    "el": "t"
+   },
+   {
+    "t": 44,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 2,
+  "engine": "webkit",
+  "scenario": "append-after-input",
+  "input": "keydown",
+  "entries": [
+   {
+    "t": 32,
+    "size": 8748,
+    "el": "t"
+   },
+   {
+    "t": 64,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 2,
+  "engine": "webkit",
+  "scenario": "scroll-to-lazy",
+  "input": "wheel",
+  "entries": [
+   {
+    "t": 17,
+    "size": 8748,
+    "el": "t"
+   },
+   {
+    "t": 48,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 2,
+  "engine": "webkit",
+  "scenario": "scroll-to-lazy",
+  "input": "programmatic",
+  "entries": [
+   {
+    "t": 15,
+    "size": 8748,
+    "el": "t"
+   },
+   {
+    "t": 40,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 2,
+  "engine": "webkit",
+  "scenario": "pending-before-input",
+  "input": "none",
+  "entries": [
+   {
+    "t": 31,
+    "size": 8748,
+    "el": "t"
+   },
+   {
+    "t": 3080,
+    "size": 114000,
+    "el": "pending"
+   }
+  ]
+ },
+ {
+  "run": 2,
+  "engine": "webkit",
+  "scenario": "pending-before-input",
+  "input": "wheel",
+  "entries": [
+   {
+    "t": 13,
+    "size": 8748,
+    "el": "t"
+   }
+  ]
+ },
+ {
+  "run": 2,
+  "engine": "webkit",
+  "scenario": "pending-before-input",
+  "input": "click",
+  "entries": [
+   {
+    "t": 12,
+    "size": 8748,
+    "el": "t"
+   }
+  ]
+ },
+ {
+  "run": 2,
+  "engine": "webkit",
+  "scenario": "pending-before-input",
+  "input": "keydown",
+  "entries": [
+   {
+    "t": 10,
+    "size": 8748,
+    "el": "t"
+   }
+  ]
+ },
+ {
+  "run": 3,
+  "engine": "chromium",
+  "scenario": "append-after-input",
+  "input": "none",
+  "entries": [
+   {
+    "t": 24,
+    "size": 24000,
+    "el": "a"
+   },
+   {
+    "t": 1340,
+    "size": 114000,
+    "el": "appended"
+   }
+  ]
+ },
+ {
+  "run": 3,
+  "engine": "chromium",
+  "scenario": "append-after-input",
+  "input": "wheel",
+  "entries": [
+   {
+    "t": 16,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 3,
+  "engine": "chromium",
+  "scenario": "append-after-input",
+  "input": "programmatic",
+  "entries": [
+   {
+    "t": 20,
+    "size": 24000,
+    "el": "a"
+   },
+   {
+    "t": 1352,
+    "size": 114000,
+    "el": "appended"
+   }
+  ]
+ },
+ {
+  "run": 3,
+  "engine": "chromium",
+  "scenario": "append-after-input",
+  "input": "click",
+  "entries": [
+   {
+    "t": 24,
+    "size": 8769,
+    "el": "t"
+   },
+   {
+    "t": 32,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 3,
+  "engine": "chromium",
+  "scenario": "append-after-input",
+  "input": "keydown",
+  "entries": [
+   {
+    "t": 16,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 3,
+  "engine": "chromium",
+  "scenario": "scroll-to-lazy",
+  "input": "wheel",
+  "entries": [
+   {
+    "t": 24,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 3,
+  "engine": "chromium",
+  "scenario": "scroll-to-lazy",
+  "input": "programmatic",
+  "entries": [
+   {
+    "t": 32,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 3,
+  "engine": "chromium",
+  "scenario": "pending-before-input",
+  "input": "none",
+  "entries": [
+   {
+    "t": 20,
+    "size": 8769,
+    "el": "t"
+   },
+   {
+    "t": 3020,
+    "size": 114000,
+    "el": "pending"
+   }
+  ]
+ },
+ {
+  "run": 3,
+  "engine": "chromium",
+  "scenario": "pending-before-input",
+  "input": "wheel",
+  "entries": [
+   {
+    "t": 36,
+    "size": 8769,
+    "el": "t"
+   }
+  ]
+ },
+ {
+  "run": 3,
+  "engine": "chromium",
+  "scenario": "pending-before-input",
+  "input": "click",
+  "entries": [
+   {
+    "t": 36,
+    "size": 8769,
+    "el": "t"
+   }
+  ]
+ },
+ {
+  "run": 3,
+  "engine": "chromium",
+  "scenario": "pending-before-input",
+  "input": "keydown",
+  "entries": [
+   {
+    "t": 36,
+    "size": 8769,
+    "el": "t"
+   }
+  ]
+ },
+ {
+  "run": 3,
+  "engine": "webkit",
+  "scenario": "append-after-input",
+  "input": "none",
+  "entries": [
+   {
+    "t": 109,
+    "size": 8748,
+    "el": "t"
+   },
+   {
+    "t": 136,
+    "size": 24000,
+    "el": "a"
+   },
+   {
+    "t": 1372,
+    "size": 114000,
+    "el": "appended"
+   }
+  ]
+ },
+ {
+  "run": 3,
+  "engine": "webkit",
+  "scenario": "append-after-input",
+  "input": "wheel",
+  "entries": [
+   {
+    "t": 13,
+    "size": 8748,
+    "el": "t"
+   },
+   {
+    "t": 44,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 3,
+  "engine": "webkit",
+  "scenario": "append-after-input",
+  "input": "programmatic",
+  "entries": [
+   {
+    "t": 15,
+    "size": 8748,
+    "el": "t"
+   },
+   {
+    "t": 44,
+    "size": 24000,
+    "el": "a"
+   },
+   {
+    "t": 1372,
+    "size": 114000,
+    "el": "appended"
+   }
+  ]
+ },
+ {
+  "run": 3,
+  "engine": "webkit",
+  "scenario": "append-after-input",
+  "input": "click",
+  "entries": [
+   {
+    "t": 34,
+    "size": 8748,
+    "el": "t"
+   },
+   {
+    "t": 72,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 3,
+  "engine": "webkit",
+  "scenario": "append-after-input",
+  "input": "keydown",
+  "entries": [
+   {
+    "t": 14,
+    "size": 8748,
+    "el": "t"
+   },
+   {
+    "t": 40,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 3,
+  "engine": "webkit",
+  "scenario": "scroll-to-lazy",
+  "input": "wheel",
+  "entries": [
+   {
+    "t": 10,
+    "size": 8748,
+    "el": "t"
+   },
+   {
+    "t": 28,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 3,
+  "engine": "webkit",
+  "scenario": "scroll-to-lazy",
+  "input": "programmatic",
+  "entries": [
+   {
+    "t": 15,
+    "size": 8748,
+    "el": "t"
+   },
+   {
+    "t": 32,
+    "size": 24000,
+    "el": "a"
+   }
+  ]
+ },
+ {
+  "run": 3,
+  "engine": "webkit",
+  "scenario": "pending-before-input",
+  "input": "none",
+  "entries": [
+   {
+    "t": 24,
+    "size": 8748,
+    "el": "t"
+   },
+   {
+    "t": 3060,
+    "size": 114000,
+    "el": "pending"
+   }
+  ]
+ },
+ {
+  "run": 3,
+  "engine": "webkit",
+  "scenario": "pending-before-input",
+  "input": "wheel",
+  "entries": [
+   {
+    "t": 23,
+    "size": 8748,
+    "el": "t"
+   }
+  ]
+ },
+ {
+  "run": 3,
+  "engine": "webkit",
+  "scenario": "pending-before-input",
+  "input": "click",
+  "entries": [
+   {
+    "t": 48,
+    "size": 8748,
+    "el": "t"
+   }
+  ]
+ },
+ {
+  "run": 3,
+  "engine": "webkit",
+  "scenario": "pending-before-input",
+  "input": "keydown",
+  "entries": [
+   {
+    "t": 18,
+    "size": 8748,
+    "el": "t"
+   }
+  ]
+ }
+]

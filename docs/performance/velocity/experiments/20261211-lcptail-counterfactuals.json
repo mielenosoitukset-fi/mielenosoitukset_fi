@@ -1,0 +1,360 @@
+{
+  "id": "20261211-lcptail-counterfactuals",
+  "lane": "lcp-tail",
+  "problem": "After the first-card priority fix the lab listing LCP is still above target; which transfers hold the first card picture back, and what card-size copies of uploads would change.",
+  "baseline_commit": "96d027cb (deployed markup, frozen)",
+  "candidate_commit": null,
+  "mechanism": "The first picture shares bandwidth with the app bundle, 303 KB of Font Awesome webfonts and other pictures; when an organizer upload (up to 1.79 MB) is the first card, its own size dominates.",
+  "expected": "Removing a competitor shortens the first picture load time; a card-size copy of an upload shortens it when that upload is the LCP picture.",
+  "conditions": "scripts/perf/lcp_tail/arms.mjs; Playwright 1.63, Chromium 153 headless; mobile and slow profiles at 390x844, DPR 3, touch; desktop at 1440x900, DPR 1. Production /demonstrations markup frozen at 2026-12-11 13:40 Europe/Helsinki (deployed 96d027cb), served to every arm with a modelled document TTFB (3 RTT + gzipped HTML / bandwidth). Every subresource from a local mirror (mirror_server.mjs): app assets rebuilt from 96d027cb, vendor files from npm, Google Fonts and card pictures copied once; Chromium resolves the production host names to the mirror only, so no run reaches production. Profiles: mobile = benchmark-protocol mobile (150 ms, 1.6 Mbit/s down, 750 kbit/s up, 4x CPU, ECT 4G); 400k = 400 ms, 400 kbit/s, 6x CPU, ECT 3G; 128k = 800 ms, 128 kbit/s down, 6x CPU, ECT 2G; desktop = 40 ms, 10 Mbit/s, 1x CPU. Cold context per run. Arm order rotated every repetition; bootstrap 95% CI of the median difference. Run 2026-12-11 from 14:45 Europe/Helsinki through the shared lab queue, one browser at a time. Labels: a run is PROVISIONAL when host load exceeded the lab limit or other browsers ran beside the lab queue; a cell is VALID when at most 10 % of its runs are PROVISIONAL; a difference is VALID only when both cells are. PROVISIONAL cells are to be repeated on a dedicated lab host. Network model: DevTools throttling shares bandwidth equally between requests, so the lab understates fetchpriority and overstates the cost of concurrent downloads. Counterfactual arms change requests in the harness only; no product change.",
+  "n": 15,
+  "results": {
+    "arms": {
+      "resized": "uploaded originals further down the page replaced by 800 px JPEG copies",
+      "nofa": "Font Awesome webfonts not loaded",
+      "all": "eager + resized + nofa",
+      "upfirst": "the 1,786,713-byte upload demo_pics-60809 shown as the eager first card",
+      "upfirst_resized": "upfirst with an 800 px JPEG copy (114,038 bytes; another encoder, the design fallback is 82,558 bytes)",
+      "upfirst_webp": "upfirst with the 800 px WebP the image-variants design makes (64,644 bytes)"
+    },
+    "400k/400k/cold/base": {
+      "status": "PROVISIONAL",
+      "provisional_samples": 15,
+      "provisional_reason": [
+        "host load above the lab limit",
+        "other browsers ran beside the lab queue"
+      ],
+      "n": 15,
+      "p50": 13356,
+      "p75": 13360,
+      "p95": 13380,
+      "max": 13388,
+      "fcp_p50": 4420,
+      "decomposition_median": {
+        "ttfb": 1345,
+        "resource_load_delay": 3062,
+        "resource_load_time": 8935,
+        "element_render_delay": 8
+      }
+    },
+    "400k/400k/cold/resized": {
+      "status": "PROVISIONAL",
+      "provisional_samples": 15,
+      "provisional_reason": [
+        "host load above the lab limit",
+        "other browsers ran beside the lab queue"
+      ],
+      "n": 15,
+      "p50": 13328,
+      "p75": 13332,
+      "p95": 13360,
+      "max": 13364,
+      "fcp_p50": 4408,
+      "decomposition_median": {
+        "ttfb": 1343,
+        "resource_load_delay": 3052,
+        "resource_load_time": 8934,
+        "element_render_delay": 8
+      },
+      "vs": "base",
+      "diff_status": "PROVISIONAL",
+      "median_diff": -28,
+      "median_diff_ci95": [
+        -92,
+        0
+      ]
+    },
+    "400k/400k/cold/nofa": {
+      "status": "PROVISIONAL",
+      "provisional_samples": 15,
+      "provisional_reason": [
+        "host load above the lab limit",
+        "other browsers ran beside the lab queue"
+      ],
+      "n": 15,
+      "p50": 10568,
+      "p75": 10596,
+      "p95": 10612,
+      "max": 10632,
+      "fcp_p50": 4420,
+      "decomposition_median": {
+        "ttfb": 1344,
+        "resource_load_delay": 3071,
+        "resource_load_time": 6172,
+        "element_render_delay": 7
+      },
+      "vs": "base",
+      "diff_status": "PROVISIONAL",
+      "median_diff": -2788,
+      "median_diff_ci95": [
+        -2820,
+        -2748
+      ]
+    },
+    "400k/400k/cold/all": {
+      "status": "PROVISIONAL",
+      "provisional_samples": 15,
+      "provisional_reason": [
+        "host load above the lab limit",
+        "other browsers ran beside the lab queue"
+      ],
+      "n": 15,
+      "p50": 9520,
+      "p75": 9520,
+      "p95": 9524,
+      "max": 9524,
+      "fcp_p50": 4684,
+      "decomposition_median": {
+        "ttfb": 1342,
+        "resource_load_delay": 28,
+        "resource_load_time": 8140,
+        "element_render_delay": 8
+      },
+      "vs": "base",
+      "diff_status": "PROVISIONAL",
+      "median_diff": -3836,
+      "median_diff_ci95": [
+        -3840,
+        -3812
+      ]
+    },
+    "mobile/mobile/cold/base": {
+      "status": "PROVISIONAL",
+      "provisional_samples": 14,
+      "provisional_reason": [
+        "host load above the lab limit"
+      ],
+      "n": 15,
+      "p50": 4424,
+      "p75": 4448,
+      "p95": 4572,
+      "max": 4580,
+      "fcp_p50": 1412,
+      "decomposition_median": {
+        "ttfb": 489,
+        "resource_load_delay": 910,
+        "resource_load_time": 3020,
+        "element_render_delay": 6
+      }
+    },
+    "mobile/mobile/cold/resized": {
+      "status": "PROVISIONAL",
+      "provisional_samples": 14,
+      "provisional_reason": [
+        "host load above the lab limit"
+      ],
+      "n": 15,
+      "p50": 4416,
+      "p75": 4432,
+      "p95": 4448,
+      "max": 4484,
+      "fcp_p50": 1408,
+      "decomposition_median": {
+        "ttfb": 491,
+        "resource_load_delay": 903,
+        "resource_load_time": 3017,
+        "element_render_delay": 7
+      },
+      "vs": "base",
+      "diff_status": "PROVISIONAL",
+      "median_diff": -8,
+      "median_diff_ci95": [
+        -32,
+        16
+      ]
+    },
+    "mobile/mobile/cold/nofa": {
+      "status": "PROVISIONAL",
+      "provisional_samples": 14,
+      "provisional_reason": [
+        "host load above the lab limit"
+      ],
+      "n": 15,
+      "p50": 3736,
+      "p75": 3748,
+      "p95": 3772,
+      "max": 3804,
+      "fcp_p50": 1428,
+      "decomposition_median": {
+        "ttfb": 489,
+        "resource_load_delay": 910,
+        "resource_load_time": 2322,
+        "element_render_delay": 8
+      },
+      "vs": "base",
+      "diff_status": "PROVISIONAL",
+      "median_diff": -688,
+      "median_diff_ci95": [
+        -720,
+        -668
+      ]
+    },
+    "mobile/mobile/cold/all": {
+      "status": "PROVISIONAL",
+      "provisional_samples": 15,
+      "provisional_reason": [
+        "host load above the lab limit"
+      ],
+      "n": 15,
+      "p50": 3200,
+      "p75": 3208,
+      "p95": 3240,
+      "max": 3256,
+      "fcp_p50": 1484,
+      "decomposition_median": {
+        "ttfb": 489,
+        "resource_load_delay": 19,
+        "resource_load_time": 2680,
+        "element_render_delay": 8
+      },
+      "vs": "base",
+      "diff_status": "PROVISIONAL",
+      "median_diff": -1224,
+      "median_diff_ci95": [
+        -1256,
+        -1208
+      ]
+    },
+    "upfirst-400k/400k/cold/upfirst": {
+      "status": "VALID",
+      "provisional_samples": 0,
+      "n": 15,
+      "p50": 61704,
+      "p75": 61732,
+      "p95": 61792,
+      "max": 61820,
+      "fcp_p50": 4644,
+      "decomposition_median": {
+        "ttfb": 1343,
+        "resource_load_delay": 25,
+        "resource_load_time": 60323,
+        "element_render_delay": 15
+      }
+    },
+    "upfirst-400k/400k/cold/upfirst_resized": {
+      "status": "VALID",
+      "provisional_samples": 1,
+      "provisional_reason": [
+        "host load above the lab limit"
+      ],
+      "n": 15,
+      "p50": 15524,
+      "p75": 15556,
+      "p95": 15556,
+      "max": 15608,
+      "fcp_p50": 4632,
+      "decomposition_median": {
+        "ttfb": 1343,
+        "resource_load_delay": 24,
+        "resource_load_time": 14155,
+        "element_render_delay": 6
+      },
+      "vs": "upfirst",
+      "diff_status": "VALID",
+      "median_diff": -46180,
+      "median_diff_ci95": [
+        -46208,
+        -46148
+      ],
+      "median_diff_valid_only": -46168
+    },
+    "upfirst-400k/400k/cold/upfirst_webp": {
+      "status": "VALID",
+      "provisional_samples": 0,
+      "n": 15,
+      "p50": 11496,
+      "p75": 11504,
+      "p95": 11536,
+      "max": 11564,
+      "fcp_p50": 4648,
+      "decomposition_median": {
+        "ttfb": 1343,
+        "resource_load_delay": 24,
+        "resource_load_time": 10113,
+        "element_render_delay": 7
+      },
+      "vs": "upfirst",
+      "diff_status": "VALID",
+      "median_diff": -50208,
+      "median_diff_ci95": [
+        -50256,
+        -50196
+      ]
+    },
+    "upfirst-mobile/mobile/cold/upfirst": {
+      "status": "PROVISIONAL",
+      "provisional_samples": 8,
+      "provisional_reason": [
+        "host load above the lab limit"
+      ],
+      "n": 15,
+      "p50": 14624,
+      "p75": 14632,
+      "p95": 14636,
+      "max": 14692,
+      "fcp_p50": 1460,
+      "decomposition_median": {
+        "ttfb": 488,
+        "resource_load_delay": 16,
+        "resource_load_time": 14106,
+        "element_render_delay": 15
+      }
+    },
+    "upfirst-mobile/mobile/cold/upfirst_resized": {
+      "status": "PROVISIONAL",
+      "provisional_samples": 7,
+      "provisional_reason": [
+        "host load above the lab limit"
+      ],
+      "n": 15,
+      "p50": 4900,
+      "p75": 4904,
+      "p95": 4904,
+      "max": 4920,
+      "fcp_p50": 1452,
+      "decomposition_median": {
+        "ttfb": 489,
+        "resource_load_delay": 16,
+        "resource_load_time": 4386,
+        "element_render_delay": 7
+      },
+      "vs": "upfirst",
+      "diff_status": "PROVISIONAL",
+      "median_diff": -9724,
+      "median_diff_ci95": [
+        -9736,
+        -9720
+      ]
+    },
+    "upfirst-mobile/mobile/cold/upfirst_webp": {
+      "status": "PROVISIONAL",
+      "provisional_samples": 7,
+      "provisional_reason": [
+        "host load above the lab limit"
+      ],
+      "n": 15,
+      "p50": 3764,
+      "p75": 3768,
+      "p95": 3772,
+      "max": 3772,
+      "fcp_p50": 1464,
+      "decomposition_median": {
+        "ttfb": 489,
+        "resource_load_delay": 17,
+        "resource_load_time": 3254,
+        "element_render_delay": 6
+      },
+      "vs": "upfirst",
+      "diff_status": "PROVISIONAL",
+      "median_diff": -10860,
+      "median_diff_ci95": [
+        -10868,
+        -10856
+      ]
+    }
+  },
+  "artifact": "benchmark-results/20261211-lcptail-mirror.jsonl, benchmark-results/20261211-lcptail-mirror-summary.json; docs/performance/velocity/lcp-tail.md; docs/performance/velocity/image-variants-design.md",
+  "verdict": "resized (copies of uploads lower on the page): mobile -8 ms (CI -32..16, PROVISIONAL), 400k -28 ms (CI -92..0, PROVISIONAL): no effect on this day's first card. nofa: mobile -688 ms (CI -720..-668, PROVISIONAL), 400k -2788 ms (CI -2820..-2748, PROVISIONAL): handed to velocity-critpath (PR #1643). all: mobile -1224 ms (CI -1256..-1208, PROVISIONAL), 400k -3836 ms (CI -3840..-3812, PROVISIONAL). Upload as first card, WebP copy vs original: mobile -10860 ms (CI -10868..-10856, PROVISIONAL), 400k -50208 ms (CI -50256..-50196, VALID); JPEG copy: mobile -9724 ms (CI -9736..-9720, PROVISIONAL), 400k -46180 ms (CI -46208..-46148, VALID). The original upload gives 61.7 s at 400k, above the 60 s RUM ingest ceiling. Supersedes the first version of this record (withdrawn production series; its resized arm served the copies outside the throttling and overstated them).",
+  "side_effects": "None: lab only.",
+  "reviewer": "Lead review pending."
+}

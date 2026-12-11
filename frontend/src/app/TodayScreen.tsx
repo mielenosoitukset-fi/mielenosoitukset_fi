@@ -19,6 +19,6 @@ export default function TodayScreen({ city: value, listing, config, session }: {
     <nav aria-label={en ? 'Breadcrumb' : 'Murupolku'}><ol className="discovery-breadcrumbs"><li><a href="/">{en ? 'Home' : 'Etusivu'}</a></li>
       <li><a href="/cities">{en ? 'Cities' : 'Kaupungit'}</a></li>{city && <li><a href={`/city/${city.key}`}>{city.name}</a></li>}<li aria-current="page">{en ? 'Today' : 'Tänään'}</li></ol></nav>
     <div className="today-context"><p>{dayLabel(day, config.locale)}</p><a href={city ? `/city/${city.key}` : '/demonstrations'}>{en ? 'See upcoming demonstrations too' : 'Katso myös tulevat mielenosoitukset'}</a></div>
-    <PublicListingPage {...props} initialData={listing?.page} initialSearch={listing?.query} />
+    <PublicListingPage {...props} priorityFirst initialData={listing?.page} initialSearch={listing?.query} />
   </article>;
 }

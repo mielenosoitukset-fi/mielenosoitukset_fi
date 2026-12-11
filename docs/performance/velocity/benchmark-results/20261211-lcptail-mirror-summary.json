@@ -1,0 +1,630 @@
+{
+ "_about": "lcp-tail local-mirror series, 2026-12-11. Every subresource from a local mirror; the document is the frozen production markup of deployed 96d027cb. A cell is VALID when at most 10 % of its runs are PROVISIONAL, and a difference is VALID only when both cells are; a run is PROVISIONAL when host load exceeded the lab limit or other browsers ran beside the lab queue. Runs cut by a queue stop are excluded.",
+ "excluded_runs": 2,
+ "128k/128k/cold/base": {
+  "n": 4,
+  "status": "VALID",
+  "provisional_samples": 0,
+  "p50": 39576,
+  "p75": 39576,
+  "p95": 39672,
+  "min": 39296,
+  "max": 39672,
+  "fcp_p50": 11516,
+  "decomposition_median": {
+   "ttfb": 2837,
+   "resource_load_delay": 8654,
+   "resource_load_time": 28059,
+   "element_render_delay": 6
+  },
+  "lcp_element": [
+   "img card#0"
+  ],
+  "lcp_element_url": [
+   "demo_preview-60536.jpg"
+  ]
+ },
+ "128k/128k/cold/eager": {
+  "n": 4,
+  "status": "PROVISIONAL",
+  "provisional_samples": 1,
+  "p50": 33580,
+  "p75": 33580,
+  "p95": 33668,
+  "min": 33572,
+  "max": 33668,
+  "fcp_p50": 12348,
+  "decomposition_median": {
+   "ttfb": 2838,
+   "resource_load_delay": 25,
+   "resource_load_time": 30706,
+   "element_render_delay": 6
+  },
+  "lcp_element": [
+   "img card#0"
+  ],
+  "lcp_element_url": [
+   "demo_preview-60536.jpg"
+  ],
+  "provisional_reason": [
+   "host load above the lab limit"
+  ],
+  "vs": "base",
+  "diff_status": "PROVISIONAL",
+  "median_diff": -5952,
+  "median_diff_ci95": null
+ },
+ "128k/128k/cold/all": {
+  "n": 4,
+  "status": "PROVISIONAL",
+  "provisional_samples": 2,
+  "p50": 27960,
+  "p75": 27960,
+  "p95": 28044,
+  "min": 27948,
+  "max": 28044,
+  "fcp_p50": 12344,
+  "decomposition_median": {
+   "ttfb": 2838,
+   "resource_load_delay": 27,
+   "resource_load_time": 25080,
+   "element_render_delay": 6
+  },
+  "lcp_element": [
+   "img card#0"
+  ],
+  "lcp_element_url": [
+   "demo_preview-60536.jpg"
+  ],
+  "provisional_reason": [
+   "host load above the lab limit"
+  ],
+  "vs": "base",
+  "diff_status": "PROVISIONAL",
+  "median_diff": -11574,
+  "median_diff_ci95": null
+ },
+ "400k/400k/cold/base": {
+  "n": 15,
+  "status": "PROVISIONAL",
+  "provisional_samples": 15,
+  "p50": 13356,
+  "p75": 13360,
+  "p95": 13380,
+  "min": 13272,
+  "max": 13388,
+  "fcp_p50": 4420,
+  "decomposition_median": {
+   "ttfb": 1345,
+   "resource_load_delay": 3062,
+   "resource_load_time": 8935,
+   "element_render_delay": 8
+  },
+  "lcp_element": [
+   "img card#0"
+  ],
+  "lcp_element_url": [
+   "demo_preview-60536.jpg"
+  ],
+  "provisional_reason": [
+   "host load above the lab limit",
+   "other browsers ran beside the lab queue"
+  ]
+ },
+ "400k/400k/cold/eager": {
+  "n": 15,
+  "status": "PROVISIONAL",
+  "provisional_samples": 15,
+  "p50": 11200,
+  "p75": 11212,
+  "p95": 11232,
+  "min": 11168,
+  "max": 11288,
+  "fcp_p50": 4696,
+  "decomposition_median": {
+   "ttfb": 1345,
+   "resource_load_delay": 29,
+   "resource_load_time": 9822,
+   "element_render_delay": 6
+  },
+  "lcp_element": [
+   "img card#0"
+  ],
+  "lcp_element_url": [
+   "demo_preview-60536.jpg"
+  ],
+  "provisional_reason": [
+   "host load above the lab limit",
+   "other browsers ran beside the lab queue"
+  ],
+  "vs": "base",
+  "diff_status": "PROVISIONAL",
+  "median_diff": -2156,
+  "median_diff_ci95": [
+   -2160,
+   -2128
+  ]
+ },
+ "400k/400k/cold/resized": {
+  "n": 15,
+  "status": "PROVISIONAL",
+  "provisional_samples": 15,
+  "p50": 13328,
+  "p75": 13332,
+  "p95": 13360,
+  "min": 12888,
+  "max": 13364,
+  "fcp_p50": 4408,
+  "decomposition_median": {
+   "ttfb": 1343,
+   "resource_load_delay": 3052,
+   "resource_load_time": 8934,
+   "element_render_delay": 8
+  },
+  "lcp_element": [
+   "img card#0"
+  ],
+  "lcp_element_url": [
+   "demo_preview-60536.jpg"
+  ],
+  "provisional_reason": [
+   "host load above the lab limit",
+   "other browsers ran beside the lab queue"
+  ],
+  "vs": "base",
+  "diff_status": "PROVISIONAL",
+  "median_diff": -28,
+  "median_diff_ci95": [
+   -92,
+   0
+  ]
+ },
+ "400k/400k/cold/nofa": {
+  "n": 15,
+  "status": "PROVISIONAL",
+  "provisional_samples": 15,
+  "p50": 10568,
+  "p75": 10596,
+  "p95": 10612,
+  "min": 10448,
+  "max": 10632,
+  "fcp_p50": 4420,
+  "decomposition_median": {
+   "ttfb": 1344,
+   "resource_load_delay": 3071,
+   "resource_load_time": 6172,
+   "element_render_delay": 7
+  },
+  "lcp_element": [
+   "img card#0"
+  ],
+  "lcp_element_url": [
+   "demo_preview-60536.jpg"
+  ],
+  "provisional_reason": [
+   "host load above the lab limit",
+   "other browsers ran beside the lab queue"
+  ],
+  "vs": "base",
+  "diff_status": "PROVISIONAL",
+  "median_diff": -2788,
+  "median_diff_ci95": [
+   -2820,
+   -2748
+  ]
+ },
+ "400k/400k/cold/all": {
+  "n": 15,
+  "status": "PROVISIONAL",
+  "provisional_samples": 15,
+  "p50": 9520,
+  "p75": 9520,
+  "p95": 9524,
+  "min": 9492,
+  "max": 9524,
+  "fcp_p50": 4684,
+  "decomposition_median": {
+   "ttfb": 1342,
+   "resource_load_delay": 28,
+   "resource_load_time": 8140,
+   "element_render_delay": 8
+  },
+  "lcp_element": [
+   "img card#0"
+  ],
+  "lcp_element_url": [
+   "demo_preview-60536.jpg"
+  ],
+  "provisional_reason": [
+   "host load above the lab limit",
+   "other browsers ran beside the lab queue"
+  ],
+  "vs": "base",
+  "diff_status": "PROVISIONAL",
+  "median_diff": -3836,
+  "median_diff_ci95": [
+   -3840,
+   -3812
+  ]
+ },
+ "desktop/desktop/cold/base": {
+  "n": 15,
+  "status": "VALID",
+  "provisional_samples": 0,
+  "p50": 1144,
+  "p75": 1152,
+  "p95": 1176,
+  "min": 1132,
+  "max": 1176,
+  "fcp_p50": 332,
+  "decomposition_median": null,
+  "lcp_element": [
+   "img card#1"
+  ],
+  "lcp_element_url": [
+   "demo_preview-60537.jpg"
+  ]
+ },
+ "desktop/desktop/cold/eager": {
+  "n": 15,
+  "status": "VALID",
+  "provisional_samples": 0,
+  "p50": 1128,
+  "p75": 1132,
+  "p95": 1144,
+  "min": 1108,
+  "max": 1412,
+  "fcp_p50": 348,
+  "decomposition_median": null,
+  "lcp_element": [
+   "img card#1"
+  ],
+  "lcp_element_url": [
+   "demo_preview-60537.jpg"
+  ],
+  "vs": "base",
+  "diff_status": "VALID",
+  "median_diff": -16,
+  "median_diff_ci95": [
+   -28,
+   -8
+  ]
+ },
+ "mobile/mobile/cold/base": {
+  "n": 15,
+  "status": "PROVISIONAL",
+  "provisional_samples": 14,
+  "p50": 4424,
+  "p75": 4448,
+  "p95": 4572,
+  "min": 4400,
+  "max": 4580,
+  "fcp_p50": 1412,
+  "decomposition_median": {
+   "ttfb": 489,
+   "resource_load_delay": 910,
+   "resource_load_time": 3020,
+   "element_render_delay": 6
+  },
+  "lcp_element": [
+   "img card#0"
+  ],
+  "lcp_element_url": [
+   "demo_preview-60536.jpg"
+  ],
+  "provisional_reason": [
+   "host load above the lab limit"
+  ]
+ },
+ "mobile/mobile/cold/eager": {
+  "n": 15,
+  "status": "PROVISIONAL",
+  "provisional_samples": 14,
+  "p50": 3616,
+  "p75": 3636,
+  "p95": 3656,
+  "min": 3584,
+  "max": 3672,
+  "fcp_p50": 1480,
+  "decomposition_median": {
+   "ttfb": 490,
+   "resource_load_delay": 18,
+   "resource_load_time": 3100,
+   "element_render_delay": 8
+  },
+  "lcp_element": [
+   "img card#0"
+  ],
+  "lcp_element_url": [
+   "demo_preview-60536.jpg"
+  ],
+  "provisional_reason": [
+   "host load above the lab limit"
+  ],
+  "vs": "base",
+  "diff_status": "PROVISIONAL",
+  "median_diff": -808,
+  "median_diff_ci95": [
+   -836,
+   -784
+  ]
+ },
+ "mobile/mobile/cold/resized": {
+  "n": 15,
+  "status": "PROVISIONAL",
+  "provisional_samples": 14,
+  "p50": 4416,
+  "p75": 4432,
+  "p95": 4448,
+  "min": 4404,
+  "max": 4484,
+  "fcp_p50": 1408,
+  "decomposition_median": {
+   "ttfb": 491,
+   "resource_load_delay": 903,
+   "resource_load_time": 3017,
+   "element_render_delay": 7
+  },
+  "lcp_element": [
+   "img card#0"
+  ],
+  "lcp_element_url": [
+   "demo_preview-60536.jpg"
+  ],
+  "provisional_reason": [
+   "host load above the lab limit"
+  ],
+  "vs": "base",
+  "diff_status": "PROVISIONAL",
+  "median_diff": -8,
+  "median_diff_ci95": [
+   -32,
+   16
+  ]
+ },
+ "mobile/mobile/cold/nofa": {
+  "n": 15,
+  "status": "PROVISIONAL",
+  "provisional_samples": 14,
+  "p50": 3736,
+  "p75": 3748,
+  "p95": 3772,
+  "min": 3720,
+  "max": 3804,
+  "fcp_p50": 1428,
+  "decomposition_median": {
+   "ttfb": 489,
+   "resource_load_delay": 910,
+   "resource_load_time": 2322,
+   "element_render_delay": 8
+  },
+  "lcp_element": [
+   "img card#0"
+  ],
+  "lcp_element_url": [
+   "demo_preview-60536.jpg"
+  ],
+  "provisional_reason": [
+   "host load above the lab limit"
+  ],
+  "vs": "base",
+  "diff_status": "PROVISIONAL",
+  "median_diff": -688,
+  "median_diff_ci95": [
+   -720,
+   -668
+  ]
+ },
+ "mobile/mobile/cold/all": {
+  "n": 15,
+  "status": "PROVISIONAL",
+  "provisional_samples": 15,
+  "p50": 3200,
+  "p75": 3208,
+  "p95": 3240,
+  "min": 3108,
+  "max": 3256,
+  "fcp_p50": 1484,
+  "decomposition_median": {
+   "ttfb": 489,
+   "resource_load_delay": 19,
+   "resource_load_time": 2680,
+   "element_render_delay": 8
+  },
+  "lcp_element": [
+   "img card#0"
+  ],
+  "lcp_element_url": [
+   "demo_preview-60536.jpg"
+  ],
+  "provisional_reason": [
+   "host load above the lab limit"
+  ],
+  "vs": "base",
+  "diff_status": "PROVISIONAL",
+  "median_diff": -1224,
+  "median_diff_ci95": [
+   -1256,
+   -1208
+  ]
+ },
+ "upfirst-400k/400k/cold/upfirst": {
+  "n": 15,
+  "status": "VALID",
+  "provisional_samples": 0,
+  "p50": 61704,
+  "p75": 61732,
+  "p95": 61792,
+  "min": 61696,
+  "max": 61820,
+  "fcp_p50": 4644,
+  "decomposition_median": {
+   "ttfb": 1343,
+   "resource_load_delay": 25,
+   "resource_load_time": 60323,
+   "element_render_delay": 15
+  },
+  "lcp_element": [
+   "img card#0"
+  ],
+  "lcp_element_url": [
+   "demo_pics-60809.jpg"
+  ]
+ },
+ "upfirst-400k/400k/cold/upfirst_resized": {
+  "n": 15,
+  "status": "VALID",
+  "provisional_samples": 1,
+  "p50": 15524,
+  "p75": 15556,
+  "p95": 15556,
+  "min": 15516,
+  "max": 15608,
+  "fcp_p50": 4632,
+  "decomposition_median": {
+   "ttfb": 1343,
+   "resource_load_delay": 24,
+   "resource_load_time": 14155,
+   "element_render_delay": 6
+  },
+  "lcp_element": [
+   "img card#0"
+  ],
+  "lcp_element_url": [
+   "demo_pics-60809.jpg"
+  ],
+  "provisional_reason": [
+   "host load above the lab limit"
+  ],
+  "vs": "upfirst",
+  "diff_status": "VALID",
+  "median_diff": -46180,
+  "median_diff_ci95": [
+   -46208,
+   -46148
+  ],
+  "median_diff_valid_only": -46168
+ },
+ "upfirst-400k/400k/cold/upfirst_webp": {
+  "n": 15,
+  "status": "VALID",
+  "provisional_samples": 0,
+  "p50": 11496,
+  "p75": 11504,
+  "p95": 11536,
+  "min": 11468,
+  "max": 11564,
+  "fcp_p50": 4648,
+  "decomposition_median": {
+   "ttfb": 1343,
+   "resource_load_delay": 24,
+   "resource_load_time": 10113,
+   "element_render_delay": 7
+  },
+  "lcp_element": [
+   "img card#0"
+  ],
+  "lcp_element_url": [
+   "w800.webp"
+  ],
+  "vs": "upfirst",
+  "diff_status": "VALID",
+  "median_diff": -50208,
+  "median_diff_ci95": [
+   -50256,
+   -50196
+  ]
+ },
+ "upfirst-mobile/mobile/cold/upfirst": {
+  "n": 15,
+  "status": "PROVISIONAL",
+  "provisional_samples": 8,
+  "p50": 14624,
+  "p75": 14632,
+  "p95": 14636,
+  "min": 14620,
+  "max": 14692,
+  "fcp_p50": 1460,
+  "decomposition_median": {
+   "ttfb": 488,
+   "resource_load_delay": 16,
+   "resource_load_time": 14106,
+   "element_render_delay": 15
+  },
+  "lcp_element": [
+   "img card#0"
+  ],
+  "lcp_element_url": [
+   "demo_pics-60809.jpg"
+  ],
+  "provisional_reason": [
+   "host load above the lab limit"
+  ]
+ },
+ "upfirst-mobile/mobile/cold/upfirst_resized": {
+  "n": 15,
+  "status": "PROVISIONAL",
+  "provisional_samples": 7,
+  "p50": 4900,
+  "p75": 4904,
+  "p95": 4904,
+  "min": 4876,
+  "max": 4920,
+  "fcp_p50": 1452,
+  "decomposition_median": {
+   "ttfb": 489,
+   "resource_load_delay": 16,
+   "resource_load_time": 4386,
+   "element_render_delay": 7
+  },
+  "lcp_element": [
+   "img card#0"
+  ],
+  "lcp_element_url": [
+   "demo_pics-60809.jpg"
+  ],
+  "provisional_reason": [
+   "host load above the lab limit"
+  ],
+  "vs": "upfirst",
+  "diff_status": "PROVISIONAL",
+  "median_diff": -9724,
+  "median_diff_ci95": [
+   -9736,
+   -9720
+  ]
+ },
+ "upfirst-mobile/mobile/cold/upfirst_webp": {
+  "n": 15,
+  "status": "PROVISIONAL",
+  "provisional_samples": 7,
+  "p50": 3764,
+  "p75": 3768,
+  "p95": 3772,
+  "min": 3728,
+  "max": 3772,
+  "fcp_p50": 1464,
+  "decomposition_median": {
+   "ttfb": 489,
+   "resource_load_delay": 17,
+   "resource_load_time": 3254,
+   "element_render_delay": 6
+  },
+  "lcp_element": [
+   "img card#0"
+  ],
+  "lcp_element_url": [
+   "w800.webp"
+  ],
+  "provisional_reason": [
+   "host load above the lab limit"
+  ],
+  "vs": "upfirst",
+  "diff_status": "PROVISIONAL",
+  "median_diff": -10860,
+  "median_diff_ci95": [
+   -10868,
+   -10856
+  ]
+ }
+}
