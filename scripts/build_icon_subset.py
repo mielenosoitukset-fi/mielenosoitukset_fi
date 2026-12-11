@@ -116,7 +116,8 @@ def main() -> int:
     OUT.mkdir(exist_ok=True)
     kept_glyphs = {}
     for font, style in FONTS.items():
-        source = TTFont(FA / "webfonts" / f"{font}.woff2")
+        # Keep the source timestamp so the same input always gives the same bytes.
+        source = TTFont(FA / "webfonts" / f"{font}.woff2", recalcTimestamp=False)
         present = sorted(cp for cp in codepoints if cp in source.getBestCmap())
         kept_glyphs[style] = len(present)
         options = subset.Options()

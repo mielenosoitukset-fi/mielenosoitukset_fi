@@ -56,6 +56,7 @@ file
 fill
 flag
 floppy-disk
+font
 gauge
 globe
 hand-holding-heart
