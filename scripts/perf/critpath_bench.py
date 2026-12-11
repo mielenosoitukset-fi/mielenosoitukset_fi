@@ -203,6 +203,8 @@ def measure(browser, base_url: str, route: str, profile: dict, warm: bool) -> di
         totals[f"{kind}_bytes"] = sum(e["bytes"] for e in items)
         totals[f"{kind}_requests"] = len(items)
     third_before_fcp = [r["name"] for r in resources if fcp is not None and r["start"] < fcp and not first_party(r["name"])]
+    is_css = lambda r: r["type"] in ("link", "css") and (".css" in r["name"] or "fonts.googleapis.com/css" in r["name"])  # noqa: E731
+    is_font = lambda r: urlparse(r["name"]).path.endswith((".woff2", ".woff", ".ttf"))  # noqa: E731
     return {
         "ttfb": data["ttfb"], "fcp": fcp, "lcp": lcp["t"] if lcp else None,
         "lcp_element": lcp["el"] if lcp else None, "lcp_url": lcp["url"] if lcp else None,
@@ -211,6 +213,10 @@ def measure(browser, base_url: str, route: str, profile: dict, warm: bool) -> di
         "last_shift": round(max((s["t"] for s in cp["shifts"]), default=0)),
         "dcl": data["dcl"], "load": data["load"],
         "render_blocking": [r["name"] for r in resources if r["blocking"] == "blocking"],
+        # Stylesheets that arrived after first paint, i.e. could re-layout painted content.
+        "css_after_fcp": sorted({r["name"] for r in resources if is_css(r) and fcp is not None and r["end"] > fcp}),
+        "fonts_done": round(max((r["end"] for r in resources if is_font(r)), default=0)),
+        "wall_s": round(time.monotonic() - started, 1),
         "third_party_before_fcp": len(third_before_fcp),
         "third_party_before_fcp_urls": sorted(set(third_before_fcp)),
         "chain_depth": max((depth(e["url"]) for e in critical), default=0),
@@ -272,7 +278,7 @@ def bootstrap(values: list[float], other: list[float] | None = None, rounds: int
     return [round(estimates[int(0.025 * rounds)], 4), round(estimates[int(0.975 * rounds)], 4)]
 
 
-METRICS = ["ttfb", "fcp", "lcp", "cls", "cls_window", "last_shift", "css_bytes", "css_requests", "font_bytes",
+METRICS = ["ttfb", "fcp", "lcp", "cls", "cls_window", "last_shift", "fonts_done", "css_bytes", "css_requests", "font_bytes",
            "font_requests", "js_bytes", "total_bytes", "requests", "chain_depth", "third_party_before_fcp"]
 
 
@@ -299,6 +305,11 @@ def summarize(args) -> None:
             for name in s["render_blocking"]:
                 blocking[name] = blocking.get(name, 0) + 1
         row["render_blocking"] = sorted(blocking)
+        late = {}
+        for s in items:
+            for name in s.get("css_after_fcp", []):
+                late[name] = late.get(name, 0) + 1
+        row["css_after_fcp_share"] = {k: round(v / len(items), 2) for k, v in sorted(late.items())}
         lcp_elements = {}
         for s in items:
             lcp_elements[s.get("lcp_element")] = lcp_elements.get(s.get("lcp_element"), 0) + 1
