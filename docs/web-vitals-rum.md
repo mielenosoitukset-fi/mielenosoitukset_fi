@@ -43,6 +43,25 @@ a later hide:
   entry and sends no parts; its TTFB (always 0) is counted, not stored as a
   sample (see `quality.bfcache_restore`). Only the five numbers leave the page, never the
   entry, its URL or any other timing field.
+- An LCP beacon carries `parts` with `ttfb`, `load_delay`, `load_duration`
+  and `render_delay` (web-vitals 6.2.2, `src/attribution/onLCP.ts`): time to
+  first byte, the wait until the LCP resource's request started, its load
+  time, and the render delay after it arrived, each measured from
+  `activationStart` and clamped at zero. Each is rounded to 0.1 ms, and they
+  add up to the LCP value except when the resource entry found starts after
+  the LCP value: its load duration is then clamped to zero and the sum is
+  larger. The page finds the LCP element's resource timing entry by its URL,
+  but sends only two classes: `lh`, where the resource came from (`self` the
+  page's host, `cdn2` the image host, `other`, `inline` for data: and blob: URLs,
+  `text` for an element without a resource), and `lc`, how it was fetched
+  (`hit` no bytes transferred but a body, `revalidated` fewer bytes than the
+  body, `network`, `opaque` a cross-origin resource without
+  Timing-Allow-Origin, `missing` no resource entry, `none` no resource). A
+  response from a service worker reports a `transferSize` of 0 and counts as
+  `hit`. A bfcache restore, or a page without a valid navigation entry (its
+  `responseStart` must be above zero and in the past, the library's own
+  check), sends neither. The server stores a class value outside these lists
+  as `unknown`.
 
 It does not send the library's metric ID, the page URL, a DOM selector, a
 user or session identifier, or any browser fingerprint. Without
@@ -89,8 +108,16 @@ maximum and fixed-bucket histogram, plus (since definition 2):
   the allowlists become `other`; missing ones `unknown`. They are marginals:
   the document can answer "TTFB of back/forward navigations on mobile tag
   pages", not cross-tabulations such as navigation type by release.
-- `parts.<name>` on TTFB documents: fixed-bucket histograms of the TTFB
+- `parts.<name>` on TTFB and LCP documents: fixed-bucket histograms of the
   sub-parts (5 ms to 60 s buckets plus overflow).
+- `by.lh.<class>` and `by.lc.<class>` on LCP documents: the LCP histogram by
+  element source and cache state, only for samples that carry LCP parts.
+  Their total is the population with LCP parts; it starts at the release
+  that added them. cdn2 has sent `Timing-Allow-Origin` since 11 December 2026
+  12:39:15 UTC. Copies of cdn2 images that browsers cached before then lack
+  the header and show as `opaque` until they expire; for those the request
+  start is unknown and the split between load delay and load duration uses
+  the resource's start time instead (as the library does).
 - `defs.v1` / `defs.v2`: samples per measurement definition, and `by.def`:
   the histogram of each definition's samples, so reports can use only
   definition-2 CLS and INP values.

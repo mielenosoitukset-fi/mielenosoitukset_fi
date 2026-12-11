@@ -132,6 +132,19 @@ WEB_VITAL_NAVIGATION_TYPES = (
 )
 WEB_VITAL_CONNECTION_TYPES = ("slow-2g", "2g", "3g", "4g")
 WEB_VITAL_TTFB_PARTS = ("waiting", "cache", "dns", "connection", "request")
+# LCP sub-parts (web-vitals attribution formulas, computed in the page) and two
+# bounded classes of the LCP element: where its resource came from and how it
+# was fetched. Never a URL: "self" is the page's own host, "cdn2" the image
+# host, "inline" a data: or blob: URL, "text" an element without a resource.
+WEB_VITAL_LCP_PARTS = ("ttfb", "load_delay", "load_duration", "render_delay")
+WEB_VITAL_LCP_HOSTS = ("self", "cdn2", "other", "inline", "text")
+# "hit": no bytes transferred but a body (memory or disk cache); "revalidated":
+# fewer bytes transferred than the body (a 304); "network": the body came over
+# the network; "opaque": a cross-origin resource without Timing-Allow-Origin,
+# whose sizes and request start the browser hides; "missing": no resource
+# timing entry (buffer full, or the browser left it out); "none": no resource.
+WEB_VITAL_LCP_CACHE = ("hit", "revalidated", "network", "opaque", "missing", "none")
+_WEB_VITAL_PART_NAMES = {"TTFB": WEB_VITAL_TTFB_PARTS, "LCP": WEB_VITAL_LCP_PARTS}
 _RELEASE_PATTERN = re.compile(r"[0-9a-f]{12}")
 
 # Field population 2 (December 2026): samples from browsers that announce
@@ -964,20 +977,21 @@ def _web_vital_release():
     return release if _RELEASE_PATTERN.fullmatch(release) else "unknown"
 
 
-def _web_vital_dimension(value, allowed, missing="unknown"):
+def _web_vital_dimension(value, allowed, missing="unknown", invalid="other"):
     if value is None or value == "":
         return missing
     value = str(value)[:32]
-    return value if value in allowed else "other"
+    return value if value in allowed else invalid
 
 
 def _web_vital_parts(metric, payload):
-    """Validated TTFB sub-part durations sent by the page, if any."""
+    """Validated TTFB or LCP sub-part durations sent by the page, if any."""
     raw = payload.get("parts")
-    if metric != "TTFB" or not isinstance(raw, dict):
+    names = _WEB_VITAL_PART_NAMES.get(metric)
+    if not names or not isinstance(raw, dict):
         return {}
     parts = {}
-    for name in WEB_VITAL_TTFB_PARTS:
+    for name in names:
         try:
             value = float(raw.get(name))
         except (TypeError, ValueError):
@@ -1062,7 +1076,7 @@ def _web_vital_quality(dimensions, counter, moment, expires_at):
 
 
 def _web_vital_marginal_keys(record, bucket):
-    return [
+    keys = [
         f"histogram.{bucket}",
         f"by.def.{record.get('f', 'v2')}.{bucket}",
         f"by.nav.{record['n']}.{bucket}",
@@ -1070,6 +1084,10 @@ def _web_vital_marginal_keys(record, bucket):
         f"by.release.{record['r']}.{bucket}",
         f"by.hour.{record['h']}.{bucket}",
     ]
+    # LCP element classes, only on samples that carry LCP sub-parts.
+    if "lh" in record:
+        keys += [f"by.lh.{record['lh']}.{bucket}", f"by.lc.{record['lc']}.{bucket}"]
+    return keys
 
 
 def _record_new_web_vital(dimensions, record, value, parts, definition, moment, expires_at,
@@ -1244,6 +1262,13 @@ def record_web_vital(payload, request=None, when=None):
             "f": f"v{definition}",
         }
         parts = _web_vital_parts(metric, payload)
+        if metric == "LCP" and parts:
+            # "other" is a real host class, so a value outside the lists
+            # counts as "unknown", not as another host.
+            record["lh"] = _web_vital_dimension(payload.get("lh"), WEB_VITAL_LCP_HOSTS,
+                                                invalid="unknown")
+            record["lc"] = _web_vital_dimension(payload.get("lc"), WEB_VITAL_LCP_CACHE,
+                                                invalid="unknown")
 
         if metric == "TTFB" and record["n"] == "back-forward-cache":
             # web-vitals reports a bfcache restore's TTFB as 0 by definition.

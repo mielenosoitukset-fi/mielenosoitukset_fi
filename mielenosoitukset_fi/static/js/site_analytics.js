@@ -159,13 +159,89 @@
     return parts;
   }
 
+  // LCP sub-parts with the formulas of the web-vitals 6.2.2 attribution build
+  // (src/attribution/onLCP.ts): time to first byte, the delay until the LCP
+  // resource's request starts, its load duration, and the render delay after
+  // it arrived, each relative to activationStart. The LCP element's URL is
+  // read only to find its resource timing entry and to name its host class;
+  // it is never sent. A bfcache restore has no navigation entry of its own.
+  var IMAGE_HOST = "cdn2.mielenosoitukset.fi";
+  function lcpHost(url) {
+    if (!url) return "text";
+    if (/^(data|blob):/i.test(url)) return "inline";
+    try {
+      var host = new URL(url, window.location.href).hostname;
+      return host === window.location.hostname ? "self" : host === IMAGE_HOST ? "cdn2" : "other";
+    } catch (err) {
+      return "other";
+    }
+  }
+  function lcpCache(host, resource) {
+    if (host === "text" || host === "inline") return "none";
+    if (!resource) return "missing";
+    var transfer = resource.transferSize;
+    var encoded = resource.encodedBodySize;
+    var decoded = resource.decodedBodySize;
+    if (typeof transfer !== "number" || (!transfer && !encoded && !decoded)) return "opaque";
+    if (transfer === 0) return "hit";
+    if (transfer < encoded) return "revalidated";
+    return "network";
+  }
+  function lcpParts(metric) {
+    if (metric.name !== "LCP" || metric.navigationType === "back-forward-cache") return null;
+    var lcpEntry = metric.entries && metric.entries[metric.entries.length - 1];
+    if (!lcpEntry) return null;
+    var lcpNav = null;
+    var resource = null;
+    var url = typeof lcpEntry.url === "string" ? lcpEntry.url : "";
+    try {
+      lcpNav = performance.getEntriesByType("navigation")[0] || null;
+      // The library's validity check (getNavigationEntry): some browsers
+      // report a zero or future responseStart, and then the library sends no
+      // TTFB and puts all of LCP into render delay. Send no parts instead.
+      if (lcpNav && !(lcpNav.responseStart > 0 && lcpNav.responseStart < performance.now())) {
+        lcpNav = null;
+      }
+      if (url) {
+        var resources = performance.getEntriesByType("resource");
+        for (var i = resources.length - 1; i >= 0 && !resource; i--) {
+          if (resources[i].name === url) resource = resources[i];
+        }
+      }
+    } catch (err) {
+      return null;
+    }
+    if (!lcpNav) return null;
+    var activationStart = nonNegative(lcpNav.activationStart);
+    var ttfb = nonNegative(nonNegative(lcpNav.responseStart) - activationStart);
+    var requestStart = Math.max(ttfb, resource
+      ? (resource.requestStart || resource.startTime) - activationStart : 0);
+    var responseEnd = Math.min(metric.value, Math.max(requestStart, resource
+      ? resource.responseEnd - activationStart : 0));
+    var spans = {
+      ttfb: ttfb,
+      load_delay: requestStart - ttfb,
+      load_duration: responseEnd - requestStart,
+      render_delay: metric.value - responseEnd,
+    };
+    var parts = {};
+    Object.keys(spans).forEach(function (part) {
+      parts[part] = Math.round(nonNegative(spans[part]) * 10) / 10;
+    });
+    var host = lcpHost(url);
+    return { parts: parts, host: host, cache: lcpCache(host, resource) };
+  }
+
   function sendVital(metric) {
     if (!metric || VITAL_NAMES.indexOf(metric.name) === -1) return;
     if (typeof metric.value !== "number" || !isFinite(metric.value) || metric.value < 0) return;
+    var lcp = lcpParts(metric);
     visit.pending[metric.name] = {
       value: metric.value,
       nav: NAVIGATION_TYPES.indexOf(metric.navigationType) !== -1 ? metric.navigationType : "",
-      parts: ttfbParts(metric),
+      parts: lcp ? lcp.parts : ttfbParts(metric),
+      lh: lcp ? lcp.host : "",
+      lc: lcp ? lcp.cache : "",
     };
   }
 
@@ -185,6 +261,10 @@
         payload.seq = seq;
       }
       if (entry.parts) payload.parts = entry.parts;
+      if (entry.lh) {
+        payload.lh = entry.lh;
+        payload.lc = entry.lc;
+      }
       if (automation) payload.auto = automation;
       try {
         var queued = navigator.sendBeacon(
