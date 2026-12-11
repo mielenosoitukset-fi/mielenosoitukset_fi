@@ -164,3 +164,87 @@ func TestResultFileIsReadableByItsOwnerOnly(t *testing.T) {
 		t.Fatalf("result file mode = %o, want 600", mode)
 	}
 }
+
+func TestResultFileReplacesAWiderExistingFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "busy.loadgen.json")
+	if err := os.WriteFile(path, []byte("old\n"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeResultFile(path, []byte("new\n")); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mode := info.Mode().Perm(); mode != 0o600 {
+		t.Fatalf("result file mode = %o, want 600", mode)
+	}
+	if got, _ := os.ReadFile(path); string(got) != "new\n" {
+		t.Fatalf("result = %q", got)
+	}
+}
+
+// A second name or a link at the result's name must not make the write change
+// another file: the name is replaced and the other file stays as it was.
+func TestResultFileIsNeverWrittenThroughAnotherName(t *testing.T) {
+	for _, kind := range []string{"hard link", "symbolic link"} {
+		t.Run(kind, func(t *testing.T) {
+			dir := t.TempDir()
+			victim := filepath.Join(dir, "victim")
+			if err := os.WriteFile(victim, []byte("keep\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(dir, "busy.loadgen.json")
+			var err error
+			if kind == "hard link" {
+				err = os.Link(victim, path)
+			} else {
+				err = os.Symlink(victim, path)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := writeResultFile(path, []byte("result\n")); err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := os.ReadFile(victim); string(got) != "keep\n" {
+				t.Fatalf("the file behind the other name changed: %q", got)
+			}
+			if got, _ := os.ReadFile(path); string(got) != "result\n" {
+				t.Fatalf("result = %q", got)
+			}
+			info, err := os.Lstat(path)
+			if err != nil || !info.Mode().IsRegular() {
+				t.Fatalf("result name is not a regular file: %v %v", info, err)
+			}
+		})
+	}
+}
+
+func TestResultFileLeavesNoTemporaryFileBehind(t *testing.T) {
+	dir := t.TempDir()
+	if err := writeResultFile(filepath.Join(dir, "busy.loadgen.json"), []byte("{}\n")); err != nil {
+		t.Fatal(err)
+	}
+	// A directory at the result's name makes the rename fail; nothing is left either.
+	taken := filepath.Join(dir, "taken")
+	if err := os.Mkdir(taken, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeResultFile(taken, []byte("{}\n")); err == nil {
+		t.Fatal("writing over a directory succeeded")
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if entry.Name() != "busy.loadgen.json" && entry.Name() != "taken" {
+			t.Fatalf("left behind: %s", entry.Name())
+		}
+	}
+}

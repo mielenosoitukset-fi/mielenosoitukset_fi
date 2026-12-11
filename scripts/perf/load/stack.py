@@ -13,9 +13,10 @@ with --profile or LOAD_PROFILE.
 Without one, small neutral defaults apply. A profile that matches production is
 kept outside the repository.
 
-    python scripts/perf/load/stack.py up --workdir /tmp/moso-load [--profile profile.json]
-    python scripts/perf/load/stack.py restart go --workdir /tmp/moso-load
-    python scripts/perf/load/stack.py down --workdir /tmp/moso-load
+    L=$(mktemp -d)    # a private directory of your own, not a shared one such as /tmp itself
+    python scripts/perf/load/stack.py up --workdir "$L/stack" [--profile profile.json]
+    python scripts/perf/load/stack.py restart go --workdir "$L/stack"
+    python scripts/perf/load/stack.py down --workdir "$L/stack"
 
 Tools come from flags or environment: --loadgen (built from loadgen/), --go-api
 (built from go-api/), --python (a venv with requirements.txt + gunicorn +
@@ -148,13 +149,17 @@ def mode_problem(info, directory: bool) -> str | None:
     """Why a path with this stat result is not trusted, or None. The stack acts
     on what its work directory and the files in it say, so each must be of the
     expected kind (a directory, or a regular file), belong to the current user
-    and not be writable by group or others."""
+    and not be writable by group or others. A file also must have one name
+    only: a second name for it elsewhere (a hard link) would let a write here
+    change a file the stack does not own."""
     if not (stat.S_ISDIR if directory else stat.S_ISREG)(info.st_mode):
         return "is not a directory" if directory else "is not a regular file"
     if info.st_uid != os.geteuid():
         return "is not owned by the current user"
     if info.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
         return "can be written by other users"
+    if not directory and info.st_nlink > 1:
+        return "has more than one name (a hard link)"
     return None
 
 
@@ -168,7 +173,7 @@ def check_trusted_dir(path: Path) -> None:
         return
     problem = mode_problem(info, directory=True)
     if problem:
-        raise SystemExit(f"{path} {problem}: refusing (the work directory must be yours and closed to "
+        raise SystemExit(f"{path} {problem}: refusing (the directory must be yours and closed to "
                          f"other writers, as one from mktemp -d is)")
 
 
@@ -218,6 +223,8 @@ def load_state(workdir: Path) -> dict:
     state.setdefault("started", {})
     state.setdefault("argv", {})
     state.setdefault("command", {})
+    if not isinstance(state.setdefault("refused", {}), dict):
+        raise SystemExit(f"{p} holds a refused list that is not an object: refusing")
     return state
 
 
@@ -446,21 +453,22 @@ def stop_problem(pid: object, started: object, commands: object) -> str | None:
     return None
 
 
-def stop_pid(pid: int, started: str | None, commands: list[str] | None = None, grace: float = 10) -> None:
+def stop_pid(pid: int, started: str | None, commands: list[str] | None = None, grace: float = 10) -> str | None:
     """Stop a process group the stack started, unless stop_problem says the
-    recorded process cannot be vouched for: then it is left running and the
-    reason is printed, so a person can look at it with ps."""
+    recorded process cannot be vouched for: then it is left running, the
+    reason is printed so a person can look at it with ps, and the reason is
+    returned. Returns None when the process is stopped or already gone."""
     if isinstance(pid, int) and not isinstance(pid, bool) and pid > 1 and not alive(pid):
-        return
+        return None
     problem = stop_problem(pid, started, commands)
     if problem:
         print(f"not stopping pid {pid}: {problem}; if it is a stack process, check it with ps and stop it by hand",
               file=sys.stderr)
-        return
+        return problem
     try:
         os.killpg(pid, signal.SIGTERM)
     except ProcessLookupError:
-        return
+        return None
     deadline = time.time() + grace
     while time.time() < deadline and alive(pid):
         time.sleep(0.1)
@@ -469,6 +477,7 @@ def stop_pid(pid: int, started: str | None, commands: list[str] | None = None, g
             os.killpg(pid, signal.SIGKILL)
         except OSError:
             pass
+    return None
 
 
 def flask_config(workdir: Path) -> str:
@@ -765,8 +774,17 @@ def stop(component: str, workdir: Path, state: dict) -> None:
     started = state["started"].pop(component, None)
     commands = state.setdefault("command", {}).pop(component, None)
     state.setdefault("argv", {}).pop(component, None)
+    # A process this refused to stop stays in the state, marked refused, for as
+    # long as it runs, so its ID is not only in printed output. Entries of
+    # processes that have exited since are dropped.
+    refused = state.setdefault("refused", {})
+    for key in [key for key, entry in refused.items() if not isinstance(entry, dict) or not alive(entry.get("pid"))]:
+        del refused[key]
     if pid:
-        stop_pid(pid, started, commands)
+        problem = stop_pid(pid, started, commands)
+        if problem:
+            refused[f"{component}-{pid}"] = {"component": component, "pid": pid, "started": started,
+                                             "reason": problem}
     save_state(workdir, state)
 
 
@@ -837,6 +855,10 @@ def main() -> None:
         start(args.component, workdir, state)
     elif args.command == "status":
         print(json.dumps({k: {"pid": v, "alive": alive(v)} for k, v in state["procs"].items()}))
+        for entry in state["refused"].values():
+            if isinstance(entry, dict) and alive(entry.get("pid")):
+                print(f"refused to stop pid {entry['pid']} ({entry.get('component')}): {entry.get('reason')}; "
+                      f"it is still running", file=sys.stderr)
 
 
 def seed(workdir: Path, state: dict) -> None:

@@ -13,7 +13,7 @@ different MongoDB listening on the port is left alone. It also writes only to a
 database named `moso_load` or `moso_load_<suffix>`.
 
     python scripts/perf/load/seed.py --uri mongodb://127.0.0.1:27117 --db moso_load \
-        --workdir /tmp/load --data-out /tmp/load/data.json
+        --workdir "$L/stack" --data-out "$L/stack/data.json"    # $L: a private directory, e.g. from mktemp -d
 
 The data file lists the placeholder values the load generator fills in
 ({detail}, {city}, {tag}, {org}, {year}, {month}); the first detail is the hot

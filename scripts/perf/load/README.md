@@ -50,11 +50,23 @@ python scripts/perf/load/stack.py down --workdir "$L/stack"
 The work directory must belong to the current user and must not be writable by
 group or others (a directory from `mktemp -d` qualifies). The state file and the
 files the kit generates in it are opened without following symbolic links and
-must be regular files owned by the current user. `down`, `stop` and `restart`
-signal a process only when its start time, its process group and its command
-line, as `ps` reports it, match what the state recorded when the process was
-started and again when it was ready (a program may retitle itself while it
-starts). Otherwise the process is left running and its ID is printed.
+must be regular files owned by the current user with one name only (a file with
+a second hard link is refused). `down`, `stop` and `restart` signal a process
+only when its start time, its process group and its command line, as `ps`
+reports it, match what the state recorded when the process was started and
+again when it was ready (a program may retitle itself while it starts).
+Otherwise the process is left running, its ID is printed, and it stays in the
+state file under `refused` (and in the `status` output on stderr) until it has
+exited.
+
+`run.py --out` follows the same rule as the work directory: it is created with
+mode 0700, and an existing directory must be yours and closed to group and
+others. Result files are written only as regular files of yours with one name,
+set to mode 0600; the load generator writes its raw result to a new file next
+to the final name and renames it, so a link planted at the final name is
+replaced and never written through. Keep the work and results directories
+under a private directory of your own (`mktemp -d`), not in a shared one such
+as `/tmp` itself.
 
 Work directories made by an earlier version of `stack.py` have no recorded
 command lines, so `down` and `stop` stop nothing there: check each process in

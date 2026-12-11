@@ -25,6 +25,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -512,9 +513,28 @@ func run(args []string) error {
 }
 
 // writeResultFile writes the raw result file readable by its owner only: results
-// stay private to the person who ran the load.
+// stay private to the person who ran the load. The data goes to a new file
+// created next to the final name (exclusively, mode 0600) and is then renamed
+// over it, so the write never goes through whatever already has the final
+// name: a symbolic link or a second name for another file is replaced, and the
+// file it pointed to is left as it was.
 func writeResultFile(path string, data []byte) error {
-	return os.WriteFile(path, data, 0o600)
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".loadgen-result-*")
+	if err != nil {
+		return err
+	}
+	name := tmp.Name()
+	_, err = tmp.Write(data)
+	if closeErr := tmp.Close(); err == nil {
+		err = closeErr
+	}
+	if err == nil {
+		err = os.Rename(name, path)
+	}
+	if err != nil {
+		os.Remove(name)
+	}
+	return err
 }
 
 func buildResult(rec *recorder, cfg *Config, sc Scenario, name, label string, raw []byte, elapsed time.Duration, overflow, maxInflight, planned int64, scale, cookieOverride float64) map[string]any {

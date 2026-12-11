@@ -15,6 +15,7 @@ import http.server
 import importlib.util
 import json
 import os
+import re
 import socket
 import stat
 import subprocess
@@ -744,7 +745,7 @@ def test_result_files_never_follow_a_symbolic_link(kit, tmp_path):
     assert target.read_text() == "original"
     with pytest.raises(SystemExit):
         run.write_result(tmp_path / "busy.run.json", out, "{}")
-    (out / "old.run.json").write_text("old")
+    _private_file(out / "old.run.json", "old")  # whatever the umask is
     run.write_result(out / "old.run.json", out, "new")
     run.write_result(out / "fresh.run.json", out, "{}")
     assert (out / "old.run.json").read_text() == "new" and (out / "fresh.run.json").read_text() == "{}"
@@ -812,6 +813,11 @@ def _widened(info, extra):
     return os.stat_result((info.st_mode | extra,) + tuple(info)[1:])
 
 
+def _info(mode, uid, nlink=1):
+    """A minimal stat result for mode_problem."""
+    return types.SimpleNamespace(st_mode=mode, st_uid=uid, st_nlink=nlink)
+
+
 # Permission bits that let group or others write, as stat results can carry them.
 OTHERS_CAN_WRITE = [stat.S_IWGRP, stat.S_IWOTH, stat.S_IWGRP | stat.S_IWOTH, stat.S_IRWXG, stat.S_IRWXO]
 
@@ -821,7 +827,7 @@ OTHERS_CAN_WRITE = [stat.S_IWGRP, stat.S_IWOTH, stat.S_IWGRP | stat.S_IWOTH, sta
 def test_a_stat_result_others_can_write_is_not_trusted(kit, extra, directory):
     _, stack, _ = kit
     kind = stat.S_IFDIR if directory else stat.S_IFREG
-    info = types.SimpleNamespace(st_mode=kind | stat.S_IRWXU | extra, st_uid=os.geteuid())
+    info = _info(kind | stat.S_IRWXU | extra, os.geteuid())
     assert stack.mode_problem(info, directory) == "can be written by other users"
 
 
@@ -830,21 +836,43 @@ def test_a_stat_result_others_can_write_is_not_trusted(kit, extra, directory):
 def test_a_stat_result_others_can_only_read_is_trusted(kit, extra, directory):
     _, stack, _ = kit
     kind = stat.S_IFDIR if directory else stat.S_IFREG
-    info = types.SimpleNamespace(st_mode=kind | stat.S_IRWXU | extra, st_uid=os.geteuid())
+    info = _info(kind | stat.S_IRWXU | extra, os.geteuid())
     assert stack.mode_problem(info, directory) is None
 
 
 def test_a_stat_result_of_another_owner_or_kind_is_not_trusted(kit):
     _, stack, _ = kit
     mine = os.geteuid()
-    owned_elsewhere = types.SimpleNamespace(st_mode=stat.S_IFREG | stat.S_IRWXU, st_uid=mine + 1)
+    owned_elsewhere = _info(stat.S_IFREG | stat.S_IRWXU, mine + 1)
     assert "not owned by the current user" in stack.mode_problem(owned_elsewhere, False)
-    as_dir = types.SimpleNamespace(st_mode=stat.S_IFDIR | stat.S_IRWXU, st_uid=mine)
-    as_file = types.SimpleNamespace(st_mode=stat.S_IFREG | stat.S_IRWXU, st_uid=mine)
-    link = types.SimpleNamespace(st_mode=stat.S_IFLNK | stat.S_IRWXU, st_uid=mine)
+    as_dir = _info(stat.S_IFDIR | stat.S_IRWXU, mine)
+    as_file = _info(stat.S_IFREG | stat.S_IRWXU, mine)
+    link = _info(stat.S_IFLNK | stat.S_IRWXU, mine)
     assert "not a regular file" in stack.mode_problem(as_dir, False)
     assert "not a directory" in stack.mode_problem(as_file, True)
     assert stack.mode_problem(link, True) and stack.mode_problem(link, False)
+
+
+def test_a_file_with_a_second_name_is_not_trusted_but_a_directory_may_have_many(kit):
+    _, stack, _ = kit
+    mine = os.geteuid()
+    assert stack.mode_problem(_info(stat.S_IFREG | stat.S_IRWXU, mine, nlink=1), False) is None
+    assert "more than one name" in stack.mode_problem(_info(stat.S_IFREG | stat.S_IRWXU, mine, nlink=2), False)
+    # Subdirectories raise a directory's link count; that is not a second name.
+    assert stack.mode_problem(_info(stat.S_IFDIR | stat.S_IRWXU, mine, nlink=7), True) is None
+
+
+def test_a_state_file_with_a_second_name_is_refused_and_left_alone(kit, tmp_path):
+    _, stack, _ = kit
+    directory = _work_dir(tmp_path)
+    state = _private_file(directory / "state.json", '{"procs": {"go": 5}}')
+    os.link(state, tmp_path / "another-name")
+    with pytest.raises(SystemExit) as raised:
+        stack.load_state(directory)
+    assert "more than one name" in str(raised.value)
+    with pytest.raises(SystemExit):
+        stack.save_state(directory, {"procs": {}, "args": {}, "started": {}})
+    assert (tmp_path / "another-name").read_text() == '{"procs": {"go": 5}}'
 
 
 @pytest.mark.parametrize("extra", OTHERS_CAN_WRITE)
@@ -1183,3 +1211,178 @@ def test_result_files_are_owner_only(kit, tmp_path):
     out.mkdir()
     run.write_result(out / "busy.run.json", out, "{}")
     assert stat.S_IMODE(os.stat(out / "busy.run.json").st_mode) == 0o600
+
+
+# --- The results directory and the result files ---
+
+
+def test_the_results_directory_is_created_closed_to_others(kit, tmp_path):
+    _, _, run = kit
+    out = tmp_path / "parent" / "results"
+    run.prepare_out(out)
+    assert stat.S_IMODE(os.stat(out).st_mode) == 0o700
+    run.prepare_out(out)  # one of yours that already exists is fine
+
+
+def test_an_existing_results_directory_that_group_can_write_is_refused(kit, tmp_path):
+    _, _, run = kit
+    out = _work_dir(tmp_path, "results")
+    run.prepare_out(out)
+    _add_mode(out, stat.S_IWGRP)
+    with pytest.raises(SystemExit) as raised:
+        run.prepare_out(out)
+    assert "written by other users" in str(raised.value)
+
+
+@pytest.mark.parametrize("extra", OTHERS_CAN_WRITE)
+def test_a_results_directory_other_users_can_write_is_refused(kit, tmp_path, monkeypatch, extra):
+    _, stack, run = kit
+    out = _work_dir(tmp_path, "results")
+    real_lstat = os.lstat
+
+    def lstat(path, *args, **kwargs):
+        info = real_lstat(path, *args, **kwargs)
+        return _widened(info, extra) if Path(path) == out else info
+
+    monkeypatch.setattr(stack.os, "lstat", lstat)
+    with pytest.raises(SystemExit) as raised:
+        run.prepare_out(out)
+    assert "written by other users" in str(raised.value)
+
+
+def test_a_results_path_that_is_a_file_or_a_link_is_refused(kit, tmp_path):
+    _, _, run = kit
+    plain_file = _private_file(tmp_path / "file")
+    with pytest.raises(SystemExit) as raised:
+        run.prepare_out(plain_file)
+    assert "not a directory" in str(raised.value)
+    real = _work_dir(tmp_path, "real")
+    (tmp_path / "link").symlink_to(real)
+    with pytest.raises(SystemExit):
+        run.prepare_out(tmp_path / "link")
+
+
+def test_a_result_is_never_written_through_a_second_name(kit, tmp_path):
+    _, _, run = kit
+    out = _work_dir(tmp_path, "results")
+    victim = _private_file(tmp_path / "victim", "keep")
+    os.link(victim, out / "busy.run.json")
+    with pytest.raises(SystemExit) as raised:
+        run.write_result(out / "busy.run.json", out, "result")
+    assert "more than one name" in str(raised.value)
+    assert victim.read_text() == "keep"
+
+
+def test_a_result_name_that_is_a_link_is_refused_by_the_write_itself(kit, tmp_path, monkeypatch):
+    # The name check runs first; the write must refuse a link on its own too.
+    _, _, run = kit
+    out = _work_dir(tmp_path, "results")
+    victim = _private_file(tmp_path / "victim", "keep")
+    (out / "busy.run.json").symlink_to(victim)
+    monkeypatch.setattr(run, "check_result_path", lambda path, directory: path)
+    with pytest.raises(SystemExit):
+        run.write_result(out / "busy.run.json", out, "result")
+    assert victim.read_text() == "keep"
+
+
+def test_an_existing_result_file_is_set_to_owner_only(kit, tmp_path):
+    _, _, run = kit
+    out = _work_dir(tmp_path, "results")
+    result = _private_file(out / "busy.run.json", "old")
+    _add_mode(result, stat.S_IRGRP)
+    assert stat.S_IMODE(os.stat(result).st_mode) != 0o600
+    run.write_result(result, out, "new")
+    assert result.read_text() == "new"
+    assert stat.S_IMODE(os.stat(result).st_mode) == 0o600
+
+
+# --- A process the stack refuses to stop stays in the state ---
+
+
+def test_a_refused_stop_stays_in_the_state_while_the_process_runs(kit, tmp_path, monkeypatch, capsys):
+    _, stack, _ = kit
+    directory = _work_dir(tmp_path)
+    proc = subprocess.Popen(["sleep", "30"], start_new_session=True)
+    try:
+        state = _go_state(stack)
+        state["procs"]["go"] = proc.pid
+        state["started"]["go"] = stack.process_start(proc.pid)
+        state["command"] = {"go": ["sleep 31"]}  # a command line this process does not report
+        stack.stop("go", directory, state)
+        assert proc.poll() is None
+        saved = stack.load_state(directory)
+        assert saved["procs"] == {}
+        entry = saved["refused"][f"go-{proc.pid}"]
+        assert entry["pid"] == proc.pid and entry["component"] == "go"
+        assert "not one the stack recorded" in entry["reason"]
+        # Another stop, with nothing recorded for it, keeps the entry while it runs.
+        stack.stop("go", directory, saved)
+        assert f"go-{proc.pid}" in stack.load_state(directory)["refused"]
+        capsys.readouterr()
+        monkeypatch.setattr(sys, "argv", ["stack.py", "status", "--workdir", str(directory)])
+        stack.main()
+        assert f"refused to stop pid {proc.pid}" in capsys.readouterr().err
+    finally:
+        proc.kill()
+        proc.wait()
+    # Once the process has exited, the next stop drops the entry.
+    stack.stop("go", directory, stack.load_state(directory))
+    assert stack.load_state(directory)["refused"] == {}
+
+
+def test_a_stop_that_succeeds_leaves_nothing_refused(kit, tmp_path):
+    _, stack, _ = kit
+    directory = _work_dir(tmp_path)
+    state = _go_state(stack)
+    pid = stack.spawn(directory, "go", ["sleep", "30"])
+    threading.Thread(target=os.waitpid, args=(pid, 0), daemon=True).start()
+    try:
+        stack.record(directory, state, "go", pid)
+        stack.stop("go", directory, state)
+        deadline = time.time() + 5
+        while stack.alive(pid) and time.time() < deadline:
+            time.sleep(0.05)
+        assert not stack.alive(pid)
+        assert stack.load_state(directory)["refused"] == {}
+    finally:
+        try:
+            os.killpg(pid, 9)
+        except OSError:
+            pass
+
+
+def test_a_refused_list_that_is_not_an_object_is_refused(kit, tmp_path):
+    _, stack, _ = kit
+    directory = _work_dir(tmp_path)
+    _private_file(directory / "state.json", '{"refused": [1]}')
+    with pytest.raises(SystemExit):
+        stack.load_state(directory)
+
+
+# --- The Apache config checks each profile line itself ---
+
+
+@pytest.mark.parametrize("where", ["top", "variant", "flask"])
+def test_the_apache_config_checks_every_kind_of_profile_line_itself(kit, tmp_path, where):
+    # check_profile checks the profile when it is loaded; building the config
+    # must not rely on that alone.
+    _, stack, _ = kit
+    apache = {"global": ["KeepAlive On"], "variants": {"v": {"global": ["Timeout 1"], "flask": " max=1"}}}
+    if where == "top":
+        apache["global"] = [f"Include {MARKER}"]
+    elif where == "variant":
+        apache["variants"]["v"]["global"] = [f"Include {MARKER}"]
+    else:
+        apache["variants"]["v"]["flask"] = f" hostname={MARKER}"
+    with pytest.raises(SystemExit) as raised:
+        stack.apache_config(tmp_path, "v", "/modules", apache)
+    assert MARKER not in str(raised.value)
+
+
+# --- Usage examples ---
+
+
+@pytest.mark.parametrize("name", ["README.md", "run.py", "seed.py", "stack.py"])
+def test_the_usage_examples_do_not_put_work_or_result_directories_in_a_shared_one(kit, name):
+    text = (_LOAD / name).read_text()
+    assert not re.search(r"--(workdir|out|data-out)[ =]/tmp", text), name

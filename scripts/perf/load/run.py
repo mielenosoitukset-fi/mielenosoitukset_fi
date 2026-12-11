@@ -1,12 +1,15 @@
 """Run load scenarios against the local stack and record what every component did.
 
-    python scripts/perf/load/run.py --workdir /tmp/moso-load --config scenarios.json \
-        --scenario busy --out /tmp/moso-load-results
+    L=$(mktemp -d)    # a private directory of your own, not a shared one such as /tmp itself
+    python scripts/perf/load/run.py --workdir "$L/stack" --config scenarios.json \
+        --scenario busy --out "$L/results"
 
 Scenarios come from --config (or LOAD_SCENARIOS). scenarios.example.json shows
 the format with neutral placeholder numbers; the scenarios built from
 production's measured workload are kept outside the repository. Results are
-written only outside the repository.
+written only outside the repository, into a directory that is yours and closed
+to other writers: --out is created with mode 0700, and an existing directory
+that others can write is refused.
 
 For each scenario it applies the `prepare` steps (cold caches), starts loadgen,
 fires the scenario's timed `actions` (MongoDB latency or outage, Redis stop,
@@ -73,15 +76,23 @@ def check_result_path(path: Path, out: Path) -> Path:
     return path
 
 
-def write_result(path: Path, out: Path, text: str) -> None:
-    """Write a result file without following a symbolic link at its name."""
-    check_result_path(path, out)
+def prepare_out(out: Path) -> None:
+    """Create the results directory with mode 0700, or accept an existing one
+    only if it is yours and closed to other writers (stack.mode_problem): what
+    is written there must not be redirected by someone else."""
     try:
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
-    except OSError as exc:
-        raise SystemExit(f"cannot write {path} ({exc.strerror}): refusing") from exc
-    with os.fdopen(fd, "w") as handle:
-        handle.write(text)
+        out.mkdir(mode=0o700, parents=True)
+    except FileExistsError:
+        pass
+    stack.check_trusted_dir(out)
+
+
+def write_result(path: Path, out: Path, text: str) -> None:
+    """Write a result file as the stack writes its own files (stack.open_private):
+    never through a symbolic link, only into a regular file of yours with one
+    name, set to mode 0600, and emptied only after those checks."""
+    check_result_path(path, out)
+    stack.write_private(path, text)
 
 
 def redis_info(port: int) -> dict:
@@ -463,7 +474,7 @@ def main() -> None:
     args.workdir = stack.outside_repo(args.workdir, "--workdir")
     args.out = stack.outside_repo(args.out, "--out")
     check_scenario_names(args.scenario)
-    args.out.mkdir(parents=True, exist_ok=True)
+    prepare_out(args.out)
     cfg = json.loads(Path(args.config).read_text())
     state = stack.load_state(args.workdir)
     loadgen = state["args"]["loadgen"]
