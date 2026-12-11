@@ -557,10 +557,12 @@ def test_description_editor_that_fails_to_load_offers_a_reload(app, live_server,
     expect(page.locator("#page-2")).to_be_visible()
     notice = page.locator("#page-2 .cache-notice[role='alert']")
     page.locator("#name").fill("Reload keeps this")
-    expect(notice).to_contain_text("Tekstieditori ei latautunut")
+    expect(notice).to_contain_text("Kuvaustekstin kenttä ei latautunut")
     assert failed
+    reload = notice.get_by_role("button", name="Lataa sivu uudelleen")
+    expect(reload).to_have_accessible_description(re.compile("Kuvaustekstin kenttä ei latautunut"))
     with page.expect_navigation():
-        notice.get_by_role("button", name="Lataa sivu uudelleen").click()
+        reload.click()
     island = page.locator('[data-react-island="submit-page"]')
     expect(island).to_have_attribute("data-react-mounted", "true")
     # The draft brings back the step and the fields; the editor now loads.

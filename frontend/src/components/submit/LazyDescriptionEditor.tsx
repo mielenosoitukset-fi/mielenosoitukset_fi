@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } from 'react';
 // Quill's theme stays with the form, so the placeholder below and the editor look the same.
 import 'react-quill-new/dist/quill.snow.css';
 import type { DescriptionEditorHandle, DescriptionEditorProps } from './DescriptionEditor';
@@ -30,6 +30,7 @@ export const LazyDescriptionEditor = forwardRef<DescriptionEditorHandle, LazyDes
   function LazyDescriptionEditor({ unavailable, ...props }, ref) {
     const [Editor, setEditor] = useState<typeof import('./DescriptionEditor').DescriptionEditor | null>(null);
     const [failed, setFailed] = useState(false);
+    const noticeId = useId();
     const inner = useRef<DescriptionEditorHandle>(null);
     const pending = useRef<Pending | null>(null);
     const placeholder = useRef<HTMLDivElement>(null);
@@ -104,8 +105,13 @@ export const LazyDescriptionEditor = forwardRef<DescriptionEditorHandle, LazyDes
         </div>
         <div className="ql-container ql-snow"><div className="ql-editor" /></div>
       </div>
+      {/* The alert may appear while this step is still hidden; the button carries the
+          reason too, so tabbing to it reads why a reload is offered. */}
       {failed && <div className="cache-notice" role="alert">
-        {unavailable.notice} <button type="button" onClick={() => window.location.reload()}>{unavailable.reload}</button>
+        <span id={noticeId}>{unavailable.notice}</span>
+        <button type="button" aria-describedby={noticeId} onClick={() => window.location.reload()}>
+          {unavailable.reload}
+        </button>
       </div>}
     </>);
   },
