@@ -189,6 +189,7 @@ type cachedDetailStore struct {
 	series       *seriesCache // nil if the source has no FindSeries
 
 	lastBatchKick atomic.Int64 // unix nanos of the last change-triggered detail refresh
+	listsCoalesce coalescer    // invalidate-route list reloads, at most one per listsChangedDelay
 	batchRunning  atomic.Bool
 
 	hits, staleHits, negHits, misses, loads, loadErrors, oversize, unknownDropped atomic.Uint64

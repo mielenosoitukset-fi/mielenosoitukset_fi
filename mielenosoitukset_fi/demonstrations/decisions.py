@@ -448,6 +448,9 @@ def apply_demo_decision(
             return DemoDecisionResult(
                 demo=current, decision_id="", changed=False, cases_updated=0, tokens_revoked=0, notification_queued=False,
             )
+        # Another decision committed first, or the state already matched; this
+        # call still reconciles it, so refresh the public caches as well.
+        public_cache.invalidate_public_demo(demo_oid)
         decision_meta = current.get("moderation_decision") or decision_meta
         # A different decision can commit between the conditional transition
         # and this read. Reconcile the snapshot we actually read, not a mixture

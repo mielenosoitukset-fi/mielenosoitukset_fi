@@ -156,3 +156,13 @@ def test_series_break_cancel_bumps_the_public_version(db, monkeypatch):
     child = db.demonstrations.find_one({"_id": child_id})
     assert child["cancelled"] is True
     assert child["updated_at"] == child["cancelled_at"]
+
+
+def test_a_reconciled_decision_still_invalidates(app, db, invalidated):
+    """A repeated decision finds the state already set and reconciles it."""
+    demo_id = _pending(db)
+    with app.app_context():
+        for _ in range(2):
+            decisions.apply_demo_decision(db, demo_id, "approved", actor=_actor(), source="test",
+                                          email_sender=_Sender(), notify_submitter=False)
+    assert invalidated == [str(demo_id)] * 2

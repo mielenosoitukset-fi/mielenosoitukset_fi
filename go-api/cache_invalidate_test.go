@@ -5,7 +5,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
@@ -98,5 +100,24 @@ func TestCacheInvalidateOffWithoutToken(t *testing.T) {
 	h := cacheInvalidateHandler(next, "", &fakeDetail{}, nil)
 	if got := invalidateRequest(h, "POST", "anything", `{"id":"`+bson.NewObjectID().Hex()+`"}`).Code; got != 404 {
 		t.Fatalf("disabled route got %d", got)
+	}
+}
+
+// A burst of invalidations (a loop of saves) reloads the lists once, and a
+// trigger after the run schedules another one, so no change is missed.
+func TestCoalescerRunsOncePerBurst(t *testing.T) {
+	var c coalescer
+	var runs atomic.Int32
+	for i := 0; i < 50; i++ {
+		c.trigger(20*time.Millisecond, func() { runs.Add(1) })
+	}
+	time.Sleep(100 * time.Millisecond)
+	if got := runs.Load(); got != 1 {
+		t.Fatalf("burst ran %d times, want 1", got)
+	}
+	c.trigger(20*time.Millisecond, func() { runs.Add(1) })
+	time.Sleep(100 * time.Millisecond)
+	if got := runs.Load(); got != 2 {
+		t.Fatalf("later trigger ran %d times in all, want 2", got)
 	}
 }

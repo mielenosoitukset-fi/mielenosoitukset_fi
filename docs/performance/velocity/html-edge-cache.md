@@ -103,7 +103,7 @@ otherwise every hook is a no-op.
 
 | Trigger | Purged | Delay |
 | --- | --- | --- |
-| Flask cancels or restores a demonstration, saves it (`Demonstration.save()`, used by the admin edit form and the MCP admin tools), merges two (both ids), or records a moderation decision or its undo (`/internal/cache/demonstration`; the route also drops the Go detail entry, clears Redis and marks Go's home, listing, city, calendar and series caches stale) | `html-demo-<id>`, `html-events` | 2 s debounce, plus up to 30 s broad-purge spacing |
+| Flask cancels or restores a demonstration, saves it (`Demonstration.save()`, used by the admin edit form and the MCP admin tools), merges two (both ids), or records a moderation decision or its undo (`/internal/cache/demonstration`; the route also drops the Go detail entry, clears Redis and marks Go's home, listing, city, calendar and series caches stale; calls within a second share one list reload) | `html-demo-<id>`, `html-events` | 2 s debounce, plus up to 30 s broad-purge spacing |
 | Go's change watcher sees a new data fingerprint (document count or newest `updated_at`: a new or deleted demonstration, a Go submission, the daily series-break cancel) | `html-events` | watcher poll (~10 s) + the same |
 | Public availability gate closes (lockdown) | tag `html` and the front page by URL (`EDGE_PURGE_FRONT_URLS`, default the apex and `www` front page); never the whole zone | the same |
 | Public app deploy (`deploy/public-app/deploy.sh`, `/internal/cache/edge-purge`) | `html` | the same |
