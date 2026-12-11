@@ -74,3 +74,17 @@ def test_detail_urls_and_messages_carry_related_copy(app):
     with app.test_request_context("/"):
         assert detail_messages()["relatedTo"] == "Liittyy mielenosoitukseen"
         assert detail_urls()["detailPrefix"].endswith("/demonstration/")
+
+
+def test_merge_moves_links_to_primary_and_dead_entries_can_be_removed(admin_client, db):
+    primary, secondary, other = (db.demonstrations.insert_one({"title": name}).inserted_id for name in ("P", "S", "O"))
+    related_demos.link(db, secondary, other)
+    db.demonstrations.delete_one({"_id": secondary})
+    related_demos.repoint_after_merge(db, primary, [secondary])
+    assert related_demos.related_ids(db.demonstrations.find_one({"_id": other})) == [primary]
+    assert related_demos.related_ids(db.demonstrations.find_one({"_id": primary})) == [other]
+    # A dead entry (target deleted some other way) is removable from the UI.
+    ghost = ObjectId()
+    db.demonstrations.update_one({"_id": primary}, {"$addToSet": {"related_demos": ghost}})
+    _post(admin_client, primary, "remove", target_id=str(ghost))
+    assert ghost not in related_demos.related_ids(db.demonstrations.find_one({"_id": primary}))

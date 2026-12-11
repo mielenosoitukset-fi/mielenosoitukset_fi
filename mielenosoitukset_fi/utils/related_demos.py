@@ -76,7 +76,7 @@ def link(db, first_id, second_id):
 
 def unlink(db, first_id, second_id):
     """Remove the link from both sides. Returns True when something changed."""
-    first_id, second_id = ObjectId(str(first_id)), ObjectId(str(second_id))
+    first_id, second_id = ObjectId(str(first_id)), ObjectId(str(second_id))  # second may no longer exist
     changed = 0
     changed += db.demonstrations.update_one({"_id": first_id}, {"$pull": {FIELD: second_id}}).modified_count
     changed += db.demonstrations.update_one({"_id": second_id}, {"$pull": {FIELD: first_id}}).modified_count
@@ -94,3 +94,23 @@ def admin_rows(db, doc) -> list[dict]:
              "city": rows[item].get("city"), "approved": bool(rows[item].get("approved")),
              "cancelled": bool(rows[item].get("cancelled"))}
             for item in ids if item in rows]
+
+
+def repoint_after_merge(db, primary_id, secondary_ids) -> None:
+    """After a merge deleted the secondaries, move their links to the primary.
+
+    Demonstrations that were linked to a deleted secondary end up linked to the
+    primary instead (both ways); no entry is left pointing at a missing demo.
+    """
+    primary = ObjectId(str(primary_id))
+    gone = [ObjectId(str(value)) for value in secondary_ids if ObjectId.is_valid(str(value))]
+    gone = [value for value in gone if value != primary]
+    if not gone:
+        return
+    holders = list(db.demonstrations.find({FIELD: {"$in": gone}}, {"_id": 1}))
+    for holder in holders:
+        if holder["_id"] == primary:
+            continue
+        db.demonstrations.update_one({"_id": holder["_id"]}, {"$addToSet": {FIELD: primary}})
+        db.demonstrations.update_one({"_id": primary}, {"$addToSet": {FIELD: holder["_id"]}})
+    db.demonstrations.update_many({FIELD: {"$in": gone}}, {"$pull": {FIELD: {"$in": gone}}})

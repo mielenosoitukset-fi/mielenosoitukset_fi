@@ -854,9 +854,17 @@ def remove_related_demo(demo_id):
         flash_message(_("Mielenosoitusta ei löytynyt."), "error")
         return redirect(url_for("admin_demo.demo_control"))
     _abort_if_demo_forbidden(demo_data["_id"], "EDIT_DEMO")
-    other = mongo.demonstrations.find_one({"_id": ObjectId(other_id)})
-    if not other or ObjectId(other_id) not in related_demos.related_ids(demo_data):
+    if ObjectId(other_id) not in related_demos.related_ids(demo_data):
         flash_message(_("Liitosta ei löytynyt."), "info")
+        return _related_redirect(demo_id)
+    other = mongo.demonstrations.find_one({"_id": ObjectId(other_id)})
+    if not other:
+        # The linked demonstration no longer exists: drop the dead entry only.
+        related_demos.unlink(mongo, demo_data["_id"], ObjectId(other_id))
+        flash_message(_("Liitos poistettu."), "success")
+        return _related_redirect(demo_id)
+    if not _user_can_access_demo(other["_id"], "EDIT_DEMO"):
+        flash_message(_("Sinulla ei ole oikeutta muokata liitettävää mielenosoitusta."), "error")
         return _related_redirect(demo_id)
     if related_demos.unlink(mongo, demo_data["_id"], other["_id"]):
         actor = _get_actor_label()
@@ -3219,6 +3227,7 @@ def merge_demos():
     try:
         _apply_recommendation_choice(primary_id, secondary_ids, recommendation_source)
         _repoint_related_demo_data(primary_id, secondary_ids)
+        related_demos.repoint_after_merge(mongo, primary_id, secondary_ids)
         _handle_cases_after_merge(primary_id, secondary_ids, doc_map)
     except Exception as error:
         set_merge_phase("followup_failed", error_type=type(error).__name__)

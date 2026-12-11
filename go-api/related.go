@@ -46,7 +46,9 @@ type relatedStore interface {
 
 func (s mongoStore) FindRelated(ctx context.Context, id bson.ObjectID, lang string) ([]relatedDemonstration, error) {
 	var holder bson.M
-	err := s.collection.FindOne(ctx, publicFilter(id), options.FindOne().SetProjection(bson.M{"related_demos": 1})).Decode(&holder)
+	sourceFilter := publicFilter(id)
+	sourceFilter["taken_down"] = bson.M{"$ne": true}
+	err := s.collection.FindOne(ctx, sourceFilter, options.FindOne().SetProjection(bson.M{"related_demos": 1})).Decode(&holder)
 	if err != nil {
 		return nil, err
 	}
