@@ -5,7 +5,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
@@ -13,6 +15,34 @@ import (
 type fakeDetail struct{ dropped []bson.ObjectID }
 
 func (f *fakeDetail) Invalidate(id bson.ObjectID) { f.dropped = append(f.dropped, id) }
+
+type fakeDetailWithLists struct {
+	fakeDetail
+	listsMarked int
+}
+
+func (f *fakeDetailWithLists) listsChanged(func()) { f.listsMarked++ }
+
+// The real detail store marks its lists stale through the invalidate route.
+var _ listInvalidator = (*cachedDetailStore)(nil)
+
+// A change the watch cannot see (no updated_at bump) still marks the home,
+// listing, city, calendar and series caches stale, so the front page does not
+// keep showing a taken-down demonstration for its cache lifetime.
+func TestCacheInvalidateMarksListsStale(t *testing.T) {
+	detail := &fakeDetailWithLists{}
+	handler := cacheInvalidateHandler(http.NotFoundHandler(), "secret-token", detail, nil)
+	id := bson.NewObjectID()
+	for _, token := range []string{"wrong", "secret-token"} {
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest(http.MethodPost, cacheInvalidatePath, strings.NewReader(`{"id":"`+id.Hex()+`"}`))
+		r.Header.Set("X-Cache-Token", token)
+		handler.ServeHTTP(w, r)
+	}
+	if detail.listsMarked != 1 || len(detail.dropped) != 1 {
+		t.Fatalf("lists marked %d times, details dropped %d", detail.listsMarked, len(detail.dropped))
+	}
+}
 
 type fakeShared struct{ cleared int }
 
@@ -70,5 +100,24 @@ func TestCacheInvalidateOffWithoutToken(t *testing.T) {
 	h := cacheInvalidateHandler(next, "", &fakeDetail{}, nil)
 	if got := invalidateRequest(h, "POST", "anything", `{"id":"`+bson.NewObjectID().Hex()+`"}`).Code; got != 404 {
 		t.Fatalf("disabled route got %d", got)
+	}
+}
+
+// A burst of invalidations (a loop of saves) reloads the lists once, and a
+// trigger after the run schedules another one, so no change is missed.
+func TestCoalescerRunsOncePerBurst(t *testing.T) {
+	var c coalescer
+	var runs atomic.Int32
+	for i := 0; i < 50; i++ {
+		c.trigger(20*time.Millisecond, func() { runs.Add(1) })
+	}
+	time.Sleep(100 * time.Millisecond)
+	if got := runs.Load(); got != 1 {
+		t.Fatalf("burst ran %d times, want 1", got)
+	}
+	c.trigger(20*time.Millisecond, func() { runs.Add(1) })
+	time.Sleep(100 * time.Millisecond)
+	if got := runs.Load(); got != 2 {
+		t.Fatalf("later trigger ran %d times in all, want 2", got)
 	}
 }

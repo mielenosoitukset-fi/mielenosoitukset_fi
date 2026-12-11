@@ -100,16 +100,16 @@ func TestCitiesStaleAfterChangeAnswersAtOnce(t *testing.T) {
 	ctx := context.Background()
 	source := &fakeCitiesSource{}
 	cache := &citiesCache{source: source, base: ctx, now: time.Now}
-	if _, err := cache.get(ctx); err != nil {
+	if _, _, err := cache.get(ctx); err != nil {
 		t.Fatal(err)
 	}
 	cache.markStale()
-	if _, err := cache.get(ctx); err != nil {
+	if _, _, err := cache.get(ctx); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, func() bool { return source.loads.Load() == 2 })
 	waitFor(t, func() bool {
-		_, fresh := cache.read(localDay(time.Now()))
+		_, fresh, _ := cache.read(localDay(time.Now()))
 		return fresh
 	})
 }

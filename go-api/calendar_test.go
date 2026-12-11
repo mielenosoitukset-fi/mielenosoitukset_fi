@@ -42,7 +42,7 @@ func TestCalendarCacheAndHTTP(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if _, err := store.FindCalendarJSON(context.Background(), calendarMonth{Year: 2026, Month: 11}); err != nil {
+			if _, _, err := store.FindCalendarJSON(context.Background(), calendarMonth{Year: 2026, Month: 11}); err != nil {
 				t.Error(err)
 			}
 		}()
@@ -89,7 +89,7 @@ func TestCalendarCacheAndHTTP(t *testing.T) {
 	}
 	source.fail.Store(false)
 	for month := 0; month < 70; month++ {
-		_, err := store.FindCalendarJSON(context.Background(), calendarMonth{Year: 2020 + month/12, Month: month%12 + 1})
+		_, _, err := store.FindCalendarJSON(context.Background(), calendarMonth{Year: 2020 + month/12, Month: month%12 + 1})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -104,12 +104,16 @@ func (a *API) getHomeCached(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
-	data, err := cached.FindHomeJSON(ctx, lang)
+	data, changed, err := cached.FindHomeJSON(ctx, lang)
 	if err != nil {
 		log.Printf("Home database read failed (%s)", dbErrorKind(err))
 		writeError(w, 503, "service unavailable")
 		return
 	}
-	w.Header().Set("Cache-Control", homeCacheControl)
+	// A copy from before the latest change keeps the default no-store, so no
+	// shared cache (Redis, the edge) stores it while the reload runs.
+	if !changed {
+		w.Header().Set("Cache-Control", homeCacheControl)
+	}
 	writeJSONBytes(w, 200, data)
 }

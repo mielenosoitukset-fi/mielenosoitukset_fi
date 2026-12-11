@@ -131,6 +131,27 @@ for attempt in {1..30}; do
     sleep 1
 done
 [[ $warm == true ]] || { echo 'Public app did not render the home page after restart' >&2; false; }
+# With the HTML edge cache on (docs/performance/velocity/html-edge-cache.md), pages
+# cached before this release name the old build's assets, which are gone now. Ask
+# the Go API to purge the cached HTML. It is not fatal: the edge TTL bounds it.
+if grep -qx 'EDGE_HTML_CACHE=on' "$config_dir/environment"; then
+    python3 - /etc/mielenosoitukset-api/environment <<'PY' || echo 'Edge HTML purge request failed; cached pages expire within the edge TTL' >&2
+import json, sys, urllib.request
+token = ""
+for line in open(sys.argv[1], encoding="utf-8"):
+    key, _, value = line.strip().partition("=")
+    if key == "PUBLIC_CACHE_INVALIDATE_TOKEN":
+        token = json.loads(value)
+if not token:
+    raise SystemExit("No cache token in the API environment")
+request = urllib.request.Request("http://127.0.0.1:8091/internal/cache/edge-purge", data=b"",
+                                 method="POST", headers={"X-Cache-Token": token})
+with urllib.request.urlopen(request, timeout=5) as response:
+    if json.load(response).get("scheduled") is not True:
+        raise SystemExit("The Go API has edge purges switched off")
+print("Edge HTML purge scheduled")
+PY
+fi
 systemctl enable "$service"
 trap - ERR
 printf 'Public app healthy at %s; rollback state %s\n' "$release_sha" "$backup_dir"

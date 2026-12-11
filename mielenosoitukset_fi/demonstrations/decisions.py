@@ -16,6 +16,7 @@ from mielenosoitukset_fi.utils.city_assignment import (
     CITY_ASSIGNMENT_FIELD,
     clear_city_assignment,
 )
+from mielenosoitukset_fi.utils import public_cache
 from mielenosoitukset_fi.utils.logger import logger
 from mielenosoitukset_fi.utils.time_utils import utcnow
 
@@ -432,6 +433,11 @@ def apply_demo_decision(
         update,
         return_document=ReturnDocument.BEFORE,
     )
+    if before is not None:
+        # The decision is committed. Moderation bumps only last_modified, which
+        # the Go API's change watch does not read, so drop the demonstration from
+        # the public caches now: before any follow-up write that could fail.
+        public_cache.invalidate_public_demo(demo_oid)
     if before is None:
         current = db.demonstrations.find_one({"_id": demo_oid})
         if not current:
@@ -442,6 +448,9 @@ def apply_demo_decision(
             return DemoDecisionResult(
                 demo=current, decision_id="", changed=False, cases_updated=0, tokens_revoked=0, notification_queued=False,
             )
+        # Another decision committed first, or the state already matched; this
+        # call still reconciles it, so refresh the public caches as well.
+        public_cache.invalidate_public_demo(demo_oid)
         decision_meta = current.get("moderation_decision") or decision_meta
         # A different decision can commit between the conditional transition
         # and this read. Reconcile the snapshot we actually read, not a mixture
@@ -668,6 +677,9 @@ def undo_demo_approval(db, demo_id, *, actor: dict, source: str, minutes=None) -
         if not db.demonstrations.find_one({"_id": demo_oid}, {"_id": 1}):
             raise LookupError("Demonstration not found")
         raise UndoWindowClosed("The approval can no longer be undone")
+    # The undo is committed and the demonstration is no longer public: drop it
+    # from the public caches now, before any follow-up write that could fail.
+    public_cache.invalidate_public_demo(demo_oid)
 
     undone = before.get("moderation_decision") or {}
     undone_id = undone.get("id")

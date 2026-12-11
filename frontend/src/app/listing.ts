@@ -2,7 +2,7 @@ import { cityCatalog, findCity, placePhrase } from './cities';
 import type { ListingMessages, ListingProps, Page } from '../components/listings/types';
 import type { AppConfig, AppLocale } from './config';
 import type { SessionSummary } from './session';
-import { ttlCache } from './server-cache';
+import { noRead, sentNoStore, ttlCache, type ApiRead } from './server-cache';
 import { listingQuery as parseQuery } from '../components/listings/query';
 
 export type ListingRoute = { name: 'listing'; scope: 'all' | 'city' | 'tag' | 'organization' | 'today' | 'city-today'; value?: string };
@@ -125,7 +125,7 @@ export function validListingPage(value: unknown): value is Page {
 }
 
 const pages = ttlCache<Page>(30_000, 64);
-const pending = new Map<string, Promise<Page | null>>();
+const pending = new Map<string, Promise<ApiRead<Page>>>();
 
 /** Successful public batches only; private header state never enters this cache. */
 /** Whether a city still needs city admins. Only the coverage band is public. */
@@ -146,28 +146,30 @@ export async function loadCityAdminStatus(readBase: string, cityKey: string): Pr
   }
 }
 
-export async function loadListingPage(readBase: string, query: string): Promise<Page | null> {
-  if (query.length > 4096) return null;
+/** One listing page; `outdated` when the API answered with `no-store` (see ApiRead). */
+export async function loadListingPage(readBase: string, query: string): Promise<ApiRead<Page>> {
+  if (query.length > 4096) return noRead();
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Helsinki' }).format(new Date());
   const key = `${readBase}\n${day}\n${query}`;
   const cached = pages.get(key);
-  if (cached) return cached;
+  if (cached) return { data: cached, outdated: false };
   if (pending.has(key)) return pending.get(key)!;
   // Do not grow an unbounded queue of arbitrary search combinations.
-  if (pending.size >= 16) return null;
-  const promise = (async () => {
+  if (pending.size >= 16) return noRead();
+  const promise = (async (): Promise<ApiRead<Page>> => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 1200);
     try {
       const response = await fetch(`${readBase}/demonstrations?${query}`, {
         signal: controller.signal, credentials: 'omit', headers: { Accept: 'application/json' },
       });
-      if (!response.ok) return null;
+      if (!response.ok) return noRead();
       const data: unknown = await response.json();
-      if (!validListingPage(data)) return null;
-      if (!/no-store/i.test(response.headers.get('Cache-Control') ?? '')) pages.set(key, data);
-      return data;
-    } catch { return null; }
+      if (!validListingPage(data)) return noRead();
+      const outdated = sentNoStore(response);
+      if (!outdated) pages.set(key, data);
+      return { data, outdated };
+    } catch { return noRead(); }
     finally { clearTimeout(timer); }
   })().finally(() => pending.delete(key));
   pending.set(key, promise);

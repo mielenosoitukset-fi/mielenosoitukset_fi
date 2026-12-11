@@ -167,6 +167,21 @@ def configure(source, target):
         values["PUBLIC_CACHE_INVALIDATE_TOKEN"] = hmac.new(
             secret.encode(), b"moso-public-cache-invalidate-v1", hashlib.sha256,
         ).hexdigest()
+    # Edge purge for cached public HTML (docs/performance/velocity/html-edge-cache.md): off
+    # unless `EDGE_HTML_PURGE: true` and both Cloudflare values are set. The token needs only
+    # the Zone > Cache Purge permission on this one zone and is created by the maintainer.
+    # Without all three the variables are not written and the Go API sends no purges.
+    if config.get("EDGE_HTML_PURGE") is True:
+        zone = str(config.get("CLOUDFLARE_ZONE_ID") or "")
+        token = str(config.get("CLOUDFLARE_PURGE_TOKEN") or "")
+        if zone or token:
+            if len(zone) != 32 or any(c not in "0123456789abcdef" for c in zone):
+                raise ValueError("Invalid CLOUDFLARE_ZONE_ID")
+            if len(token) < 20 or not all(c.isascii() and (c.isalnum() or c in "-_") for c in token):
+                raise ValueError("Invalid CLOUDFLARE_PURGE_TOKEN")
+            values["EDGE_PURGE_ENABLED"] = "on"
+            values["CLOUDFLARE_ZONE_ID"] = zone
+            values["CLOUDFLARE_PURGE_TOKEN"] = token
     # The fundraising details file (docs/go-fundraising-details.md) used to be
     # added to the environment by hand and was lost at the next deploy. Keep it
     # whenever the file exists; `FUNDRAISING_DETAILS_FILE` in config.yaml
