@@ -21,21 +21,38 @@ function attributes(source) {
   return attrs;
 }
 
-/** Remove what a scripting browser never fetches from: noscript and comments. */
-export function stripInert(html) {
-  return html.replace(/<!--[\s\S]*?-->/g, '').replace(/<noscript\b[\s\S]*?<\/noscript>/gi, '');
+/** Apply a removal until nothing more matches, so a removal cannot leave a new match behind. */
+function removeAll(text, pattern) {
+  let previous;
+  do {
+    previous = text;
+    text = text.replace(pattern, '');
+  } while (text !== previous);
+  return text;
 }
+
+/**
+ * Remove what a scripting browser never fetches from: noscript and comments.
+ * This measures the site's own served HTML; it is not a sanitizer and its
+ * output is never rendered.
+ */
+export function stripInert(html) {
+  return removeAll(removeAll(html, /<!--[\s\S]*?--!?>/g), /<noscript\b[\s\S]*?<\/noscript[^>]*>/gi);
+}
+
+const ENTITIES = { amp: '&', quot: '"', '#39': "'", lt: '<', gt: '>' };
 
 /** Body text of the document as served, without head, scripts, styles or noscript. */
 export function servedText(html) {
   const live = stripInert(html);
   const headEnd = live.search(/<\/head>/i);
   return (headEnd < 0 ? live : live.slice(headEnd))
-    .replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<template\b[\s\S]*?<\/template>/gi, ' ')
+    .replace(/<script\b[\s\S]*?<\/script[^>]*>/gi, ' ')
+    .replace(/<style\b[\s\S]*?<\/style[^>]*>/gi, ' ')
+    .replace(/<template\b[\s\S]*?<\/template[^>]*>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
-    .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    // One pass, so "&amp;lt;" becomes "&lt;" and is not decoded twice.
+    .replace(/&(amp|quot|#39|lt|gt);/g, (_, name) => ENTITIES[name])
     .replace(/\s+/g, ' ');
 }
 
