@@ -278,6 +278,11 @@ filter(); setInterval(refresh,30000);
 </script></body></html>'''
 
 
+def script_json(value):
+    """JSON that is safe inside a <script> element: <, > and & become \\u escapes."""
+    return json.dumps(value).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
+
+
 def render(data):
     filters = [('', 'All files')] + [(key, value[0]) for key, value in STATUSES.items()]
     controls = ''.join(
@@ -289,11 +294,9 @@ def render(data):
     change_controls=''.join(f'<button type="button" data-change-filter="{key}" aria-pressed="{str(not key).lower()}">{key or "All changes"}</button>' for key in ['', 'Applied', 'Deferred', 'Rejected', 'Proposal'])
     values = {'CHANGES': changes_html(data['changes']), 'CHANGEFILTERS': change_controls, 'FILTERS': controls, 'TOTAL': str(len(data['rows'])),
               'UPDATED': html.escape(data['updated']), 'ROWS': rows_html(data['rows']),
-              'DATA': json.dumps(data).replace('<', '\u003c'), 'BASE': json.dumps(BASE)}
-    page = PAGE
-    for key, value in values.items():
-        page = page.replace('@@' + key + '@@', value)
-    return page
+              'DATA': script_json(data), 'BASE': script_json(BASE)}
+    # One pass over the template only: placeholder-like text inside the data is never expanded.
+    return re.sub(r'@@([A-Z]+)@@', lambda match: values[match.group(1)], PAGE)
 
 
 class Handler(BaseHTTPRequestHandler):
