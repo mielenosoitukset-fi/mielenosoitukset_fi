@@ -228,17 +228,30 @@ jobs:
           TUNNEL_SERVICE_TOKEN_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           TUNNEL_SERVICE_TOKEN_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           command=deploy
           if [[ "$ACTIVATE_ROUTING" == true ]]; then command=deploy-routing; fi
+          log="$RUNNER_TEMP/deploy.log"
           ssh $SSH_OPTIONS -o StrictHostKeyChecking=yes -o ProxyCommand="cloudflared access ssh --hostname %h" \
             "$PRODUCTION_SSH_USER@$PRODUCTION_SSH_HOST" \
-            "$command $GITHUB_SHA"
+            "$command $GITHUB_SHA" 2>&1 | tee "$log"
+          status="${PIPESTATUS[0]}"
+          result="$(python3 deploy/classify_deploy_result.py --sha "$GITHUB_SHA" --exit-code "$status" --log "$log")"
+          if [[ "$result" == stale ]]; then
+            # A newer main exists, so the host refused this release before any
+            # effect. That is not a failure: skip every later step (no health
+            # check, no rollback) and let the newer main's own run deploy.
+            echo "skipped=stale" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipped ${GITHUB_SHA}: it is no longer the current origin/main. Production was not touched; the newer main's run deploys."
+            exit 0
+          fi
+          if [[ "$status" -ne 0 ]]; then exit "$status"; fi
           # The SSH command verifies every service it started and the exact
           # build SHA before returning success.
           echo "verified_sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Verify public health endpoint
+        if: steps.deploy_origin.outputs.skipped != 'stale'
         timeout-minutes: 3
         env:
           ORIGIN_VERIFIED_SHA: ${{ steps.deploy_origin.outputs.verified_sha }}
@@ -250,6 +263,7 @@ jobs:
             --attempts 15 --delay 2 --timeout 10
 
       - name: Verify public API endpoint
+        if: steps.deploy_origin.outputs.skipped != 'stale'
         timeout-minutes: 3
         run: |
           set -euo pipefail
@@ -261,11 +275,13 @@ jobs:
       # either public health check fails, the host undoes this release, if any
       # of it went live, back to the revision its receipt verified before it,
       # from immutable release assets. This job names only the failed SHA.
-      # The run still fails, so the broken commit gets a forward fix.
+      # The run still fails, so the broken commit gets a forward fix. A release
+      # the host refused as stale (a newer main exists) is a neutral skip, not a
+      # failure, and never reaches this step.
       - name: Roll back to the previous verified release
         id: rollback
         timeout-minutes: 15
-        if: failure() && steps.trust_host.outcome == 'success'
+        if: failure() && steps.trust_host.outcome == 'success' && steps.deploy_origin.outputs.skipped != 'stale'
         env:
           TUNNEL_SERVICE_TOKEN_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           TUNNEL_SERVICE_TOKEN_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
