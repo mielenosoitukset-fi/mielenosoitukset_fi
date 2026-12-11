@@ -12,10 +12,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const FONT_PATH = /^\/s\/[a-z0-9]+\/v\d+\/[A-Za-z0-9_-]+\.woff2$/;
 const MAX_FONT_BYTES = 1 << 20;
 const MAX_CSS_BYTES = 256 << 10;
-// Reads a response body only if the status is OK and it stays under max bytes; returns null otherwise.
-// The size is checked before reading (Content-Length) and while reading, so an oversized body is never held whole.
-async function readCapped(r, max) {
-  if (!r.ok || Number(r.headers.get('content-length') || 0) > max || !r.body) { await r.body?.cancel(); return null; }
+// Reads a response body only if the status is OK, the content type is the expected one and the body stays
+// under max bytes; returns null otherwise. The size is checked before reading (Content-Length) and while
+// reading, so an oversized body is never held whole.
+const contentType = r => String(r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+async function readCapped(r, max, type) {
+  if (!r.ok || contentType(r) !== type || Number(r.headers.get('content-length') || 0) > max || !r.body) {
+    await r.body?.cancel(); return null;
+  }
   const chunks = []; let size = 0;
   for await (const chunk of r.body) {
     size += chunk.length;
@@ -27,11 +31,13 @@ async function readCapped(r, max) {
 const map = {}; let fonts = new Set();
 for (const p of CSS) {
   const r = await fetch('https://fonts.googleapis.com' + p, { headers: { 'user-agent': UA } });
-  const body = await readCapped(r, MAX_CSS_BYTES);
+  const body = await readCapped(r, MAX_CSS_BYTES, 'text/css');
   if (!body) { console.error('skipped a stylesheet that failed or was too large'); continue; }
   const t = body.toString('utf8');
   const f = crypto.createHash('sha1').update(p).digest('hex').slice(0, 12) + '.css';
   fs.mkdirSync(path.join(M, 'fonts.googleapis.com', '_css'), { recursive: true });
+  // Writing fetched files is this lab tool's purpose: a fixed stylesheet list, text/css only, under 256 KB,
+  // stored under a hashed name in the mirror directory.
   fs.writeFileSync(path.join(M, 'fonts.googleapis.com', '_css', f), t);
   map[p] = '_css/' + f;
   // keep only latin and latin-ext blocks' files
@@ -47,9 +53,13 @@ let n = 0, bytes = 0;
 for (const u of fonts) {
   const { hostname, pathname } = new URL(u);
   if (hostname !== 'fonts.gstatic.com' || !FONT_PATH.test(pathname)) { console.error('skipped unexpected font URL'); continue; }
-  const b = await readCapped(await fetch(u), MAX_FONT_BYTES);
+  const b = await readCapped(await fetch(u), MAX_FONT_BYTES, 'font/woff2');
   if (!b || b.subarray(0, 4).toString('latin1') !== 'wOF2') { console.error('skipped a font that failed, was too large or is not woff2'); continue; }
-  const out = path.join(M, 'fonts.gstatic.com', pathname);
+  const root = path.resolve(M, 'fonts.gstatic.com');
+  const out = path.resolve(root, '.' + pathname);
+  if (!out.startsWith(root + path.sep)) { console.error('skipped a font path outside the mirror'); continue; }
+  // Writing fetched files is this lab tool's purpose: host, path pattern, content type, size, woff2 magic and
+  // the output directory are checked above.
   fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, b); n++; bytes += b.length;
   await sleep(200);
 }

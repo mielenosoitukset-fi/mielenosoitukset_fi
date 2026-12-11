@@ -26,14 +26,14 @@ window.__append=()=>{const i=new Image();i.id='appended';i.src='/img?s=big&k=app
 </script>`;
 // The big image is in the first viewport but its response takes 3 s: laid out before the input, painted after it.
 const pendingHtml = `<!doctype html><meta name=viewport content="width=device-width"><style>body{margin:0;font:16px sans-serif}</style>
-<h1 id=t>Listing heading</h1><img id=pending src="/img?s=big&d=3000" alt="" width=380 height=300><div style="height:3000px"></div>
+<h1 id=t>Listing heading</h1><img id=pending src="/img?s=big&d=slow" alt="" width=380 height=300><div style="height:3000px"></div>
 <script>window.__lcp=[];new PerformanceObserver(l=>{for(const e of l.getEntries())__lcp.push({t:Math.round(e.startTime),size:e.size,el:e.element?e.element.id:null})}).observe({type:'largest-contentful-paint',buffered:true});</script>`;
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
   if (u.pathname === '/img') {
     const send = () => { res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store' }); res.end(u.searchParams.get('s') === 'big' ? BIG : SMALL); };
-    // The page asks for at most a few seconds of delay; clamp it so a request cannot hold the server.
-    setTimeout(send, Math.min(Math.max(Number(u.searchParams.get('d')) || 0, 0), 10000)); return;
+    // Named delays only: the request picks one, it never sets the length, so it cannot hold the server.
+    setTimeout(send, u.searchParams.get('d') === 'slow' ? 3000 : 0); return;
   }
   if (u.pathname === '/pending') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(pendingHtml); return; }
   res.writeHead(200, { 'content-type': 'text/html' }); res.end(html);

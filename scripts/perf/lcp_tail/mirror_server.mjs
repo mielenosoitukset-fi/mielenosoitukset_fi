@@ -52,7 +52,8 @@ function handle(req, res) {
   if (host === 'fonts.googleapis.com') rel = '/' + (fontMap[url.pathname + url.search] || '__missing__');
   const file = path.join(MIRROR, host, path.normalize(rel).replace(/^(\.\.[/\\])+/, ''));
   if (!file.startsWith(path.join(MIRROR, host) + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
-    console.error('404 ' + printable(host + url.pathname + url.search));
+    // printable() already replaces every control character; the explicit CR/LF strip is the form CodeQL recognises.
+    console.error('404 ' + printable(host + url.pathname + url.search).replace(/\n|\r/g, ''));
     res.writeHead(404, { 'content-type': 'text/plain' }); res.end('not in mirror'); return;
   }
   const e = load(file);
