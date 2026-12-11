@@ -40,3 +40,18 @@ def test_rendered_page_keeps_data_inside_its_script_element():
     embedded = page[start:end]
     assert "<" not in embedded
     assert json.loads(embedded) == data
+
+
+def test_placeholder_text_in_the_data_is_not_expanded():
+    viewer = load_viewer()
+    data = {
+        "rows": [{"status": "@@DATA@@", "path": "x @@BASE@@.py", "kind": "k", "scope": "@@ROWS@@", "evidence": "e.md"}],
+        "changes": [],
+        "updated": "@@TOTAL@@",
+        "version": "1",
+    }
+    page = viewer.render(data)
+    assert '<tr data-status="@@DATA@@">' in page
+    start = page.index('<script type="application/json" id="initial">') + len('<script type="application/json" id="initial">')
+    embedded = page[start:page.index("</script>", start)]
+    assert json.loads(embedded) == data

@@ -295,10 +295,8 @@ def render(data):
     values = {'CHANGES': changes_html(data['changes']), 'CHANGEFILTERS': change_controls, 'FILTERS': controls, 'TOTAL': str(len(data['rows'])),
               'UPDATED': html.escape(data['updated']), 'ROWS': rows_html(data['rows']),
               'DATA': script_json(data), 'BASE': script_json(BASE)}
-    page = PAGE
-    for key, value in values.items():
-        page = page.replace('@@' + key + '@@', value)
-    return page
+    # One pass over the template only: placeholder-like text inside the data is never expanded.
+    return re.sub(r'@@([A-Z]+)@@', lambda match: values[match.group(1)], PAGE)
 
 
 class Handler(BaseHTTPRequestHandler):
