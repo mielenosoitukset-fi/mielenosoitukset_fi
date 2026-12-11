@@ -242,15 +242,10 @@ ${options.canonical ? `<link rel="canonical" href="${escapeHtml(options.canonica
 <meta name="twitter:creator" content="@Mielenosoitukset" />
 <meta name="twitter:image:alt" content="${options.locale === 'en' ? 'Demonstration image' : 'Mielenosoituksen kuva'}" />
 ${options.jsonLd ? `<script type="application/ld+json">${serialize(options.jsonLd)}</script>` : ''}
-<link rel="stylesheet" href="/static/css/public-base.css?v=20261211-2">
-<link rel="stylesheet" href="/static/css/public-fonts.css?v=20261211-1">
+<link rel="stylesheet" href="/static/css/public-base.css?v=c7f459d53e">
+<link rel="stylesheet" href="/static/css/public-fonts.css?v=021e6151fc">
 <link rel="stylesheet" href="/static/fa-subset/fa-subset.css?v=6.7.1-subset-1">
-<link rel="stylesheet" href="/static/css/home.css?v=20261112-quick-picks">
-<link rel="stylesheet" href="/static/css/product-tokens.css?v=20261110-pride-contrast-1">
-<link rel="stylesheet" href="/static/css/user-workspace.css?v=20261129-user-workspace-13">
-<link rel="stylesheet" href="/static/css/public-header.css?v=20261129-header-large-2">
-<link rel="stylesheet" href="/static/css/flash.css?v=20261121-plain-info-1">
-<link rel="stylesheet" href="/static/css/public_hero.css?v=20261015-hero-width-1">
+<link rel="stylesheet" href="/static/css/public-shell.css?v=f55243f2b5">
 ${options.extraHead ?? ''}
 ${options.siteAnalyticsEnabled ? `<script src="https://cdn2.mielenosoitukset.fi/vendor/web-vitals/6.2.2/web-vitals.iife.js" integrity="sha256-Hl6bmva41xz+9QjlqGnFO0zyu8ytjJtaxmTDTpP2FRo=" defer crossorigin="anonymous"></script>
 <script src="/static/js/site_analytics.js" defer></script>` : ''}
