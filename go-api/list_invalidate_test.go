@@ -281,3 +281,24 @@ func TestListsReloadBeforeEdgePurge(t *testing.T) {
 		t.Fatalf("list reload delay %s is not shorter than the purge debounce %s", listsChangedDelay, edgePurgeDebounce)
 	}
 }
+
+// A burst of invalidations marks the lists once at its first call and once in
+// the coalesced run, not once per call: each mark makes reads reload the lists,
+// so marking per call would tie the database load to the call rate.
+func TestBurstOfInvalidationsMarksListsTwice(t *testing.T) {
+	shortListsDelay(t, 200*time.Millisecond)
+	source := &versionedSource{}
+	store := newCachedDetailStore(source)
+	t.Cleanup(store.cancel)
+	var runs atomic.Int32
+	for range 50 {
+		store.listsChanged(func() { runs.Add(1) })
+	}
+	if got := store.home.gen.Load(); got != 1 {
+		t.Fatalf("50 calls in one burst marked the lists %d times before the run, want 1", got)
+	}
+	waitFor(t, func() bool { return runs.Load() == 1 })
+	if got := store.home.gen.Load(); got != 2 {
+		t.Fatalf("after the run the lists were marked %d times, want 2", got)
+	}
+}

@@ -136,30 +136,39 @@ var listsChangedDelay = time.Second
 // no change is missed.
 type coalescer struct{ pending atomic.Bool }
 
-func (c *coalescer) trigger(delay time.Duration, fn func()) {
+// trigger schedules fn after delay unless a run is already pending, and
+// reports whether it scheduled one (the first call of a burst).
+func (c *coalescer) trigger(delay time.Duration, fn func()) bool {
 	if !c.pending.CompareAndSwap(false, true) {
-		return
+		return false
 	}
 	time.AfterFunc(delay, func() {
 		c.pending.Store(false)
 		fn()
 	})
+	return true
 }
 
 // listsChanged is the invalidate route's list refresh, for changes the watch
-// cannot see (writes that do not bump updated_at). It marks every cached list
-// changed at once, without loading anything: from then on their copies are
-// still answered but not stored in Redis or marked cacheable. One coalesced
-// reload follows; after it, after runs (the route clears Redis again there, so
-// a copy read just before the mark and stored after the first clear is gone).
+// cannot see (writes that do not bump updated_at). The first call of a burst
+// marks every cached list changed at once, without loading anything: from then
+// on their copies are still answered but not stored in Redis or marked
+// cacheable. One coalesced run follows: it marks the lists again (covering the
+// later calls of the burst), reloads the most-read ones and then calls after
+// (the route clears Redis again there, so a copy stored after the first clear
+// is gone). Marking only twice per run keeps the reloads that reads start
+// bounded however fast the calls come.
 func (s *cachedDetailStore) listsChanged(after func()) {
-	s.markListsChanged()
-	s.listsCoalesce.trigger(listsChangedDelay, func() {
+	scheduled := s.listsCoalesce.trigger(listsChangedDelay, func() {
+		s.markListsChanged()
 		s.reloadChangedLists()
 		if after != nil {
 			after()
 		}
 	})
+	if scheduled {
+		s.markListsChanged()
+	}
 }
 
 // markListsChanged raises every list's generation without loading anything.
