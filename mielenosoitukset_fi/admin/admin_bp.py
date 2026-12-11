@@ -40,6 +40,7 @@ from mielenosoitukset_fi.database_manager import DatabaseManager
 from mielenosoitukset_fi.utils.logger import logger
 from mielenosoitukset_fi.utils.wrappers import (
     admin_required,
+    global_permission_required,
     has_admin_access,
     permission_required,
 )
@@ -2084,11 +2085,8 @@ def _matomo_config():
 @admin_bp.route("/api/stats/matomo-live")
 @login_required
 @admin_required
-@permission_required("VIEW_ANALYTICS")
+@global_permission_required("VIEW_ANALYTICS")
 def stats_matomo_live():
-    _, has_global_scope = _analytics_demo_scope(current_user)
-    if not has_global_scope:
-        abort(403)
     cfg = _matomo_config()
     if not cfg:
         return jsonify({"enabled": False, "reason": "missing_config"})
@@ -2593,7 +2591,7 @@ from datetime import datetime, timedelta, timezone
 @admin_bp.route("/api/demos/nousussa")
 @login_required
 @admin_required
-@permission_required("VIEW_ANALYTICS")
+@global_permission_required("VIEW_ANALYTICS")
 def api_demos_nousussa():
     """
     List demos that are 'nousussa' (rising) — sorted by views in the last 24 hours.
@@ -2658,11 +2656,8 @@ def api_demos_nousussa():
 @admin_bp.route("/analytics/overall_24h")
 @login_required
 @admin_required
-@permission_required("VIEW_ANALYTICS")
+@global_permission_required("VIEW_ANALYTICS")
 def analytics_overall_24h():
-    _, has_global_scope = _analytics_demo_scope(current_user)
-    if not has_global_scope:
-        abort(403)
     now = datetime.now(HELSINKI_TZ).replace(second=0, microsecond=0)
     yesterday = now - timedelta(days=1)
 
@@ -2744,11 +2739,8 @@ def analytics_overall_24h():
 @admin_bp.route("/api/analytics/overall_24h")
 @login_required
 @admin_required
-@permission_required("VIEW_ANALYTICS")
+@global_permission_required("VIEW_ANALYTICS")
 def analytics_overall_24h_api():
-    _, has_global_scope = _analytics_demo_scope(current_user)
-    if not has_global_scope:
-        abort(403)
     now_hel = datetime.now(HELSINKI_TZ).replace(second=0, microsecond=0)
     yesterday_hel = now_hel - timedelta(days=1)
 

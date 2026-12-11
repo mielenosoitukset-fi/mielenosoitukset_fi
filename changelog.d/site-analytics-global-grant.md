@@ -1,0 +1,1 @@
+- Admin: the site-wide analytics pages ("Koko palvelu", "Viimeiset 24 h" and their data endpoints) now need a global analytics right. An analytics right held through an organization membership or a city grant still shows the demonstrations it covers under "Mielenosoitusten katselut".
