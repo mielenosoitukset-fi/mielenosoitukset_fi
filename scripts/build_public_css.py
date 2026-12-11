@@ -88,6 +88,11 @@ TOKEN_SOURCES = [
     *(ROOT / "frontend" / "src").rglob("*.tsx"),
     ROOT / "frontend" / "render-api-docs.py",
     *(ROOT / "mielenosoitukset_fi" / "static" / "js" / name for name in ("consent.js", "matomo.js", "site_analytics.js")),
+    # Libraries add their own class names at runtime (the date picker's weekdays, map controls); the React
+    # pages bundle flatpickr 4.6.13 and load Leaflet and Cropper from static, so scan the same versions.
+    ROOT / "mielenosoitukset_fi" / "static" / "vendor" / "flatpickr" / "4.6.13" / "flatpickr.min.js",
+    ROOT / "mielenosoitukset_fi" / "static" / "leaflet" / "leaflet.js",
+    ROOT / "mielenosoitukset_fi" / "static" / "vendor" / "cropperjs" / "2.1.0" / "cropper.esm.min.js",
 ]
 GROUPS = ("@media", "@supports", "@container", "@layer")
 FUNCTIONAL = re.compile(r":(?:not|is|where|has|-webkit-any|matches)\((?:[^()]|\([^()]*\))*\)")
