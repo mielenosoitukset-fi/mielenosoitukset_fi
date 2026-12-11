@@ -1,0 +1,1 @@
+- The public demonstration API (`/api/demonstrations/<id>`) now also returns `description_html`: the description already reduced to the detail page's safe formatting, so the site can show it in the first page load.
