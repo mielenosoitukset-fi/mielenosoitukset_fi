@@ -91,8 +91,8 @@ export type SubmitMessages = {
   languageHelper: string;
   descriptionLabel: string;
   editorToolbar: EditorToolbarLabels;
-  /** Shown when the description editor's code could not be loaded. */
-  editorUnavailable: { notice: string; retry: string };
+  /** Shown when the description editor's code could not be loaded; the button reloads the page. */
+  editorUnavailable: { notice: string; reload: string };
   descriptionHelper: string;
   imageLabel: string;
   imageHelper: string;

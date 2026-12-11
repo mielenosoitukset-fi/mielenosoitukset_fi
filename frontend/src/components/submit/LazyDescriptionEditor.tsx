@@ -8,8 +8,8 @@ import { loadDescriptionEditor, whenIdle } from './deferred';
 type Pending = { kind: 'html'; html: string } | { kind: 'delta'; delta: DraftDelta };
 
 type LazyDescriptionEditorProps = DescriptionEditorProps & {
-  /** Notice and retry label shown when the editor's code could not be loaded. */
-  unavailable: { notice: string; retry: string };
+  /** Notice and reload label shown when the editor's code could not be loaded. */
+  unavailable: { notice: string; reload: string };
 };
 
 /**
@@ -19,9 +19,12 @@ type LazyDescriptionEditorProps = DescriptionEditorProps & {
  * and the editor sits on the second step, so the first step does not wait for
  * them. The handle works before Quill has loaded: a document set through it
  * (draft restore, Facebook import) is kept and applied once the editor mounts,
- * after its own initial document, as if Quill had been there all along. If the
- * code cannot be loaded, a notice offers to try again; the next click on the
- * editor tries again too.
+ * after its own initial document, as if Quill had been there all along.
+ *
+ * If the code cannot be loaded, a notice says so and offers a reload: Chromium
+ * keeps a failed dynamic import for the life of the page, and the draft is
+ * written on pagehide, so a reload keeps what the visitor has filled in. A click
+ * on the editor still tries again, which works where the browser refetches.
  */
 export const LazyDescriptionEditor = forwardRef<DescriptionEditorHandle, LazyDescriptionEditorProps>(
   function LazyDescriptionEditor({ unavailable, ...props }, ref) {
@@ -91,10 +94,9 @@ export const LazyDescriptionEditor = forwardRef<DescriptionEditorHandle, LazyDes
     // The same boxes as the loaded editor: Quill's toolbar groups (see TOOLBAR in
     // DescriptionEditor) with inert buttons, so the toolbar wraps the same way at every
     // width and nothing moves when Quill arrives.
-    const retry = () => { setFailed(false); focusWhenReady.current = true; load.current(); };
     return (<>
       <div className="editor-container" id="editor-container" ref={placeholder} aria-busy={!failed}
-        onPointerDown={retry}>
+        onPointerDown={() => { focusWhenReady.current = true; load.current(); }}>
         <div className="ql-toolbar ql-snow" aria-hidden="true" style={{ pointerEvents: 'none' }}>
           {[0, 1, 2].map((group) => <span className="ql-formats" key={group}>
             <button type="button" tabIndex={-1} disabled /><button type="button" tabIndex={-1} disabled />
@@ -103,7 +105,7 @@ export const LazyDescriptionEditor = forwardRef<DescriptionEditorHandle, LazyDes
         <div className="ql-container ql-snow"><div className="ql-editor" /></div>
       </div>
       {failed && <div className="cache-notice" role="alert">
-        {unavailable.notice} <button type="button" onClick={retry}>{unavailable.retry}</button>
+        {unavailable.notice} <button type="button" onClick={() => window.location.reload()}>{unavailable.reload}</button>
       </div>}
     </>);
   },

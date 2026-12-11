@@ -538,8 +538,8 @@ def test_city_list_does_not_hold_the_tab_key(app, live_server, browser_page):
     assert page.locator(".submit-city__panel").count() == 0
 
 
-def test_description_editor_that_fails_to_load_offers_a_retry(app, live_server, browser_page):
-    """A failed editor download shows a notice; the failure is not cached, so a retry loads the editor."""
+def test_description_editor_that_fails_to_load_offers_a_reload(app, live_server, browser_page):
+    """A failed editor download shows a notice; its reload keeps the draft and loads the editor."""
     enable_react(app)
     page = browser_page
     failed = []
@@ -556,8 +556,15 @@ def test_description_editor_that_fails_to_load_offers_a_retry(app, live_server, 
     page.get_by_role("button", name="Lisää tiedot itse").click()
     expect(page.locator("#page-2")).to_be_visible()
     notice = page.locator("#page-2 .cache-notice[role='alert']")
+    page.locator("#name").fill("Reload keeps this")
     expect(notice).to_contain_text("Tekstieditori ei latautunut")
     assert failed
-    notice.get_by_role("button", name="Yritä uudelleen").click()
+    with page.expect_navigation():
+        notice.get_by_role("button", name="Lataa sivu uudelleen").click()
+    island = page.locator('[data-react-island="submit-page"]')
+    expect(island).to_have_attribute("data-react-mounted", "true")
+    # The draft brings back the step and the fields; the editor now loads.
+    expect(page.locator("#page-2")).to_be_visible()
+    expect(page.locator("#name")).to_have_value("Reload keeps this")
     expect(page.locator("#page-2 .ql-editor[contenteditable='true']")).to_be_visible()
     expect(notice).to_have_count(0)
