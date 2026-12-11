@@ -50,7 +50,7 @@
    "/cities"
   ],
   "order": "routes shuffled per run; runs 0-2 sequential, runs 3-14 in four parallel shards",
-  "host": "maintainer's Mac (18 cores) shared with other lanes' Chromium runs; load average 28-48 during the run. Absolute timings are noisier than on an idle host; spread is reported."
+  "host": "Shared workstation, with other lanes' Chromium runs at the same time. Absolute timings are noisier than on an idle host; spread is reported."
  },
  "n": 15,
  "results": {
