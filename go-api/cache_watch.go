@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync/atomic"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -122,10 +123,33 @@ func (s *cachedDetailStore) demonstrationsChanged(batch batchSource, hooks []fun
 	go s.warmAll()
 }
 
+// listsChangedDelay coalesces invalidations: a loop of saves or decisions
+// reloads the lists at most about once a second, not once per demonstration.
+// It is shorter than the edge purge debounce (2 s), so the lists are already
+// stale when the purge clears the host and the edge.
+const listsChangedDelay = time.Second
+
+// coalescer runs fn once after delay, however many times trigger is called
+// meanwhile. A trigger that arrives while fn runs schedules one more run, so
+// no change is missed.
+type coalescer struct{ pending atomic.Bool }
+
+func (c *coalescer) trigger(delay time.Duration, fn func()) {
+	if !c.pending.CompareAndSwap(false, true) {
+		return
+	}
+	time.AfterFunc(delay, func() {
+		c.pending.Store(false)
+		fn()
+	})
+}
+
 // listsChanged marks every cached list stale and reloads the most-read ones,
 // as a detected change does. The invalidate route calls it for changes the
 // watch cannot see (writes that do not bump updated_at).
-func (s *cachedDetailStore) listsChanged() { s.demonstrationsChanged(nil, nil) }
+func (s *cachedDetailStore) listsChanged() {
+	s.listsCoalesce.trigger(listsChangedDelay, func() { s.demonstrationsChanged(nil, nil) })
+}
 
 // kickBatch refreshes the detail entries that changed, at most once per
 // changeBatchSpacing and never two at a time.
