@@ -150,6 +150,7 @@ PAGES = {
             ("peru-hyvaksynta", "Peru hyväksyntä", "peru hyväksyntä vahinko undo kumoa 30 minuuttia"),
             ("poista-julkaisusta", "Poista julkaisusta", "poista julkaisusta take down piilota julkaise uudelleen vahvista poisto kiireellinen toinen ylläpitäjä"),
             ("komentokeskus", "Komentokeskus", "command center hallintanäkymä"),
+            ("liittyvat", "Liittyvät mielenosoitukset", "liittyy mielenosoitukseen liitä liitos sama tapahtuma kaksoiskappale toistuva sarja yhdistä"),
             ("muokkaa", "Muokkaa ja palauta aiempi versio", "muokkaa historia palauta rollback muutoshistoria"),
             ("muokkauslinkki", "Luo muokkauslinkki järjestäjälle", "muokkauslinkki linkki järjestäjä ilman kirjautumista edit link"),
             ("moderointilinkit", "Moderointilinkit ja tokenit", "taikalinkki magic link token kertakäyttöinen sähköposti esikatselu"),

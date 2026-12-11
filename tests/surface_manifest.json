@@ -181,7 +181,7 @@
       "sha256": "c3f0f638184af26ca2c4deafda79289ffb9600efc04fa9b8f56f930654ac281b"
     },
     "mielenosoitukset_fi/admin/admin_demo_bp.py": {
-      "count": 54,
+      "count": 56,
       "coverage": [
         "integration",
         "e2e-admin",
@@ -192,9 +192,10 @@
         "tests/test_surface_manifest.py",
         "tests/test_demo_take_down.py",
         "tests/test_demo_restore.py",
-        "tests/test_demo_copy_form.py"
+        "tests/test_demo_copy_form.py",
+        "tests/test_related_demos.py"
       ],
-      "sha256": "d7a7026bf958109f2f4c6c9c2d59964fbb99eaf3ff3049574b22b010fb986073"
+      "sha256": "59334a62e24ae12b5fea90000b64cd6efe17f018a8902ac13d2143d37320307a"
     },
     "mielenosoitukset_fi/admin/admin_dev_bp.py": {
       "count": 2,

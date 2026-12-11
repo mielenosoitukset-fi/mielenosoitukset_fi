@@ -342,6 +342,25 @@ document cache; the outer Redis/CDN response tier now caches series for five min
 One parent read plus three indexed range queries serve a request; there is no
 aggregation and no collection scan.
 
+## Related demonstrations endpoint
+
+`GET /api/demonstrations/{id}/related?lang=fi` lists the demonstrations an admin
+linked to this one as practically the same event ("Liittyy mielenosoitukseen").
+`id` takes the same identifiers as the detail endpoint. The link is a symmetric
+list of ObjectIds in `related_demos` on both documents, written only by the Flask
+admin (command center), so the Go API never writes it. Titles, dates and cities are
+read here at request time, never copied, so a renamed or rescheduled target cannot
+show stale text. Only publicly visible targets (the shared visibility rule, and not
+taken down) come back, at most 10, sorted by date; an unlinked or fully private
+set is `{"related": []}`. The answer carries `Cache-Control: public, max-age=60`
+and is outside the Redis tier, so a new link shows within a minute.
+
+```json
+{"id": "66fa...", "related": [{"id": "6b16...", "title": "Ilmastomarssi",
+  "date": "2026-12-05", "start_time": "14:00", "city": "Helsinki",
+  "slug": "ilmastomarssi", "parent": "66fe...", "cancelled": false}]}
+```
+
 ## Detail identifier compatibility
 
 Production now carries non-unique, sparse `aliases_1` and `running_number_1`

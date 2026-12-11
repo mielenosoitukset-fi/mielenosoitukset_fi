@@ -7,6 +7,7 @@ from werkzeug.exceptions import Forbidden
 from copy import deepcopy
 
 from mielenosoitukset_fi.utils.time_utils import utcnow
+from mielenosoitukset_fi.utils import related_demos
 from datetime import date, datetime, timedelta, timezone
 from bson.objectid import ObjectId
 import logging
@@ -771,6 +772,114 @@ def unrecommend_demo(demo_id):
         details={"history_id": str(hist_id) if hist_id else None},
     )
     return jsonify({"status": "OK", "message": _(u"Suositus poistettu.")})
+
+
+def _related_redirect(demo_id):
+    return redirect(url_for("admin_demo.demo_command_center", demo_id=demo_id) + "#liittyvat")
+
+
+def _record_related_change(demo_id, before, action, other, message):
+    """Leave the usual demo audit trace: history snapshot plus audit log row."""
+    after = mongo.demonstrations.find_one({"_id": ObjectId(str(demo_id))}) or before
+    annotated = deepcopy(after)
+    annotated["_audit_note"] = {
+        "action": action,
+        "related_demo_id": str(other["_id"]),
+        "timestamp": utcnow(),
+        "user": _get_actor_label(),
+    }
+    hist_id = save_demo_history(str(demo_id), before, annotated)
+    log_demo_audit_entry(
+        demo_id,
+        action=action,
+        message=message,
+        details={"related_demo_id": str(other["_id"]), "history_id": str(hist_id) if hist_id else None},
+    )
+
+
+@admin_demo_bp.route("/<demo_id>/related/add", methods=["POST"])
+@login_required
+@admin_required
+@permission_required("EDIT_DEMO", _type="DEMONSTRATION")
+def add_related_demo(demo_id):
+    """Link another demonstration as "Liittyy mielenosoitukseen" (both ways)."""
+    if not ObjectId.is_valid(demo_id):
+        abort(404)
+    demo_data = mongo.demonstrations.find_one({"_id": ObjectId(demo_id)})
+    if not demo_data:
+        flash_message(_("Mielenosoitusta ei löytynyt."), "error")
+        return redirect(url_for("admin_demo.demo_control"))
+    _abort_if_demo_forbidden(demo_data["_id"], "EDIT_DEMO")
+    target = related_demos.resolve_target(mongo, request.form.get("target"))
+    if not target:
+        flash_message(_("Liitettävää mielenosoitusta ei löytynyt. Liitä sen osoite, tunniste tai juoksunumero."), "error")
+        return _related_redirect(demo_id)
+    if not _user_can_access_demo(target["_id"], "EDIT_DEMO"):
+        flash_message(_("Sinulla ei ole oikeutta muokata liitettävää mielenosoitusta."), "error")
+        return _related_redirect(demo_id)
+    try:
+        changed = related_demos.link(mongo, demo_data["_id"], target["_id"])
+    except related_demos.RelatedDemoError as error:
+        flash_message(str(error), "error")
+        return _related_redirect(demo_id)
+    if changed:
+        actor = _get_actor_label()
+        _record_related_change(
+            demo_data["_id"], demo_data, "related_demo_linked", target,
+            _("%(user)s liitti mielenosoituksen %(other)s tähän mielenosoitukseen") % {
+                "user": actor, "other": target.get("title") or str(target["_id"])},
+        )
+        _record_related_change(
+            target["_id"], target, "related_demo_linked", demo_data,
+            _("%(user)s liitti mielenosoituksen %(other)s tähän mielenosoitukseen") % {
+                "user": actor, "other": demo_data.get("title") or str(demo_data["_id"])},
+        )
+        flash_message(_("Mielenosoitukset on liitetty toisiinsa."), "success")
+    else:
+        flash_message(_("Mielenosoitukset on jo liitetty toisiinsa."), "info")
+    return _related_redirect(demo_id)
+
+
+@admin_demo_bp.route("/<demo_id>/related/remove", methods=["POST"])
+@login_required
+@admin_required
+@permission_required("EDIT_DEMO", _type="DEMONSTRATION")
+def remove_related_demo(demo_id):
+    """Remove a "Liittyy mielenosoitukseen" link from both demonstrations."""
+    if not ObjectId.is_valid(demo_id):
+        abort(404)
+    other_id = request.form.get("target_id") or ""
+    demo_data = mongo.demonstrations.find_one({"_id": ObjectId(demo_id)})
+    if not demo_data or not ObjectId.is_valid(other_id):
+        flash_message(_("Mielenosoitusta ei löytynyt."), "error")
+        return redirect(url_for("admin_demo.demo_control"))
+    _abort_if_demo_forbidden(demo_data["_id"], "EDIT_DEMO")
+    if ObjectId(other_id) not in related_demos.related_ids(demo_data):
+        flash_message(_("Liitosta ei löytynyt."), "info")
+        return _related_redirect(demo_id)
+    other = mongo.demonstrations.find_one({"_id": ObjectId(other_id)})
+    if not other:
+        # The linked demonstration no longer exists: drop the dead entry only.
+        related_demos.unlink(mongo, demo_data["_id"], ObjectId(other_id))
+        flash_message(_("Liitos poistettu."), "success")
+        return _related_redirect(demo_id)
+    if not _user_can_access_demo(other["_id"], "EDIT_DEMO"):
+        flash_message(_("Sinulla ei ole oikeutta muokata liitettävää mielenosoitusta."), "error")
+        return _related_redirect(demo_id)
+    if related_demos.unlink(mongo, demo_data["_id"], other["_id"]):
+        actor = _get_actor_label()
+        _record_related_change(
+            demo_data["_id"], demo_data, "related_demo_unlinked", other,
+            _("%(user)s poisti liitoksen mielenosoitukseen %(other)s") % {
+                "user": actor, "other": other.get("title") or str(other["_id"])},
+        )
+        _record_related_change(
+            other["_id"], other, "related_demo_unlinked", demo_data,
+            _("%(user)s poisti liitoksen mielenosoitukseen %(other)s") % {
+                "user": actor, "other": demo_data.get("title") or str(demo_data["_id"])},
+        )
+        flash_message(_("Liitos poistettu."), "success")
+    return _related_redirect(demo_id)
 
 
 AUDIT_ROWS_ON_DEMO_HISTORY = 50
@@ -3118,6 +3227,7 @@ def merge_demos():
     try:
         _apply_recommendation_choice(primary_id, secondary_ids, recommendation_source)
         _repoint_related_demo_data(primary_id, secondary_ids)
+        related_demos.repoint_after_merge(mongo, primary_id, secondary_ids)
         _handle_cases_after_merge(primary_id, secondary_ids, doc_map)
     except Exception as error:
         set_merge_phase("followup_failed", error_type=type(error).__name__)
@@ -3802,6 +3912,7 @@ def demo_command_center(demo_id):
             }
 
     aliases = [str(alias) for alias in demo_data.get("aliases") or []]
+    related_rows = related_demos.admin_rows(mongo, demo_data)
     edit_access = gather_demo_edit_access_info(demo_data)
     status_flags = {
         "approved": bool(demo_data.get("approved")),
@@ -3899,6 +4010,7 @@ def demo_command_center(demo_id):
         posted_events=posted_events,
         child_demos=child_demos,
         parent_demo=parent_demo,
+        related_demos=related_rows,
         aliases=aliases,
         action_endpoints=action_endpoints,
         resource_links=links,

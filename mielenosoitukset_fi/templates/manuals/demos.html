@@ -70,6 +70,16 @@
   </ul>
 </section>
 
+<section id="liittyvat-osio">
+  <h2>{{ _('Liittyvät mielenosoitukset') }}</h2>
+  {% call m.task('liittyvat', _('Liitä kaksi mielenosoitusta toisiinsa'), _('Kaksi mielenosoitusta on käytännössä sama tapahtuma, esimerkiksi toistuvan sarjan kerta ja erillinen ilmoitus samasta marssista.'), demos_url, _('Avaa mielenosoitukset')) %}
+    {% call m.step() %}<p>{{ _('Avaa toinen mielenosoituksista komentokeskuksessa ja etsi kohta') }} {{ m.ui(_('Liittyy mielenosoitukseen')) }}.</p>{% endcall %}
+    {% call m.step() %}<p>{{ _('Liitä kenttään toisen mielenosoituksen sivun osoite, tunniste tai juoksunumero. Toistuvan sarjan kerran osoitteessa on mukana') }} <code>?occurrence=</code>{{ _('. Valitse') }} {{ m.ui(_('Liitä')) }}.</p>{% endcall %}
+    {% call m.step() %}<p>{{ _('Liitos tulee molempiin mielenosoituksiin. Kummankin julkisella sivulla näkyy lohko Liittyy mielenosoitukseen linkkeineen. Vain julkiset mielenosoitukset näytetään, ja yhteen mielenosoitukseen voi liittää enintään 10 toista.') }}</p>{% endcall %}
+    {% call m.step() %}<p>{{ _('Jos liitos on virhe, valitse') }} {{ m.ui(_('Poista liitos')) }}. {{ _('Liittäminen ja poisto tallentuvat kummankin mielenosoituksen muokkaushistoriaan ja audit-lokiin.') }}</p>{% endcall %}
+  {% endcall %}
+</section>
+
 <section id="muokkaa-osio">
   <h2>{{ _('Muokkaa ja palauta') }}</h2>
   <p>{{ _('Jokainen muutos tallentuu muokkaushistoriaan. Historiasta näet, kuka muutti mitä ja milloin. Tallennettujen versioiden alla on') }} {{ m.ui(_('Kaikki kirjatut muutokset')) }}{{ _(': jokainen muutos kentittäin vanhoine ja uusine arvoineen sekä reitti, jota kautta se tehtiin (ylläpito, julkinen lomake, linkki, taustatyö tai skripti). Loki alkaa sen käyttöönotosta 20.11.2026.') }}</p>

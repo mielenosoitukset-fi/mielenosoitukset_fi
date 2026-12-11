@@ -157,6 +157,8 @@ Related standing rules live in [AGENTS.md](../AGENTS.md),
 
 ## Public site
 
+- **Related demonstrations are linked by an admin, not guessed (2026-12-11, maintainer asked).** Two demonstrations that are practically the same event (for example one occurrence of a recurring series and a standalone listing of the same march) can be linked in the Flask admin command center ("Liittyy mielenosoitukseen"). The link is a symmetric `related_demos` ObjectId list on both documents, at most 10 per demonstration, and every change leaves a history snapshot and audit row on both. Both public pages show "Liittyy mielenosoitukseen: X" from `GET /api/demonstrations/{id}/related`, which reads titles at request time and returns only public targets. On from day one; no backfill and no production data was linked by the change itself. Other tools (such as moderation suggestions) may reuse the same field. See `go-api/related.go`, `utils/related_demos.py`.
+
 - **Finnish wording review (2026-11-14).** The maintainer requested an inventory
   and tracked language review of all public and regular-user UI, followed by
   user emails; admin is excluded. Changes concern text only, preserving layout,

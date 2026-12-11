@@ -16119,3 +16119,27 @@ msgstr "6 siffror"
 #: mielenosoitukset_fi/templates/admin_V2/cases/notifications.html
 msgid "Peruuta ja vaihda numero"
 msgstr "Avbryt och byt nummer"
+
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Liitettävää mielenosoitusta ei löytynyt. Liitä sen osoite, tunniste tai juoksunumero."
+msgstr "Demonstrationen som ska länkas hittades inte. Klistra in dess adress, id eller löpnummer."
+
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Sinulla ei ole oikeutta muokata liitettävää mielenosoitusta."
+msgstr "Du har inte behörighet att redigera demonstrationen som länkas."
+
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Mielenosoitukset on liitetty toisiinsa."
+msgstr "Demonstrationerna har länkats till varandra."
+
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Mielenosoitukset on jo liitetty toisiinsa."
+msgstr "Demonstrationerna är redan länkade till varandra."
+
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Liitosta ei löytynyt."
+msgstr "Länken hittades inte."
+
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Liitos poistettu."
+msgstr "Länken har tagits bort."

@@ -18702,6 +18702,10 @@ msgid "Ilmoittaja vastasi tapauksessa"
 msgstr "The submitter replied in the case"
 
 #: mielenosoitukset_fi/utils/react_detail.py
+msgid "Liittyy mielenosoitukseen"
+msgstr "Related demonstration"
+
+#: mielenosoitukset_fi/utils/react_detail.py
 msgid "Seuraava kerta"
 msgstr "Next time"
 
@@ -18732,3 +18736,27 @@ msgstr "participant"
 #: mielenosoitukset_fi/utils/step_up.py
 msgid "Liian monta yritystä. Yritä hetken kuluttua uudelleen."
 msgstr "Too many attempts. Please try again in a moment."
+
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Liitettävää mielenosoitusta ei löytynyt. Liitä sen osoite, tunniste tai juoksunumero."
+msgstr "The demonstration to link was not found. Paste its address, identifier or running number."
+
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Sinulla ei ole oikeutta muokata liitettävää mielenosoitusta."
+msgstr "You do not have permission to edit the demonstration you are linking."
+
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Mielenosoitukset on liitetty toisiinsa."
+msgstr "The demonstrations are now linked."
+
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Mielenosoitukset on jo liitetty toisiinsa."
+msgstr "The demonstrations are already linked."
+
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Liitosta ei löytynyt."
+msgstr "The link was not found."
+
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Liitos poistettu."
+msgstr "Link removed."

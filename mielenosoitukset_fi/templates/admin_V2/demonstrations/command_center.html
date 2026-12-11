@@ -166,6 +166,33 @@
           {% endif %}
         </div>
         {% endif %}
+        <div class="mt-3" id="liittyvat">
+          <strong>{{ _('Liittyy mielenosoitukseen') }}:</strong>
+          <p class="text-muted small mb-2">{{ _('Käytä, kun kaksi mielenosoitusta on käytännössä sama tapahtuma. Molempien sivuille tulee linkki toiseen.') }}</p>
+          {% if related_demos %}
+          <ul class="list-unstyled mb-2">
+            {% for item in related_demos %}
+            <li class="d-flex flex-wrap align-items-center gap-2 mb-1">
+              <a href="{{ url_for('admin_demo.demo_command_center', demo_id=item.id) }}">{{ item.title or item.id }} ({{ item.date or '-' }}{% if item.city %}, {{ item.city }}{% endif %})</a>
+              {% if not item.approved %}<span class="tag-chip">{{ _('Ei julkinen') }}</span>{% endif %}
+              {% if permissions.can_edit %}
+              <form method="post" action="{{ url_for('admin_demo.remove_related_demo', demo_id=demo_id) }}" class="d-inline">
+                <input type="hidden" name="target_id" value="{{ item.id }}">
+                <button type="submit" class="btn btn-sm btn-outline-secondary">{{ _('Poista liitos') }}</button>
+              </form>
+              {% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+          {% if permissions.can_edit %}
+          <form method="post" action="{{ url_for('admin_demo.add_related_demo', demo_id=demo_id) }}" class="d-flex gap-2 flex-wrap">
+            <label class="visually-hidden" for="related-target">{{ _('Liitettävän mielenosoituksen osoite, tunniste tai juoksunumero') }}</label>
+            <input id="related-target" name="target" type="text" class="form-control flex-grow-1 min-w-0" placeholder="{{ _('Liitä mielenosoituksen osoite, tunniste tai juoksunumero') }}" required maxlength="500">
+            <button type="submit" class="btn btn-primary">{{ _('Liitä') }}</button>
+          </form>
+          {% endif %}
+        </div>
         {% if aliases %}
         <div class="mt-3">
           <strong>{{ _('Aliakset / yhdistetyt ID:t') }}:</strong>
