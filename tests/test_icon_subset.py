@@ -37,3 +37,14 @@ def test_public_head_loads_the_subset_not_the_full_set():
     head = render[render.index("function headMarkup"):render.index("function notFoundDocument")]
     assert "/static/fa-subset/fa-subset.css" in head
     assert "/static/fa/css/all.css" not in head
+
+
+def test_icon_font_is_not_preloaded():
+    """A font preload competes with the render-blocking CSS on slow links.
+
+    Lab (mobile, 1.6 Mbit/s): preloading the 12 KB solid subset delayed first
+    paint by about 50 ms and did not make the icons arrive sooner.
+    """
+    render = (ROOT / "frontend" / "src" / "app" / "render.tsx").read_text(encoding="utf-8")
+    head = render[render.index("function headMarkup"):render.index("function notFoundDocument")]
+    assert 'as="font"' not in head
