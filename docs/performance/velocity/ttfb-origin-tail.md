@@ -125,9 +125,8 @@ numbers: [experiments/20261211-ttfb-prod-probe-baseline.json](experiments/202612
 
 ## Traffic and peaks
 
-Typical daytime (08–22) load at the origin: about 1 request a second in total,
-0.3 HTML pages a second and 0.2 API calls a second. Cloudflare saw about 202,000
-requests in 24 hours against about 85,000 at the origin.
+Typical daytime (08–22) load at the origin is light, and Cloudflare answers more than
+half of all requests without reaching the origin.
 
 Peaks per day (10 December full day / 11 December to 13:20):
 
