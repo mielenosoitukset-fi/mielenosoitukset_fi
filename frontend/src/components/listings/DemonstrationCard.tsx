@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { clockLabel } from '../detail/content';
+import { clockLabel } from '../../lib/clock-label';
 import { formatIsoDate } from '../../app/format-date';
 import type { Demonstration, Friend, ListingProps } from './types';
 import { imageCandidates } from '../../lib/event-image';

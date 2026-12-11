@@ -5,12 +5,12 @@
     "src": "../node_modules/flatpickr/dist/esm/index.js",
     "isDynamicEntry": true
   },
-  "_DemonstrationCard-gBaCnLJC.js": {
-    "file": "assets/DemonstrationCard-gBaCnLJC.js",
+  "_DemonstrationCard-Cl7Q2Oz5.js": {
+    "file": "assets/DemonstrationCard-Cl7Q2Oz5.js",
     "name": "DemonstrationCard",
     "imports": [
       "_mount-island-Bd8CA551.js",
-      "_event-image-CaFIRtPG.js",
+      "_event-image-DblxPNLD.js",
       "_format-date-BGbrwSvF.js"
     ]
   },
@@ -22,8 +22,8 @@
       "_locale-JIM94lkT.js"
     ]
   },
-  "_event-image-CaFIRtPG.js": {
-    "file": "assets/event-image-CaFIRtPG.js",
+  "_event-image-DblxPNLD.js": {
+    "file": "assets/event-image-DblxPNLD.js",
     "name": "event-image"
   },
   "_format-date-BGbrwSvF.js": {
@@ -93,13 +93,13 @@
     ]
   },
   "src/entries/detail.tsx": {
-    "file": "assets/detail-BTnXbgiM.js",
+    "file": "assets/detail-BzLZaf8V.js",
     "name": "detail",
     "src": "src/entries/detail.tsx",
     "isEntry": true,
     "imports": [
       "_mount-island-Bd8CA551.js",
-      "_event-image-CaFIRtPG.js",
+      "_event-image-DblxPNLD.js",
       "_preload-helper-DclECHGd.js",
       "_locale-JIM94lkT.js"
     ],
@@ -118,40 +118,40 @@
     ]
   },
   "src/entries/home.tsx": {
-    "file": "assets/home-DqjebJNy.js",
+    "file": "assets/home-DPyCoJR8.js",
     "name": "home",
     "src": "src/entries/home.tsx",
     "isEntry": true,
     "imports": [
       "_mount-island-Bd8CA551.js",
-      "_DemonstrationCard-gBaCnLJC.js"
+      "_DemonstrationCard-Cl7Q2Oz5.js"
     ],
     "css": [
       "assets/public-detail-D5Y99e23.css"
     ]
   },
   "src/entries/listing.tsx": {
-    "file": "assets/listing-DyHcn5ep.js",
+    "file": "assets/listing-D2Gr7Bu-.js",
     "name": "listing",
     "src": "src/entries/listing.tsx",
     "isEntry": true,
     "imports": [
       "_mount-island-Bd8CA551.js",
-      "_DemonstrationCard-gBaCnLJC.js"
+      "_DemonstrationCard-Cl7Q2Oz5.js"
     ],
     "css": [
       "assets/public-detail-D5Y99e23.css"
     ]
   },
   "src/entries/pride.tsx": {
-    "file": "assets/pride-DMVu9gWH.js",
+    "file": "assets/pride-vrg0Rk6m.js",
     "name": "pride",
     "src": "src/entries/pride.tsx",
     "isEntry": true,
     "imports": [
       "_mount-island-Bd8CA551.js",
       "_format-date-BGbrwSvF.js",
-      "_DemonstrationCard-gBaCnLJC.js"
+      "_DemonstrationCard-Cl7Q2Oz5.js"
     ]
   },
   "src/entries/submit-react.tsx": {

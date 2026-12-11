@@ -1,0 +1,1 @@
+- Listing, city, tag, today, calendar and front pages load about 0.8 KiB (gzip) less JavaScript: event cards now format times with a small shared helper instead of loading the event page's description sanitizer. The "today" page is now within the 100 KiB budget.
