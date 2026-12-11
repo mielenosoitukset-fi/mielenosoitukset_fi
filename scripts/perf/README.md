@@ -108,8 +108,10 @@ compares `HEAD` with the base commit and never reads the working tree, so
 commit a change before checking it.
 
 - **Always fails:** a change that loosens a target. That means raising a
-  target, removing a target, metric, route or file, lowering `min_samples`, or
-  changing a route's `ssr` flag to anything but `true`. Only the maintainer
+  target, removing a target, metric, route or file, lowering `min_samples`,
+  changing a route's `ssr` flag to anything but `true`, or changing
+  `routes_file` (route targets are compared in the file the base names). Only
+  the maintainer
   approves it (the header of `acceptance-criteria.yaml`), by merging past the
   red check herself. Agents do not arm auto-merge on such a pull request.
 - **Always fails, "refused":** a definition file in a form the guard (YAML

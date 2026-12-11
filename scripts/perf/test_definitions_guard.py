@@ -148,6 +148,27 @@ class GuardTest(unittest.TestCase):
                 self.assertFails(needle)
                 self.reset()
 
+    def test_pointing_routes_file_at_another_file_fails_even_with_a_decision_entry(self) -> None:
+        text = (self.root / ROUTES).read_text(encoding="utf-8")
+        loose = text.replace('{route: "/", page_type: index, TTFB: 300, LCP: 1500,',
+                             '{route: "/", page_type: index, TTFB: 9000, LCP: 9000,')
+        self.assertNotEqual(loose, text)
+        self.write(f"{VELOCITY}/rb2.yaml", loose)
+        self.edit(ACCEPTANCE, "routes_file: route-budgets.yaml", "routes_file: rb2.yaml")
+        self.add_entry()
+        self.assertFails("loosened: acceptance.routes_file: changed 'route-budgets.yaml' -> 'rb2.yaml'")
+
+    def test_route_targets_are_compared_in_the_file_the_base_names(self) -> None:
+        # A base that already names another file (as only the maintainer could approve).
+        self.git("mv", ROUTES, f"{VELOCITY}/rb2.yaml")
+        self.edit(ACCEPTANCE, "routes_file: route-budgets.yaml", "routes_file: rb2.yaml")
+        self.commit()
+        self.base = self.git("rev-parse", "HEAD").strip()
+        self.edit(f"{VELOCITY}/rb2.yaml", '{route: "/", page_type: index, TTFB: 300,',
+                  '{route: "/", page_type: index, TTFB: 9000,')
+        self.add_entry()
+        self.assertFails("loosened: route / TTFB: loosened 300 -> 9000")
+
     def test_a_removed_route_or_route_target_fails_even_with_a_decision_entry(self) -> None:
         self.edit(ROUTES, '  - {route: "/submit"', '  # - {route: "/submit"')
         self.add_entry()

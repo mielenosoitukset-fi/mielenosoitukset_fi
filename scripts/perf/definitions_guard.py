@@ -13,7 +13,9 @@ Loosening (all current targets are "lower is better"):
   or route-budgets.yaml (per-route TTFB/LCP/INP/CLS);
 - a target, metric, route or whole file removed; a route renamed;
 - min_samples lowered, or any other change to the measurement block;
-- a route's ssr flag changed to anything except true, or its page_type changed.
+- a route's ssr flag changed to anything except true;
+- routes_file changed, which would swap every route target at once. Route
+  targets are compared in the file the base names.
 The status subtree is ignored: lanes update it as work lands.
 
 A loosened target always fails: only the maintainer can approve it
@@ -43,6 +45,7 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import posixpath
 import re
 import subprocess
 import sys
@@ -51,7 +54,8 @@ import yaml
 
 VELOCITY = "docs/performance/velocity"
 ACCEPTANCE = f"{VELOCITY}/acceptance-criteria.yaml"
-ROUTES = f"{VELOCITY}/route-budgets.yaml"
+DEFAULT_ROUTES_FILE = "route-budgets.yaml"
+ROUTES = f"{VELOCITY}/{DEFAULT_ROUTES_FILE}"
 DECISION_LOG = f"{VELOCITY}/decision-log.md"
 # fnmatch's * also matches "/", so each pattern covers subfolders too: every
 # script, config and dependency file of the harness, including plug-ins in
@@ -171,8 +175,14 @@ def compare_numbers(path: str, old, new, findings: list[Finding], stricter_up: b
 
 
 def check_acceptance(old: dict, new: dict, findings: list[Finding]) -> None:
+    # The harness loads every route target from routes_file. Pointing it at
+    # another file swaps all of them at once, past the route comparison.
+    old_routes = old.get("routes_file", DEFAULT_ROUTES_FILE)
+    new_routes = new.get("routes_file", DEFAULT_ROUTES_FILE)
+    if new_routes != old_routes:
+        findings.append((LOOSENED, f"acceptance.routes_file: changed {old_routes!r} -> {new_routes!r}"))
     for key, value in old.items():
-        if key == "status":
+        if key in ("status", "routes_file"):
             continue
         if key not in new:
             findings.append((LOOSENED, f"acceptance.{key}: removed"))
@@ -216,9 +226,21 @@ def check_routes(old: dict, new: dict, findings: list[Finding]) -> None:
                 findings.append((CHANGED, f"{label}: changed {value!r} -> {head[metric]!r}"))
 
 
+def routes_path(acceptance: str | None) -> str:
+    """The route targets file an acceptance-criteria.yaml text names."""
+    try:
+        data = yaml.safe_load(acceptance or "")
+    except yaml.YAMLError:
+        data = None
+    name = data.get("routes_file", DEFAULT_ROUTES_FILE) if isinstance(data, dict) else DEFAULT_ROUTES_FILE
+    return posixpath.normpath(f"{VELOCITY}/{name}") if isinstance(name, str) and name else ROUTES
+
+
 def findings_for(base: str, head: str) -> list[Finding]:
     findings: list[Finding] = []
-    for path, check in ((ACCEPTANCE, check_acceptance), (ROUTES, check_routes)):
+    # Route targets are compared in the file the base's acceptance criteria name
+    # (a change to routes_file is itself loosened, so both sides use this one).
+    for path, check in ((ACCEPTANCE, check_acceptance), (routes_path(at_commit(base, ACCEPTANCE)), check_routes)):
         old, new = at_commit(base, path), at_commit(head, path)
         if old is None:
             continue

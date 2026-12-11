@@ -2,6 +2,13 @@
 
 Newest first. Decision, evidence, main alternative.
 
+- **2026-12-11: Route targets stay in the file the base names.** The review
+  pointed `routes_file` at a new file with the home page's TTFB and LCP at
+  9000 ms, added a decision entry, and the guard passed, because it compared
+  only `route-budgets.yaml`. A change to `routes_file` now counts as loosened,
+  and the guard compares route targets in the file the base names.
+  Alternative: follow the new file, rejected because a new file has no base
+  to compare with.
 - **2026-12-11: Definition files use only YAML both parsers read alike.** The
   guard reads YAML 1.1 (PyYAML) and the harness YAML 1.2, and the review
   found targets they read differently with no decision entry: `0144` (100 or
