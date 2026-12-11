@@ -8,6 +8,8 @@ budget value.
 
 | File | Purpose |
 | --- | --- |
+| `bench.mjs` | Lab timing benchmark: Playwright/Chromium, throttled profiles, cold and warm cache, ABAB targets |
+| `bench.config.json` | Profiles, observation window, blocked beacons, representative production URLs |
 | `budgets.mjs` | Deterministic resource budgets per route, from a build served on a local stack |
 | `budgets.config.json` | Compression definition, first-party domains, route instances for the local stack |
 | `external-assets.json` | Pinned sizes of cross-origin CSS/JS (cdn2 vendor files are sha256-verified) |
@@ -18,6 +20,333 @@ budget value.
 
 Dependencies live in this folder's own `package.json` so its lockfile never
 conflicts with the app's: `npm ci --prefix scripts/perf --ignore-scripts`.
+
+## Timing benchmark
+
+```sh
+npm ci --prefix scripts/perf --ignore-scripts
+npx --prefix scripts/perf playwright-core install chromium   # once per machine
+node scripts/perf/bench.mjs --lock /tmp/moso-velocity-bench.lock --lane <lane> --routes fixture \
+  --target base=local:../base-checkout --target candidate=local:.   # A/B of two builds
+node --test 'scripts/perf/test/*.test.mjs'                  # unit tests
+```
+
+Options:
+- `--routes production|fixture`: the route set in `bench.config.json`. Every
+  route in `route-budgets.yaml` must have an instance.
+- `--only`: route keys or paths. It marks the run as partial, and a value that
+  matches nothing is an error.
+- `--profiles`, `--cache` (`cold`, or `cold,warm`), `--runs` (default 15) and
+  `--warmup-runs` (default 1).
+- `--label` and `--out-dir` (default `moso-velocity/bench-results` in `$XDG_DATA_HOME`, or
+  `~/.local/share`, outside any checkout). Results written inside a git work
+  tree are a copy meant to be committed: they leave out the kernel release,
+  the processor count and the load (`meta.os` keeps the OS type and
+  architecture; labels and location stay). `--summarize` on a copy inside a
+  work tree rewrites its `.ndjson` the same way.
+- `--lock`, `--lane`, `--wait-for-quiet` and `--quiet-timeout-min`: see
+  "Sharing a machine" below.
+
+A `local:<checkout>` target serves that checkout's build on the fixture stack,
+through a gzip proxy. Both the server render and the browser read the fixture
+API. A fixture run sends nothing to the site's own hosts (see "Fixture runs
+stay local" below). Google Fonts still loads, as in production.
+
+A bad run count, an unknown cache state or a plan larger than `max_navigations`
+is refused before anything is loaded.
+
+Results:
+- `<stamp>-<label>.json`: meta, summary and samples. The stamp has seconds, and
+  a run never overwrites another.
+- `.md`: the tables.
+- `.ndjson`: samples as they finish. `--summarize file.json` rebuilds the
+  summary from it.
+- The exit code is 0 when every sample is valid, 2 when the run could not start
+  and 3 when any sample failed or was invalid, or the run stopped early (a
+  live-site stop or a lock overrun).
+
+### Sharing a machine
+
+Parallel browser harnesses slow each other down, and the mobile profile
+multiplies that by its 4x CPU throttle. On 2026-12-11, lanes running in
+parallel overloaded the lab workstation.
+
+- `--lock FILE` (with `--lane NAME`): takes the lab lock for each chunk (every
+  arm of one run, profile and route, usually under a minute) through the lab
+  queue, and releases it between chunks.
+  - The queue is a folder of tickets named `<time_ns>-<pid>-<lane>`
+    (`VELOCITY_LAB_QUEUE`, default `/tmp/moso-velocity-queue`) whose processes
+    are alive; whoever sees a dead ticket removes it.
+  - Only the first ticket in queue order takes the lock. The order is: the
+    running job, then the head (marked `state=head`, waiting for the lock),
+    then short jobs (at most 15 minutes declared, or waiting an hour or more),
+    then long jobs, oldest first within each. A ticket is marked
+    `state=running` once it holds the lock.
+  - Each chunk takes a new ticket and declares 15 minutes, a short job, so a
+    job that queued during a chunk goes before the next one.
+  - The lab's job wrapper (`velocity-lab-run`) uses the same queue and the
+    same order, so wrapped jobs and harness chunks share one order.
+  - The lock is `lockf` on macOS and `flock` on Linux.
+  - One hold is capped at 15 minutes, counted from the moment it holds the
+    lock: past it, the overrun is logged next to the
+    queue and the run stops as on SIGINT (results and ledger records are
+    still written, exit code 3), which releases the lock.
+  - A run that is already inside a queued job (the wrapper, or `lockf` on the
+    same file) is refused, because it would wait for itself. Use either `--lock`
+    or the wrapper, not both.
+- Every sample records the host's 1-minute load as its navigation starts
+  (`host_load1`) and the lock wait (`lock_wait_ms`, queue time included). The
+  result records the processor count and whether the harness had uncommitted
+  changes.
+- `--wait-for-quiet N`: each chunk waits until the load is at most N. If the
+  load stays higher for `--quiet-timeout-min` (default 30), the chunk is
+  recorded as failed ("host busy") and nothing is loaded. CI runners do not use
+  the gate.
+
+### Dedicated runner
+
+Since 2026-12-11 there is a dedicated timing runner in Finland, so lab
+timings do not depend on what else runs on the lab workstation. Every result
+file records the Chromium and Playwright versions, the host OS and the CPU
+index, so a reader can tell the runner from the workstation and check that
+both used the same browser. Set `PERF_LOCATION="Finland (lab runner)"` for
+runs there.
+
+Results from the runner and from the workstation are never mixed in one baseline or
+comparison. How to reach the runner is in the maintainer's infrastructure map,
+not in this repository.
+
+### What a sample holds
+
+- TTFB, with waiting time and redirects, and FCP.
+- LCP with its element and the four subparts (TTFB, resource load delay,
+  resource load duration, element render delay).
+- CLS with the largest shift target and the sources of the top three shifts.
+- TBT and long tasks.
+- Transferred bytes by type, from DevTools network events, cross-origin
+  included, and the request count.
+- Third-party requests started before LCP, and render-blocking resources
+  (`renderBlockingStatus`).
+- The status, the final URL, the title, the arm's position in the chunk, the
+  host load as the navigation starts and the lock wait.
+- The throttle in force: `throttle_set` is the latency, bandwidth and CPU
+  slowdown sent to the browser (both DevTools calls returned without error),
+  and `throttle_readback` is what the page itself reports through
+  `navigator.connection` (round-trip time rounded to 25 ms, downlink in
+  Mbit/s, effective type). The CPU slowdown cannot be read back from the page.
+
+LCP and CLS come from the web-vitals 6.2.2 attribution build, the version the
+site's RUM uses, injected before page scripts. INP is not measured, because no
+interaction is scripted; TBT is the lab proxy.
+
+### Runs against the live site
+
+A target on `mielenosoitukset.fi` or a subdomain follows the VELOCITY
+production testing protocol, which the VELOCITY lead keeps outside this
+repository. The harness refuses to start one without these options:
+- `--prod`: says that the run is meant for the live site. It is refused on a
+  run with no live target.
+- `--prod-gate FILE`, or `VELOCITY_PROD_GATE`: the gate file, which the lead
+  opens and closes. It gives the request budget per minute, the night window
+  and the run ledger.
+- `--owner-session ID`, or `VELOCITY_OWNER_SESSION`: the session that owns the
+  run, for the ledger.
+- `--planned-minutes N`: the run stops when this time is up.
+- `--lock FILE`: the lab lock, taken through the lab queue.
+- `--lane NAME`: the lane, named in the ledger and in the user agent marker
+  `moso-velocity-lab/<lane>`, which every context and the `/health` probe
+  send. The marker labels the traffic and gives it no trust.
+
+A run cannot mix live targets with fixture stacks. Targets on any other host
+than a loopback address, a fixture stack or the site are refused, because the
+harness counts and limits requests only to the site's hosts.
+
+During the run:
+- **Ledger.** The harness writes a start record to the ledger before its first
+  request to the site and an end record after its last. The start record
+  holds the address the site sees, which never goes into a result file.
+- **Budget.** Requests to the site's hosts are counted from the browser's own
+  network events over a rolling minute. A request served from the cache or
+  blocked in the browser is taken back.
+- **Reservation.** Before each load, the harness waits until that page's
+  requests fit the budget:
+  - a page seen before reserves the most it needed before;
+  - a page not seen yet reserves twice the most any page needed so far;
+  - the very first load waits for an empty minute.
+- **Cool-off.** After the lock is taken for the first chunk, or after another
+  job was ahead in the queue, the harness holds the lock for `cool_off_ms` (60 s) before its first
+  request. This lets another lane's requests leave the window.
+- **Checks.** The gate file is read before every load. The address is checked
+  before every chunk.
+- **Build.** The site's `/health` is read once, inside the first chunk after
+  the cool-off, with the marker, and counted like any other request.
+
+The run stops at once on any of the following:
+- a `cf-mitigated` response, or a 403, 429 or 5xx response, from any of the
+  site's hosts, subresources included;
+- an HTML TTFB over `stop_ttfb_ms` (3 s);
+- the gate closing;
+- the address changing or becoming unknown;
+- the planned end;
+- the night window.
+
+A stop on a response marks the whole run invalid, because the protocol has
+such a run re-run. The result file then says so, and the exit code is 3.
+
+`--also-live-domains` can add a domain that is guarded the same way, for
+example a local test server, so the guard can be tested without touching the
+site. It cannot remove the site's own domains.
+
+### Fixture runs stay local
+
+Pages served by the React host refer to the site's subdomains: cdn2 for the
+Bootstrap stylesheet, the web-vitals script, the default profile picture and
+guide videos. The fixture stack's gzip proxy rewrites every absolute link to a
+subdomain of the site in its text responses (HTML, CSS, JavaScript, JSON) to
+`/__site-mirror/<subdomain>/<path>` (for example `/__site-mirror/cdn2/...`) on
+a separate local origin of the stack, as cdn2 is a separate host, which
+answers:
+- `bootstrap.min.css` 5.3.0 comes from the `bootstrap` npm package.
+- `web-vitals.iife.js` 6.2.2 comes from the `web-vitals` npm package.
+- Both are checked against the sha256 that `scripts/upload_vendor_assets.py`
+  pins for the copies on cdn2; a mismatch stops the stack from starting.
+- Anything else answers 404, and the result lists it with a count.
+
+The mirror sends cdn2's production headers: `Cache-Control: public,
+max-age=2678400`, CORS open, no `Timing-Allow-Origin`. The page opens its
+own connections to it and its files travel through the same emulated
+network as the pages, but DevTools does not emulate DNS or TLS setup, so a
+fixture run cannot measure a change to how cdn2 is preconnected; measure
+that on the live site. Links to the bare origin (canonical links, `og:url`)
+are left as they are.
+
+A loopback or fixture target never shares a run with the live site; the
+harness refuses such a mix before it starts. As a safety net, the browser in
+every run that is not on the live site (fixture stacks and loopback targets)
+cannot resolve the site's hosts, in the fully qualified form with a trailing
+dot too (`--host-resolver-rules`, recorded in the result as `browser_args`;
+a browser test proves each form against a catch-all sink), and any
+request to them that is still made fails through the DevTools Fetch domain
+(with or without a port, and in the fully qualified form with a trailing
+dot) and is listed in the sample as `site_blocked`, with the browser's error
+for each in `site_block_errors` (`net::ERR_BLOCKED_BY_CLIENT`, with or
+without `.Inspector`, is the Fetch net; `net::ERR_NAME_NOT_RESOLVED` would be
+the resolver rules). A load that sends a request to the site's hosts
+(`site_requests` above 0) or has anything in `site_blocked` is invalid, its
+target stops, the report says the run reached for the live site, and the
+run exits 3.
+
+The fixture host itself fails closed. The stack refuses to start it unless
+every API URL it is given is a loopback URL, and it runs the host with
+`fixtures/loopback-only.mjs` preloaded, which refuses any connection that is
+not to a loopback address before its name is looked up. Before the host
+starts, the guard tries two connections out (through `net` and through
+`fetch`) to a TEST-NET address that leads nowhere; unless it refuses both,
+the host does not start (exit 70). Without the guard, the host
+would fall back to the production API when its API base is unset. A refused
+connection is listed in the result (`refused_connections` on the target),
+voids the load in which it happened, and makes the run exit 3.
+
+`node scripts/perf/assert-no-site-contact.mjs <result .json files>` fails
+unless each file is a run that was not on the live site, blocked the site's
+hosts, completed loads, reached for the site in none of them, and had no
+refused host connections. CI's A/A
+calibration runs it on its results.
+
+### Rules the harness enforces
+
+**Validity.** A load is invalid when any of these holds:
+- the final status is not 2xx;
+- a `cf-mitigated` header is present (a Cloudflare challenge);
+- the title is an interstitial ("Just a moment...", "Pieni hetki...");
+- it ends on another host.
+
+A redirect that ends on the same host with 200 is valid. An invalid sample is
+kept out of every statistic and counted per arm, and its URL is not loaded again
+in the run. A live (URL) target is stopped at its first 5xx or challenge; any
+target is stopped after `max_consecutive_invalid` invalid loads in a row. The
+harness never retries or solves a challenge.
+
+**Order.** The arm order rotates with every run and route (ABBA for two arms),
+and each sample records its position. Each cell's first run is a warm-up: it is
+measured and kept out of the statistics.
+
+**Pacing.** At most one navigation starts per second over all targets. A
+live-site run also keeps to the gate's request budget (see above).
+
+**Analytics.** No analytics request leaves the browser, so lab and
+production runs never enter the site's statistics. The URLs in
+`bench.config.json` `blocked_urls` (every `/api/analytics/*` endpoint:
+pageview, event, vitals and track_view; the Cloudflare Web Analytics beacon)
+are handled twice:
+- An init script that runs before any page script answers the page's own
+  `navigator.sendBeacon`, `fetch` (keepalive or not) and `XMLHttpRequest`
+  calls to them as if sent (an XHR ends locally with 204 and its usual
+  events), and counts them. Request blocking alone is not enough: on
+  2026-12-11 a production run's `track_view` beacons reached the site
+  although they were on the blocked list, and a beacon fired as a page goes
+  away can leave after the DevTools session that blocks it.
+- Requests that are still made are blocked with `Network.setBlockedURLs`,
+  which keeps the HTTP cache on.
+
+Each sample counts them: `analytics_stubbed` (answered in the page),
+`analytics_blocked` and `analytics_sent`. A load with `analytics_sent` above
+0 is invalid. Pages close before their context and the browser, while the
+stub is still in place.
+
+**Cache states.** Cold is a fresh browser context. Warm is the same URL loaded
+again in that context.
+
+**Statistics.**
+- n, p50, p75, p95 and max (nearest-rank) per target, profile, cache state and
+  URL, with failed and invalid counts.
+- For two or more targets, the median difference (true median) with a seeded
+  bootstrap 95% interval.
+- The interval is given only when both arms have the same n, at least
+  `min_n_for_ci` (15). Unequal n is reported, not compared, because an arm that
+  lost its slow loads would look faster.
+- The interval resamples each arm independently and is not corrected for the
+  number of comparisons.
+
+### Known limits
+
+These are also written into every result file.
+- Throttling is the DevTools protocol's request-level emulation, not
+  packet-level.
+- Chromium 145 reports response headers before the emulated delay, so lab TTFB
+  excludes the emulated latency. The delay shows in FCP and LCP instead.
+- CLS covers the load window only.
+- The TBT window ends at the end of observation, not at TTI.
+- Lab numbers never prove a field target.
+
+`perf.yml` has a manual `workflow_dispatch` calibration: an A/A run of the same
+build against itself on the CI runner (`calibration_runs`, default 15). Its
+spread is the noise floor that any timing gate must clear. The job first runs
+the browser test for runs that reach for the live site, and afterwards
+`assert-no-site-contact.mjs` on its results, so a calibration that touched the
+live site fails.
+
+### Using the measurement from another runner
+
+`scripts/perf/lib/measure.mjs` holds what `bench.mjs` uses for one page load:
+- `newMeasuredContext(browser, profile, { blockedUrls, uaMarker, observer, siteBlock })`
+  returns a fresh context with the profile's viewport, user agent, throttling
+  and collector, as `{ context, page, cdp, tracker }`.
+  - `uaMarker` is appended to the user agent.
+  - `observer` receives the network events; pass a `createLiveGuard` guard
+    from `lib/live-guard.mjs` for any load of the live site.
+  - `siteBlock` (the site's domains) fails and records any request to the
+    site's hosts; a fixture run passes it and launches the browser with
+    `unresolvableHosts(domains)` from `lib/mirror.mjs`.
+- `measure(page, tracker, url, { observation, pace, firstPartyDomains })`
+  returns the sample fields, with `invalid` set when the load must not be
+  counted.
+- Also exported: `createPacer(ms)` (its `pace(origin, ms)` takes a per-origin
+  gap), `networkTracker`, `metrics`, `party` and `invalidReason`.
+
+Take profiles, observation and blocked URLs from `bench.config.json`, so a
+runner with different journeys (such as the competitor runner) measures under
+the same conditions.
 
 ## Budget check
 
@@ -62,7 +391,7 @@ value already over budget that grew by more than the tolerance in
 that errors or disappears. The candidate's harness measures both builds.
 
 `node scripts/perf/budgets.mjs --refresh-external` refetches the pinned
-cross-origin sizes (one request per second) after a vendor version changes.
+cross-origin sizes (one request at a time, a second apart) after a vendor version changes.
 
 ## Plug-in checks (`checks/*.mjs`)
 
@@ -74,7 +403,10 @@ export const needsBrowser = false; // true: CI installs Chromium (playwright-cor
 
 /** Runs once against the local stack. Throwing records an error result. */
 export default async function check(ctx) {
-  // ctx.baseUrl      local React host, e.g. http://127.0.0.1:41234
+  // ctx.baseUrl      local React host as it is, e.g. http://127.0.0.1:41234 (byte checks only)
+  // ctx.compressedUrl  the same pages gzipped, with links to the site's subdomains
+  //                  rewritten to a separate local mirror: the URL a browser loads
+  // ctx.browserArgs  Chromium switches that make the site's hosts unresolvable: pass them to launch()
   // ctx.apiUrl       fixture public API the host and the browser use, e.g. http://127.0.0.1:41233/api
   // ctx.pageOrigin   https://mielenosoitukset.fi (absolute URLs in the HTML)
   // ctx.instances    [{ path, label, route: { route, page_type, TTFB, LCP, INP, CLS, ssr } }]
@@ -93,6 +425,10 @@ export default async function check(ctx) {
   };
 }
 ```
+
+A browser check loads `ctx.compressedUrl`, never `ctx.baseUrl`, and launches
+Chromium with `ctx.browserArgs`, so it sends nothing to the live site (see
+"Fixture runs stay local").
 
 Plug-in results appear in the summary, count for `--enforce`, and take part in
 `--compare` (by `check`, `path` and `metric`). A plug-in must not hard-code a

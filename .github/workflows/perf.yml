@@ -2,7 +2,7 @@
 #
 # No job here is a required check yet. Making one required changes the
 # repository ruleset, which is the maintainer's decision. GitHub-hosted runners
-# on purpose: the AX41 runner group only runs allowlisted workflow revisions.
+# on purpose: the self-hosted runner group only runs allowlisted workflow revisions.
 #
 # The base for a comparison is HEAD^1: the base branch tip for a pull request
 # merge commit, the previous queue entry for a merge group commit, origin/main
@@ -13,6 +13,13 @@ on:
   pull_request:
   merge_group:
   workflow_dispatch:
+    inputs:
+      calibration_runs:
+        description: Runs for the A/A timing calibration (0 skips it)
+        default: "15"
+      calibration_routes:
+        description: Route keys for the calibration run
+        default: "/,/demonstrations,/cities"
 
 permissions:
   contents: read
@@ -160,3 +167,59 @@ jobs:
             perf-base.json
           if-no-files-found: ignore
           retention-days: 30
+
+  perf-calibration:
+    # Noise floor for timing checks: the same build measured against itself,
+    # interleaved, on this runner. Manual only.
+    if: github.event_name == 'workflow_dispatch' && inputs.calibration_runs != '0'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: |
+            package-lock.json
+            scripts/perf/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build and install the harness
+        run: |
+          python -m pip install --quiet "$(sed -n '/^Markdown==/p' requirements.txt)"
+          npm ci --no-audit --no-fund
+          npm run app:build
+          npm ci --prefix scripts/perf --no-audit --no-fund --ignore-scripts
+          npx --prefix scripts/perf playwright-core install --with-deps chromium
+
+      - name: Runs that are not on the live site are voided when they reach for it
+        run: PERF_BROWSER_TESTS=1 node --test scripts/perf/test/site-contact.test.mjs
+
+      - name: A/A timing run
+        env:
+          PERF_LOCATION: GitHub-hosted ubuntu-22.04 runner
+          RUNS: ${{ inputs.calibration_runs }}
+          ROUTES: ${{ inputs.calibration_routes }}
+        run: |
+          status=0
+          node scripts/perf/bench.mjs --routes fixture --only "$ROUTES" --runs "$RUNS" \
+            --target A=local:. --target B=local:. --label ci-calibration --out-dir perf-calibration || status=$?
+          cat perf-calibration/*.md >> "$GITHUB_STEP_SUMMARY" || true
+          exit "$status"
+
+      - name: The calibration never reached for the live site
+        run: node scripts/perf/assert-no-site-contact.mjs perf-calibration/*.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-calibration
+          path: perf-calibration/
+          retention-days: 90

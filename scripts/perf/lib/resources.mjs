@@ -70,7 +70,7 @@ export function fetchTags(html) {
 export function party(url, pageOrigin, firstPartyDomains) {
   const target = new URL(url);
   if (target.origin === pageOrigin) return 'same-origin';
-  const host = target.hostname;
+  const host = target.hostname.replace(/\.$/, '').toLowerCase();
   return firstPartyDomains.some(domain => host === domain || host.endsWith(`.${domain}`)) ? 'first-party' : 'third-party';
 }
 
