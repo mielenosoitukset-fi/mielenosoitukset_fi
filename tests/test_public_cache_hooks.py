@@ -129,3 +129,30 @@ def test_committed_decisions_invalidate_even_if_a_later_write_fails(app, db, inv
             decisions.undo_demo_approval(_FailingFollowUp(db), demo_id, actor=_actor(), source="test")
     assert invalidated == [str(demo_id)] * 2
     assert invalidated.seen[str(demo_id)]["approved"] is False
+
+
+def test_merge_invalidates_the_hidden_duplicate_too(app, db, seeded_data, invalidated):
+    from mielenosoitukset_fi.utils.classes.Demonstration import Demonstration
+
+    primary_doc = db.demonstrations.find_one({"_id": seeded_data["demo_id"]})
+    duplicate_doc = {key: value for key, value in primary_doc.items() if key not in ("_id", "moderation_decision", "slug")}
+    duplicate_doc.update({"_id": ObjectId(), "aliases": []})
+    db.demonstrations.insert_one(duplicate_doc)
+    with app.app_context():
+        Demonstration.from_dict(primary_doc).merge(str(duplicate_doc["_id"]))
+    assert str(duplicate_doc["_id"]) in invalidated
+    assert invalidated.seen[str(duplicate_doc["_id"])]["hide"] is True
+    assert str(primary_doc["_id"]) in invalidated
+
+
+def test_series_break_cancel_bumps_the_public_version(db, monkeypatch):
+    from mielenosoitukset_fi.scripts import repeat_v2
+
+    monkeypatch.setattr(repeat_v2, "demonstrations_collection", db.demonstrations)
+    monkeypatch.setattr(repeat_v2, "DRY_RUN", False, raising=False)
+    parent = {"_id": ObjectId(), "break_dates": ["2030-02-01"]}
+    child_id = db.demonstrations.insert_one({"parent": parent["_id"], "date": "2030-02-01", "title": "Tauko"}).inserted_id
+    assert repeat_v2.mark_break_children_cancelled(parent) == 1
+    child = db.demonstrations.find_one({"_id": child_id})
+    assert child["cancelled"] is True
+    assert child["updated_at"] == child["cancelled_at"]

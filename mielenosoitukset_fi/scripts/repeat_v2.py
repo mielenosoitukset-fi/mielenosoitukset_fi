@@ -153,9 +153,14 @@ def mark_break_children_cancelled(parent_demo: dict) -> int:
     for child in children:
         if str(child["_id"]) in frozen_child_ids:
             continue
+        now = utcnow()
         update_doc = {
             "cancelled": True,
-            "cancelled_at": utcnow(),
+            "cancelled_at": now,
+            # The Go public API's change watch and detail versions read
+            # updated_at, so the cancellation shows on public pages (and is
+            # purged from the edge) without waiting for cache lifetimes.
+            "updated_at": now,
             "cancelled_by": {"source": "recurring_break", "user_id": None},
             "cancellation_requested": False,
             "cancellation_reason": "Toistuvan mielenosoituksen taukopäivä",

@@ -646,6 +646,11 @@ class Demonstration(BaseModel):
             {"_id": ObjectId(id_of_other_demo)},
             {"$set": {"merged_into": self._id, "hide": True}},
         )
+        # The hidden duplicate leaves the public caches too; save() below only
+        # covers the demonstration that is kept.
+        from mielenosoitukset_fi.utils import public_cache
+
+        public_cache.invalidate_public_demo(ObjectId(id_of_other_demo))
 
         self.aliases.append(
             ObjectId(id_of_other_demo)
