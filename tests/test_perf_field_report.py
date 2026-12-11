@@ -283,3 +283,200 @@ def test_mean_only_when_every_stored_sample_is_counted(tmp_path):
     doc["by"] = {"def": {"v2": {"b001": 3}}}
     inp = report.main(str(_export(tmp_path, [doc])), 7, [])["groups"]["all"]["INP"]
     assert inp["n"] == 3 and "mean" not in inp
+
+
+def _audit(when, old, new, result=True, name="security_level"):
+    # The shape of a Cloudflare account audit-log entry (actor fields left out).
+    # The times in these tests are made up.
+    return {"action": {"result": result, "type": "change_setting"},
+            "metadata": {"name": name, "old_value": old, "value": new, "type": "firewall",
+                         "zone_name": "mielenosoitukset.fi"},
+            "resource": {"type": "zone"}, "when": when}
+
+
+def test_audit_log_security_level_changes_become_challenge_intervals(tmp_path):
+    report = _load()
+    path = tmp_path / "audit.json"
+    path.write_text(json.dumps({"result": [
+        _audit("2026-01-15T10:30:00Z", "under_attack", "med"),
+        _audit("2026-01-15T09:00:00Z", "med", "under_attack"),
+        _audit("2026-01-14T22:40:00Z", "med", "under_attack"),
+        _audit("2026-01-14T23:10:00Z", "under_attack", "high"),
+        _audit("2026-01-15T13:00:00Z", "med", "under_attack", result=False),
+        _audit("2026-01-15T13:30:00Z", "off", "on", name="always_use_https"),
+        _audit("2026-01-15T14:00:00Z", "med", "under_attack"),
+    ]}))
+    intervals = report.load_mitigations(str(path))
+    utc = report.datetime.timezone.utc
+    at = lambda text: report.datetime.datetime.fromisoformat(text).replace(tzinfo=utc)
+    assert intervals == [
+        (at("2026-01-14T22:40:00"), at("2026-01-14T23:10:00"), "under_attack"),
+        (at("2026-01-15T09:00:00"), at("2026-01-15T10:30:00"), "under_attack"),
+        (at("2026-01-15T14:00:00"), None, "under_attack"),
+    ]
+
+
+def test_an_export_that_starts_in_challenge_mode_opens_the_first_interval(tmp_path):
+    report = _load()
+    path = tmp_path / "audit.json"
+    path.write_text(json.dumps([_audit("2026-01-15T05:00:00Z", "under_attack", "med")]))
+    (interval,) = report.load_mitigations(str(path))
+    assert interval[0] is None and interval[2] == "under_attack"
+
+
+def test_overlay_splits_hours_by_helsinki_date(tmp_path):
+    report = _load()
+    path = tmp_path / "intervals.json"
+    # 21:30Z on 14 Jan is 23:30 in Helsinki: half an hour on the 14th, the
+    # rest on the 15th.
+    path.write_text(json.dumps({"intervals": [
+        {"start": "2026-01-14T21:30:00Z", "end": "2026-01-15T01:00:00Z"},
+        {"start": "2025-12-06T00:00:00Z", "end": "2025-12-07T00:00:00Z"},
+    ]}))
+    result = report.main(str(_export(tmp_path, [_doc("2026-01-15", "mobile", "LCP", 1, 900.0, {"b017": 1})])),
+                         7, [], mitigations=str(path))
+    assert result["mitigations"] == {
+        "intervals": [{"start": "2026-01-14T21:30:00Z", "end": "2026-01-15T01:00:00Z",
+                       "mode": "under_attack"}],
+        "hours_by_date": {"2026-01-14": 0.5, "2026-01-15": 3.0},
+    }
+
+
+def test_open_interval_is_clipped_to_the_window_end(tmp_path):
+    report = _load()
+    path = tmp_path / "intervals.json"
+    path.write_text(json.dumps({"intervals": [{"start": "2026-01-15T20:00:00Z", "end": None}]}))
+    result = report.main(str(_export(tmp_path, [_doc("2026-01-15", "mobile", "LCP", 1, 900.0, {"b017": 1})])),
+                         7, [], mitigations=str(path))
+    assert result["mitigations"]["hours_by_date"] == {"2026-01-15": 2.0}
+    assert result["mitigations"]["intervals"][0]["end"] is None
+
+
+def test_bad_mitigation_files_fail_clearly(tmp_path):
+    report = _load()
+    path = tmp_path / "bad.json"
+    path.write_text(json.dumps({"something": 1}))
+    with pytest.raises(SystemExit, match="neither an intervals file"):
+        report.load_mitigations(str(path))
+    path.write_text(json.dumps({"intervals": [{"start": "2026-01-15T10:00:00Z", "end": "2026-01-15T09:00:00Z"}]}))
+    with pytest.raises(SystemExit, match="ends before it starts"):
+        report.load_mitigations(str(path))
+    path.write_text(json.dumps({"intervals": [{"start": "2026-01-15T10:00:00", "end": None}]}))
+    with pytest.raises(SystemExit, match="without a time zone"):
+        report.load_mitigations(str(path))
+
+
+def test_text_output_lists_challenge_hours_and_json_flag_is_not_a_group(tmp_path):
+    import subprocess
+    import sys
+
+    path = _export(tmp_path, [_doc("2026-01-15", "mobile", "LCP", 1, 900.0, {"b017": 1})])
+    intervals = tmp_path / "intervals.json"
+    intervals.write_text(json.dumps({"intervals": [
+        {"start": "2026-01-15T09:00:00Z", "end": "2026-01-15T10:30:00Z"}]}))
+    text = subprocess.run([sys.executable, str(_SCRIPT), str(path), "7", "--mitigations", str(intervals)],
+                          capture_output=True, text=True, check=True).stdout
+    assert "challenge periods: 2026-01-15 1.5 h" in text
+    plain = subprocess.run([sys.executable, str(_SCRIPT), str(path), "7"],
+                           capture_output=True, text=True, check=True).stdout
+    assert "challenge periods" not in plain
+    data = json.loads(subprocess.run([sys.executable, str(_SCRIPT), str(path), "7", "--json"],
+                                     capture_output=True, text=True, check=True).stdout)
+    assert data["group_by"] == [] and "all" in data["groups"]
+
+
+def test_bfcache_restores_are_reported_beside_ttfb_not_in_it(tmp_path):
+    import subprocess
+    import sys
+
+    restored = _doc("2026-12-11", "mobile", "TTFB", 2, 600.0, {"b005": 2})
+    restored["quality"] = {"bfcache_restore": 3}
+    path = _export(tmp_path, [restored, _doc("2026-12-11", "mobile", "LCP", 1, 900.0, {"b017": 1})])
+    report = _load().main(str(path), 7, ["device"])
+    ttfb = report["groups"]["mobile"]["TTFB"]
+    assert (ttfb["n"], ttfb["p50"], ttfb["bfcache_restores"]) == (2, 300, 3)
+    assert "bfcache_restores" not in report["groups"]["mobile"]["LCP"]
+    output = subprocess.run([sys.executable, str(_SCRIPT), str(path), "7"],
+                            capture_output=True, text=True, check=True).stdout
+    assert "bfcache_restores=3 (not in TTFB)" in output
+
+
+@pytest.mark.parametrize("export_date, interval, hours", [
+    # Clocks go back on 25 October 2026: that Helsinki date has 25 hours.
+    ("2026-10-26", ("2026-10-24T12:00:00Z", "2026-10-26T12:00:00Z"),
+     {"2026-10-24": 9.0, "2026-10-25": 25.0, "2026-10-26": 14.0}),
+    # Clocks go forward on 29 March 2026: that Helsinki date has 23 hours.
+    ("2026-03-30", ("2026-03-28T12:00:00Z", "2026-03-30T12:00:00Z"),
+     {"2026-03-28": 10.0, "2026-03-29": 23.0, "2026-03-30": 15.0}),
+], ids=["clocks-back", "clocks-forward"])
+def test_daylight_saving_days_count_their_real_length(tmp_path, export_date, interval, hours):
+    report = _load()
+    path = tmp_path / "intervals.json"
+    path.write_text(json.dumps({"intervals": [{"start": interval[0], "end": interval[1]}]}))
+    result = report.main(str(_export(tmp_path, [_doc(export_date, "mobile", "LCP", 1, 900.0, {"b017": 1})])),
+                         7, [], mitigations=str(path))
+    assert result["mitigations"]["hours_by_date"] == hours
+
+
+def test_overlapping_intervals_are_counted_once(tmp_path):
+    report = _load()
+    path = tmp_path / "intervals.json"
+    path.write_text(json.dumps({"intervals": [
+        {"start": "2026-01-15T09:00:00Z", "end": "2026-01-15T11:00:00Z"},
+        {"start": "2026-01-15T10:00:00Z", "end": "2026-01-15T12:00:00Z"},
+        {"start": "2026-01-15T10:30:00Z", "end": "2026-01-15T10:45:00Z"},
+    ]}))
+    result = report.main(str(_export(tmp_path, [_doc("2026-01-15", "mobile", "LCP", 1, 900.0, {"b017": 1})])),
+                         7, [], mitigations=str(path))
+    assert result["mitigations"]["hours_by_date"] == {"2026-01-15": 3.0}
+    assert len(result["mitigations"]["intervals"]) == 3
+
+
+def test_zero_length_and_touching_intervals_are_left_out(tmp_path):
+    report = _load()
+    path = tmp_path / "intervals.json"
+    # The window starts at midnight Helsinki time on 9 Jan, 22:00Z on 8 Jan.
+    path.write_text(json.dumps({"intervals": [
+        {"start": "2026-01-15T09:00:00Z", "end": "2026-01-15T09:00:00Z"},
+        {"start": "2026-01-08T20:00:00Z", "end": "2026-01-08T22:00:00Z"},
+    ]}))
+    result = report.main(str(_export(tmp_path, [_doc("2026-01-15", "mobile", "LCP", 1, 900.0, {"b017": 1})])),
+                         7, [], mitigations=str(path))
+    assert result["mitigations"] == {"intervals": [], "hours_by_date": {}}
+
+
+def test_an_interval_from_before_the_window_counts_from_the_window_start(tmp_path):
+    report = _load()
+    path = tmp_path / "intervals.json"
+    # 22:00 to 01:00 Helsinki time across the window's first midnight.
+    path.write_text(json.dumps({"intervals": [
+        {"start": "2026-01-08T20:00:00Z", "end": "2026-01-08T23:00:00Z"},
+    ]}))
+    result = report.main(str(_export(tmp_path, [_doc("2026-01-15", "mobile", "LCP", 1, 900.0, {"b017": 1})])),
+                         7, [], mitigations=str(path))
+    assert result["mitigations"]["hours_by_date"] == {"2026-01-09": 1.0}
+
+
+def test_other_setting_changes_do_not_end_a_challenge_period(tmp_path):
+    report = _load()
+    path = tmp_path / "audit.json"
+    path.write_text(json.dumps([
+        _audit("2026-01-15T09:00:00Z", "med", "under_attack"),
+        _audit("2026-01-15T09:30:00Z", "off", "on", name="always_use_https"),
+        _audit("2026-01-15T10:30:00Z", "under_attack", "med"),
+    ]))
+    utc = report.datetime.timezone.utc
+    at = lambda text: report.datetime.datetime.fromisoformat(text).replace(tzinfo=utc)
+    assert report.load_mitigations(str(path)) == [
+        (at("2026-01-15T09:00:00"), at("2026-01-15T10:30:00"), "under_attack"),
+    ]
+
+
+def test_audit_entry_without_a_time_fails_clearly(tmp_path):
+    report = _load()
+    path = tmp_path / "audit.json"
+    entry = _audit("2026-01-15T09:00:00Z", "med", "under_attack")
+    del entry["when"]
+    path.write_text(json.dumps([entry]))
+    with pytest.raises(SystemExit, match="has no time"):
+        report.load_mitigations(str(path))
