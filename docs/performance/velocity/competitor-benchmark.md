@@ -140,14 +140,115 @@ URL level, p75, for the pages the lab journeys also open (phone / desktop):
 - The origins are not like for like. vasemmisto.fi is a whole organisation
   website (mostly articles), ticketmaster.fi includes the ticket shop, and the
   city calendars and mielenosoitukset.fi are event services only.
-- Since 2026-12-11 at the latest, first-time visitors to `mielenosoitukset.fi/`
-  get a Cloudflare challenge page before the home page (see 3.1). CrUX may count
-  that challenge page as the navigation, and the site's own RUM only sees the
-  page after it, so neither shows the full wait for the home page.
+- While the site's shield has Cloudflare's Under Attack mode on, first-time
+  visitors to `mielenosoitukset.fi/` get a challenge page before the home page
+  (see 3.1). It was on from 13:17:24 on 2026-12-11, and the lead estimates such
+  windows add up to about 5 hours per 28 days. CrUX may count the challenge page
+  as the navigation, and the site's own RUM only sees the page after it, so
+  neither shows the full wait for the home page in those windows.
 
 ## 3. Lab benchmark
 
-<!--LAB-->
+### 3.1 Conditions
+
+Every site was measured with the same browser, machine, network emulation and
+order, in one session.
+
+- **Machine and place:** the maintainer's Mac in Helsinki on its usual
+  connection. The network path from Helsinki to each site's servers is part of
+  the result.
+- **Browser:** Playwright 1.58.0 with its Chromium 145 headless build, the
+  web-vitals 6.2.2 attribution build that the site's own RUM uses, injected
+  before any page script.
+- **Profiles** (from [benchmark-protocol.md](benchmark-protocol.md), values
+  identical to the mission harness's `bench.config.json` draft of 2026-12-11,
+  SHA-256 `6b50abe6…`):
+  - mobile: 4x CPU slowdown, 150 ms added latency, 1.6 Mbit/s down,
+    750 kbit/s up, 390x844 viewport at 3x, touch, Android user agent;
+  - desktop: no CPU slowdown, 40 ms added latency, 10 Mbit/s, 1440x900.
+  Throttling is the DevTools protocol's request-level emulation, not
+  packet-level: added latency is applied per request, so TCP and TLS round
+  trips are under-represented, and TTFB excludes the added latency (it shows in
+  FCP and LCP).
+- **User agent:** the harness's, which ends in `moso-velocity-bench/1`, so each
+  site can see a benchmark is visiting. `navigator.webdriver` stays true.
+- **Cache:** *cold* is the first navigation in a fresh browser context; *warm*
+  is a second navigation to the same URL in the same context right after.
+- **Consent:** nothing is clicked before the cold measurement. After it, if the
+  page shows a button whose whole text is a "decline non-essential" choice
+  ("Hylkää kaikki", "Kiellä", "Vain välttämättömät evästeet", "Hyväksy vain
+  välttämättömät evästeet" and similar), it is clicked, so the warm visit is a
+  returning visitor who declined. Nothing is ever accepted.
+- **Observation window:** until the load event, then network idle (500 ms
+  without requests, at most 15 s), then 3 s more; at most 45 s per load.
+- **Beacons:** requests matching `*/api/analytics/*`,
+  `*static.cloudflareinsights.com/*` and `*/cdn-cgi/rum*` are blocked on every
+  site, as in the harness, so lab runs do not enter the site's own statistics.
+- **Runs and order:** <!--RUNS--> runs for every site, step, profile and cache
+  state. Within each run, for each profile and step, the sites are visited in
+  turn, starting from a different site each run, so drift over the hours of the
+  run spreads evenly across sites.
+- **Politeness:** ordinary page loads only, never more than one navigation per
+  host every 2 s (in practice minutes apart, because the other sites are
+  visited in between), no forms, no accounts, no search typing: search and
+  filter pages are opened by URL.
+
+**Not measurable.** Three steps could not be measured, and none is counted as
+slow:
+
+- `mielenosoitukset.fi/` (home): from 13:17:24 on 2026-12-11 the site's shield
+  had Cloudflare's Under Attack mode on, and the rule that lets European
+  visitors skip it excludes `/`, `/robots.txt` and `/sitemap.xml`. So `/`
+  answered every automated browser and plain HTTP client with a challenge
+  (HTTP 403, `cf-mitigated: challenge`, "Pieni hetki..."), while every other
+  route answered normally. A lab load would measure the challenge page, and
+  completing the challenge would be bypassing bot protection, so the home step
+  is left out for this site. The result file records whether `/` was still
+  challenged at the start and end of the run.
+- `ticketmaster.fi` event pages (detail): HTTP 403 with an empty page.
+- tapahtumat.hel.fi and vasemmisto.fi search: no URL-addressable event search.
+
+### 3.2 Journeys
+
+The steps follow what a visitor does: open the front page, find the list of
+upcoming events, open one event, filter the list by place, and search. "Essential
+information on mobile" is the detail page on the mobile profile, measured as the
+time until the event's heading text is visible.
+
+| Step | mielenosoitukset.fi | tapahtumat.hel.fi | kalenteri.turku.fi | vasemmisto.fi | ticketmaster.fi |
+| --- | --- | --- | --- | --- | --- |
+| home | not measurable | `/fi` | `/fi-FI` | `/` | `/` |
+| list | `/demonstrations` | `/fi/haku` | `/fi-FI/search` | `/tulevat-tapahtumat/` | `/discover/concerts` |
+| detail | `/demonstration/6b16f8371ccdfcdd7f4d0c2b` (18.12.2026) | `/fi/tapahtumat/helsinki:agptzkcwnu` (31.1.2027) | `/fi-FI/page/6b1152e1200dfc4d42014145` (8.3.2027) | helsinki.vasemmisto.fi `/tapahtumat/tiiminvetajakoulutus-ovelta-ovelle-kampanjointiin-2-2/` (14.1.2027) | not measurable |
+| location | `/city/helsinki` | `/fi/haku?places=tprek:7256` (venue) | `/fi-FI/topic/650166858a2afc5d69c7418c?mode=event&count=9` (Turun keskusta) | `/tulevat-tapahtumat/?f-events-municipalities=helsinki` | `/discover/helsinki` |
+| search | `/demonstrations?search=ilmasto` | not URL-addressable | `/fi-FI/search?q=ilmasto` | no event search | `/search?q=ilmasto` |
+
+The tapahtumat.hel.fi detail page and the Ticketmaster page that could not be
+measured are the same event (Kyiv Classic Ballet: Joutsenlampi, 31.1.2027).
+
+### 3.3 Metrics
+
+- **TTFB, FCP, LCP, CLS:** web-vitals 6.2.2 values at the end of the
+  observation window. TTFB excludes the emulated latency (see 3.1).
+- **Heading visible** (`essential_ms`, detail pages only): the time of the
+  first animation frame in which the event's heading text is in the page and
+  laid out visible. Browsers do not run animation frames while rendering is
+  blocked, so this approximates when the heading is first painted. It is this
+  benchmark's own measure, not a Web Vital.
+- **TBT:** the harness's definition: long-task time over 50 ms from FCP to the
+  end of the observation window. It is not Lighthouse TBT and only compares
+  within this benchmark. INP needs real interactions and is not measured in the
+  lab; see the field data for INP.
+- **Transfer and requests:** encoded bytes and request count from the DevTools
+  protocol, cross-origin included, blocked beacons excluded.
+
+### 3.4 Results
+
+<!--RESULTS-->
+
+### 3.5 Findings
+
+<!--FINDINGS-->
 
 ## 4. Limitations
 

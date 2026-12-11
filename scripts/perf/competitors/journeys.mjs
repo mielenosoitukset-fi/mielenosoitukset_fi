@@ -231,6 +231,14 @@ async function buildSha() {
   } catch { return null; }
 }
 
+/** Whether production / is behind a Cloudflare challenge (recorded, never bypassed). */
+async function homeChallenge() {
+  try {
+    const response = await fetch('https://mielenosoitukset.fi/', { redirect: 'manual', headers: { 'User-Agent': conditions.profiles.desktop.user_agent } });
+    return { at: new Date().toISOString(), status: response.status, cf_mitigated: response.headers.get('cf-mitigated') };
+  } catch (error) { return { at: new Date().toISOString(), error: String(error) }; }
+}
+
 async function newMeasuredContext(browser, profile, needle) {
   const context = await browser.newContext({
     viewport: profile.viewport, deviceScaleFactor: profile.device_scale_factor, isMobile: profile.is_mobile,
@@ -333,6 +341,7 @@ async function main() {
     order: 'for run: for profile: for step: sites rotated by run index (interleaved)',
     min_navigation_interval_ms_per_host: sitesConfig.min_navigation_interval_ms_per_host,
     mielenosoitukset_build_sha_start: await buildSha(),
+    mielenosoitukset_home_start: await homeChallenge(),
   };
   writeFileSync(`${base}.ndjson`, '');
   const samples = [];
@@ -377,6 +386,7 @@ async function main() {
     meta.browser_relaunches = relaunches;
     meta.cpu_index_ms_end = browser.isConnected() ? await cpuIndex(browser).catch(() => null) : null;
     meta.mielenosoitukset_build_sha_end = await buildSha();
+    meta.mielenosoitukset_home_end = await homeChallenge();
     await browser.close().catch(() => {});
     const summary = summarize(samples);
     writeFileSync(`${base}.json`, `${JSON.stringify({ meta, summary }, null, 1)}\n`);
