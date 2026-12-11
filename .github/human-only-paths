@@ -1,9 +1,12 @@
-# Human-only paths for this repo, on top of the global list in
-# ~/.oliviaos/scripts/human-only-files (.github, .claude, AGENTS.md, CLAUDE.md,
-# Dockerfiles, compose, auth/oauth/login/mfa, *token* code, migrations, deploy,
-# infra, payments, .env). One extended regex per line. Read from the base
-# branch, so a PR cannot loosen it. These are the areas
-# docs/development-workflow.md reserves for explicit maintainer approval.
+# Human-only paths for this repo. A pull request that changes (or renames away from)
+# a path matching any line below needs explicit maintainer approval before merge;
+# automation may not merge it. A small set of always-on rules applies on top of this
+# list (.github, agent config, Dockerfiles, compose, auth, token code, migrations,
+# deploy, infra, payments, .env); the section at the end repeats them so this file
+# is complete on its own. One extended regex per line, matched against the
+# repo-relative path. The list is read from the default branch, so a PR cannot
+# loosen it. These are the areas docs/development-workflow.md reserves for explicit
+# maintainer approval.
 
 # Authentication and sessions
 ^mielenosoitukset_fi/users/BPs/passkeys\.py$
@@ -67,3 +70,98 @@
 
 # Web server config
 ^caddyconf/
+
+# ===================================================================================
+# Code that executes stays human-only (added December 2026).
+#
+# An independent security review showed that a path list cannot fence code that
+# shares a process or session with authentication, so code that executes stays
+# human-only. That covers application code, templates and static files,
+# translations, migrations, manifests and lockfiles, build and test config, and
+# scripts. Only inert docs that are neither security policy nor instructions that
+# agents follow stay free.
+#
+# tests/test_human_only_paths.py checks this list. Comments run from "#" to the end
+# of the line, so no rule may contain "#". Use only syntax that POSIX ERE and Python
+# read the same way: no \d \w \s \b, no lookarounds, no [[:classes:]], no lazy
+# quantifiers. When unsure, a path is human-only.
+# ===================================================================================
+
+# --- Always-on rules, repeated so this file is complete on its own ----------------
+^\.github/
+^\.claude(-plugin)?/
+(^|/)CODEOWNERS$
+(^|/)\.mcp\.json$
+(^|/)\.env
+(^|/)Dockerfile[^/]*$
+(^|/)(docker-)?compose[^/]*\.ya?ml$
+(^|/)(auth|authz|oauth|login|permissions?|totp|mfa)(/|\.|_)
+(^|/)[^/]*token[^/]*\.(ts|js|py|go)$
+migrations?/
+(^|/)deploy/
+(^|/)infra/
+payments?/
+firewall
+(^|/)dns
+
+# --- Application code: all of it --------------------------------------------------
+# The Flask app with its templates, static JS/CSS/SVG and translations; the React
+# front end and its server-side renderer; the Go API; every script. A new file in
+# these folders is human-only by default.
+^mielenosoitukset_fi/
+^frontend/
+^go-api/
+^scripts/
+# Tests import the app and run in CI. This also keeps the guard test for this list
+# human-only.
+^tests/
+# Translations: gettext strings reach templates through _() as trusted markup and
+# carry %(name)s format strings, so .po/.pot/.mo files and the extraction config are
+# treated as code.
+(^|/)[^/]*\.(po|pot|mo)$
+(^|/)babel\.cfg$
+
+# --- Anything that executes, wherever it lands -------------------------------------
+# File types that run, are served, or are read as data by code or CI. This catches a
+# new top-level folder or a stray root script.
+(^|/)[^/]*\.(py|pyi|pyc|pth|whl|egg|so|go|js|mjs|cjs|jsx|ts|tsx|mts|cts|map|vue|svelte)$
+(^|/)[^/]*\.(sh|bash|zsh|ps1|bat|cmd|html|htm|jinja|jinja2|j2|xml|xsl|css|scss|sass|less|svg)$
+(^|/)[^/]*\.(toml|cfg|ini|conf|in|lock|sql|service|timer|socket|json|ya?ml|csv|tsv|txt)$
+
+# --- Manifests, lockfiles, build and test config ------------------------------------
+# Most are covered by the file types above; named here so the intent survives edits.
+(^|/)(requirements[^/]*\.(txt|in)|constraints[^/]*\.txt|pyproject\.toml|poetry\.lock|uv\.lock|Pipfile(\.lock)?|MANIFEST\.in)$
+(^|/)(setup\.(py|cfg)|tox\.ini|noxfile\.py|pytest\.ini|conftest\.py|sitecustomize\.py|usercustomize\.py)$
+(^|/)(package(-lock)?\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|pnpm-workspace\.yaml)$
+(^|/)(\.npmrc|\.yarnrc[^/]*|tsconfig[^/]*\.json|jsconfig[^/]*\.json|go\.(mod|sum|work))$
+(^|/)(vite|vitest|webpack|rollup|esbuild|babel|postcss|tailwind|eslint|prettier|playwright|jest|stylelint)[^/]*\.config\.[^/]*$
+(^|/)(Makefile|GNUmakefile|makefile|Procfile|Justfile|justfile|Taskfile[^/]*)$
+
+# --- Hidden files and folders -------------------------------------------------------
+# Tool and agent config, CI helpers, runtime pins, pre-commit hooks, git attributes.
+(^|/)\.git(attributes|modules|ignore)$
+^\.(agents|codex|cursor|gemini|windsurf|aider|continue|cline|roo|kiro|vscode|idea|devcontainer|dm|setups)[^/]*(/|$)
+(^|/)\.(cursorrules|windsurfrules|clinerules|pre-commit-config\.yaml|python-version|nvmrc|node-version|tool-versions|dockerignore|npmrc)$
+(^|/)\.
+
+# --- Instructions that agents follow ------------------------------------------------
+(^|/)(AGENTS|CLAUDE|HANDOVER|GEMINI|CONVENTIONS)[^/]*\.md$
+(^|/)(GEMINI|llms)[^/]*\.(md|txt)$
+(^|/)SKILL\.md$
+^changelog\.d/README\.md$
+# Docs that AGENTS.md or CLAUDE.md tells agents to read or follow, docs a review
+# script reads as its rules, and docs/api.md, which the site renders as HTML.
+^docs/(api|decisions|development-workflow|production-deployment|backups|github-organization-migration|preview-environments)\.md$
+^docs/(finnish-style|finnish-premerge-review|ui-rules|ui-persona-tests|ADMIN_UI_STANDARD|modernization-assessment|react-ssr-app|visual-qa)\.md$
+^docs/design-system/
+^(roadmap|TODO)\.md$
+
+# --- Security policy, contributor process and legal text ----------------------------
+(^|/)SECURITY[^/]*$
+^(CONTRIBUTING|DEVELOPMENT|TESTING_WORKFLOWS_LOCALLY|TRANSLATING|CODE_OF_CONDUCT|LICENSE|COPYING|NOTICE)[^/]*$
+^docs/investigations/
+^docs/[^/]*(auth|token|sec-|security|mfa|sms|login|hallinto|erasure|deletion|access|permission|role|audit|review|incident|threat|secret|step-?up|passkey|webauthn|backup|deploy|god|board|govern|emergency)[^/]*$
+# Maintainer-approved security direction, admin endpoints for automation, production
+# operations, and a workstream's mission and decision log that agents follow.
+^docs/(system-teams|admin_mcp|production-venv-migration|developer-react-write-controls)\.md$
+^docs/performance/velocity/(mission|decision-log)\.md$
