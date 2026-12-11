@@ -323,7 +323,7 @@ html.dark {
 
 .admin-site-analytics__field-table caption {
   caption-side: top;
-  padding: 0 0 .5rem;
+  padding: 1.5rem 0 .5rem;
   color: var(--admin-workspace-blue-dark);
   font-weight: 700;
 }
@@ -343,3 +343,24 @@ html.dark {
   font-size: 1rem;
   font-weight: 800;
 }
+
+/* Both device tables share one column grid so the same percentile sits in the
+   same place for mobile and desktop. */
+.admin-site-analytics__device-table {
+  width: 100%;
+  min-width: 62rem;
+  table-layout: fixed;
+}
+
+/* Let a long interval wrap after "väli"; the numbers keep their no-break
+   spaces, so a value never splits. */
+.admin-site-analytics__device-table td,
+.admin-site-analytics__device-table .admin-site-analytics__interval {
+  white-space: normal;
+}
+
+.admin-site-analytics__col-metric,
+.admin-site-analytics__col-count { width: 7.5%; }
+.admin-site-analytics__col-percentile { width: 11.4%; }
+.admin-site-analytics__col-share { width: 8%; }
+.admin-site-analytics__col-share--wide { width: 12%; }

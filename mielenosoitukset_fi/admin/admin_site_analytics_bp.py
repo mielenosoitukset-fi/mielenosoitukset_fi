@@ -57,7 +57,7 @@ def _parse_range():
 
 
 def _helsinki_label(value):
-    """Format a stored UTC ISO time as Helsinki "11.12.2026 klo 14.05"."""
+    """Format a stored UTC ISO time as Helsinki "11.12.2026 klo 9.05"."""
     from datetime import datetime, timezone
 
     import pytz
@@ -66,7 +66,7 @@ def _helsinki_label(value):
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=timezone.utc)
     local = moment.astimezone(pytz.timezone("Europe/Helsinki"))
-    return f"{local.day}.{local.month}.{local.year} klo {local:%H.%M}"
+    return f"{local.day}.{local.month}.{local.year} klo {local.hour}.{local.minute:02d}"
 
 
 def _parse_days(requested):

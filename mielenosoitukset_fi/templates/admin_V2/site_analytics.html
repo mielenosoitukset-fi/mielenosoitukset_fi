@@ -249,11 +249,15 @@
         {% if vitals_window == '24h' %}{{ _('Liukuva jakso päättyy tämän tunnin loppuun.') }}{% else %}{{ fi_date(window.start) }}–{{ fi_date(window.end) }}.{% endif %}
         {% if not window.complete %}{{ _('Osalta jaksosta ei ole tuntikohtaisia tietoja, joten luvut kattavat vain osan otoksista.') }}{% endif %}
       </p>
+      {% set window_samples = namespace(total=0) %}
+      {% for device in ['mobile', 'desktop'] %}{% for metric in ['TTFB', 'LCP', 'INP', 'CLS'] %}{% set window_samples.total = window_samples.total + (window.segments[device][metric].n or 0) %}{% endfor %}{% endfor %}
+      {% if not window_samples.total %}<p class="admin-analytics__description" role="status">{{ _('Valitulta jaksolta ei ole vielä mobiili- tai työpöytäotoksia.') }}</p>{% endif %}
       {% for device in ['mobile', 'desktop'] %}
       {% set device_label = device_labels.get(device, device) %}
       <div class="admin-data-view__viewport" tabindex="0" role="region" aria-labelledby="field-report-{{ device }}-caption">
-        <table class="admin-data-view__table admin-site-analytics__field-table">
+        <table class="admin-data-view__table admin-site-analytics__field-table admin-site-analytics__device-table">
           <caption id="field-report-{{ device }}-caption">{{ device_label }}</caption>
+          <colgroup><col class="admin-site-analytics__col-metric"><col class="admin-site-analytics__col-count">{% for _p in range(5) %}<col class="admin-site-analytics__col-percentile">{% endfor %}<col class="admin-site-analytics__col-share"><col class="admin-site-analytics__col-share admin-site-analytics__col-share--wide"><col class="admin-site-analytics__col-share"></colgroup>
           <thead><tr>
             <th scope="col">{{ _('Mittari') }}</th><th scope="col">{{ _('Otokset') }}</th>
             <th scope="col">p50</th><th scope="col">p75</th><th scope="col">p90</th><th scope="col">p95</th><th scope="col">p99</th>
@@ -277,7 +281,10 @@
         </table>
       </div>
       {% endfor %}
-      <p class="admin-analytics__description">{{ _('Prosenttipiste on histogrammin luokan yläraja. Väli on 95 %%:n luottamusväli. Luku näytetään, kun otoksia on vähintään 100 (p50 ja p75), 400 (p90 ja p95) tai 2 000 (p99). Yli 60 000 ms:n arvot ja yli 5:n CLS-arvot näytetään muodossa ”> raja”. CLS on yksikötön, eikä Safari mittaa sitä. INP saadaan vain käynneistä, joilla sivua on käytetty.') }}</p>
+      {% set mixed = namespace(found=false) %}
+      {% for device in ['mobile', 'desktop'] %}{% for metric in ['CLS', 'INP'] %}{% if window.segments[device][metric].get('mixed_definitions') %}{% set mixed.found = true %}{% endif %}{% endfor %}{% endfor %}
+      {% if mixed.found %}<p class="admin-analytics__description">{{ _('* Jaksossa on myös vanhalla mittaustavalla kerättyjä otoksia, joten luku ei ole täysin vertailukelpoinen.') }}</p>{% endif %}
+      <p class="admin-analytics__description">{{ _('Prosenttipiste on histogrammin luokan yläraja. Väli on 95 %%:n luottamusväli. Luku näytetään, kun otoksia on vähintään 100 (p50 ja p75), 400 (p90 ja p95) tai 2 000 (p99). Yli 60 000 ms:n arvot ja yli 5:n CLS-arvot näytetään muodossa ”> raja”. CLS on yksikötön, eikä Safari mittaa sitä. INP saadaan vain käynneistä, joilla sivua on käytetty.') }}</p>
       {% else %}
       <p role="alert">{{ _('Laiteraporttia ei voitu ladata. Yritä uudelleen.') }}</p>
       {% endif %}
@@ -329,7 +336,7 @@
           </tbody>
         </table>
       </div>
-      <p class="admin-analytics__description">{{ _('Sivunäytöt lasketaan palvelimella, joten Cloudflaren välimuistista tarjoillut sivut puuttuvat niistä ja suhdeluku voi olla yli 1. Kun sivu suljetaan ennen kuin mittauskirjasto ehtii latautua, otosta ei synny. Hylätyt ovat liian suuria arvoja sekä vanhentuneita tai järjestyksestä poikenneita korvauksia.') }}</p>
+      <p class="admin-analytics__description">{{ _('Sivunäytöt lasketaan palvelimella, joten Cloudflaren välimuistista tarjoillut sivut puuttuvat niistä ja suhdeluku voi olla yli 1. Kun sivu suljetaan, ennen kuin mittauskirjasto ehtii latautua, otosta ei synny. Hylätyt ovat liian suuria arvoja sekä vanhentuneita tai järjestyksestä poikenneita korvauksia.') }}</p>
       {% endif %}
     </div>
   </section>
