@@ -1,0 +1,1 @@
+- After a cancellation is made on the site, series pages no longer keep showing the occurrence's old state for up to five minutes longer than the rest of the site.
