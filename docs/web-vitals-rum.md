@@ -15,15 +15,31 @@ fact that INP has no sample when a visitor never interacts with the page:
 
 ## Browser payload and dependency
 
-The browser sends one JSON object per available metric:
+Since measurement definition 2 (December 2026) the browser sends one JSON
+object per metric and page visit, and again whenever the value has changed by
+a later hide:
 
 ```json
-{"metric": "LCP", "value": 1604.2}
+{"metric": "CLS", "value": 0.31, "nav": "navigate", "ect": "4g",
+ "nonce": "<32 random hex digits>", "seq": 2}
 ```
 
-It does not send the library's metric ID or attribution data, the page URL, a
-DOM selector, a user or session identifier, or any browser fingerprint. A
-metric is sent at most once per metric for each page visit.
+- `nav` is the web-vitals navigation type (`navigate`, `reload`,
+  `back-forward`, `back-forward-cache`, `prerender`, `restore`).
+- `ect` is `navigator.connection.effectiveType` when the page loaded
+  (Chromium only; empty elsewhere).
+- `nonce` is 16 random bytes from `crypto.getRandomValues`, held only in the
+  page's memory for one page visit (a bfcache restore starts a new visit). It
+  is never stored in the browser and never reaches MongoDB.
+- `seq` counts the beacons of that metric in the visit.
+- A TTFB beacon also carries `parts` with the numeric `waiting`, `cache`,
+  `dns`, `connection` and `request` durations when the web-vitals attribution
+  build is loaded. No other attribution field (URLs, entries, elements,
+  selectors) is read.
+
+It does not send the library's metric ID, the page URL, a DOM selector, a
+user or session identifier, or any browser fingerprint. Without
+`crypto.getRandomValues` the browser sends each metric once, as before.
 
 `web-vitals` 6.2.2 is served from the versioned first-party path
 `cdn2.mielenosoitukset.fi/vendor/web-vitals/6.2.2/`. The JavaScript SHA-256 is
@@ -46,7 +62,8 @@ Requests over the endpoint or shared application rate limits receive HTTP 429
 and are not recorded. A sample is stored only when:
 
 - the metric is exactly CLS, INP, LCP or TTFB;
-- the value is finite and inside the hard validation ceiling;
+- the value is finite, non-negative and not above the sanity ceiling
+  (600 000 ms, CLS 100);
 - the request has a same-origin referrer that classifies as a public page; and
 - the existing coarse user-agent classifier does not identify a bot.
 
@@ -57,10 +74,64 @@ the Web Vitals collection.
 
 `web_vitals_daily` contains one document per local date, coarse page type,
 coarse device type and metric. Each document stores only a count, sum, minimum,
-maximum and fixed-bucket histogram. Bucket keys come from a closed server-side
-set, keeping document shape and database cardinality bounded even if the public
-endpoint receives unusual input. A TTL index removes daily documents after
-400 days.
+maximum and fixed-bucket histogram, plus (since definition 2):
+
+- `by.nav`, `by.ect`, `by.release` and `by.hour`: one marginal histogram per
+  navigation type, connection type, deployed release (first 12 hex digits of
+  the receiving Flask worker's `BUILD_SHA`) and Helsinki hour. Values outside
+  the allowlists become `other`; missing ones `unknown`. They are marginals:
+  the document can answer "TTFB of back/forward navigations on mobile tag
+  pages", not cross-tabulations such as navigation type by release.
+- `parts.<name>` on TTFB documents: fixed-bucket histograms of the TTFB
+  sub-parts (5 ms to 60 s buckets plus overflow).
+- `defs.v1` / `defs.v2`: samples per measurement definition, and `by.def`:
+  the histogram of each definition's samples, so reports can use only
+  definition-2 CLS and INP values.
+- `quality.*`: data-quality counters (overflow, over_ceiling, replaced,
+  replacement_stale, replacement_orphaned, replacement_unmatched,
+  dedupe_unavailable).
+- `release_seen.<release>`: when the release first reported a sample, used
+  as the deployment annotation.
+
+Bucket keys and every field-path segment come from closed server-side sets,
+keeping document shape and database cardinality bounded even if the public
+endpoint receives unusual input. The unique index and the number of documents
+are unchanged. A TTL index removes daily documents after 400 days.
+
+### Final values and replacement
+
+The browser flushes on every `visibilitychange: hidden` and on `pagehide`,
+sending only metrics whose value changed since the previous flush. The first
+beacon of a metric adds a sample. A later beacon from the same visit
+(`nonce`, higher `seq`) replaces it: the server moves the sample from its old
+bucket to the new one in the document where it was first counted (including
+the day before, after midnight) and adjusts `sum`; `count` is unchanged.
+Stale, duplicate and orphaned beacons are dropped and counted.
+
+The server remembers the visit's current bucket in Redis for six hours after
+its latest beacon, under a key derived by SHA-256 from the nonce and metric.
+If Redis is unavailable the server counts first values once, as definition 1
+(`defs.v1`), and counts the fallback in `quality.dedupe_unavailable`; above
+10 000 new records an hour it does the same and counts `quality.dedupe_full`.
+A failed write or an unmatched replacement releases the visit's Redis record,
+so its later beacons are counted as orphaned rather than applied to another
+visit's sample. Only CLS and INP use Redis; LCP and TTFB are final when first
+sent. A beacon with a nonce and an invalid sequence is rejected and counted in
+`quality.bad_sequence`. The client never tells the server what to decrement. See
+`docs/performance/velocity/rum-integrity.md` for the alternatives and why
+this one was chosen.
+
+### Overflow
+
+Values above the top bucket (60 000 ms, CLS 5.0) are kept in an explicit
+overflow bucket (`b123` for millisecond metrics, `b140` for CLS) and counted
+in `quality.overflow`. A percentile that lands there is reported as an
+overflow (`> 60 000 ms`), never as a clipped number, in the field report and
+in the admin dashboard and explorer alike. Only values above the sanity
+ceiling are rejected, and those are counted in `quality.over_ceiling`. Before
+definition 2 values above 60 000 ms were rejected, so a TTFB or LCP window
+that spans the first definition-2 day is flagged
+(`crosses_definition_marker`).
 
 ## Percentiles and interpretation
 
@@ -75,14 +146,35 @@ problems. Always read the sample count. INP normally has fewer samples because
 non-interactive visits do not produce an INP value, and browser support can
 also make metric sample sizes differ.
 
+## Field report and export
+
+`mielenosoitukset_fi/utils/web_vitals_report.py` builds the VELOCITY field
+report: p50, p75, p90, p95 and p99 per window (rolling 24 h from the hour
+marginals, 7 d and 28 d), always separately for mobile, desktop and tablet,
+each with its sample count, a 95% distribution-free confidence interval from
+order statistics (mapped to bucket edges), the mission's minimum-sample flag
+(p50/p75 100, p90/p95 400, p99 2000), good/needs-improvement/poor shares and
+the overflow count. CLS and INP percentiles use only definition-2 samples
+(`excluded_samples` counts the older ones). The data-quality section compares TTFB samples with
+pageviews per page family and device, CLS and INP coverage relative to TTFB,
+and sums the quality counters.
+
+`GET /admin/analytics/vitals/export.json?days=28` (at most 90 days) returns the same report,
+the raw daily aggregates (`vitals`, in the stored shape), daily pageview
+counters, bucket boundaries, the overflow keys, deployment annotations and
+definition markers. It needs a global `VIEW_ANALYTICS` grant and is sent
+with `Cache-Control: no-store`.
+
 ## Operational checks
 
 After deployment:
 
 1. Confirm `/health` reports the deployed commit.
 2. Load one public page and confirm the first-party Web Vitals asset succeeds.
-3. Interact with the page, hide it, and confirm only allowlisted metric/value
-   payloads reach the endpoint.
+3. Interact with the page, hide it, and confirm only allowlisted metric, value,
+   navigation, connection, nonce, sequence and TTFB sub-part payloads reach
+   the endpoint, and that a CLS growth after returning to the tab is sent
+   with the same nonce and a higher `seq`.
 4. Confirm aggregate documents contain no raw route, resource ID or identifier.
 5. After ten or more samples, confirm the admin p50/p75/p95/p99 table renders.
 6. Treat a missing optional metric as an observability warning, not a public

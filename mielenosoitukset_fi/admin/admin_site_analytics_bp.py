@@ -8,7 +8,7 @@ routes are restricted to the existing ``VIEW_ANALYTICS`` permission.
 from datetime import timedelta
 
 from bson.objectid import ObjectId
-from flask import Blueprint, abort, render_template, request
+from flask import Blueprint, abort, jsonify, render_template, request
 from flask_babel import _
 from flask_login import login_required
 
@@ -36,7 +36,11 @@ from mielenosoitukset_fi.utils.site_analytics import (
     get_web_vitals_explorer,
     _match_window,
 )
-from mielenosoitukset_fi.utils.wrappers import admin_required, permission_required
+from mielenosoitukset_fi.utils.wrappers import (
+    admin_required,
+    global_permission_required,
+    permission_required,
+)
 from mielenosoitukset_fi.admin.utils import _ADMIN_TEMPLATE_FOLDER, log_admin_action_V2
 
 admin_site_analytics_bp = Blueprint(
@@ -226,6 +230,35 @@ def site_overview():
         event_labels=EVENT_LABELS,
         page_type_labels=PAGE_TYPE_LABELS,
     )
+
+
+@admin_site_analytics_bp.route("/vitals/export.json")
+@login_required
+@admin_required
+@global_permission_required("VIEW_ANALYTICS")
+def web_vitals_export():
+    """Aggregate Web Vitals field data as JSON for the VELOCITY field report.
+
+    Needs a global VIEW_ANALYTICS grant, because the export covers the whole
+    site. The response holds only the daily histogram aggregates and pageview
+    counters the dashboard already reads.
+    """
+    from mielenosoitukset_fi.utils import web_vitals_report
+
+    try:
+        days = max(1, min(int(request.args.get("days", 28)), web_vitals_report.EXPORT_MAX_DAYS))
+    except (TypeError, ValueError):
+        days = 28
+    try:
+        payload = web_vitals_report.export(days=days)
+    except Exception:
+        logger.exception("Failed to export Web Vitals field data")
+        abort(503)
+    log_admin_action_V2("EXPORT_WEB_VITALS", None)
+    response = jsonify(payload)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Content-Disposition"] = 'attachment; filename="web-vitals-field.json"'
+    return response
 
 
 @admin_site_analytics_bp.route("/demonstration/<demo_id>")

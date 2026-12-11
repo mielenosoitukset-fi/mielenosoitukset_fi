@@ -9,10 +9,15 @@
  *   - external_link: visitor clicked a link to another site (recorded with
  *     the target *hostname* only, so counters stay small and useful)
  *
- * Web Vitals are also submitted as metric name + numeric value only. The
- * server derives a coarse route family and device bucket, then updates a
- * bounded daily histogram. No metric id, URL, DOM target, visitor, cookie or
- * browser storage is sent. Admin and account areas are skipped entirely.
+ * Web Vitals are submitted as metric name, numeric value, the web-vitals
+ * navigation type, the coarse effective connection type and, for TTFB, the
+ * numeric sub-part durations when the attribution build is loaded. Each beacon
+ * also carries a random per-visit nonce, kept only in this page's memory, and
+ * a per-metric sequence number, so the server can replace a visit's earlier
+ * CLS/INP value instead of counting it twice. The server derives a coarse
+ * route family and device bucket, then updates a bounded daily histogram. No
+ * metric id, URL, DOM target, selector, visitor id, cookie or browser storage
+ * is sent. Admin and account areas are skipped entirely.
  */
 (function () {
   "use strict";
@@ -25,8 +30,28 @@
     path.indexOf("/board") === 0 ||
     path.indexOf("/developer") === 0
   ) return;
-  var sentVitals = Object.create(null);
-  var pendingVitals = Object.create(null);
+  var VITAL_NAMES = ["CLS", "INP", "LCP", "TTFB"];
+  var NAVIGATION_TYPES = ["navigate", "reload", "back-forward", "back-forward-cache", "prerender", "restore"];
+  var CONNECTION_TYPES = ["slow-2g", "2g", "3g", "4g"];
+  var TTFB_PARTS = {
+    waiting: "waitingDuration",
+    cache: "cacheDuration",
+    dns: "dnsDuration",
+    connection: "connectionDuration",
+    request: "requestDuration",
+  };
+
+  // Connection quality when the page loaded (Chromium only); other browsers
+  // and unexpected values are reported as unknown by the server.
+  var connectionType = "";
+  try {
+    var connection = navigator.connection;
+    if (connection && CONNECTION_TYPES.indexOf(connection.effectiveType) !== -1) {
+      connectionType = connection.effectiveType;
+    }
+  } catch (err) {
+    connectionType = "";
+  }
 
   function send(event, resourceId) {
     try {
@@ -41,24 +66,80 @@
     }
   }
 
-  function sendVital(metric) {
-    if (!metric || ["CLS", "INP", "LCP", "TTFB"].indexOf(metric.name) === -1) return;
-    if (typeof metric.value !== "number" || !isFinite(metric.value) || metric.value < 0) return;
-    if (sentVitals[metric.name]) return;
-    pendingVitals[metric.name] = metric.value;
+  function newNonce() {
+    try {
+      var bytes = new Uint8Array(16);
+      window.crypto.getRandomValues(bytes);
+      var hex = "";
+      for (var i = 0; i < bytes.length; i++) hex += (bytes[i] < 16 ? "0" : "") + bytes[i].toString(16);
+      return hex;
+    } catch (err) {
+      return "";
+    }
   }
 
+  // One page visit: a fresh nonce, the latest value of each metric, and what
+  // was last queued. A restored bfcache page is a new visit.
+  function newVisit() {
+    return {
+      nonce: newNonce(),
+      pending: Object.create(null),
+      sentValue: Object.create(null),
+      seq: Object.create(null),
+    };
+  }
+  var visit = newVisit();
+
+  function ttfbParts(metric) {
+    var attribution = metric.attribution;
+    if (metric.name !== "TTFB" || !attribution) return null;
+    var parts = {};
+    var found = false;
+    Object.keys(TTFB_PARTS).forEach(function (part) {
+      var value = attribution[TTFB_PARTS[part]];
+      if (typeof value === "number" && isFinite(value) && value >= 0) {
+        parts[part] = Math.round(value * 10) / 10;
+        found = true;
+      }
+    });
+    return found ? parts : null;
+  }
+
+  function sendVital(metric) {
+    if (!metric || VITAL_NAMES.indexOf(metric.name) === -1) return;
+    if (typeof metric.value !== "number" || !isFinite(metric.value) || metric.value < 0) return;
+    visit.pending[metric.name] = {
+      value: metric.value,
+      nav: NAVIGATION_TYPES.indexOf(metric.navigationType) !== -1 ? metric.navigationType : "",
+      parts: ttfbParts(metric),
+    };
+  }
+
+  // Sends each metric whose latest value has not been queued yet. Without a
+  // nonce (no crypto API) a metric is sent once, as the server cannot tell a
+  // replacement from a second sample.
   function flushVitals() {
-    ["CLS", "INP", "LCP", "TTFB"].forEach(function (name) {
-      if (!Object.prototype.hasOwnProperty.call(pendingVitals, name) || sentVitals[name]) return;
+    VITAL_NAMES.forEach(function (name) {
+      var entry = visit.pending[name];
+      if (!entry) return;
+      var sent = Object.prototype.hasOwnProperty.call(visit.sentValue, name);
+      if (sent && (!visit.nonce || visit.sentValue[name] === entry.value)) return;
+      var seq = (visit.seq[name] || 0) + 1;
+      var payload = { metric: name, value: entry.value, nav: entry.nav, ect: connectionType };
+      if (visit.nonce) {
+        payload.nonce = visit.nonce;
+        payload.seq = seq;
+      }
+      if (entry.parts) payload.parts = entry.parts;
       try {
         var queued = navigator.sendBeacon(
           "/api/analytics/vitals",
-          new Blob([JSON.stringify({ metric: name, value: pendingVitals[name] })], {
-            type: "application/json",
-          })
+          new Blob([JSON.stringify(payload)], { type: "application/json" })
         );
-        if (queued) sentVitals[name] = true;
+        if (queued) {
+          visit.seq[name] = seq;
+          visit.sentValue[name] = entry.value;
+        }
       } catch (err) {
         /* analytics must never break the page */
       }
@@ -75,6 +156,9 @@
     window.webVitals.onTTFB(sendVital);
   }
 
+  // Every hide sends values that changed since the previous hide, so CLS and
+  // INP growth after the visitor returns to the tab is not lost. pagehide is
+  // a fallback for browsers that skip visibilitychange on navigation.
   window.addEventListener("pagehide", flushVitals);
 
   document.addEventListener("visibilitychange", function () {
@@ -84,9 +168,8 @@
   window.addEventListener("pageshow", function (event) {
     if (!event.persisted) return;
     // web-vitals starts fresh metric instances for a restored bfcache visit.
-    // Clear the previous visit only after it has been flushed while hidden.
-    sentVitals = Object.create(null);
-    pendingVitals = Object.create(null);
+    // The previous visit was flushed by pagehide before entering the cache.
+    visit = newVisit();
   });
 
   // Map interaction — at most one event per page load.

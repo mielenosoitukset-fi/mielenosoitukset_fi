@@ -63,9 +63,8 @@ def test_vitals_endpoint_rejects_cross_origin_invalid_and_bot_input(
     for payload in (
         {"metric": "unknown", "value": 1},
         {"metric": "CLS", "value": -1},
-        {"metric": "CLS", "value": 6},
-        {"metric": "TTFB", "value": 60001},
         {"metric": "INP", "value": "not-a-number"},
+        {"metric": "INP", "value": float("nan")},
     ):
         client.post("/api/analytics/vitals", json=payload, headers=_headers())
 
@@ -137,15 +136,40 @@ def test_vitals_summary_reports_bounded_histogram_percentiles(
     assert summary["LCP"] == {
         "metric": "LCP",
         "count": 10,
+        "excluded": 0,
         "sufficient": True,
         "average": 1450.0,
         "p50": 1400,
         "p75": 1700,
         "p95": 1900,
         "p99": 1900,
+        "p50_overflow": False,
+        "p75_overflow": False,
+        "p95_overflow": False,
+        "p99_overflow": False,
     }
     assert summary["INP"]["count"] == 0
     assert summary["INP"]["p50"] is None
+
+
+def test_summary_and_explorer_flag_percentiles_above_the_top_bucket(
+    client, db, seeded_data
+):
+    for value in [1000] * 8 + [70000] * 4:
+        client.post(
+            "/api/analytics/vitals",
+            json={"metric": "TTFB", "value": value},
+            headers=_headers("/demonstrations"),
+        )
+
+    summary = {
+        row["metric"]: row for row in site_analytics.get_web_vitals_summary(days=7)
+    }["TTFB"]
+    assert summary["p50"] == 1000 and summary["p50_overflow"] is False
+    assert summary["p95"] == 60000 and summary["p95_overflow"] is True
+    explorer = site_analytics.get_web_vitals_explorer(days=7, metric="TTFB")
+    site = explorer["rows"][0]
+    assert site["p99"] == 60000 and site["p99_overflow"] is True
 
 
 def test_web_vitals_migration_is_registered_and_bounded(db, seeded_data):
@@ -178,28 +202,35 @@ def test_public_pages_load_pinned_first_party_vitals_without_identifiers():
     assert 'window.webVitals.onINP(sendVital, { reportAllChanges: true })' in script
     assert 'window.webVitals.onCLS(sendVital, { reportAllChanges: true })' in script
     assert "window.webVitals.onTTFB(sendVital)" in script
-    assert 'JSON.stringify({ metric: name, value: pendingVitals[name] })' in script
-    assert "var queued = navigator.sendBeacon(" in script
-    assert "if (queued) sentVitals[name] = true;" in script
-    assert 'window.addEventListener("pagehide"' in script
+    assert 'window.addEventListener("pagehide", flushVitals)' in script
     assert 'document.addEventListener("visibilitychange"' in script
     assert 'document.visibilityState === "hidden"' in script
     assert 'window.addEventListener("pageshow"' in script
     assert "if (!event.persisted) return;" in script
-    assert script.count("pendingVitals = Object.create(null)") == 2
-    assert script.count("sentVitals = Object.create(null)") == 2
-    assert 'window.addEventListener("pagehide", flushVitals)' in script
+    assert "visit = newVisit();" in script
+    # The per-visit nonce lives only in memory and comes from the crypto API.
+    assert "window.crypto.getRandomValues(bytes)" in script
+    for storage in ("localStorage", "sessionStorage", "document.cookie", "indexedDB"):
+        assert storage not in script
+    # Only the allowlisted metric fields are read: no metric id, entries,
+    # URLs, elements or selectors from the web-vitals attribution build.
     assert "metric.id" not in script
-    assert "metric.attribution" not in script
+    assert "metric.entries" not in script
+    for attribution_field in (
+        "lcpEntry", "lcpResourceEntry", "url", "target", "largestShiftTarget",
+        "interactionTarget", "navigationEntry", "longAnimationFrameEntries",
+        "element", "selector",
+    ):
+        assert f"attribution.{attribution_field}" not in script
+        assert f'"{attribution_field}"' not in script
+    assert "var attribution = metric.attribution;" in script
+    assert 'waiting: "waitingDuration"' in script
+    assert 'request: "requestDuration"' in script
 
 
-@pytest.mark.e2e
-@pytest.mark.parametrize("persisted", [False, True])
-def test_pagehide_flushes_vitals_once_and_restoration_starts_a_new_visit(
-    browser_page, persisted
-):
+def _install_vitals_harness(browser_page, crypto=True):
     browser_page.evaluate(
-        """() => {
+        """crypto => {
             window.vitalCallbacks = {};
             window.vitalBeacons = [];
             window.webVitals = {};
@@ -212,61 +243,126 @@ def test_pagehide_flushes_vitals_once_and_restoration_starts_a_new_visit(
                 window.vitalBeacons.push({ url, body });
                 return true;
             };
-        }"""
+            if (!crypto) Object.defineProperty(window, "crypto", { value: undefined });
+        }""",
+        crypto,
     )
     browser_page.add_script_tag(
         path=str(ROOT / "mielenosoitukset_fi/static/js/site_analytics.js")
     )
 
-    def beacons():
-        return browser_page.evaluate(
-            """() => Promise.all(window.vitalBeacons.map(async ({ url, body }) => ({
-                url, payload: JSON.parse(await body.text())
-            })))"""
-        )
+
+def _beacons(browser_page):
+    return browser_page.evaluate(
+        """() => Promise.all(window.vitalBeacons.map(async ({ url, body }) => ({
+            url, payload: JSON.parse(await body.text())
+        })))"""
+    )
+
+
+def _hide(browser_page):
+    browser_page.evaluate(
+        """() => {
+            Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+            document.dispatchEvent(new Event("visibilitychange"));
+        }"""
+    )
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("persisted", [False, True])
+def test_pagehide_flushes_vitals_once_and_restoration_starts_a_new_visit(
+    browser_page, persisted
+):
+    _install_vitals_harness(browser_page)
 
     # Exercise pagehide without visibilitychange, as a fallback for cache entry.
     browser_page.evaluate(
         """persisted => {
-            window.vitalCallbacks.LCP({ name: "LCP", value: 1200 });
-            window.vitalCallbacks.LCP({ name: "LCP", value: 1600 });
+            window.vitalCallbacks.LCP({ name: "LCP", value: 1200, navigationType: "navigate" });
+            window.vitalCallbacks.LCP({ name: "LCP", value: 1600, navigationType: "navigate" });
             window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted }));
         }""",
         persisted,
     )
-    first_visit = [
-        {"url": "/api/analytics/vitals", "payload": {"metric": "LCP", "value": 1600}}
-    ]
-    assert beacons() == first_visit
+    first = _beacons(browser_page)
+    assert [beacon["url"] for beacon in first] == ["/api/analytics/vitals"]
+    payload = first[0]["payload"]
+    nonce = payload.pop("nonce")
+    assert len(nonce) == 32 and int(nonce, 16) >= 0
+    assert payload == {"metric": "LCP", "value": 1600, "nav": "navigate", "ect": payload["ect"], "seq": 1}
+    assert payload["ect"] in {"", "slow-2g", "2g", "3g", "4g"}
 
+    # An unchanged value is not sent again by a later hide or pagehide.
+    _hide(browser_page)
     browser_page.evaluate(
-        """() => {
-            Object.defineProperty(document, "visibilityState", { value: "hidden" });
-            document.dispatchEvent(new Event("visibilitychange"));
-            window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: false }));
-            window.vitalCallbacks.LCP({ name: "LCP", value: 1800 });
-            window.dispatchEvent(new PageTransitionEvent("pagehide"));
-        }"""
+        """() => window.dispatchEvent(new PageTransitionEvent("pagehide"))"""
     )
-    assert beacons() == first_visit
+    assert len(_beacons(browser_page)) == 1
 
+    # A restored bfcache page is a new visit with a new nonce and sequence.
     browser_page.evaluate(
         """() => {
             window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
-            window.dispatchEvent(new PageTransitionEvent("pagehide"));
-        }"""
-    )
-    assert beacons() == first_visit
-
-    browser_page.evaluate(
-        """() => {
-            window.vitalCallbacks.LCP({ name: "LCP", value: 900 });
+            window.vitalCallbacks.LCP({ name: "LCP", value: 900, navigationType: "back-forward-cache" });
             window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
         }"""
     )
-    assert beacons() == first_visit + [
-        {"url": "/api/analytics/vitals", "payload": {"metric": "LCP", "value": 900}}
-    ]
+    restored = _beacons(browser_page)[1]["payload"]
+    assert restored["nonce"] != nonce
+    assert restored["seq"] == 1
+    assert restored["nav"] == "back-forward-cache"
+    assert restored["value"] == 900
+
+
+@pytest.mark.e2e
+def test_later_cls_growth_is_sent_as_a_replacement_with_the_same_nonce(browser_page):
+    _install_vitals_harness(browser_page)
+
+    browser_page.evaluate(
+        """() => {
+            window.vitalCallbacks.CLS({ name: "CLS", value: 0.05, navigationType: "reload" });
+            window.vitalCallbacks.TTFB({
+                name: "TTFB", value: 420, navigationType: "reload",
+                attribution: {
+                    waitingDuration: 3.04, cacheDuration: 0, dnsDuration: 12.26,
+                    connectionDuration: 40, requestDuration: 364.7,
+                    navigationEntry: { name: "https://example.invalid/private?q=1" },
+                },
+            });
+        }"""
+    )
+    _hide(browser_page)
+    browser_page.evaluate(
+        """() => window.vitalCallbacks.CLS({ name: "CLS", value: 0.31, navigationType: "reload" })"""
+    )
+    _hide(browser_page)
+
+    beacons = [beacon["payload"] for beacon in _beacons(browser_page)]
+    assert [(b["metric"], b["seq"]) for b in beacons] == [("CLS", 1), ("TTFB", 1), ("CLS", 2)]
+    assert beacons[0]["nonce"] == beacons[2]["nonce"] == beacons[1]["nonce"]
+    assert beacons[2]["value"] == 0.31
+    assert beacons[1]["parts"] == {
+        "waiting": 3, "cache": 0, "dns": 12.3, "connection": 40, "request": 364.7,
+    }
+    assert "example.invalid" not in str(beacons)
+
+
+@pytest.mark.e2e
+def test_without_crypto_each_metric_is_sent_once(browser_page):
+    _install_vitals_harness(browser_page, crypto=False)
+
+    browser_page.evaluate(
+        """() => window.vitalCallbacks.CLS({ name: "CLS", value: 0.05 })"""
+    )
+    _hide(browser_page)
+    browser_page.evaluate(
+        """() => window.vitalCallbacks.CLS({ name: "CLS", value: 0.4 })"""
+    )
+    _hide(browser_page)
+
+    beacons = [beacon["payload"] for beacon in _beacons(browser_page)]
+    assert beacons == [{"metric": "CLS", "value": 0.05, "nav": "", "ect": beacons[0]["ect"]}]
 
 
 @pytest.mark.parametrize("summary_fails", [False, True])
@@ -304,3 +400,33 @@ def test_admin_overview_reads_vitals_once_and_preserves_devices(
     assert render.call_args.kwargs["vitals_explorer"] == (None if summary_fails else summary)
     assert render.call_args.kwargs["range_days"] == 7
     assert breakdown.call_args_list[1].args == ("device",)
+
+
+@pytest.mark.e2e
+def test_map_and_external_link_events_are_still_sent(browser_page):
+    browser_page.evaluate(
+        """() => {
+            const map = document.createElement("div");
+            map.className = "leaflet-container";
+            document.body.appendChild(map);
+            const link = document.createElement("a");
+            link.href = "https://www.facebook.com/some/private/path?x=1";
+            link.textContent = "Facebook";
+            link.addEventListener("click", event => event.preventDefault());
+            document.body.appendChild(link);
+        }"""
+    )
+    _install_vitals_harness(browser_page)
+    errors = []
+    browser_page.on("pageerror", lambda error: errors.append(str(error)))
+    browser_page.evaluate(
+        """() => {
+            document.querySelector(".leaflet-container").dispatchEvent(new PointerEvent("pointerdown"));
+            document.querySelector("a").click();
+        }"""
+    )
+    beacons = _beacons(browser_page)
+    assert errors == []
+    assert [beacon["url"] for beacon in beacons] == ["/api/analytics/event", "/api/analytics/event"]
+    assert [beacon["payload"]["event"] for beacon in beacons] == ["map_interaction", "external_link"]
+    assert beacons[1]["payload"]["resource_id"] == "www.facebook.com"

@@ -1,0 +1,233 @@
+# VELOCITY: real-user monitoring integrity
+
+Every VELOCITY field claim is judged on `web_vitals_daily`. This file records
+what was wrong with that data, what changed in measurement definition 2, the
+decisions behind it with the alternatives considered, and how to read the
+numbers. User-facing details of the pipeline are in
+[docs/web-vitals-rum.md](../../web-vitals-rum.md).
+
+## Measurement definition 2 (December 2026)
+
+| Area | Definition 1 (until the deploy of definition 2) | Definition 2 |
+| --- | --- | --- |
+| CLS, INP value | Value at the first `visibilitychange: hidden` (or `pagehide`); later growth in the same visit never sent | Final value of the visit: every hide sends a changed value; the server replaces the visit's earlier sample |
+| Sample count | One per metric per visit | One per metric per visit (unchanged) |
+| Values above the top bucket | Rejected silently (> 60 000 ms, CLS > 5.0) | Counted in an explicit overflow bucket; only values above a sanity ceiling (600 000 ms, CLS 100) are rejected, and those are counted |
+| Dimensions | date, page family, device | Same document key, plus marginal histograms for navigation type, effective connection type, release and Helsinki hour, and TTFB sub-part histograms |
+| Data-quality counters | None | `quality.*` and `defs.v1`/`defs.v2` per document |
+
+Historical documents are kept as they are. Every sample is also counted in a
+per-definition marginal (`by.def.v1`, `by.def.v2`), and the field report
+computes CLS and INP percentiles from `by.def.v2` only, reporting how many
+older samples it left out (`excluded_samples`). In the rolling 24-hour window
+hour and definition are not cross-tabulated, so it flags
+`mixed_definitions` instead. A CLS or INP claim therefore needs the mission's
+minimum samples of definition-2 data, which takes days after the deploy.
+TTFB and LCP keep using all samples. The admin dashboard and explorer follow
+the same rule: CLS and INP from definition-2 samples only, with the number of
+older samples left out shown, and no CLS/INP mean where samples were left
+out (the stored sum covers all of them).
+
+The admin report and the export
+show where definition 2 starts (`definition_markers`: the first date with a
+`defs.v2` sample) and how much of each day came from each definition. The
+script is served with `Cache-Control: no-cache` (checked 11 December 2026), so
+browsers revalidate it on the next page load; only pages already open at the
+deploy, and browsers without `crypto.getRandomValues`, send definition-1
+beacons after it. Expect CLS and INP percentiles to rise after the marker:
+that is the undercount disappearing, not a regression. TTFB and LCP are not
+affected by the flushing change (both are final at the first hide), but
+their tail is: before the deploy, values above 60 000 ms were rejected; now
+values up to 600 000 ms are kept in the overflow bucket. A TTFB or LCP
+window that spans the first definition-2 day blends the two, so the field
+report flags it (`crosses_definition_marker`). Compare TTFB and LCP across
+the marker below the 60 000 ms bound only (p99 and lower are unaffected
+unless more than 1 % of samples overflow).
+
+Do not compare CLS or INP values computed from definition-1 data (the
+baseline in `baseline.json`) with definition-2 values, and do not claim a
+CLS/INP improvement across the marker.
+
+## Decisions
+
+### Final values: nonce + sequence replacement in Redis
+
+Chosen: each beacon carries a random per-visit nonce (16 bytes from
+`crypto.getRandomValues`, memory only) and a per-metric sequence number. The
+server keeps `hash(nonce, metric) → {seq, bucket, value, first dimensions}` in
+Redis for six hours after the latest beacon (sliding), atomically via one Lua
+script. A higher `seq` moves the sample between buckets in the document where
+it was first counted; `count` is unchanged. Lower or equal `seq` (out of order,
+duplicate) and replacements without a stored record (expired, first beacon
+lost) are dropped and counted (`replacement_stale`, `replacement_orphaned`).
+Redis and MongoDB are updated in two steps, so they can disagree: a MongoDB
+write fails after the claim, a claim times out after the script already ran,
+or two replacements reach MongoDB in reverse order. Three rules keep one
+visit from moving another visit's sample:
+
+- The MongoDB replacement requires every decremented key (the histogram
+  bucket, each marginal bucket and the overflow counter) to still hold at
+  least one. Otherwise nothing changes and it is counted
+  (`replacement_unmatched`).
+- On a failed write, an unmatched replacement or a claim error, the server
+  releases the claim: a second Lua script deletes the Redis record only while
+  it still holds the claimed `seq`. The visit's later beacons are then
+  counted as orphaned instead of being applied to the wrong bucket.
+- Readers no longer hide a negative cell behind a clamp: the data-quality
+  report counts them (`negative_buckets`, derived when read).
+
+Only CLS and INP use Redis. LCP is final at the first hide and TTFB is
+reported once, so their beacons are counted directly; a second beacon for
+them is counted as `replacement_unexpected`. Redis holds at most 10 000 new
+records per UTC hour (about 300 bytes each, six-hour expiry), so a flood of
+nonces cannot grow it without bound; above the cap the first value is
+counted once as definition 1 (`dedupe_full`). Samples counted without a
+record, because Redis was unavailable or full, are definition 1 (`defs.v1`,
+`by.def.v1`): only their first value is known. A beacon with a nonce but an
+invalid sequence (0, above 1000, not an integer) is rejected and counted
+(`bad_sequence`) instead of being added as a second sample.
+
+Alternatives rejected:
+
+- *Flush only on `pagehide` plus a final hidden.* Mobile Safari often never
+  fires `pagehide` when a backgrounded tab is discarded, and a page cannot know
+  which hide is its last. This loses mobile data more than desktop data and
+  would bias exactly the mobile/desktop comparison VELOCITY depends on.
+- *Stateless "accept latest": the client sends its previous value and the
+  server decrements that bucket.* The client would decide what to remove from
+  the aggregate, and out-of-order or cross-midnight beacons cannot be detected.
+- *A MongoDB collection with a TTL index for the dedupe state.* Works, but is
+  a new collection and index (maintainer approval) and adds a durable write
+  per beacon. Redis already runs beside the application in production, and
+  the `redis` client it uses is now pinned in `requirements.txt` at the same
+  version (7.2.1).
+
+Failure mode: if Redis is unreachable the server counts each metric's first
+value once (definition-1 semantics), retries Redis after 60 seconds, and
+counts every affected beacon in `quality.dedupe_unavailable`, so a Redis
+outage shows up as a data-quality problem rather than silently changing the
+numbers.
+
+Privacy: the nonce identifies one page visit for at most six hours after its
+latest beacon, is never stored in the browser and never reaches MongoDB. The
+Redis key is a SHA-256 of nonce and metric; the record holds only the
+aggregate dimensions the histogram already uses.
+
+### New dimensions as marginals inside the existing daily document
+
+Chosen: `by.nav.<type>`, `by.ect.<type>`, `by.release.<sha12>`,
+`by.hour.<HH>` and `parts.<name>` are histograms nested in the existing
+`(date, page_type, device, metric)` document. The unique index, document count
+and TTL stay unchanged; no migration is needed.
+
+Rejected: adding the dimensions to the document key. A full cross-product
+(6 navigation × 6 connection × releases × hours) would multiply the roughly
+240 documents a day and require a new unique index (schema change). The cost
+of marginals: no cross-tabulation between the new dimensions (for example
+navigation type by release). Each marginal is still split by page family and
+device.
+
+Every field-path segment comes from a server allowlist (`other` / `unknown`
+otherwise); the release must match 12 lowercase hex digits. This rules out
+MongoDB field-path injection from the public endpoint.
+
+### Release from the server, not the page
+
+Chosen: the first 12 hex digits of the receiving Flask worker's `BUILD_SHA`.
+Flask, the Go API and the React host deploy together from one commit
+(`docs/production-deployment.md`), so this identifies the release without
+trusting a client-supplied string. Limitation: a tab opened before a deploy
+and hidden after it is attributed to the new release. The first time each
+release reports a sample (`release_seen`) is the deployment annotation.
+
+### Rolling 24 hours from hour marginals
+
+Chosen: `by.hour.<HH>` lets the report build a true rolling 24-hour window
+from today's and yesterday's documents. Documents written before definition 2
+have no hour marginal; the 24-hour window then reports `complete: false`.
+The 24-hour window has no mean, because hour marginals carry counts only.
+
+### Overflow and sanity ceiling
+
+Chosen: an explicit overflow bucket (`b123` for milliseconds, `b140` for CLS)
+and a separate sanity ceiling for rejection (600 000 ms; CLS 100), with
+counters for both. A percentile in the overflow bucket is reported as
+`overflow: true` with the top bound as a floor.
+
+### Uncertainty: order-statistic interval, not bootstrap
+
+Chosen: the distribution-free 95% interval for a quantile from order
+statistics, ranks `n·p ∓ 1.96·√(n·p·(1−p))`, mapped to the lower edge of the
+bucket holding the lower rank and the upper edge of the bucket holding the
+upper rank. It is deterministic, needs no random resampling and costs one pass
+over the histogram. A bucketed bootstrap gives a similar answer for these
+sample sizes but costs hundreds of resamples per cell on an admin request.
+
+Each percentile also carries the mission's minimum-sample flag (p50/p75 100,
+p95 400, p99 2000; p90 is not a target and uses the p95 minimum).
+
+### Export with a global analytics grant
+
+Chosen: `GET /admin/analytics/vitals/export.json` behind a global
+`VIEW_ANALYTICS` grant (`global_permission_required`), at most 90 days per
+request, because the export covers the whole site. No new token system (that would be an
+authentication change). Daily documents with fewer than five samples
+(`small_cell: true`) leave out `min`, `max`, `parts`, `release_seen` and the
+hour and release marginals, which could single out one visit. The `vitals` list keeps the
+stored document shape, and `boundaries` and `overflow_key` describe the
+buckets. Readers must count the overflow key (`b123`, `b140`) as "above the
+top bound": a percentile loop that stops at the last boundary and returns it
+clips overflow silently. The report section of the export already handles
+this; `scripts/perf/field_report.py` needs the same treatment and must use
+`by.def.v2` for CLS and INP.
+
+## Coverage and known blind spots
+
+- CLS has no samples from Safari (no Layout Instability API), so CLS is a
+  Chromium-and-Firefox metric. `ect` exists only in Chromium. Read
+  `cls_per_ttfb` and the `ect` marginal with that in mind.
+- INP exists only for visits with an interaction.
+- Abandoned loads before the deferred web-vitals library runs never report
+  (survivorship bias). The data-quality section compares TTFB samples with
+  pageviews per page family and device; see the measured coverage below.
+- Pages served from the Cloudflare cache never reach Flask, so on cached routes
+  the pageview denominator undercounts and the ratio can exceed 1. React-hosted
+  listing routes count pageviews with a JavaScript beacon, which is gated on
+  JavaScript like the vitals themselves.
+
+## Data notes by date
+
+Days whose field data is known to be distorted. Exclude them from baselines
+and before/after claims for the segments named.
+
+### 11 December 2026: desktop beacons from the maintainer's address
+
+The production web server's access log (read-only, aggregate counts, through
+15:08 EET) shows 49 `POST /api/analytics/vitals` requests from the
+maintainer's own address that day:
+
+- 6 with a VELOCITY lab user-agent marker (13:19 EET), lab runs that did not
+  yet block beacons;
+- 3 with a headless user agent (13:51 EET), dropped by the device
+  classification and never counted;
+- 40 with an ordinary desktop browser user agent (00:33 to 14:16 EET), on the
+  front page, the demonstration list and detail pages and a city page. These
+  cannot be told apart from the maintainer's own browsing; the lab ledger
+  (`prod-test-windows.jsonl`) starts at 14:35 EET, after all of them.
+
+Of the 202 desktop beacons with a non-bot user agent that day, 46 (23 %)
+came from this address; mobile has none. **Treat 11 December desktop data as
+distorted**; mobile and tablet are unaffected. 10 December has 2 such
+beacons (23:37 EET), which is not material. Since the production testing
+protocol of 11 December, lab runs block beacons and mark their user agent,
+and field population 2 (pull request #1651) keeps lab user agents out.
+
+The same logs show `ShapBot/0.1.0` sending 1 618 beacons on 11 December
+(5 on 10 December) with its own user agent. The device classification drops
+every user agent containing "bot", so none of them reached the histograms.
+
+## Field investigations
+
+### Desktop slower than mobile on /tag, /organization and /calendar
+
+Pending: see the shared VELOCITY notes until this section is filled in.
