@@ -4,6 +4,10 @@
 # Only application dependencies (pip, npm, Go modules) auto-merge. GitHub Actions
 # and Docker updates touch human-only paths (.github/, Dockerfile) and reach the
 # production deploy job's secrets, so they always wait for a human.
+# Repository policy: Dependabot PRs auto-merge only while the repo has no
+# human-only path list. When .github/human-only-paths exists on the PR's base
+# branch, this workflow never arms auto-merge; a maintainer merges. If the list
+# cannot be read (any error other than "not found"), it does not arm either.
 name: dependabot-automerge
 on: pull_request
 permissions: {}
@@ -17,7 +21,24 @@ jobs:
     steps:
       - id: meta
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+      - id: list
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+        run: |
+          rc=0; out=$(gh api "repos/$REPO/contents/.github/human-only-paths?ref=$BASE" --jq .sha 2>&1) || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::.github/human-only-paths exists on $BASE; auto-merge is not armed, a maintainer merges."
+          elif printf '%s' "$out" | grep -q 'HTTP 404'; then
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=unknown" >> "$GITHUB_OUTPUT"
+            echo "::warning::Could not read .github/human-only-paths on $BASE; auto-merge is not armed."
+          fi
       - if: >-
+          steps.list.outputs.present == 'false' &&
           steps.meta.outputs.update-type != 'version-update:semver-major' &&
           contains(fromJSON('["pip", "npm_and_yarn", "go_modules"]'), steps.meta.outputs.package-ecosystem)
         run: gh pr merge --auto --merge "$PR_URL"
