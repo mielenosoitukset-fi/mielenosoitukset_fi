@@ -8,8 +8,13 @@ package main
 // events (home, lists, today, calendar, cities, organizations, details) and
 // `html-demo-<id>` on a detail page. This purger removes them when content
 // changes: a cancellation, request or restore (the invalidate route), any
-// demonstration change the cache watch sees, a lockdown (everything) and a
-// deploy (all HTML, through the loopback trigger).
+// demonstration change the cache watch sees, a lockdown (all HTML plus the
+// front page URLs) and a deploy (all HTML, through the loopback trigger). It
+// never purges the whole zone: that would also empty long-lived caches of
+// other hosts in the zone, such as images.
+//
+// The front page URLs are purged by URL as well as by tag because an older
+// cache rule may store the front page without the host's Cache-Tag.
 //
 // Off unless EDGE_PURGE_ENABLED=on with CLOUDFLARE_ZONE_ID and
 // CLOUDFLARE_PURGE_TOKEN (a token with only Zone > Cache Purge on this zone).
@@ -55,6 +60,28 @@ type edgePurgeConfig struct {
 	Token        string
 	APIBase      string
 	HostClearURL string
+	// FrontURLs are purged by URL on a lockdown (EDGE_PURGE_FRONT_URLS,
+	// comma separated absolute https URLs).
+	FrontURLs []string
+}
+
+const defaultEdgeFrontURLs = "https://mielenosoitukset.fi/,https://www.mielenosoitukset.fi/"
+
+// edgeFrontURLs keeps only absolute https URLs; anything else is dropped.
+func edgeFrontURLs(value string) []string {
+	urls := []string{}
+	for _, raw := range strings.Split(value, ",") {
+		raw = strings.TrimSpace(raw)
+		parsed, err := url.Parse(raw)
+		if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil {
+			if raw != "" {
+				slog.Warn("edge purge: ignoring a front page URL that is not absolute https")
+			}
+			continue
+		}
+		urls = append(urls, parsed.String())
+	}
+	return urls
 }
 
 func edgePurgeConfigFromEnv() edgePurgeConfig {
@@ -64,13 +91,14 @@ func edgePurgeConfigFromEnv() edgePurgeConfig {
 		Token:        strings.TrimSpace(os.Getenv("CLOUDFLARE_PURGE_TOKEN")),
 		APIBase:      env("CLOUDFLARE_API_BASE", "https://api.cloudflare.com/client/v4"),
 		HostClearURL: env("PUBLIC_HOST_CACHE_CLEAR_URL", "http://127.0.0.1:8090/internal/cache/clear"),
+		FrontURLs:    edgeFrontURLs(env("EDGE_PURGE_FRONT_URLS", defaultEdgeFrontURLs)),
 	}
 }
 
 type edgePurgeBatch struct {
-	tags       map[string]bool
-	everything bool
-	repeat     bool
+	tags   map[string]bool
+	files  map[string]bool
+	repeat bool
 }
 
 type edgePurger struct {
@@ -128,11 +156,13 @@ func (p *edgePurger) purgeTags(tags ...string) {
 	p.enqueue(edgePurgeBatch{tags: setOf(tags)}, false)
 }
 
-func (p *edgePurger) purgeEverything() {
+// purgeLockdown empties every marked page (tag html) and the front page by
+// URL. It never purges the whole zone.
+func (p *edgePurger) purgeLockdown() {
 	if p == nil {
 		return
 	}
-	p.enqueue(edgePurgeBatch{everything: true}, false)
+	p.enqueue(edgePurgeBatch{tags: setOf([]string{"html"}), files: setOf(p.cfg.FrontURLs)}, false)
 }
 
 func setOf(values []string) map[string]bool {
@@ -145,12 +175,9 @@ func setOf(values []string) map[string]bool {
 	return set
 }
 
-func (b edgePurgeBatch) empty() bool { return !b.everything && len(b.tags) == 0 }
+func (b edgePurgeBatch) empty() bool { return len(b.tags) == 0 && len(b.files) == 0 }
 
 func (b edgePurgeBatch) broad() bool {
-	if b.everything {
-		return true
-	}
 	for tag := range b.tags {
 		if edgeBroadTags[tag] {
 			return true
@@ -163,9 +190,14 @@ func mergeBatch(into *edgePurgeBatch, from edgePurgeBatch) {
 	if into.tags == nil {
 		into.tags = map[string]bool{}
 	}
-	into.everything = into.everything || from.everything
+	if into.files == nil {
+		into.files = map[string]bool{}
+	}
 	for tag := range from.tags {
 		into.tags[tag] = true
+	}
+	for file := range from.files {
+		into.files[file] = true
 	}
 }
 
@@ -223,7 +255,7 @@ func (p *edgePurger) flush() {
 	p.mu.Unlock()
 	if err != nil {
 		// The page lifetimes still bound staleness; see the design document.
-		slog.Error("edge purge failed; edge copies expire with their lifetime", "consecutive_failures", failures, "everything", batch.everything, "tags", len(batch.tags))
+		slog.Error("edge purge failed; edge copies expire with their lifetime", "consecutive_failures", failures, "tags", len(batch.tags), "files", len(batch.files))
 	}
 	if !fresh.empty() {
 		p.after(edgeRepurgeAfter, func() { p.enqueue(fresh, true) })
@@ -264,20 +296,23 @@ func (p *edgePurger) sendWithRetry(batch edgePurgeBatch) error {
 	return err
 }
 
-// edgePurgeBodies splits a batch into Cloudflare API bodies.
+// edgePurgeBodies splits a batch into Cloudflare API bodies: tags and URLs
+// go in separate requests, at most edgePurgeTagsPerAPI values each.
 func edgePurgeBodies(batch edgePurgeBatch) []map[string]any {
-	if batch.everything {
-		return []map[string]any{{"purge_everything": true}}
-	}
-	tags := make([]string, 0, len(batch.tags))
-	for tag := range batch.tags {
-		tags = append(tags, tag)
-	}
-	sort.Strings(tags)
 	bodies := []map[string]any{}
-	for start := 0; start < len(tags); start += edgePurgeTagsPerAPI {
-		end := min(start+edgePurgeTagsPerAPI, len(tags))
-		bodies = append(bodies, map[string]any{"tags": tags[start:end]})
+	for _, kind := range []struct {
+		key    string
+		values map[string]bool
+	}{{"tags", batch.tags}, {"files", batch.files}} {
+		values := make([]string, 0, len(kind.values))
+		for value := range kind.values {
+			values = append(values, value)
+		}
+		sort.Strings(values)
+		for start := 0; start < len(values); start += edgePurgeTagsPerAPI {
+			end := min(start+edgePurgeTagsPerAPI, len(values))
+			bodies = append(bodies, map[string]any{kind.key: values[start:end]})
+		}
 	}
 	return bodies
 }

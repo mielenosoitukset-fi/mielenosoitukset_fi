@@ -302,7 +302,7 @@ func main() {
 	handler = fundraisingDetails(handler, os.Getenv("FUNDRAISING_DETAILS_FILE"), reminder)
 	handler = campaignPublication(handler, readCampaignPublication(client.Database(database)))
 	handler = cancellationLinkHandler(handler, readCancellationLink(client.Database(database)))
-	handler = publicAvailability(handler, readPublicLockdown(client.Database(database)), purger.purgeEverything)
+	handler = publicAvailability(handler, readPublicLockdown(client.Database(database)), purger.purgeLockdown)
 	if submissionConfig.Origin != "" {
 		indexContext, cancelIndexCheck := context.WithTimeout(context.Background(), 3*time.Second)
 		indexError := checkSubmissionIndexes(indexContext, client.Database(database))

@@ -62,7 +62,8 @@ var clock = time.Now
 // The gate is outside response caches, including Redis. One coalesced Mongo
 // read per second per process bounds activation latency without a read per hit.
 // onClose hooks run once each time the gate turns from open to closed (the
-// edge purge empties every cached copy, which never reaches this gate).
+// edge purge empties every marked page and the front page, whose cached
+// copies never reach this gate).
 func publicAvailability(next http.Handler, read func(context.Context) (bool, error), onClose ...func()) http.Handler {
 	var mu sync.Mutex
 	var checked, lastOpen, lastLog time.Time
