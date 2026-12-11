@@ -16,7 +16,8 @@ byte-identical output:
   ``pNN_above: <top bound>``, never as the clipped top bound.
 - ``by.def.v2`` histograms. When any document carries ``by.def``, CLS and INP
   use only definition-2 samples (``n`` is their count, ``excluded_older`` the
-  rest), because older samples measured a different value.
+  rest), because older samples measured a different value. A group whose
+  samples are all older keeps a row with ``n: 0`` and null percentiles.
 """
 import datetime, hashlib, json, math, sys
 from collections import defaultdict
@@ -85,7 +86,7 @@ def summarize(docs, definition_2=False):
         if n == 0 and not excluded:
             continue
         out[m] = {"n": n}
-        if not excluded:
+        if n == a["count"]:
             # The stored sum covers every sample, so a mean is only exact when
             # nothing was left out.
             out[m]["mean"] = round(a["sum"] / a["count"], 3 if m == "CLS" else 0)

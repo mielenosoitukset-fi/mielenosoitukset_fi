@@ -275,3 +275,11 @@ def test_non_object_boundaries_fail_clearly(tmp_path):
     docs = [_doc("2026-12-11", "mobile", "LCP", 1, 100.0, {"b001": 1})]
     with pytest.raises(SystemExit, match="not an object"):
         report.main(str(_export(tmp_path, docs, boundaries=[1, 2])), 7, [])
+
+
+def test_mean_only_when_every_stored_sample_is_counted(tmp_path):
+    report = _load()
+    doc = _doc("2026-12-11", "mobile", "INP", 0, 0.0, {})
+    doc["by"] = {"def": {"v2": {"b001": 3}}}
+    inp = report.main(str(_export(tmp_path, [doc])), 7, [])["groups"]["all"]["INP"]
+    assert inp["n"] == 3 and "mean" not in inp
