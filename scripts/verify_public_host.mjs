@@ -801,6 +801,99 @@ try {
   assert.match(leapSelection.html, /href="\/calendar\/2028\/2\/\?day=29#calendar-agenda"/, 'The server-rendered agenda links back to its first page');
   assert.match(leapSelection.html, /noindex, follow/);
   assert.equal((await detailPage({ path: '/calendar/2028/2', search: '?day=29' })).redirect, '/calendar/2028/2/?day=29');
+  { // Own scope: the today and calendar pages each carry this check.
+  // Cards decide their "Tänään" badge by Helsinki's day, the day the API and the
+  // browser use, so a host in another time zone renders what the browser hydrates.
+  // A separate fixture API serves rows dated the requested day, plus hostile rows
+  // under /hostile/, for the escaping checks.
+  const helsinkiToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Helsinki' }).format(new Date());
+  const hostileCardText = 'Paha </script><!-- \u2028 \u2029 <b>x</b> & "q" >';
+  const cardRows = (date, hostile) => hostile ? [
+    { _id: '66fa58601102367d5d5289b1', title: hostileCardText, date, start_time: '12:00', city: '"><img src=x onerror=alert(1)>',
+      address: hostileCardText, tags: ['"><img src=x onerror=alert(2)>'], detail_url: 'javascript:alert(3)' },
+    { _id: '66fa58601102367d5d5289b2', title: 'Off-site', date, start_time: '12:00', city: 'Helsinki', tags: [], detail_url: 'https://evil.example/x' },
+    { _id: '66fa58601102367d5d5289b3', title: 'Protocol-relative', date, start_time: '12:00', city: 'Helsinki', tags: [], detail_url: '//evil.example/y' },
+  ] : [
+    { _id: '66fa58601102367d5d5289a1', title: 'Päivän tapahtuma 1', date, start_time: '12:00', city: 'Helsinki', tags: [], detail_url: '/demonstration/paivan-1' },
+    { _id: '66fa58601102367d5d5289a2', title: 'Päivän tapahtuma 2', date, start_time: '13:00', city: 'Tampere', tags: [], detail_url: '/demonstration/paivan-2' },
+  ];
+  const cardApi = createServer((req, res) => {
+    const url = new URL(req.url, 'http://cards.test');
+    const hostile = url.pathname.startsWith('/hostile/');
+    const path = url.pathname.replace(/^\/hostile/, '');
+    const send = body => { res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(body)); };
+    const calendarMonth = /^\/api\/calendar\/(\d{4})\/(\d{1,2})$/.exec(path);
+    if (calendarMonth) {
+      // Every day of the month has events, so the selected day always reads its batch.
+      const [year, month] = [Number(calendarMonth[1]), Number(calendarMonth[2])];
+      const days = Array.from({ length: new Date(Date.UTC(year, month, 0)).getUTCDate() },
+        (_, index) => ({ date: `${year}-${String(month).padStart(2, '0')}-${String(index + 1).padStart(2, '0')}`, count: 2 }));
+      return send({ year, month, total: days.length * 2, days });
+    }
+    if (path === '/api/demonstrations') {
+      const date = url.searchParams.get('date_start') || helsinkiToday();
+      const results = cardRows(date, hostile);
+      return send({ page: 1, per_page: Number(url.searchParams.get('per_page') || 12), total: results.length, total_pages: 1,
+        result_start: 1, result_end: results.length, day: helsinkiToday(), results });
+    }
+    send({});
+  });
+  await new Promise(resolve => cardApi.listen(0, '127.0.0.1', resolve));
+  const cardBase = `http://127.0.0.1:${cardApi.address().port}`;
+  const cardPage = (changes = {}, hostile = false) => detailPage({ apiBase: `${cardBase}/api`,
+    apiReadBase: `${cardBase}${hostile ? '/hostile' : ''}/api`, ...changes });
+  const badges = html => (html.replace(/<script[^]*?<\/script>/g, '').match(/today-badge/g) ?? []).length;
+  // Render at a fixed instant on a host whose zone is UTC: new Date() and Date.now()
+  // both move, as they would on a production host.
+  const RealDate = Date;
+  const hostZone = process.env.TZ;
+  const at = iso => {
+    const fixed = RealDate.parse(iso);
+    globalThis.Date = class extends RealDate {
+      constructor(...args) { if (args.length) super(...args); else super(fixed); }
+      static now() { return fixed; }
+    };
+  };
+  const restoreClock = () => {
+    globalThis.Date = RealDate;
+    if (hostZone === undefined) delete process.env.TZ; else process.env.TZ = hostZone;
+  };
+  // Inline JSON must not carry raw <, >, &, U+2028 or U+2029, and data links must
+  // never become executable or off-site.
+  const assertSafeCards = (html, title) => {
+    const scripts = [...html.matchAll(/<script type="application\/(?:ld\+)?json"[^>]*>([^]*?)<\/script>/g)].map(match => match[1]);
+    assert(scripts.length >= 1);
+    for (const text of scripts) assert(!/[<>&\u2028\u2029]/.test(text), `${title}: inline JSON carries no raw <, >, &, U+2028 or U+2029`);
+    assert(JSON.stringify(bootstrap(html)).includes(JSON.stringify(hostileCardText).slice(1, -1)), `${title}: the bootstrap parses back to the exact title`);
+    for (const [, url] of html.matchAll(/\b(?:href|src)="([^"]*)"/g)) {
+      assert(!/^\s*(javascript|data|vbscript):/i.test(url), `${title}: no executable link: ${url}`);
+      assert(!url.startsWith('//') && !/^https?:\/\/evil\.example/.test(url), `${title}: no off-site card link: ${url}`);
+    }
+    const app = html.replace(/<script[^]*?<\/script>/g, '');
+    assert(!/<img[^>]*onerror|<b>x<\/b>/i.test(app), `${title}: card text is never markup`);
+    assert(app.includes('Paha &lt;/script&gt;&lt;!-- '), `${title}: card text is escaped where it is shown`);
+  };
+  try {
+    process.env.TZ = 'UTC';
+    for (const [iso, moment] of [['2026-12-11T10:00:00Z', '12:00 Helsinki'], ['2026-12-11T23:30:00Z', '01:30 Helsinki, 12 Dec'],
+      ['2026-11-30T22:30:00Z', '00:30 Helsinki, 1 Dec (new month)'], ['2026-03-28T22:30:00Z', '00:30 Helsinki, 29 Mar (DST day)']]) {
+      at(iso);
+      const shifted = await cardPage({ path: '/calendar/' });
+      assert.equal(shifted.status, 200);
+      assert.equal(bootstrap(shifted.html).calendar.events.results[0].date, helsinkiToday());
+      assert.equal(badges(shifted.html), 2, `Today's agenda carries the today badge at ${moment} on a UTC host`);
+    }
+    at('2026-12-11T23:30:00Z');
+    const yesterday = await cardPage({ path: '/calendar/2026/12/', search: '?day=11' });
+    assert.equal(bootstrap(yesterday.html).calendar.events.results[0].date, '2026-12-11');
+    assert.equal(badges(yesterday.html), 0, 'Yesterday (Helsinki) carries no today badge at 01:30 on a UTC host');
+  } finally { restoreClock(); }
+  const hostileMonth = await cardPage({ path: '/calendar/' }, true);
+  assert.equal(hostileMonth.status, 200);
+  assertSafeCards(hostileMonth.html, 'Calendar agenda');
+  cardApi.close();
+  }
+
   for (const path of ['/calendar/2028/13/', '/calendar/1999/12/', '/city/not-a-city/calendar/']) assert.equal((await detailPage({ path })).status, 404);
   const annual = await detailPage({ path:'/calendar/2028/' });
   assert.equal(annual.status,200);
