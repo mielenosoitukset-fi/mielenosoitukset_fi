@@ -100,6 +100,18 @@ budget value that belongs in the definitions; propose it for
 `acceptance-criteria.yaml` instead. Lab timings from a CI runner are noisy:
 calibrate over at least 10 runs before turning one into a pass/fail check.
 
+### Checks in this folder
+
+- `checks/cls.mjs` (lane cls): cumulative layout shift of every route instance
+  at 390x844 and 1440x900, the median of three loads, against the route's CLS
+  budget (`cls_mobile`, `cls_desktop`). Listing routes also submit a search
+  (`cls_filter_<profile>`). There is no throttling: fixture API answers arrive
+  after 700 ms (900 ms while filtering) and images after 1.2 s, so late content
+  always lands after the first paint, as on a slow phone. Google Fonts and every
+  other third-party request are blocked, so font-swap shifts are not covered.
+  Attribution and throttled traces against a real build:
+  `docs/performance/velocity/cls-attribution.md`.
+
 ## Definitions guard
 
 `python scripts/perf/definitions_guard.py --base <commit>` (CI uses `HEAD^1`;
