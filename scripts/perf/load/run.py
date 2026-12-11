@@ -391,7 +391,7 @@ def bench_lock(path: str):
     """Hold the shared timing lock (flock, as lockf(1) takes it) so timing runs on one machine queue."""
     if not path:
         return None
-    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o666)
+    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
     fcntl.flock(fd, fcntl.LOCK_EX)
     return fd
 
