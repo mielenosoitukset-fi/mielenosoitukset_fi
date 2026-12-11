@@ -197,7 +197,6 @@ function headMarkup(options: {
   return `<meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <link rel="preconnect" href="https://cdn2.mielenosoitukset.fi" crossorigin>
-<link rel="preload" href="/static/fonts/inter/inter-latin.woff2?v21" as="font" type="font/woff2" crossorigin>
 <script>
   (function () {
     let theme = null;
