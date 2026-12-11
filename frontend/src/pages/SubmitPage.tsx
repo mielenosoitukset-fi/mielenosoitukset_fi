@@ -4,7 +4,7 @@ import type { FormEvent } from 'react';
 import { CitySelect } from '../components/submit/CitySelect';
 import { formatIsoDate } from '../app/format-date.ts';
 import { DateField, isoToDisplay } from '../components/submit/DateField';
-import { DescriptionEditor } from '../components/submit/DescriptionEditor';
+import { LazyDescriptionEditor } from '../components/submit/LazyDescriptionEditor';
 import type { DescriptionEditorHandle } from '../components/submit/DescriptionEditor';
 import { submitMessages } from '../app/submit-copy';
 import { OrganizerList } from '../components/submit/OrganizerList';
@@ -858,7 +858,7 @@ export function SubmitPage(props: SubmitPageProps) {
 
             <div className="form-group">
               <label htmlFor="editor-container">{messages.descriptionLabel}</label>
-              <DescriptionEditor
+              <LazyDescriptionEditor
                 ref={editorRef}
                 initialHtml={fields.descriptionHtml}
                 initialDelta={restoredDelta}

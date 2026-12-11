@@ -62,10 +62,9 @@ const ESSENTIAL = [
 // when a route shrinks, and delete the entry once the route passes. Raising one
 // is a deliberate decision: say why in the pull request.
 const KNOWN_OVER = {
-  listing: 100.5,
-  today: 100.7,
-  organization: 108.0,
-  submit: 182.9,
+  today: 100.4,
+  organization: 107.6,
+  submit: 110.4,
 };
 
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));

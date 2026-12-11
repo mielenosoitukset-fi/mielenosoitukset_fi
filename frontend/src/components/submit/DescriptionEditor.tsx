@@ -1,6 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import ReactQuill from 'react-quill-new';
-import 'react-quill-new/dist/quill.snow.css';
 import type { DraftDelta } from './draft';
 import type { EditorToolbarLabels } from './types';
 
@@ -23,7 +22,7 @@ export type DescriptionEditorHandle = {
   getDelta: () => DraftDelta | null;
 };
 
-type DescriptionEditorProps = {
+export type DescriptionEditorProps = {
   initialHtml: string;
   initialDelta?: DraftDelta | null;
   onChange: (html: string, delta: DraftDelta | null) => void;

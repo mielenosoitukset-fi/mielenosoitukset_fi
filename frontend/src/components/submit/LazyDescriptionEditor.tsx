@@ -1,0 +1,85 @@
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+// Quill's theme stays with the form, so the placeholder below and the editor look the same.
+import 'react-quill-new/dist/quill.snow.css';
+import type { DescriptionEditorHandle, DescriptionEditorProps } from './DescriptionEditor';
+import type { DraftDelta } from './draft';
+import { loadDescriptionEditor, whenIdle } from './deferred';
+
+type Pending = { kind: 'html'; html: string } | { kind: 'delta'; delta: DraftDelta };
+
+/**
+ * The description editor with Quill loaded after the form renders.
+ *
+ * Quill and its dependencies are the largest part of the submit page's script
+ * and the editor sits on the second step, so the first step does not wait for
+ * them. The handle works before Quill has loaded: a document set through it
+ * (draft restore, Facebook import) is kept and applied once the editor mounts,
+ * after its own initial document, as if Quill had been there all along.
+ */
+export const LazyDescriptionEditor = forwardRef<DescriptionEditorHandle, DescriptionEditorProps>(
+  function LazyDescriptionEditor(props, ref) {
+    const [Editor, setEditor] = useState<typeof import('./DescriptionEditor').DescriptionEditor | null>(null);
+    const inner = useRef<DescriptionEditorHandle>(null);
+    const pending = useRef<Pending | null>(null);
+    const placeholder = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+      let cancelled = false;
+      const load = () => {
+        void loadDescriptionEditor().then((module) => {
+          if (!cancelled) setEditor(() => module.DescriptionEditor);
+        }).catch((error) => console.error('Could not load the description editor', error));
+      };
+      const cancelIdle = whenIdle(load);
+      // Load at once when the editor's step is shown before the browser was idle.
+      const node = placeholder.current;
+      const observer = node && typeof IntersectionObserver === 'function'
+        ? new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) load(); })
+        : null;
+      if (node) observer?.observe(node);
+      return () => { cancelled = true; cancelIdle(); observer?.disconnect(); };
+    }, []);
+
+    useEffect(() => {
+      const next = pending.current;
+      if (!Editor || !next || !inner.current) return;
+      pending.current = null;
+      if (next.kind === 'html') inner.current.setHtml(next.html);
+      else inner.current.setDelta(next.delta);
+    }, [Editor]);
+
+    useImperativeHandle(ref, () => ({
+      setHtml(html: string) {
+        if (inner.current) inner.current.setHtml(html);
+        else pending.current = { kind: 'html', html };
+      },
+      setDelta(delta: DraftDelta | null) {
+        if (inner.current) inner.current.setDelta(delta);
+        else if (delta?.ops?.length) pending.current = { kind: 'delta', delta };
+      },
+      getHtml() {
+        if (inner.current) return inner.current.getHtml();
+        return pending.current?.kind === 'html' ? pending.current.html : props.initialHtml;
+      },
+      getDelta() {
+        if (inner.current) return inner.current.getDelta();
+        return pending.current?.kind === 'delta' ? pending.current.delta : props.initialDelta ?? null;
+      },
+    }), [props.initialHtml, props.initialDelta]);
+
+    if (Editor) return <Editor ref={inner} {...props} />;
+    // The same boxes as the loaded editor: Quill's toolbar groups (see TOOLBAR in
+    // DescriptionEditor) with inert buttons, so the toolbar wraps the same way at every
+    // width and nothing moves when Quill arrives.
+    return (
+      <div className="editor-container" id="editor-container" ref={placeholder} aria-busy="true">
+        <div className="ql-toolbar ql-snow" aria-hidden="true">
+          {[0, 1, 2].map((group) => <span className="ql-formats" key={group}>
+            <button type="button" tabIndex={-1} disabled /><button type="button" tabIndex={-1} disabled />
+          </span>)}
+        </div>
+        <div className="ql-container ql-snow"><div className="ql-editor" /></div>
+      </div>
+    );
+  },
+);
