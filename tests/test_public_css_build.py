@@ -41,5 +41,6 @@ def test_public_head_makes_no_third_party_font_requests():
     assert "fonts.googleapis.com" not in head and "fonts.gstatic.com" not in head
     assert "/static/css/public-fonts.css" in head and "/static/css/public-base.css" in head
     assert "/static/css/style.css" not in head
-    preload = re.search(r'<link rel="preload" href="(/static/fonts/inter/[^"]+)" as="font"', head)
-    assert preload and preload.group(1) in (STATIC / "css" / "public-fonts.css").read_text(encoding="utf-8")
+    # No font preload: on a slow link it competes with the render-blocking CSS and
+    # delayed first paint by about 230 ms in the lab, without the font arriving sooner.
+    assert 'as="font"' not in head
