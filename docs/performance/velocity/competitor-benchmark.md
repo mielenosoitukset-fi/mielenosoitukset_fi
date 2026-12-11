@@ -353,6 +353,13 @@ Read every number above with these limits in mind.
   are favoured by this.
 - **Headless Chromium only.** No Safari or Firefox, no real phone. Headless
   rendering can differ from a visible browser in paint timing.
+- **Production kept changing.** mielenosoitukset.fi deploys from `main`
+  several times a day, and the run spans two days, so its samples come from
+  more than one build. Each chunk records the build (from `/health`) at its
+  start and end; when the two differ, which samples came from which build is
+  not known. The results describe the site as it was deployed during the run,
+  not one fixed version. Competitor sites can change in the same way without
+  any record.
 - **Small sample.** 15 counted runs per cell give stable medians but wide
   95th percentiles. Differences whose bootstrap interval contains 0 are
   reported as no measured difference.
