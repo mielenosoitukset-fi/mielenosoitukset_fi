@@ -2,7 +2,8 @@
 
 A default to the production API once sent every local and test host's reads to
 the live site, so the address is required. The refusal happens before the host
-loads its build or opens a port, so the negative cases need no build.
+loads its build or opens a port, so the negative cases need no build. The
+production environment file must set the address, or the host would not start.
 """
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ import shutil
 import socket
 import subprocess
 import time
+from urllib.parse import urlsplit
 import urllib.request
 
 import pytest
@@ -19,8 +21,9 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 SERVER = ROOT / "frontend" / "server.mjs"
 SERVER_BUILD = ROOT / "frontend" / "dist" / "server" / "render.js"
+PRODUCTION_ENVIRONMENT = ROOT / "deploy" / "public-app" / "environment"
 
-pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="Node is needed to start the React host.")
+requires_node = pytest.mark.skipif(not shutil.which("node"), reason="Node is needed to start the React host.")
 
 
 def _free_port() -> int:
@@ -36,6 +39,17 @@ def _environment(port: int, **settings: str) -> dict[str, str]:
     return env
 
 
+def test_production_environment_sets_api_base():
+    # Read only: the deploy step installs this file as the host's environment.
+    settings = [line.split("=", 1)[1].strip()
+                for line in PRODUCTION_ENVIRONMENT.read_text(encoding="utf-8").splitlines()
+                if line.strip().startswith("PUBLIC_API_BASE=")]
+    assert len(settings) == 1, "deploy/public-app/environment must set PUBLIC_API_BASE exactly once"
+    address = urlsplit(settings[0])
+    assert address.scheme == "https" and address.hostname, "PUBLIC_API_BASE must be an https address"
+
+
+@requires_node
 @pytest.mark.parametrize("setting", [None, "", "   "])
 def test_host_refuses_to_start_without_api_base(setting):
     port = _free_port()
@@ -47,6 +61,7 @@ def test_host_refuses_to_start_without_api_base(setting):
         assert client.connect_ex(("127.0.0.1", port)) != 0, "the host must not open its port"
 
 
+@requires_node
 @pytest.mark.skipif(not SERVER_BUILD.exists(), reason="Run `npm run app:build` to start the React host.")
 def test_host_starts_with_api_base():
     port = _free_port()
