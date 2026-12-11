@@ -71,7 +71,11 @@ A response is marked only when all of these hold:
 - the query is empty or holds only tracking parameters (`utm_*`, `fbclid`, `gclid`,
   `msclkid`);
 - the page added no response headers except `X-Robots-Tag`, and none of them is
-  `Set-Cookie` or `Cache-Control`.
+  `Set-Cookie` or `Cache-Control`;
+- no API answer the page was built from came with `no-store`. The Go API sends it
+  on a list copy that may predate the latest change (served while its reload runs);
+  the page then gets `Cache-Control: no-store` and is not marked, and the host does
+  not keep that answer in its own caches.
 
 The rendered HTML holds no per-request values: no CSRF token, no CSP nonce, no
 visitor address (the address is used only for the private session read). Language
@@ -103,7 +107,7 @@ otherwise every hook is a no-op.
 
 | Trigger | Purged | Delay |
 | --- | --- | --- |
-| Flask cancels or restores a demonstration, saves it (`Demonstration.save()`, used by the admin edit form and the MCP admin tools), merges two (both ids), records a moderation decision or its undo, or the daily series-break job cancels an occurrence (`/internal/cache/demonstration`; the route also drops the Go detail entry, marks Go's home, listing, city, calendar and series caches changed (at the first call of a burst and again before the reload, so reloads do not follow the call rate), clears Redis, reloads the most-read lists once for all calls within a second and then clears Redis again) | `html-demo-<id>`, `html-events` | 2 s debounce, plus up to 30 s broad-purge spacing |
+| Flask cancels or restores a demonstration, saves it (`Demonstration.save()`, used by the admin edit form and the MCP admin tools), merges two (both ids), records a moderation decision or its undo, or the daily series-break job cancels an occurrence (`/internal/cache/demonstration`; the route also drops the Go detail entry, marks Go's home, listing, city, calendar and series caches changed (at the first call of a burst and again before the reload, so reloads do not follow the call rate) and clears Redis. One run per burst starts 1 s after the burst's first call: it reloads the front page, the city directory, the lists visitors read (up to 24) and up to 8 changed calendar periods, and then clears Redis again) | `html-demo-<id>`, `html-events` | 2 s debounce, plus up to 30 s broad-purge spacing |
 | Go's change watcher sees a new data fingerprint (document count or newest `updated_at`: a new or deleted demonstration, a Go submission, a series-break cancel) | `html-events` | watcher poll (~10 s) + the same |
 | Public availability gate closes (lockdown) | everything | the same |
 | Public app deploy (`deploy/public-app/deploy.sh`, `/internal/cache/edge-purge`) | `html` | the same |
@@ -138,7 +142,7 @@ purge lands within about 32 s.
 
 | Event | Purge working | Purge failing |
 | --- | --- | --- |
-| Cancel, restore, save, merge, series-break cancel, moderation decision or undo | detail page ≤ ~32 s. Front page, lists, cities and calendar ≤ ~32 s when the Go list reload (started 1 s after the last call, one database read per list) ends before the purge; if the purge's own refill comes first, it reads the old list and the repeat purge removes it, ≤ ~97 s. Go never stores a list copy from before the change in Redis. Series pages: Go answers the first read after the change from its old copy while it reloads, and stores series answers in Redis even when they are old, so the old state can be served for up to 5 minutes from that first read: ≤ 5 min + T | ≤ T + H; series pages ≤ 5 min + T |
+| Cancel, restore, save, merge, series-break cancel, moderation decision or undo | Detail page ≤ ~32 s. Front page, lists, cities and calendar ≤ ~32 s: a page built from an answer Go marks out of date is not edge-cached, so such an answer reaches single uncached requests only. One exception: a list copy stored in Redis before the run's mark (a read just before the mark, or during a burst whose later calls do not mark) can feed the purge's refill when the run's reload ends after the purge; the clear after the reload removes it from Redis and the repeat purge removes the page, ≤ ~69 s (≤ ~99 s for a Flask cancel, whose watcher purge waits behind the 30 s spacing). Series pages: the occurrence's own text ≤ ~32 s; its entry in the list of dates and the default occurrence ≤ 5 min + 30 s (host series cache) from the first read after the last clear, ~10 min + 30 s if a series load spanned the change | ≤ T + H; series list of dates as with a working purge |
 | Flask's call to the Go API fails (Go down, timeout; Flask logs a warning) | nothing is invalidated or purged: the detail page ≤ T + H + the Go detail lifetime (up to 15 min); lists ≤ T + H + their Go lifetimes (front page refresh after 60 s, other lists 30 s to 5 min) | same |
 | Other change the watcher sees (new or deleted demonstration, series-break cancel) | ≤ ~42 s (watcher poll + purge), repeated at 65 s | ≤ T + H + ~10 s |
 | Direct database write that bumps neither `updated_at` nor calls the invalidate route | not purged: ≤ T + H + the Go cache lifetime (details up to 15 min) | same |
@@ -149,6 +153,20 @@ purge lands within about 32 s.
 With the default `T` of 60 s, a total purge failure leaves a cancelled or moderated
 page stale for at most about two minutes; with `T` at its 600 s maximum, about
 11 minutes.
+
+The bounds assume the Go reload ends within the repeat purge (65 s). With a badly
+degraded database it can end later, and a page refilled at the repeat from a copy
+stored before the run's mark can then stay for up to `T` more.
+
+Detail pages have one narrow race that predates this change: a Go detail load that
+starts before the write and ends after the invalidation puts the old document back
+with its 15-minute lifetime. Writers that bump `updated_at` are repaired by the
+change watcher's refresh within seconds (unless it was spaced out); saves and
+moderation decisions wait for the next refresh, up to 15 minutes.
+
+Series pages are not edge-cached. Go keeps the answer it gives while a series list
+reloads in Redis even though it may be old; a separate change (#1675) keeps such
+answers out of Redis.
 
 ## Stampede protection
 
