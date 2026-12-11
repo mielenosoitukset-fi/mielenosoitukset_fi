@@ -9,7 +9,13 @@ resources that finished just before it, and writes one JSON document.
         --routes /,/demonstrations --profiles mobile,desktop --runs 3 \
         --output /tmp/cls-trace.json
 
-Production runs must stay at ordinary page-load rates: pass --pause 1 or more.
+This is a local lab tool. It refuses production hosts, and it sends no request
+to any mielenosoitukset.fi host: the cdn2 Bootstrap stylesheet is served from
+the repository's vendor copy, and every other request to those hosts, and every
+analytics beacon, is aborted. Start the local host with PUBLIC_API_BASE (and
+PUBLIC_API_LOCAL, if set) pointing at a fixture API, such as the benchmark
+harness fixture: the browser cannot stop the host's own server-side reads. The
+tool stops after the first load when the page calls the production API.
 """
 from __future__ import annotations
 
@@ -19,8 +25,22 @@ import statistics
 import sys
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from playwright.sync_api import sync_playwright
+
+PRODUCTION_DOMAIN = "mielenosoitukset.fi"
+PRODUCTION_API_HOST = "api." + PRODUCTION_DOMAIN
+BOOTSTRAP_URL = "https://cdn2.mielenosoitukset.fi/vendor/bootstrap/5.3.0/bootstrap.min.css"
+VENDOR_BOOTSTRAP = (Path(__file__).resolve().parents[2]
+                    / "mielenosoitukset_fi/static/vendor/bootstrap/5.3.3/bootstrap.min.css")
+BEACONS = ("/api/analytics/", "cloudflareinsights.com", "/cdn-cgi/rum")
+UA_MARKER = "moso-velocity-lab/velocity-cls"
+
+
+def is_production(url: str) -> bool:
+    host = (urlsplit(url).hostname or "").lower()
+    return host == PRODUCTION_DOMAIN or host.endswith("." + PRODUCTION_DOMAIN)
 
 PROFILES = {
     # benchmark-protocol.md: Moto G Power class phone and a desktop on a fast line.
@@ -130,15 +150,28 @@ def wait_until_quiet(page, quiet_ms: int = 3000, limit_ms: int = 30_000) -> None
         waited += 250
 
 
-def run_once(browser, base: str, route: str, profile_name: str, scroll: bool, block: list[str], search: str = "", interaction_latency: int = 0) -> dict:
+def run_once(browser, base: str, route: str, profile_name: str, scroll: bool, block: list[str], search: str = "",
+             interaction_latency: int = 0, user_agent: str | None = None) -> dict:
     profile = PROFILES[profile_name]
     context = browser.new_context(
         viewport=profile["viewport"], device_scale_factor=profile["device_scale_factor"],
         is_mobile=profile["is_mobile"], has_touch=profile["has_touch"], locale="fi-FI",
-        timezone_id="Europe/Helsinki", color_scheme="light",
+        timezone_id="Europe/Helsinki", color_scheme="light", user_agent=user_agent,
     )
-    if block:
-        context.route(lambda url: any(b in url for b in block), lambda r: r.abort())
+    bootstrap = VENDOR_BOOTSTRAP.read_bytes()
+    stopped: list[str] = []
+
+    def keep_local(request_route) -> None:
+        url = request_route.request.url
+        if url == BOOTSTRAP_URL:
+            request_route.fulfill(status=200, body=bootstrap, headers={
+                "content-type": "text/css; charset=utf-8", "access-control-allow-origin": "*"})
+            return
+        if is_production(url):
+            stopped.append(url)
+        request_route.abort()
+
+    context.route(lambda url: is_production(url) or any(b in url for b in BEACONS + tuple(block)), keep_local)
     page = context.new_page()
     page.add_init_script(OBSERVER)
     cdp = context.new_cdp_session(page)
@@ -182,6 +215,10 @@ def run_once(browser, base: str, route: str, profile_name: str, scroll: bool, bl
     data = page.evaluate(COLLECT)
     data["wall_ms"] = round((time.monotonic() - started) * 1000)
     context.close()
+    data["production_requests_aborted"] = len(stopped)
+    if any(urlsplit(url).hostname == PRODUCTION_API_HOST for url in stopped):
+        raise SystemExit(f"{base} calls the production API. Restart it with PUBLIC_API_BASE (and "
+                         "PUBLIC_API_LOCAL, if set) pointing at a fixture API, then run again.")
     for phase in ("load", "filter", "scroll"):
         data[f"cls_{phase}"] = round(session_window_cls([s for s in data["shifts"] if s["phase"] == phase]), 4)
     data["cls_total"] = round(session_window_cls(data["shifts"]), 4)
@@ -207,11 +244,17 @@ def main() -> int:
     args = parser.parse_args()
     block = [b for b in args.block.split(",") if b]
     builds = [("candidate", args.base)] + ([("baseline", args.baseline)] if args.baseline else [])
+    for _, base in builds:
+        if is_production(base):
+            parser.error(f"{base} is a production host; this tool runs against local hosts only")
     results = []
     partial = args.output.with_suffix(".partial.jsonl")
     partial.unlink(missing_ok=True)
     with sync_playwright() as p:
         browser = p.chromium.launch()
+        probe = browser.new_page()
+        user_agent = f"{probe.evaluate('navigator.userAgent')} {UA_MARKER}"
+        probe.close()
         for run in range(args.runs):
             for group in args.routes.split(","):
                 choices = group.split("|")
@@ -220,7 +263,7 @@ def main() -> int:
                     # ABBA: alternate which build goes first so drift cancels out.
                     for build, base in (builds if run % 2 == 0 else builds[::-1]):
                         data = run_once(browser, base, route, profile, args.scroll, block, args.search,
-                                        args.interaction_latency)
+                                        args.interaction_latency, user_agent)
                         results.append({"build": build, "group": group, "route": route, "profile": profile,
                                         "run": run, **data})
                         # Keep every finished run on disk, so a killed sweep loses at most one load.

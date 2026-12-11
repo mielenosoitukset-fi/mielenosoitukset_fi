@@ -33,8 +33,10 @@ at most 0.05 on `/` and the demonstration detail page.
     1.6 Mbit/s down.
   - desktop: 1440x900, no CPU slowdown, 40 ms RTT, 10 Mbit/s.
 - Server: the React host built from the branch under test, on the local
-  machine, using the production public API. Anonymous loads match production:
-  `/calendar/` on mobile measured 0.030 locally and 0.028 on production.
+  machine. The runs in this record read real event data from the public API.
+  The trace tool no longer allows that: it now expects a fixture API (see
+  Reproduce). Anonymous loads matched production: `/calendar/` on mobile
+  measured 0.030 locally and 0.028 on production.
 - Scenarios: cold load until the page is quiet for 3 s; optional filter typing
   with network latency raised to 800 ms; optional scrolling through the
   listing pages.
@@ -108,7 +110,9 @@ With network latency raised to 800 ms while filtering, typing into the
 search and pressing Enter shifted at most 0.004 on `/demonstrations`, `/city/helsinki`,
 `/tag/palestiina` and `/mielenosoitukset-tanaan`, on both profiles. Going back
 from a detail page and using browser back and forward between filter states
-shifted 0. The existing `min-height: 100svh` on `.public-react-list` and the
+shifted 0. The fixture-based check (see Regression check) confirms this:
+filtering shifts 0 on the listing at both widths. The existing
+`min-height: 100svh` on `.public-react-list` and the
 `ROUTE_PLACEHOLDER` for route fallbacks already keep the page height. The
 screen-reader announcements are unchanged. No code change was needed.
 
@@ -167,7 +171,12 @@ change.
 ## Before and after
 
 Interleaved runs (ABBA) on the same machine, 15 per row and build; the
-baseline is main at 96d027cb. Full record:
+baseline is main at 96d027cb. The machine was heavily loaded during these runs
+(load average well above its CPU count), so the numbers are provisional until
+a rerun on a quiet lab machine. The footer shift does not depend on timing,
+and the deterministic fixture check backs it (0.509 before, 0 after, see
+Regression check). The small remainders (0.026, 0.034) do depend on timing.
+Full record:
 [`experiments/20261211-cls-detail-footer-gallery.json`](experiments/20261211-cls-detail-footer-gallery.json).
 
 | Route | Profile | Before p50 (p95) | After p50 (p95) | Median change, 95 % CI |
@@ -231,6 +240,13 @@ median CLS of three runs exceeds the route's budget. It lands in its own pull
 request on top of the harness.
 
 ## Reproduce
+
+Start each host with `PUBLIC_API_BASE` and `PUBLIC_API_LOCAL` pointing at a
+fixture API, such as the harness fixture stack in `scripts/perf/fixtures/`.
+The trace tool refuses production hosts. It serves the cdn2 Bootstrap
+stylesheet from the vendor copy, aborts every other request to a
+mielenosoitukset.fi host and every analytics beacon, and stops if a page calls
+the production API. Run it through the shared lab queue, one browser at a time.
 
 ```sh
 python scripts/perf/cls_trace.py --base http://127.0.0.1:8091 \
