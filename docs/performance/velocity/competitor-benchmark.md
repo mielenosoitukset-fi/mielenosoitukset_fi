@@ -187,14 +187,18 @@ order, in one sitting.
 - **Shared machine:** other work ran on the same Mac. Every lab timing run of
   the mission takes the same lock (`/usr/bin/lockf -k
   /tmp/moso-velocity-bench.lock`), so no two browser benchmarks ran at once.
-  The run was split into chunks of at most about ten minutes per lock. Each
-  chunk took the lock and then measured only if the one-minute load average
-  was below the CPU count (18), the point where the 4x-slowed mobile renderer
-  can still get a full core; otherwise it released the lock and tried again
-  15 s later, with no fallback that measures anyway. Every sample records the
-  host's one- and five-minute load average and CPU count, and every chunk
-  records a short CPU index (a fixed JavaScript loop timed in the browser), so
-  a reader can check or filter samples taken under load.
+  The run was split into chunks of at most about ten minutes per lock. Work
+  that does not take the lock (builds, other sessions) still loaded the
+  machine, so under the mission's rule a chunk whose samples ran at a
+  one-minute load average above the CPU count (18) is provisional: above that
+  the 4x-slowed mobile renderer may not get a full core. A provisional chunk's
+  samples are kept apart, in `<base>.provisional.samples.ndjson`, and are not
+  in any table; the chunk was taken again after the main pass, in up to three
+  rounds. Only chunks below the threshold count. The warm-up run is not taken
+  again, as its samples are left out anyway. Every sample records the host's
+  one- and five-minute load average and CPU count, and every chunk records a
+  short CPU index (a fixed JavaScript loop timed in the browser), so a reader
+  can check the load behind every number.
 - **Browser:** Playwright 1.58.0 with its Chromium 145 headless build, the
   web-vitals 6.2.2 attribution build that the site's own RUM uses, injected
   before any page script.
@@ -443,11 +447,14 @@ title and whether the event heading was found; run it first, because event
 pages expire. `run-chunks.sh` runs `journeys.mjs` once per chunk under the
 shared lock, appending samples to `<base>.ndjson` and one metadata line per
 chunk to `<base>.chunks.ndjson`, and finally merges them into `<base>.json`
-with `journeys.mjs --summarize <base>`. The full run takes four to six hours
-of measuring, plus any wait for the lock or for the load to fall below the
-gate. `RUNS` and `MAX_LOAD`
-override the run count and load gate; `journeys.mjs` alone takes `--sites`,
-`--steps`, `--profiles`, `--runs` and `--run-offset`.
+with `journeys.mjs --summarize <base>`. The full run takes several hours of
+measuring, plus waits for the lock, the production gate, the night stop and
+retakes of provisional chunks. The driver skips chunks already in the results,
+so after a stop it is started again with the same arguments. `RUNS`,
+`RETAKE_ROUNDS` and `MAX_LOAD` (an optional load gate at chunk start) change
+its defaults; `journeys.mjs` alone takes `--sites`, `--steps`, `--profiles`,
+`--runs` and `--run-offset`, and `MOSO_PROVISIONAL_LOAD` changes the
+provisional threshold.
 
 `journeys.mjs` and `analysis.mjs` take their conditions, collector, statistics
 and sample rules from the mission harness (`scripts/perf/bench.config.json`,
@@ -468,9 +475,10 @@ Files:
 | `benchmark-results/competitors/<!--LAB_FILE-->.chunks.ndjson` | One line per locked chunk: start and end, browser, CPU index, file hashes, mielenosoitukset.fi build and `/` challenge state |
 | `scripts/perf/competitors/sites.json` | Included sites, journey URLs, reasons for steps that are not measurable |
 | `scripts/perf/competitors/journeys.mjs` | Lab runner (one chunk per call; `--summarize` merges) |
-| `scripts/perf/competitors/run-chunks.sh` | Full run as locked chunks with a load gate |
+| `scripts/perf/competitors/run-chunks.sh` | Full run as locked chunks, with retakes of provisional chunks |
 | `scripts/perf/competitors/prod-guard.mjs` | Production testing protocol: gate, address check, counted budget, auto-pause, test-window records |
 | `benchmark-results/competitors/<!--LAB_FILE-->.aborted.ndjson` | Chunks that were paused and run again, with the reason (present only if any were) |
+| `benchmark-results/competitors/<!--LAB_FILE-->.provisional.ndjson`, `.provisional.samples.ndjson` | Chunks taken at a load above the CPU count and their samples, kept apart from the results |
 | `scripts/perf/competitors/analysis.mjs` | Sample rules: warm-up, failed, blocked and invalid samples, equal-n comparisons |
 | `scripts/perf/competitors/report.mjs` | Tables in this document from a result file and its samples |
 | `scripts/perf/competitors/psi-field-extract.js` | Reads the CrUX panel of a PageSpeed Insights page |

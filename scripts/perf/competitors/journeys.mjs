@@ -66,6 +66,13 @@ const sleep = ms => new Promise(done => setTimeout(done, ms));
 const PRODUCTION_RESERVE = 60;
 const EXIT_RETRY = 80;
 const EXIT_STOPPED = 82;
+// A chunk whose samples ran on a busy machine (1-minute load p50 above
+// MOSO_PROVISIONAL_LOAD, default the CPU count) is provisional: its samples go
+// to <base>.provisional.samples.ndjson, not the results, and the driver takes
+// the chunk again at the end of the run (VELOCITY rule: Mac timing above load
+// 18 is provisional).
+const EXIT_PROVISIONAL = 81;
+const provisionalLoad = Number(process.env.MOSO_PROVISIONAL_LOAD) || os.cpus().length;
 const BLOCK_TITLE = /just a moment|pieni hetki|attention required|access denied|verify you are human|are you a robot/i;
 // Exact wording of "decline non-essential" buttons; anything else is left alone.
 const DECLINE = /^(hylkää kaikki|hylkää|kiellä|kieltäydy|vain välttämättömät( evästeet)?|salli vain välttämättömät( evästeet)?|hyväksy vain välttämättömät( evästeet)?|käytä vain välttämättömiä evästeitä|reject all|decline( all)?|only necessary( cookies)?|use necessary cookies only)$/i;
@@ -385,6 +392,7 @@ function summarizeBase(base) {
     production_requests: chunks.reduce((sum, c) => sum + (c.production_requests ?? 0), 0),
     production_max_rpm: Math.max(0, ...chunks.map(c => c.production_max_rpm ?? 0)),
     aborted_chunks: lines(`${base}.aborted.ndjson`).map(c => ({ started_at: c.started_at, run_offset: c.run_offset, profiles: c.profiles, steps: c.steps, paused: c.paused })),
+    provisional_chunks: lines(`${base}.provisional.ndjson`).map(c => ({ started_at: c.started_at, run_offset: c.run_offset, profiles: c.profiles, steps: c.steps, ...c.provisional })),
     host_load_1m: describe(loads),
     cpu_index_ms: describe(chunks.map(c => c.cpu_index_ms_start)),
     mielenosoitukset_build_sha: [...new Set(chunks.flatMap(c => [c.mielenosoitukset_build_sha_start, c.mielenosoitukset_build_sha_end]))],
@@ -534,11 +542,20 @@ async function main() {
       appendFileSync(`${base}.aborted.ndjson`, `${JSON.stringify(chunk)}\n`);
       process.stderr.write(`${paused.retry ? 'Chunk paused (will retry)' : 'PAUSED'}: ${paused.reason}; ${samples.length} samples discarded\n`);
     } else {
-      if (samples.length) appendFileSync(`${base}.ndjson`, `${samples.map(sample => JSON.stringify(sample)).join('\n')}\n`);
-      appendFileSync(`${base}.chunks.ndjson`, `${JSON.stringify(chunk)}\n`);
-      process.stderr.write(`Chunk done: ${samples.length} samples appended to ${base}.ndjson${guard ? ` (${guard.requests} production requests, max ${guard.maxRpm} a minute)` : ''}\n`);
+      const loadP50 = describe(samples.map(sample => sample.host_load_1m)).p50 ?? null;
+      if (!chunk.error && loadP50 != null && loadP50 > provisionalLoad) {
+        chunk.provisional = { load_1m_p50: loadP50, threshold: provisionalLoad };
+        appendFileSync(`${base}.provisional.samples.ndjson`, `${samples.map(sample => JSON.stringify({ ...sample, chunk_started_at: started })).join('\n')}\n`);
+        appendFileSync(`${base}.provisional.ndjson`, `${JSON.stringify(chunk)}\n`);
+        process.stderr.write(`Chunk provisional: load p50 ${loadP50} > ${provisionalLoad}; ${samples.length} samples kept apart, chunk to be taken again${guard ? ` (${guard.requests} production requests, max ${guard.maxRpm} a minute)` : ''}\n`);
+      } else {
+        if (samples.length) appendFileSync(`${base}.ndjson`, `${samples.map(sample => JSON.stringify(sample)).join('\n')}\n`);
+        appendFileSync(`${base}.chunks.ndjson`, `${JSON.stringify(chunk)}\n`);
+        process.stderr.write(`Chunk done: ${samples.length} samples appended to ${base}.ndjson, load p50 ${loadP50}${guard ? ` (${guard.requests} production requests, max ${guard.maxRpm} a minute)` : ''}\n`);
+      }
     }
   }
+  if (chunk.provisional) process.exit(EXIT_PROVISIONAL);
   if (paused) {
     if (paused.retry) reportBusy(paused.reason);
     process.exit(paused.retry ? EXIT_RETRY : EXIT_STOPPED);
