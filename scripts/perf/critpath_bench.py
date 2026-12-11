@@ -8,6 +8,9 @@ and largest session window, with the shifted elements), render-blocking
 resources, CSS and font bytes and requests, third-party requests before first
 paint and the depth of the CSS/font request chain.
 
+Run the stack with --cdn-port 28460 (and --offline once recorded): lab Chromium
+reaches no production host, see browser_args().
+
 Examples:
     python scripts/perf/critpath_bench.py --arm base=https://127.0.0.1:28443 \
         --runs 15 --profiles mobile desktop --out results.json
@@ -29,6 +32,20 @@ import sys
 import time
 from pathlib import Path
 from urllib.parse import urlparse
+
+def browser_args(cdn_port: int | None) -> list[str]:
+    """Chromium flags for lab runs: no request may reach production.
+
+    cdn2.mielenosoitukset.fi goes to the replayed copy that critpath_stack.mjs
+    serves on --cdn-port; every other mielenosoitukset.fi host resolves to
+    nothing. Third-party hosts (for example Google Fonts in the baseline) stay
+    reachable, because removing them is what the experiments measure.
+    """
+    rules = ["MAP mielenosoitukset.fi ~NOTFOUND", "MAP *.mielenosoitukset.fi ~NOTFOUND"]
+    if cdn_port:
+        rules.insert(0, f"MAP cdn2.mielenosoitukset.fi:443 127.0.0.1:{cdn_port}")
+    return ["--ignore-certificate-errors", f"--host-resolver-rules={', '.join(rules)}"]
+
 
 DEFAULT_ROUTES = [
     "/", "/demonstrations", "/demonstration/6b1854831ccdfcdd7f4db00e", "/city/helsinki", "/calendar/",
@@ -236,8 +253,9 @@ def run(args) -> None:
             "cache": "warm" if args.warm else "cold", "started": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
             "conditions": {name: {k: v for k, v in PROFILES[name].items() if k != "ua"} for name in args.profiles}}
     with sync_playwright() as p:
-        browser = p.chromium.launch(args=["--ignore-certificate-errors"])
+        browser = p.chromium.launch(args=browser_args(args.cdn_port))
         meta["browser"] = browser.version
+        meta["cdn2"] = f"replayed on {args.cdn_port}" if args.cdn_port else "blocked"
         for index in range(args.first_run, args.first_run + args.runs):
             for profile in args.profiles:
                 routes = list(args.routes)
@@ -354,6 +372,8 @@ def main() -> int:
     parser.add_argument("--warm", action="store_true", help="measure a repeat view in the same context")
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--out", default="critpath-results.json")
+    parser.add_argument("--cdn-port", type=int, default=28460,
+                        help="port of the replayed cdn2 (critpath_stack.mjs --cdn-port); 0 blocks cdn2")
     args = parser.parse_args(sys.argv[1:])
     if args.command == "summarize":
         summarize(args)

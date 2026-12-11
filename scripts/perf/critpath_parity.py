@@ -22,7 +22,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from critpath_bench import DEFAULT_ROUTES
+from critpath_bench import DEFAULT_ROUTES, browser_args
 
 MASK = [".detail-countdown"]
 PROPERTIES = [
@@ -120,12 +120,13 @@ def main() -> int:
     parser.add_argument("--widths", nargs="+", type=int, default=[390, 1440])
     parser.add_argument("--themes", nargs="+", default=["light", "dark"])
     parser.add_argument("--out", required=True)
+    parser.add_argument("--cdn-port", type=int, default=28460, help="replayed cdn2 port; 0 blocks cdn2")
     args = parser.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     report = []
     with sync_playwright() as p:
-        browser = p.chromium.launch(args=["--ignore-certificate-errors", "--font-render-hinting=none"])
+        browser = p.chromium.launch(args=[*browser_args(args.cdn_port), "--font-render-hinting=none"])
         for route in args.routes:
             for width in args.widths:
                 for theme in args.themes:

@@ -8,8 +8,16 @@
 // from the public API into a store and replayed after that, so every run sees
 // the same data and production is not loaded by repeated runs.
 //
+// Images from cdn2.mielenosoitukset.fi are recorded and replayed the same way
+// when --cdn-port is given: critpath_bench.py and critpath_parity.py map that
+// host to the port and every other *.mielenosoitukset.fi host to nothing, so a
+// run after recording sends no request to production. Recording requests carry
+// the VELOCITY marker user agent and are logged with a running count, for the
+// shared test-window log.
+//
 // Usage:
-//   node scripts/perf/critpath_stack.mjs --store DIR --arm NAME=CHECKOUT:PORT [--arm ...]
+//   node scripts/perf/critpath_stack.mjs --store DIR --arm NAME=CHECKOUT:PORT [--arm ...] [--cdn-port 28460] [--offline]
+//   --offline answers 404 for anything not yet recorded instead of fetching it.
 //     (DIR is a private directory of your own; it is created with mode 0700)
 //     [--replay-port 28099] [--internal-port 28090]
 //
@@ -30,6 +38,8 @@ const option = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i 
 if (!option('--store')) throw new Error('Give --store DIR: a private directory for the replay store');
 const store = resolve(option('--store'));
 const replayPort = Number(option('--replay-port') ?? 28099);
+const cdnPort = option('--cdn-port') ? Number(option('--cdn-port')) : null;
+const offline = args.includes('--offline');
 // Each arm's React host listens on internalBase + arm index.
 const internalBase = Number(option('--internal-port') ?? 28090);
 const arms = [];
@@ -42,14 +52,18 @@ for (let i = 0; i < args.length; i += 1) {
 if (!arms.length) throw new Error('Give at least one --arm NAME=CHECKOUT:PORT');
 mkdirSync(store, { recursive: true, mode: 0o700 });
 
-const UPSTREAMS = { goapi: 'https://api.mielenosoitukset.fi/api', site: 'https://mielenosoitukset.fi' };
+const UPSTREAMS = { goapi: 'https://api.mielenosoitukset.fi/api', site: 'https://mielenosoitukset.fi', cdn2: 'https://cdn2.mielenosoitukset.fi' };
+// Marker of authorized VELOCITY test traffic (production testing protocol, 11 Dec 2026).
+const MARKER = 'moso-velocity-lab/critpath';
+let recorded = 0;
 let lastUpstream = 0;
-async function politeFetch(url) {
+async function politeFetch(url, accept) {
   // At most one upstream request per second; misses only happen while recording.
   const wait = lastUpstream + 1000 - Date.now();
   if (wait > 0) await new Promise((r) => setTimeout(r, wait));
   lastUpstream = Date.now();
-  return fetch(url, { headers: { Accept: 'application/json', 'User-Agent': 'velocity-critpath-lab/1' }, redirect: 'manual' });
+  recorded += 1;
+  return fetch(url, { headers: { Accept: accept, 'User-Agent': MARKER }, redirect: 'manual' });
 }
 
 async function replay(kind, pathAndQuery) {
@@ -60,16 +74,25 @@ async function replay(kind, pathAndQuery) {
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
   }
-  const response = await politeFetch(upstream);
-  let body = await response.text();
+  const binary = kind === 'cdn2';
+  if (offline) return { url: upstream, status: 404, type: 'text/plain', body: '', binary: false };
+  const response = await politeFetch(upstream, binary ? 'image/avif,image/webp,image/*,*/*;q=0.8' : 'application/json');
+  if (response.headers.get('cf-mitigated') || response.status === 403) {
+    // A challenge page must never become a recording; stop as the protocol requires.
+    console.error('production answered with a challenge; stopping', response.status, JSON.stringify(upstream));
+    process.exit(3);
+  }
+  let body = binary ? Buffer.from(await response.arrayBuffer()).toString('base64') : await response.text();
   if (kind === 'site' && pathAndQuery.startsWith('/api/session')) {
     // Never send lab page views to the production Matomo.
     try { body = JSON.stringify({ ...JSON.parse(body), matomo_enabled: false }); } catch { /* keep */ }
   }
-  const entry = { url: upstream, status: response.status, type: response.headers.get('content-type') ?? 'application/json', location: response.headers.get('location'), body };
+  const entry = { url: upstream, status: response.status, type: response.headers.get('content-type') ?? 'application/json',
+    location: response.headers.get('location'), cacheControl: response.headers.get('cache-control'),
+    allowOrigin: response.headers.get('access-control-allow-origin'), binary, body };
   // 'wx': never overwrite a recording made by a concurrent request.
   try { writeFileSync(file, JSON.stringify(entry), { flag: 'wx', mode: 0o600 }); } catch (error) { if (error.code !== 'EEXIST') throw error; }
-  console.log('recorded', response.status, JSON.stringify(upstream));
+  console.log(new Date().toISOString(), 'recorded', recorded, response.status, JSON.stringify(upstream));
   return entry;
 }
 
@@ -148,6 +171,26 @@ function proxyTo(port, req, res, acceptsGzip, prefix = '') {
   });
   upstream.on('error', () => { res.writeHead(502); res.end(); });
   upstream.end();
+}
+
+if (cdnPort) {
+  // cdn2.mielenosoitukset.fi, replayed: the bench maps the host here.
+  createSecureServer(tls, async (req, res) => {
+    try {
+      if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end(); return; }
+      const url = new URL(req.url, UPSTREAMS.cdn2);
+      const entry = await replay('cdn2', `${url.pathname}${url.search}`);
+      const headers = { 'content-type': entry.type, 'cache-control': entry.cacheControl ?? 'public, max-age=86400' };
+      if (entry.location) headers.location = entry.location;
+      // crossorigin loads (the baseline's Bootstrap) need the upstream CORS answer.
+      if (entry.allowOrigin) headers['access-control-allow-origin'] = entry.allowOrigin;
+      res.writeHead(entry.status, headers);
+      res.end(entry.binary ? Buffer.from(entry.body, 'base64') : entry.body);
+    } catch (error) {
+      console.error('cdn replay failed', JSON.stringify(req.url), error);
+      res.writeHead(502); res.end();
+    }
+  }).listen(cdnPort, '127.0.0.1', () => console.log(`cdn2: https://127.0.0.1:${cdnPort} (replayed)`));
 }
 
 const children = [];
