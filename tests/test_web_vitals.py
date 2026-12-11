@@ -224,6 +224,10 @@ def _install_vitals_harness(browser_page, crypto=True, browser=HUMAN_BROWSER):
             define("webdriver", browser.webdriver);
             define("userAgent", browser.ua);
             define("userAgentData", browser.hints);
+            // Tests run on about:blank, which is not a secure context; a real
+            // page on the site is (HTTPS).
+            Object.defineProperty(window, "isSecureContext", {
+                get: () => browser.secure !== false, configurable: true });
         }""",
         browser,
     )
@@ -410,6 +414,8 @@ def test_admin_overview_reads_vitals_once_and_preserves_devices(
     ({**HUMAN_BROWSER, "ua": HUMAN_BROWSER["ua"].replace("X11; Linux x86_64", "Windows NT 10.0; Win64; x64")},
      "pm"),
     ({**HUMAN_BROWSER, "webdriver": True, "hints": None}, "wd,nd"),
+    # Client hints exist only in secure contexts, so their absence there is no signal.
+    ({**HUMAN_BROWSER, "hints": None, "secure": False}, None),
 ])
 def test_automation_signals_are_sent_as_short_codes_only(browser_page, browser, expected):
     _install_vitals_harness(browser_page, browser=browser)
