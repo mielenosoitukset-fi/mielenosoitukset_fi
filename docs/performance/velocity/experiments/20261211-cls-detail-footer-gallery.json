@@ -1,0 +1,345 @@
+{
+  "id": "20261211-cls-detail-footer-gallery",
+  "lane": "cls",
+  "problem": "Demonstration detail field CLS 7d p75 0.23 desktop and 0.28 mobile, p95 0.33/0.39; lab cold load 0.26-0.30 desktop and 0.51-0.56 mobile on every run.",
+  "baseline_commit": "96d027cb",
+  "candidate_commit": "f8ab9695 (before rebase onto main; see measured_on per group)",
+  "mechanism": "The detail page renders after its data request; during loading the footer is above the fold and is pushed off screen when the event arrives (0.51 mobile, 0.26 desktop). The gallery picture has no box until it downloads and pushes the description down (0.036-0.054). Fix: the detail container keeps min-height 100svh in every state; the gallery img reserves aspect-ratio auto 4/3 under the existing height caps.",
+  "expected": "Detail lab CLS below 0.05 on both profiles except the Montserrat font swap (0.026 mobile, critpath lane); home and listing unchanged.",
+  "conditions": "Local React host (frontend/server.mjs, app bundle built from each commit) in front of the production public API; Playwright Chromium 1208 headless; new context per load, HTTP cache disabled via CDP; mobile 390x844 dsf 3, 4x CPU, 150 ms RTT, 1.6 Mbit/s down, 750 kbit/s up; desktop 1440x900, 40 ms RTT, 10 Mbit/s; ABBA interleaving per run, 0.5 s pause; web-vitals session-window CLS of the load until 3 s quiet; detail ids rotated per run: 6b16e57c1ccdfcdd7f4d01ca (wide gallery picture), 6b1b9a913c2ebc4289f4c455 (portrait gallery picture), tulitauko-nyt-85 (recurring, no gallery), 6b1a86161ccdfcdd7f4e7db7 (generated preview, no gallery). Other lanes' local servers were running on the same machine during the run. Remaining mobile shift on detail (0.024-0.026) is the Montserrat font swap (critpath lane); fonts were not blocked in these runs.",
+  "n": 15,
+  "results": {
+    "baseline": {
+      "home / desktop": {
+        "n": 15,
+        "p50": 0.0079,
+        "p75": 0.0079,
+        "p95": 0.0079,
+        "max": 0.0079
+      },
+      "home / mobile": {
+        "n": 15,
+        "p50": 0.004,
+        "p75": 0.004,
+        "p95": 0.004,
+        "max": 0.004
+      },
+      "detail, 4 events rotated desktop": {
+        "n": 15,
+        "p50": 0.2931,
+        "p75": 0.2931,
+        "p95": 0.2984,
+        "max": 0.2984
+      },
+      "detail, 4 events rotated mobile": {
+        "n": 15,
+        "p50": 0.5631,
+        "p75": 0.5631,
+        "p95": 0.5738,
+        "max": 0.5738
+      },
+      "listing /demonstrations desktop": {
+        "n": 15,
+        "p50": 0.0012,
+        "p75": 0.0014,
+        "p95": 0.0014,
+        "max": 0.0124
+      },
+      "listing /demonstrations mobile": {
+        "n": 15,
+        "p50": 0.0002,
+        "p75": 0.0002,
+        "p95": 0.0002,
+        "max": 0.0002
+      },
+      "detail 6b16e57c… (wide picture 2.37) desktop": {
+        "n": 15,
+        "p50": 0.2931,
+        "p75": 0.2931,
+        "p95": 0.2931,
+        "max": 0.2931
+      },
+      "detail 6b16e57c… (wide picture 2.37) mobile": {
+        "n": 15,
+        "p50": 0.5738,
+        "p75": 0.5738,
+        "p95": 0.5738,
+        "max": 0.5738
+      },
+      "detail 6b1b9a91… (portrait picture 0.82) desktop": {
+        "n": 15,
+        "p50": 0.2984,
+        "p75": 0.2984,
+        "p95": 0.2984,
+        "max": 0.2984
+      },
+      "detail 6b1b9a91… (portrait picture 0.82) mobile": {
+        "n": 15,
+        "p50": 0.5631,
+        "p75": 0.5631,
+        "p95": 0.5631,
+        "max": 0.5631
+      }
+    },
+    "candidate": {
+      "home / desktop": {
+        "n": 15,
+        "p50": 0.0079,
+        "p75": 0.0079,
+        "p95": 0.0079,
+        "max": 0.0134
+      },
+      "home / mobile": {
+        "n": 15,
+        "p50": 0.004,
+        "p75": 0.004,
+        "p95": 0.004,
+        "max": 0.004
+      },
+      "detail, 4 events rotated desktop": {
+        "n": 15,
+        "p50": 0.0006,
+        "p75": 0.0006,
+        "p95": 0.0268,
+        "max": 0.0268
+      },
+      "detail, 4 events rotated mobile": {
+        "n": 15,
+        "p50": 0.0258,
+        "p75": 0.0258,
+        "p95": 0.0455,
+        "max": 0.0455
+      },
+      "listing /demonstrations desktop": {
+        "n": 15,
+        "p50": 0.0012,
+        "p75": 0.0012,
+        "p95": 0.0014,
+        "max": 0.0014
+      },
+      "listing /demonstrations mobile": {
+        "n": 15,
+        "p50": 0.0002,
+        "p75": 0.0002,
+        "p95": 0.0002,
+        "max": 0.0002
+      },
+      "detail 6b16e57c… (wide picture 2.37) desktop": {
+        "n": 15,
+        "p50": 0.0006,
+        "p75": 0.0006,
+        "p95": 0.0006,
+        "max": 0.0006
+      },
+      "detail 6b16e57c… (wide picture 2.37) mobile": {
+        "n": 15,
+        "p50": 0.0342,
+        "p75": 0.0342,
+        "p95": 0.0342,
+        "max": 0.0342
+      },
+      "detail 6b1b9a91… (portrait picture 0.82) desktop": {
+        "n": 15,
+        "p50": 0.0006,
+        "p75": 0.0006,
+        "p95": 0.0006,
+        "max": 0.0006
+      },
+      "detail 6b1b9a91… (portrait picture 0.82) mobile": {
+        "n": 15,
+        "p50": 0.0,
+        "p75": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      }
+    },
+    "median_diff_candidate_minus_baseline": {
+      "home / desktop": {
+        "median_diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "home / mobile": {
+        "median_diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "detail, 4 events rotated desktop": {
+        "median_diff": -0.2925,
+        "ci95": [
+          -0.2925,
+          -0.2621
+        ]
+      },
+      "detail, 4 events rotated mobile": {
+        "median_diff": -0.5373,
+        "ci95": [
+          -0.5631,
+          -0.5095
+        ]
+      },
+      "listing /demonstrations desktop": {
+        "median_diff": 0.0,
+        "ci95": [
+          -0.0002,
+          0.0
+        ]
+      },
+      "listing /demonstrations mobile": {
+        "median_diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "detail 6b16e57c… (wide picture 2.37) desktop": {
+        "median_diff": -0.2925,
+        "ci95": [
+          -0.2925,
+          -0.2925
+        ]
+      },
+      "detail 6b16e57c… (wide picture 2.37) mobile": {
+        "median_diff": -0.5396,
+        "ci95": [
+          -0.5396,
+          -0.5396
+        ]
+      },
+      "detail 6b1b9a91… (portrait picture 0.82) desktop": {
+        "median_diff": -0.2978,
+        "ci95": [
+          -0.2978,
+          -0.2978
+        ]
+      },
+      "detail 6b1b9a91… (portrait picture 0.82) mobile": {
+        "median_diff": -0.5631,
+        "ci95": [
+          -0.5631,
+          -0.5631
+        ]
+      }
+    },
+    "measured_on": {
+      "home / desktop": "d9ebb394 (gallery rule auto 4/5; these pages do not use it except the two gallery events in the rotation)",
+      "home / mobile": "d9ebb394 (gallery rule auto 4/5; these pages do not use it except the two gallery events in the rotation)",
+      "detail, 4 events rotated desktop": "d9ebb394 (gallery rule auto 4/5; these pages do not use it except the two gallery events in the rotation)",
+      "detail, 4 events rotated mobile": "d9ebb394 (gallery rule auto 4/5; these pages do not use it except the two gallery events in the rotation)",
+      "listing /demonstrations desktop": "d9ebb394 (gallery rule auto 4/5; these pages do not use it except the two gallery events in the rotation)",
+      "listing /demonstrations mobile": "d9ebb394 (gallery rule auto 4/5; these pages do not use it except the two gallery events in the rotation)",
+      "detail 6b16e57c… (wide picture 2.37) desktop": "f8ab9695 (final)",
+      "detail 6b16e57c… (wide picture 2.37) mobile": "f8ab9695 (final)",
+      "detail 6b1b9a91… (portrait picture 0.82) desktop": "f8ab9695 (final)",
+      "detail 6b1b9a91… (portrait picture 0.82) mobile": "f8ab9695 (final)"
+    },
+    "detail_rotation_per_event": {
+      "baseline desktop 6b16e57c1ccdfcdd7f4d01ca": {
+        "n": 4,
+        "median": 0.2931
+      },
+      "baseline desktop 6b1a86161ccdfcdd7f4e7db7": {
+        "n": 3,
+        "median": 0.2889
+      },
+      "baseline desktop 6b1b9a913c2ebc4289f4c455": {
+        "n": 4,
+        "median": 0.2984
+      },
+      "baseline desktop tulitauko-nyt-85": {
+        "n": 4,
+        "median": 0.2584
+      },
+      "baseline mobile 6b16e57c1ccdfcdd7f4d01ca": {
+        "n": 4,
+        "median": 0.5738
+      },
+      "baseline mobile 6b1a86161ccdfcdd7f4e7db7": {
+        "n": 3,
+        "median": 0.5095
+      },
+      "baseline mobile 6b1b9a913c2ebc4289f4c455": {
+        "n": 4,
+        "median": 0.5631
+      },
+      "baseline mobile tulitauko-nyt-85": {
+        "n": 4,
+        "median": 0.5353
+      },
+      "candidate desktop 6b16e57c1ccdfcdd7f4d01ca": {
+        "n": 4,
+        "median": 0.0006
+      },
+      "candidate desktop 6b1a86161ccdfcdd7f4e7db7": {
+        "n": 3,
+        "median": 0.0268
+      },
+      "candidate desktop 6b1b9a913c2ebc4289f4c455": {
+        "n": 4,
+        "median": 0.0006
+      },
+      "candidate desktop tulitauko-nyt-85": {
+        "n": 4,
+        "median": 0.0006
+      },
+      "candidate mobile 6b16e57c1ccdfcdd7f4d01ca": {
+        "n": 4,
+        "median": 0.0455
+      },
+      "candidate mobile 6b1a86161ccdfcdd7f4e7db7": {
+        "n": 3,
+        "median": 0.0
+      },
+      "candidate mobile 6b1b9a913c2ebc4289f4c455": {
+        "n": 4,
+        "median": 0.0
+      },
+      "candidate mobile tulitauko-nyt-85": {
+        "n": 4,
+        "median": 0.0258
+      }
+    },
+    "gallery_variants_mobile_median": {
+      "fixed 4:3 frame, object-fit contain (commit 2d89d976)": {
+        "portrait": {
+          "n": 8,
+          "median": 0.0
+        },
+        "wide": {
+          "n": 9,
+          "median": 0.024
+        },
+        "note": "rejected: portrait poster drawn 202 of 356 px wide on a phone"
+      },
+      "aspect-ratio auto 4/5 (commit d9ebb394)": {
+        "portrait": {
+          "n": 4,
+          "median": 0.0
+        },
+        "wide": {
+          "n": 4,
+          "median": 0.0455
+        },
+        "note": "wide box shrinks 400 to 150 px and brings the description into view (0.021)"
+      },
+      "aspect-ratio auto 4/3 (commit f8ab9695, kept)": {
+        "portrait": {
+          "n": 15,
+          "median": 0.0
+        },
+        "wide": {
+          "n": 15,
+          "median": 0.0342
+        }
+      }
+    }
+  },
+  "artifact": "Raw per-load results with shift sources: produced by scripts/perf/cls_trace.py (command in docs/performance/velocity/cls-attribution.md); not committed (lab data only: 180 loads for the rotation run and 120 for the gallery run).",
+  "verdict": "kept",
+  "side_effects": "Every gallery picture keeps the full width; the reserved 4:3 box changes to the picture's own ratio when it is known. Embedded previews (.demo-preview-embed) are excluded from the min-height. public-detail.css cache version 20261211-cls-2; island assets rebuilt. Wide pictures still shift about 0.010 on a phone when their box shrinks (0.034 total with the font swap, below 0.05).",
+  "reviewer": "Independent visual reviewer (separate Sonnet subagent): SHIP. Before/after at 390 and 1440, light and dark, for a portrait poster, a wide picture, no picture, a recurring event, the loading state and the gallery placeholder: loaded pages unchanged, loading state no longer shows the footer. Pre-existing defects noted, not from this change: broken organiser logo on the recurring event; heading hyphenation 'hyvin-voinnin'."
+}
