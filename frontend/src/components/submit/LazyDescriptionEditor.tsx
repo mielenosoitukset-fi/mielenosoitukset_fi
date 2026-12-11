@@ -22,30 +22,39 @@ export const LazyDescriptionEditor = forwardRef<DescriptionEditorHandle, Descrip
     const inner = useRef<DescriptionEditorHandle>(null);
     const pending = useRef<Pending | null>(null);
     const placeholder = useRef<HTMLDivElement>(null);
+    const load = useRef<() => void>(() => undefined);
+    // A click on the placeholder moves focus into the editor once it has mounted.
+    const focusWhenReady = useRef(false);
 
     useEffect(() => {
       let cancelled = false;
-      const load = () => {
+      load.current = () => {
         void loadDescriptionEditor().then((module) => {
           if (!cancelled) setEditor(() => module.DescriptionEditor);
         }).catch((error) => console.error('Could not load the description editor', error));
       };
-      const cancelIdle = whenIdle(load);
+      const cancelIdle = whenIdle(() => load.current());
       // Load at once when the editor's step is shown before the browser was idle.
       const node = placeholder.current;
       const observer = node && typeof IntersectionObserver === 'function'
-        ? new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) load(); })
+        ? new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) load.current(); })
         : null;
       if (node) observer?.observe(node);
       return () => { cancelled = true; cancelIdle(); observer?.disconnect(); };
     }, []);
 
     useEffect(() => {
+      if (!Editor) return;
       const next = pending.current;
-      if (!Editor || !next || !inner.current) return;
-      pending.current = null;
-      if (next.kind === 'html') inner.current.setHtml(next.html);
-      else inner.current.setDelta(next.delta);
+      if (next && inner.current) {
+        pending.current = null;
+        if (next.kind === 'html') inner.current.setHtml(next.html);
+        else inner.current.setDelta(next.delta);
+      }
+      if (focusWhenReady.current) {
+        focusWhenReady.current = false;
+        document.getElementById('editor-container')?.querySelector<HTMLElement>('.ql-editor')?.focus();
+      }
     }, [Editor]);
 
     useImperativeHandle(ref, () => ({
@@ -72,8 +81,9 @@ export const LazyDescriptionEditor = forwardRef<DescriptionEditorHandle, Descrip
     // DescriptionEditor) with inert buttons, so the toolbar wraps the same way at every
     // width and nothing moves when Quill arrives.
     return (
-      <div className="editor-container" id="editor-container" ref={placeholder} aria-busy="true">
-        <div className="ql-toolbar ql-snow" aria-hidden="true">
+      <div className="editor-container" id="editor-container" ref={placeholder} aria-busy="true"
+        onPointerDown={() => { focusWhenReady.current = true; load.current(); }}>
+        <div className="ql-toolbar ql-snow" aria-hidden="true" style={{ pointerEvents: 'none' }}>
           {[0, 1, 2].map((group) => <span className="ql-formats" key={group}>
             <button type="button" tabIndex={-1} disabled /><button type="button" tabIndex={-1} disabled />
           </span>)}
