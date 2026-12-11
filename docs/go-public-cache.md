@@ -86,6 +86,18 @@ queries, oversized bodies and stale listing failure fallbacks are not shared.
 Existing hashed frontend assets already have immutable long-lived caching;
 personalized HTML and Flask session/action endpoints remain outside this rule.
 
+## Server-Timing
+
+Every Go API response carries `Server-Timing` (`go-api/server_timing.go`): `db` (MongoDB
+commands issued on the request's own context, with the number of operations), `redis`
+(shared response cache reads and writes), `encode` (JSON encoding), `cache;desc=hit|miss|bypass`
+(the `X-Public-Cache` outcome) and `total` (until headers were written). Names are fixed and
+values are durations only. Work a coalesced or background loader did for several requests is
+not counted for a request that waited on it; `total` includes the wait. The header is set
+when headers are written, so a Redis hit never replays an old value; a CDN copy keeps the
+value of the response it stored. The React host's own header is described in
+`docs/performance/velocity/server-timing.md`.
+
 ## Redis
 
 Set `PUBLIC_REDIS_URL` for a directly run binary. The production environment
