@@ -1,0 +1,3986 @@
+{
+ "id": "20261211-critpath-icon-subset",
+ "lane": "critpath",
+ "problem": "The public React head loaded Font Awesome 6.7.1 all.css (about 157 KB raw) asynchronously, which pulled the full solid, regular and brands webfonts (about 300 KB) on every page, for about 150 icons used.",
+ "baseline_commit": "06d8e67e",
+ "candidate_commit": "c33d53c1",
+ "mechanism": "scripts/build_icon_subset.py scans the React sources for icon names and writes static/fa-subset/: woff2 subsets of the three Font Awesome fonts (137 glyphs) and fa-subset.css (core rules, used icon rules and the @font-face blocks, 3.6 KB gzip). The head links fa-subset.css as a blocking stylesheet instead of the async all.css preload; the icon font is not preloaded.",
+ "expected": "About 280 KB fewer font bytes and about 28 KB less CSS per page; earlier first paint on slow links because the large async downloads no longer compete with the blocking CSS; icons identical.",
+ "conditions": {
+  "mobile": {
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "dpr": 3,
+   "mobile": true,
+   "cpu": 4,
+   "latency": 150,
+   "down": 200000.0,
+   "up": 93750.0
+  },
+  "desktop": {
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "dpr": 1,
+   "mobile": false,
+   "cpu": 1,
+   "latency": 40,
+   "down": 1250000.0,
+   "up": 625000.0
+  },
+  "arms": {
+   "base": "https://127.0.0.1:28452",
+   "icons": "https://127.0.0.1:28453"
+  },
+  "cache": [
+   "cold (fresh context)",
+   "warm (second view in the same context)"
+  ],
+  "browser": "145.0.7632.6",
+  "order": "interleaved per run, shuffled routes",
+  "stack": "scripts/perf/critpath_stack.mjs --offline --cdn-port 28460 --cdn-file /vendor/bootstrap/5.3.0/bootstrap.min.css=<pinned copy> (#1636): each arm is a local build of the React host behind an HTTP/2 TLS front server with gzip level 6; API, session and cdn2 answers replayed from a one-time recording, so the run sent nothing to production. The main-branch arms get Bootstrap from the replayed cdn2 as the byte-identical pinned file (SHA-256 7f1d37f0...c2a), gzip 6. cdn2 images and web-vitals.js were not recorded and answer 404 in every arm; Third-party hosts stay reachable, so the main and icon-subset arms load Google Fonts from Google, as in production. Mobile 390x844, 4x CPU, 150 ms RTT, 1.6 Mbit/s; desktop 1440x900, 40 ms, 10 Mbit/s. Host shared with other lanes."
+ },
+ "n": 15,
+ "n_note": "loads per arm, route, profile and cache state (minimum over cells); failed loads excluded",
+ "results": {
+  "cold": {
+   "desktop": {
+    "/": {
+     "base": {
+      "n": 15,
+      "ttfb": {
+       "p50": 6.4,
+       "p75": 10.8,
+       "p95": 12.2,
+       "max": 24.7
+      },
+      "fcp": {
+       "p50": 356,
+       "p75": 360,
+       "p95": 368,
+       "max": 368,
+       "p50_ci95": [
+        352,
+        360
+       ]
+      },
+      "lcp": {
+       "p50": 356,
+       "p75": 360,
+       "p95": 368,
+       "max": 368,
+       "p50_ci95": [
+        352,
+        360
+       ]
+      },
+      "cls": {
+       "p50": 0.016,
+       "p75": 0.016,
+       "p95": 0.016,
+       "max": 0.016,
+       "p50_ci95": [
+        0.016,
+        0.016
+       ]
+      },
+      "cls_window": {
+       "p50": 0.016,
+       "p75": 0.016,
+       "p95": 0.016,
+       "max": 0.016,
+       "p50_ci95": [
+        0.016,
+        0.016
+       ]
+      },
+      "css_bytes_p50": 106104,
+      "font_bytes_p50": 387165,
+      "css_requests_p50": 19,
+      "font_requests_p50": 5,
+      "total_bytes_p50": 630325,
+      "render_blocking": [
+       "https://127.0.0.1:28452/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28452/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28452/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28452/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28452/static/css/page-transition.css?v=20261112-1",
+       "https://127.0.0.1:28452/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28452/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28452/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28452/static/css/user-workspace.css?v=20261129-user-workspace-13"
+      ],
+      "lcp_elements": {
+       "h1": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "icons": {
+      "n": 15,
+      "ttfb": {
+       "p50": 6.1,
+       "p75": 8,
+       "p95": 25.3,
+       "max": 46.4
+      },
+      "fcp": {
+       "p50": 336,
+       "p75": 340,
+       "p95": 352,
+       "max": 352,
+       "p50_ci95": [
+        332,
+        344
+       ]
+      },
+      "lcp": {
+       "p50": 336,
+       "p75": 340,
+       "p95": 352,
+       "max": 352,
+       "p50_ci95": [
+        332,
+        344
+       ]
+      },
+      "cls": {
+       "p50": 0.016,
+       "p75": 0.016,
+       "p95": 0.016,
+       "max": 0.016,
+       "p50_ci95": [
+        0.016,
+        0.016
+       ]
+      },
+      "cls_window": {
+       "p50": 0.016,
+       "p75": 0.016,
+       "p95": 0.016,
+       "max": 0.016,
+       "p50_ci95": [
+        0.016,
+        0.016
+       ]
+      },
+      "css_bytes_p50": 77917,
+      "font_bytes_p50": 105816,
+      "css_requests_p50": 19,
+      "font_requests_p50": 5,
+      "total_bytes_p50": 320790,
+      "render_blocking": [
+       "https://127.0.0.1:28453/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28453/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28453/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28453/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28453/static/css/page-transition.css?v=20261112-1",
+       "https://127.0.0.1:28453/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28453/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28453/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28453/static/css/user-workspace.css?v=20261129-user-workspace-13",
+       "https://127.0.0.1:28453/static/fa-subset/fa-subset.css?v=6.7.1-subset-1"
+      ],
+      "lcp_elements": {
+       "h1": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "median_diff": {
+      "fcp": {
+       "median_diff": -20,
+       "ci95": [
+        -28,
+        -12
+       ]
+      },
+      "lcp": {
+       "median_diff": -20,
+       "ci95": [
+        -28,
+        -12
+       ]
+      },
+      "cls": {
+       "median_diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "cls_window": {
+       "median_diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "css_bytes": {
+       "median_diff": -28187,
+       "ci95": [
+        -28191,
+        -28164
+       ]
+      },
+      "font_bytes": {
+       "median_diff": -281349,
+       "ci95": [
+        -281372,
+        -281326
+       ]
+      },
+      "total_bytes": {
+       "median_diff": -309535,
+       "ci95": [
+        -309558,
+        -309512
+       ]
+      }
+     }
+    },
+    "/calendar/": {
+     "base": {
+      "n": 15,
+      "ttfb": {
+       "p50": 12.8,
+       "p75": 16.2,
+       "p95": 20.4,
+       "max": 21.6
+      },
+      "fcp": {
+       "p50": 364,
+       "p75": 364,
+       "p95": 368,
+       "max": 372,
+       "p50_ci95": [
+        356,
+        368
+       ]
+      },
+      "lcp": {
+       "p50": 652,
+       "p75": 656,
+       "p95": 660,
+       "max": 700,
+       "p50_ci95": [
+        648,
+        656
+       ]
+      },
+      "cls": {
+       "p50": 0.0061,
+       "p75": 0.0061,
+       "p95": 0.0061,
+       "max": 0.0061,
+       "p50_ci95": [
+        0.0061,
+        0.0061
+       ]
+      },
+      "cls_window": {
+       "p50": 0.0061,
+       "p75": 0.0061,
+       "p95": 0.0061,
+       "max": 0.0061,
+       "p50_ci95": [
+        0.0061,
+        0.0061
+       ]
+      },
+      "css_bytes_p50": 111200,
+      "font_bytes_p50": 387165,
+      "css_requests_p50": 21,
+      "font_requests_p50": 5,
+      "total_bytes_p50": 645812,
+      "render_blocking": [
+       "https://127.0.0.1:28452/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28452/app-assets/assets/calendar-FGpMXiMK.css",
+       "https://127.0.0.1:28452/app-assets/assets/react-listing-BaUEGDBb.css",
+       "https://127.0.0.1:28452/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28452/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28452/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28452/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28452/static/css/public-detail.css?v=20261211-related-1",
+       "https://127.0.0.1:28452/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28452/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28452/static/css/user-workspace.css?v=20261129-user-workspace-13"
+      ],
+      "lcp_elements": {
+       "h1": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "icons": {
+      "n": 15,
+      "ttfb": {
+       "p50": 13,
+       "p75": 18.2,
+       "p95": 32.6,
+       "max": 33.3
+      },
+      "fcp": {
+       "p50": 336,
+       "p75": 340,
+       "p95": 348,
+       "max": 352,
+       "p50_ci95": [
+        332,
+        340
+       ]
+      },
+      "lcp": {
+       "p50": 628,
+       "p75": 632,
+       "p95": 640,
+       "max": 648,
+       "p50_ci95": [
+        628,
+        632
+       ]
+      },
+      "cls": {
+       "p50": 0.0061,
+       "p75": 0.0061,
+       "p95": 0.0061,
+       "max": 0.0061,
+       "p50_ci95": [
+        0.0061,
+        0.0061
+       ]
+      },
+      "cls_window": {
+       "p50": 0.0061,
+       "p75": 0.0061,
+       "p95": 0.0061,
+       "max": 0.0061,
+       "p50_ci95": [
+        0.0061,
+        0.0061
+       ]
+      },
+      "css_bytes_p50": 83009,
+      "font_bytes_p50": 105837,
+      "css_requests_p50": 21,
+      "font_requests_p50": 5,
+      "total_bytes_p50": 336278,
+      "render_blocking": [
+       "https://127.0.0.1:28453/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28453/app-assets/assets/calendar-FGpMXiMK.css",
+       "https://127.0.0.1:28453/app-assets/assets/react-listing-BaUEGDBb.css",
+       "https://127.0.0.1:28453/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28453/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28453/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28453/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28453/static/css/public-detail.css?v=20261211-related-1",
+       "https://127.0.0.1:28453/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28453/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28453/static/css/user-workspace.css?v=20261129-user-workspace-13",
+       "https://127.0.0.1:28453/static/fa-subset/fa-subset.css?v=6.7.1-subset-1"
+      ],
+      "lcp_elements": {
+       "h1": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "median_diff": {
+      "fcp": {
+       "median_diff": -28,
+       "ci95": [
+        -32,
+        -20
+       ]
+      },
+      "lcp": {
+       "median_diff": -24,
+       "ci95": [
+        -28,
+        -16
+       ]
+      },
+      "cls": {
+       "median_diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "cls_window": {
+       "median_diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "css_bytes": {
+       "median_diff": -28191,
+       "ci95": [
+        -28237,
+        -28170
+       ]
+      },
+      "font_bytes": {
+       "median_diff": -281328,
+       "ci95": [
+        -281370,
+        -281326
+       ]
+      },
+      "total_bytes": {
+       "median_diff": -309534,
+       "ci95": [
+        -309562,
+        -309490
+       ]
+      }
+     }
+    },
+    "/demonstration/6b1854831ccdfcdd7f4db00e": {
+     "base": {
+      "n": 15,
+      "ttfb": {
+       "p50": 5.8,
+       "p75": 6,
+       "p95": 8.7,
+       "max": 11
+      },
+      "fcp": {
+       "p50": 344,
+       "p75": 348,
+       "p95": 352,
+       "max": 352,
+       "p50_ci95": [
+        344,
+        348
+       ]
+      },
+      "lcp": {
+       "p50": 408,
+       "p75": 408,
+       "p95": 412,
+       "max": 424,
+       "p50_ci95": [
+        404,
+        408
+       ]
+      },
+      "cls": {
+       "p50": 0.3041,
+       "p75": 0.3041,
+       "p95": 0.3041,
+       "max": 0.3041,
+       "p50_ci95": [
+        0.3041,
+        0.3041
+       ]
+      },
+      "cls_window": {
+       "p50": 0.3041,
+       "p75": 0.3041,
+       "p95": 0.3041,
+       "max": 0.3041,
+       "p50_ci95": [
+        0.3041,
+        0.3041
+       ]
+      },
+      "css_bytes_p50": 108817,
+      "font_bytes_p50": 361634,
+      "css_requests_p50": 19,
+      "font_requests_p50": 4,
+      "total_bytes_p50": 610206,
+      "render_blocking": [
+       "https://127.0.0.1:28452/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28452/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28452/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28452/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28452/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28452/static/css/public-detail.css?v=20261211-related-1",
+       "https://127.0.0.1:28452/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28452/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28452/static/css/user-workspace.css?v=20261129-user-workspace-13"
+      ],
+      "lcp_elements": {
+       "h1": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "icons": {
+      "n": 15,
+      "ttfb": {
+       "p50": 6.2,
+       "p75": 7.9,
+       "p95": 18.2,
+       "max": 19.5
+      },
+      "fcp": {
+       "p50": 320,
+       "p75": 324,
+       "p95": 332,
+       "max": 340,
+       "p50_ci95": [
+        316,
+        324
+       ]
+      },
+      "lcp": {
+       "p50": 384,
+       "p75": 388,
+       "p95": 400,
+       "max": 404,
+       "p50_ci95": [
+        376,
+        388
+       ]
+      },
+      "cls": {
+       "p50": 0.3578,
+       "p75": 0.3578,
+       "p95": 0.3578,
+       "max": 0.3578,
+       "p50_ci95": [
+        0.3041,
+        0.3578
+       ]
+      },
+      "cls_window": {
+       "p50": 0.3578,
+       "p75": 0.3578,
+       "p95": 0.3578,
+       "max": 0.3578,
+       "p50_ci95": [
+        0.3041,
+        0.3578
+       ]
+      },
+      "css_bytes_p50": 80626,
+      "font_bytes_p50": 100457,
+      "css_requests_p50": 19,
+      "font_requests_p50": 4,
+      "total_bytes_p50": 320830,
+      "render_blocking": [
+       "https://127.0.0.1:28453/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28453/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28453/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28453/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28453/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28453/static/css/public-detail.css?v=20261211-related-1",
+       "https://127.0.0.1:28453/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28453/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28453/static/css/user-workspace.css?v=20261129-user-workspace-13",
+       "https://127.0.0.1:28453/static/fa-subset/fa-subset.css?v=6.7.1-subset-1"
+      ],
+      "lcp_elements": {
+       "h1": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "median_diff": {
+      "fcp": {
+       "median_diff": -24,
+       "ci95": [
+        -32,
+        -20
+       ]
+      },
+      "lcp": {
+       "median_diff": -24,
+       "ci95": [
+        -32,
+        -16
+       ]
+      },
+      "cls": {
+       "median_diff": 0.0537,
+       "ci95": [
+        0.0,
+        0.0537
+       ]
+      },
+      "cls_window": {
+       "median_diff": 0.0537,
+       "ci95": [
+        0.0,
+        0.0537
+       ]
+      },
+      "css_bytes": {
+       "median_diff": -28191,
+       "ci95": [
+        -28214,
+        -28082
+       ]
+      },
+      "font_bytes": {
+       "median_diff": -261177,
+       "ci95": [
+        -261205,
+        -261147
+       ]
+      },
+      "total_bytes": {
+       "median_diff": -289376,
+       "ci95": [
+        -289383,
+        -289235
+       ]
+      }
+     }
+    },
+    "/demonstrations": {
+     "base": {
+      "n": 15,
+      "ttfb": {
+       "p50": 16.8,
+       "p75": 18.7,
+       "p95": 26.3,
+       "max": 30.1
+      },
+      "fcp": {
+       "p50": 240,
+       "p75": 240,
+       "p95": 244,
+       "max": 252,
+       "p50_ci95": [
+        236,
+        244
+       ]
+      },
+      "lcp": {
+       "p50": 240,
+       "p75": 240,
+       "p95": 244,
+       "max": 252,
+       "p50_ci95": [
+        236,
+        244
+       ]
+      },
+      "cls": {
+       "p50": 0.0749,
+       "p75": 0.0749,
+       "p95": 0.0749,
+       "max": 0.0777,
+       "p50_ci95": [
+        0.0736,
+        0.0749
+       ]
+      },
+      "cls_window": {
+       "p50": 0.0749,
+       "p75": 0.0749,
+       "p95": 0.0749,
+       "max": 0.0777,
+       "p50_ci95": [
+        0.0736,
+        0.0749
+       ]
+      },
+      "css_bytes_p50": 109984,
+      "font_bytes_p50": 424818,
+      "css_requests_p50": 21,
+      "font_requests_p50": 6,
+      "total_bytes_p50": 699515,
+      "render_blocking": [
+       "https://127.0.0.1:28452/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28452/app-assets/assets/react-listing-BaUEGDBb.css",
+       "https://127.0.0.1:28452/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28452/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28452/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28452/static/css/page-transition.css?v=20261112-1",
+       "https://127.0.0.1:28452/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28452/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28452/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28452/static/css/user-workspace.css?v=20261129-user-workspace-13",
+       "https://127.0.0.1:28452/static/vendor/flatpickr/4.6.13/flatpickr.min.css"
+      ],
+      "lcp_elements": {
+       "span": 15
+      },
+      "css_after_fcp_share": {
+       "https://127.0.0.1:28452/static/css/buttons.css": 0.07,
+       "https://127.0.0.1:28452/static/css/container.css?v=20261015-heading-1": 0.07,
+       "https://127.0.0.1:28452/static/css/table.css": 0.07,
+       "https://127.0.0.1:28452/static/css/variables.css": 0.07,
+       "https://127.0.0.1:28452/static/fa/css/all.css": 0.93,
+       "https://cdn2.mielenosoitukset.fi/vendor/bootstrap/5.3.0/bootstrap.min.css": 0.87,
+       "https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap": 0.07,
+       "https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&family=Roboto:ital,wght@0,100;0,300;0,400;0,500;0,700;0,900;1,100;1,300;1,400;1,500;1,700;1,900&display=swap": 0.13
+      }
+     },
+     "icons": {
+      "n": 15,
+      "ttfb": {
+       "p50": 22,
+       "p75": 22.7,
+       "p95": 26.8,
+       "max": 28.7
+      },
+      "fcp": {
+       "p50": 224,
+       "p75": 228,
+       "p95": 236,
+       "max": 236,
+       "p50_ci95": [
+        220,
+        232
+       ]
+      },
+      "lcp": {
+       "p50": 224,
+       "p75": 228,
+       "p95": 236,
+       "max": 236,
+       "p50_ci95": [
+        220,
+        232
+       ]
+      },
+      "cls": {
+       "p50": 0.0735,
+       "p75": 0.0735,
+       "p95": 0.0735,
+       "max": 0.0735,
+       "p50_ci95": [
+        0.0735,
+        0.0735
+       ]
+      },
+      "cls_window": {
+       "p50": 0.0735,
+       "p75": 0.0735,
+       "p95": 0.0735,
+       "max": 0.0735,
+       "p50_ci95": [
+        0.0735,
+        0.0735
+       ]
+      },
+      "css_bytes_p50": 81793,
+      "font_bytes_p50": 143469,
+      "css_requests_p50": 21,
+      "font_requests_p50": 6,
+      "total_bytes_p50": 389958,
+      "render_blocking": [
+       "https://127.0.0.1:28453/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28453/app-assets/assets/react-listing-BaUEGDBb.css",
+       "https://127.0.0.1:28453/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28453/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28453/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28453/static/css/page-transition.css?v=20261112-1",
+       "https://127.0.0.1:28453/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28453/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28453/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28453/static/css/user-workspace.css?v=20261129-user-workspace-13",
+       "https://127.0.0.1:28453/static/fa-subset/fa-subset.css?v=6.7.1-subset-1",
+       "https://127.0.0.1:28453/static/vendor/flatpickr/4.6.13/flatpickr.min.css"
+      ],
+      "lcp_elements": {
+       "span": 15
+      },
+      "css_after_fcp_share": {
+       "https://cdn2.mielenosoitukset.fi/vendor/bootstrap/5.3.0/bootstrap.min.css": 0.4
+      }
+     },
+     "median_diff": {
+      "fcp": {
+       "median_diff": -16,
+       "ci95": [
+        -20,
+        -8
+       ]
+      },
+      "lcp": {
+       "median_diff": -16,
+       "ci95": [
+        -20,
+        -8
+       ]
+      },
+      "cls": {
+       "median_diff": -0.0014,
+       "ci95": [
+        -0.0014,
+        -0.0001
+       ]
+      },
+      "cls_window": {
+       "median_diff": -0.0014,
+       "ci95": [
+        -0.0014,
+        -0.0001
+       ]
+      },
+      "css_bytes": {
+       "median_diff": -28191,
+       "ci95": [
+        -28214,
+        -28170
+       ]
+      },
+      "font_bytes": {
+       "median_diff": -281349,
+       "ci95": [
+        -281379,
+        -281319
+       ]
+      },
+      "total_bytes": {
+       "median_diff": -309557,
+       "ci95": [
+        -309573,
+        -309504
+       ]
+      }
+     }
+    },
+    "/submit": {
+     "base": {
+      "n": 15,
+      "ttfb": {
+       "p50": 12.4,
+       "p75": 13.9,
+       "p95": 26.4,
+       "max": 32.2
+      },
+      "fcp": {
+       "p50": 432,
+       "p75": 432,
+       "p95": 436,
+       "max": 440,
+       "p50_ci95": [
+        428,
+        432
+       ]
+      },
+      "lcp": {
+       "p50": 728,
+       "p75": 728,
+       "p95": 736,
+       "max": 736,
+       "p50_ci95": [
+        724,
+        728
+       ]
+      },
+      "cls": {
+       "p50": 0.0061,
+       "p75": 0.0061,
+       "p95": 0.0061,
+       "max": 0.0061,
+       "p50_ci95": [
+        0.0061,
+        0.0061
+       ]
+      },
+      "cls_window": {
+       "p50": 0.0061,
+       "p75": 0.0061,
+       "p95": 0.0061,
+       "max": 0.0061,
+       "p50_ci95": [
+        0.0061,
+        0.0061
+       ]
+      },
+      "css_bytes_p50": 116204,
+      "font_bytes_p50": 399287,
+      "css_requests_p50": 20,
+      "font_requests_p50": 5,
+      "total_bytes_p50": 749270,
+      "render_blocking": [
+       "https://127.0.0.1:28452/app-assets/assets/SubmitScreen-CCd_DSSP.css",
+       "https://127.0.0.1:28452/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28452/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28452/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28452/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28452/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28452/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28452/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28452/static/css/submit.css?v=20261129-submit-touch-1",
+       "https://127.0.0.1:28452/static/css/user-workspace.css?v=20261129-user-workspace-13"
+      ],
+      "lcp_elements": {
+       "p.lead": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "icons": {
+      "n": 15,
+      "ttfb": {
+       "p50": 12.7,
+       "p75": 13.7,
+       "p95": 32.5,
+       "max": 52.2
+      },
+      "fcp": {
+       "p50": 408,
+       "p75": 412,
+       "p95": 420,
+       "max": 424,
+       "p50_ci95": [
+        408,
+        412
+       ]
+      },
+      "lcp": {
+       "p50": 700,
+       "p75": 708,
+       "p95": 712,
+       "max": 716,
+       "p50_ci95": [
+        696,
+        708
+       ]
+      },
+      "cls": {
+       "p50": 0.0061,
+       "p75": 0.0061,
+       "p95": 0.0061,
+       "max": 0.0061,
+       "p50_ci95": [
+        0.0061,
+        0.0061
+       ]
+      },
+      "cls_window": {
+       "p50": 0.0061,
+       "p75": 0.0061,
+       "p95": 0.0061,
+       "max": 0.0061,
+       "p50_ci95": [
+        0.0061,
+        0.0061
+       ]
+      },
+      "css_bytes_p50": 88013,
+      "font_bytes_p50": 138112,
+      "css_requests_p50": 20,
+      "font_requests_p50": 5,
+      "total_bytes_p50": 459926,
+      "render_blocking": [
+       "https://127.0.0.1:28453/app-assets/assets/SubmitScreen-CCd_DSSP.css",
+       "https://127.0.0.1:28453/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28453/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28453/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28453/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28453/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28453/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28453/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28453/static/css/submit.css?v=20261129-submit-touch-1",
+       "https://127.0.0.1:28453/static/css/user-workspace.css?v=20261129-user-workspace-13",
+       "https://127.0.0.1:28453/static/fa-subset/fa-subset.css?v=6.7.1-subset-1"
+      ],
+      "lcp_elements": {
+       "p.lead": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "median_diff": {
+      "fcp": {
+       "median_diff": -24,
+       "ci95": [
+        -24,
+        -16
+       ]
+      },
+      "lcp": {
+       "median_diff": -28,
+       "ci95": [
+        -32,
+        -16
+       ]
+      },
+      "cls": {
+       "median_diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "cls_window": {
+       "median_diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "css_bytes": {
+       "median_diff": -28191,
+       "ci95": [
+        -28220,
+        -28078
+       ]
+      },
+      "font_bytes": {
+       "median_diff": -261175,
+       "ci95": [
+        -261179,
+        -261171
+       ]
+      },
+      "total_bytes": {
+       "median_diff": -289344,
+       "ci95": [
+        -289403,
+        -289252
+       ]
+      }
+     }
+    }
+   },
+   "mobile": {
+    "/": {
+     "base": {
+      "n": 15,
+      "ttfb": {
+       "p50": 7.1,
+       "p75": 8.7,
+       "p95": 13.3,
+       "max": 128.9
+      },
+      "fcp": {
+       "p50": 1828,
+       "p75": 1844,
+       "p95": 1856,
+       "max": 1880,
+       "p50_ci95": [
+        1792,
+        1844
+       ]
+      },
+      "lcp": {
+       "p50": 1828,
+       "p75": 1844,
+       "p95": 1856,
+       "max": 1880,
+       "p50_ci95": [
+        1792,
+        1844
+       ]
+      },
+      "cls": {
+       "p50": 0.0042,
+       "p75": 0.0042,
+       "p95": 0.0042,
+       "max": 0.0042,
+       "p50_ci95": [
+        0.0042,
+        0.0042
+       ]
+      },
+      "cls_window": {
+       "p50": 0.0042,
+       "p75": 0.0042,
+       "p95": 0.0042,
+       "max": 0.0042,
+       "p50_ci95": [
+        0.0042,
+        0.0042
+       ]
+      },
+      "css_bytes_p50": 106108,
+      "font_bytes_p50": 387186,
+      "css_requests_p50": 19,
+      "font_requests_p50": 5,
+      "total_bytes_p50": 630325,
+      "render_blocking": [
+       "https://127.0.0.1:28452/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28452/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28452/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28452/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28452/static/css/page-transition.css?v=20261112-1",
+       "https://127.0.0.1:28452/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28452/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28452/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28452/static/css/user-workspace.css?v=20261129-user-workspace-13"
+      ],
+      "lcp_elements": {
+       "h1": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "icons": {
+      "n": 15,
+      "ttfb": {
+       "p50": 6.6,
+       "p75": 10.4,
+       "p95": 57.6,
+       "max": 73.7
+      },
+      "fcp": {
+       "p50": 1684,
+       "p75": 1704,
+       "p95": 1720,
+       "max": 1752,
+       "p50_ci95": [
+        1664,
+        1708
+       ]
+      },
+      "lcp": {
+       "p50": 1684,
+       "p75": 1704,
+       "p95": 1720,
+       "max": 1752,
+       "p50_ci95": [
+        1664,
+        1708
+       ]
+      },
+      "cls": {
+       "p50": 0.0042,
+       "p75": 0.0042,
+       "p95": 0.0042,
+       "max": 0.0042,
+       "p50_ci95": [
+        0.0042,
+        0.0042
+       ]
+      },
+      "cls_window": {
+       "p50": 0.0042,
+       "p75": 0.0042,
+       "p95": 0.0042,
+       "max": 0.0042,
+       "p50_ci95": [
+        0.0042,
+        0.0042
+       ]
+      },
+      "css_bytes_p50": 77940,
+      "font_bytes_p50": 105837,
+      "css_requests_p50": 19,
+      "font_requests_p50": 5,
+      "total_bytes_p50": 320792,
+      "render_blocking": [
+       "https://127.0.0.1:28453/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28453/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28453/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28453/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28453/static/css/page-transition.css?v=20261112-1",
+       "https://127.0.0.1:28453/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28453/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28453/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28453/static/css/user-workspace.css?v=20261129-user-workspace-13",
+       "https://127.0.0.1:28453/static/fa-subset/fa-subset.css?v=6.7.1-subset-1"
+      ],
+      "lcp_elements": {
+       "h1": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "median_diff": {
+      "fcp": {
+       "median_diff": -144,
+       "ci95": [
+        -172,
+        -108
+       ]
+      },
+      "lcp": {
+       "median_diff": -144,
+       "ci95": [
+        -172,
+        -108
+       ]
+      },
+      "cls": {
+       "median_diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "cls_window": {
+       "median_diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "css_bytes": {
+       "median_diff": -28168,
+       "ci95": [
+        -28214,
+        -28145
+       ]
+      },
+      "font_bytes": {
+       "median_diff": -281349,
+       "ci95": [
+        -281377,
+        -281328
+       ]
+      },
+      "total_bytes": {
+       "median_diff": -309533,
+       "ci95": [
+        -309558,
+        -309510
+       ]
+      }
+     }
+    },
+    "/calendar/": {
+     "base": {
+      "n": 15,
+      "ttfb": {
+       "p50": 14.3,
+       "p75": 18.3,
+       "p95": 43.5,
+       "max": 44.7
+      },
+      "fcp": {
+       "p50": 1876,
+       "p75": 1884,
+       "p95": 1900,
+       "max": 1916,
+       "p50_ci95": [
+        1868,
+        1888
+       ]
+      },
+      "lcp": {
+       "p50": 2148,
+       "p75": 2156,
+       "p95": 2168,
+       "max": 2292,
+       "p50_ci95": [
+        2128,
+        2160
+       ]
+      },
+      "cls": {
+       "p50": 0.0271,
+       "p75": 0.0271,
+       "p95": 0.0271,
+       "max": 0.0271,
+       "p50_ci95": [
+        0.0271,
+        0.0271
+       ]
+      },
+      "cls_window": {
+       "p50": 0.0268,
+       "p75": 0.0268,
+       "p95": 0.0268,
+       "max": 0.0268,
+       "p50_ci95": [
+        0.0268,
+        0.0268
+       ]
+      },
+      "css_bytes_p50": 111223,
+      "font_bytes_p50": 387186,
+      "css_requests_p50": 21,
+      "font_requests_p50": 5,
+      "total_bytes_p50": 645818,
+      "render_blocking": [
+       "https://127.0.0.1:28452/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28452/app-assets/assets/calendar-FGpMXiMK.css",
+       "https://127.0.0.1:28452/app-assets/assets/react-listing-BaUEGDBb.css",
+       "https://127.0.0.1:28452/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28452/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28452/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28452/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28452/static/css/public-detail.css?v=20261211-related-1",
+       "https://127.0.0.1:28452/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28452/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28452/static/css/user-workspace.css?v=20261129-user-workspace-13"
+      ],
+      "lcp_elements": {
+       "p": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "icons": {
+      "n": 15,
+      "ttfb": {
+       "p50": 15.5,
+       "p75": 17.3,
+       "p95": 21.5,
+       "max": 23.5
+      },
+      "fcp": {
+       "p50": 1732,
+       "p75": 1744,
+       "p95": 1756,
+       "max": 1888,
+       "p50_ci95": [
+        1712,
+        1752
+       ]
+      },
+      "lcp": {
+       "p50": 2000,
+       "p75": 2016,
+       "p95": 2032,
+       "max": 2164,
+       "p50_ci95": [
+        1992,
+        2020
+       ]
+      },
+      "cls": {
+       "p50": 0.0271,
+       "p75": 0.0271,
+       "p95": 0.0271,
+       "max": 0.0271,
+       "p50_ci95": [
+        0.0271,
+        0.0271
+       ]
+      },
+      "cls_window": {
+       "p50": 0.0271,
+       "p75": 0.0271,
+       "p95": 0.0271,
+       "max": 0.0271,
+       "p50_ci95": [
+        0.0271,
+        0.0271
+       ]
+      },
+      "css_bytes_p50": 83028,
+      "font_bytes_p50": 105837,
+      "css_requests_p50": 21,
+      "font_requests_p50": 5,
+      "total_bytes_p50": 336302,
+      "render_blocking": [
+       "https://127.0.0.1:28453/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28453/app-assets/assets/calendar-FGpMXiMK.css",
+       "https://127.0.0.1:28453/app-assets/assets/react-listing-BaUEGDBb.css",
+       "https://127.0.0.1:28453/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28453/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28453/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28453/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28453/static/css/public-detail.css?v=20261211-related-1",
+       "https://127.0.0.1:28453/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28453/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28453/static/css/user-workspace.css?v=20261129-user-workspace-13",
+       "https://127.0.0.1:28453/static/fa-subset/fa-subset.css?v=6.7.1-subset-1"
+      ],
+      "lcp_elements": {
+       "p": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "median_diff": {
+      "fcp": {
+       "median_diff": -144,
+       "ci95": [
+        -168,
+        -124
+       ]
+      },
+      "lcp": {
+       "median_diff": -148,
+       "ci95": [
+        -164,
+        -124
+       ]
+      },
+      "cls": {
+       "median_diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "cls_window": {
+       "median_diff": 0.0003,
+       "ci95": [
+        0.0003,
+        0.0003
+       ]
+      },
+      "css_bytes": {
+       "median_diff": -28195,
+       "ci95": [
+        -28218,
+        -28168
+       ]
+      },
+      "font_bytes": {
+       "median_diff": -281349,
+       "ci95": [
+        -281374,
+        -281324
+       ]
+      },
+      "total_bytes": {
+       "median_diff": -309516,
+       "ci95": [
+        -309564,
+        -309506
+       ]
+      }
+     }
+    },
+    "/demonstration/6b1854831ccdfcdd7f4db00e": {
+     "base": {
+      "n": 15,
+      "ttfb": {
+       "p50": 5.7,
+       "p75": 7.7,
+       "p95": 11.7,
+       "max": 45.5
+      },
+      "fcp": {
+       "p50": 1796,
+       "p75": 1804,
+       "p95": 1820,
+       "max": 1836,
+       "p50_ci95": [
+        1780,
+        1808
+       ]
+      },
+      "lcp": {
+       "p50": 2080,
+       "p75": 2108,
+       "p95": 2128,
+       "max": 2128,
+       "p50_ci95": [
+        2060,
+        2112
+       ]
+      },
+      "cls": {
+       "p50": 0.4074,
+       "p75": 0.4074,
+       "p95": 0.4074,
+       "max": 0.4074,
+       "p50_ci95": [
+        0.4074,
+        0.4074
+       ]
+      },
+      "cls_window": {
+       "p50": 0.4072,
+       "p75": 0.4072,
+       "p95": 0.4072,
+       "max": 0.4072,
+       "p50_ci95": [
+        0.4072,
+        0.4072
+       ]
+      },
+      "css_bytes_p50": 108840,
+      "font_bytes_p50": 361655,
+      "css_requests_p50": 19,
+      "font_requests_p50": 4,
+      "total_bytes_p50": 610234,
+      "render_blocking": [
+       "https://127.0.0.1:28452/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28452/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28452/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28452/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28452/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28452/static/css/public-detail.css?v=20261211-related-1",
+       "https://127.0.0.1:28452/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28452/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28452/static/css/user-workspace.css?v=20261129-user-workspace-13"
+      ],
+      "lcp_elements": {
+       "h1": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "icons": {
+      "n": 15,
+      "ttfb": {
+       "p50": 8.2,
+       "p75": 11,
+       "p95": 27.1,
+       "max": 35
+      },
+      "fcp": {
+       "p50": 1644,
+       "p75": 1652,
+       "p95": 1684,
+       "max": 1696,
+       "p50_ci95": [
+        1628,
+        1660
+       ]
+      },
+      "lcp": {
+       "p50": 1920,
+       "p75": 1932,
+       "p95": 1944,
+       "max": 2012,
+       "p50_ci95": [
+        1908,
+        1936
+       ]
+      },
+      "cls": {
+       "p50": 0.4075,
+       "p75": 0.4075,
+       "p95": 0.4075,
+       "max": 0.4075,
+       "p50_ci95": [
+        0.4075,
+        0.4075
+       ]
+      },
+      "cls_window": {
+       "p50": 0.4075,
+       "p75": 0.4075,
+       "p95": 0.4075,
+       "max": 0.4075,
+       "p50_ci95": [
+        0.4075,
+        0.4075
+       ]
+      },
+      "css_bytes_p50": 80672,
+      "font_bytes_p50": 100480,
+      "css_requests_p50": 19,
+      "font_requests_p50": 4,
+      "total_bytes_p50": 320876,
+      "render_blocking": [
+       "https://127.0.0.1:28453/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28453/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28453/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28453/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28453/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28453/static/css/public-detail.css?v=20261211-related-1",
+       "https://127.0.0.1:28453/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28453/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28453/static/css/user-workspace.css?v=20261129-user-workspace-13",
+       "https://127.0.0.1:28453/static/fa-subset/fa-subset.css?v=6.7.1-subset-1"
+      ],
+      "lcp_elements": {
+       "h1": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "median_diff": {
+      "fcp": {
+       "median_diff": -152,
+       "ci95": [
+        -172,
+        -128
+       ]
+      },
+      "lcp": {
+       "median_diff": -160,
+       "ci95": [
+        -196,
+        -136
+       ]
+      },
+      "cls": {
+       "median_diff": 0.0001,
+       "ci95": [
+        0.0001,
+        0.0001
+       ]
+      },
+      "cls_window": {
+       "median_diff": 0.0003,
+       "ci95": [
+        0.0003,
+        0.0003
+       ]
+      },
+      "css_bytes": {
+       "median_diff": -28168,
+       "ci95": [
+        -28218,
+        -28111
+       ]
+      },
+      "font_bytes": {
+       "median_diff": -261175,
+       "ci95": [
+        -261177,
+        -261145
+       ]
+      },
+      "total_bytes": {
+       "median_diff": -289358,
+       "ci95": [
+        -289413,
+        -289244
+       ]
+      }
+     }
+    },
+    "/demonstrations": {
+     "base": {
+      "n": 15,
+      "ttfb": {
+       "p50": 18.8,
+       "p75": 23,
+       "p95": 35.8,
+       "max": 36.1
+      },
+      "fcp": {
+       "p50": 1116,
+       "p75": 1132,
+       "p95": 1148,
+       "max": 1160,
+       "p50_ci95": [
+        1100,
+        1136
+       ]
+      },
+      "lcp": {
+       "p50": 1116,
+       "p75": 1132,
+       "p95": 1148,
+       "max": 1160,
+       "p50_ci95": [
+        1100,
+        1136
+       ]
+      },
+      "cls": {
+       "p50": 0.0703,
+       "p75": 0.0703,
+       "p95": 0.0703,
+       "max": 0.0703,
+       "p50_ci95": [
+        0.0703,
+        0.0703
+       ]
+      },
+      "cls_window": {
+       "p50": 0.0702,
+       "p75": 0.0702,
+       "p95": 0.0702,
+       "max": 0.0703,
+       "p50_ci95": [
+        0.0702,
+        0.0702
+       ]
+      },
+      "css_bytes_p50": 110003,
+      "font_bytes_p50": 424821,
+      "css_requests_p50": 21,
+      "font_requests_p50": 6,
+      "total_bytes_p50": 699430,
+      "render_blocking": [
+       "https://127.0.0.1:28452/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28452/app-assets/assets/react-listing-BaUEGDBb.css",
+       "https://127.0.0.1:28452/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28452/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28452/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28452/static/css/page-transition.css?v=20261112-1",
+       "https://127.0.0.1:28452/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28452/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28452/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28452/static/css/user-workspace.css?v=20261129-user-workspace-13",
+       "https://127.0.0.1:28452/static/vendor/flatpickr/4.6.13/flatpickr.min.css"
+      ],
+      "lcp_elements": {
+       "h1#listing-title": 15
+      },
+      "css_after_fcp_share": {
+       "https://127.0.0.1:28452/static/fa/css/all.css": 1.0,
+       "https://cdn2.mielenosoitukset.fi/vendor/bootstrap/5.3.0/bootstrap.min.css": 1.0
+      }
+     },
+     "icons": {
+      "n": 15,
+      "ttfb": {
+       "p50": 18.3,
+       "p75": 22.8,
+       "p95": 35.9,
+       "max": 54
+      },
+      "fcp": {
+       "p50": 1068,
+       "p75": 1084,
+       "p95": 1108,
+       "max": 1128,
+       "p50_ci95": [
+        1064,
+        1096
+       ]
+      },
+      "lcp": {
+       "p50": 1068,
+       "p75": 1084,
+       "p95": 1108,
+       "max": 1128,
+       "p50_ci95": [
+        1064,
+        1096
+       ]
+      },
+      "cls": {
+       "p50": 0.0703,
+       "p75": 0.0703,
+       "p95": 0.0703,
+       "max": 0.0703,
+       "p50_ci95": [
+        0.07,
+        0.0703
+       ]
+      },
+      "cls_window": {
+       "p50": 0.0703,
+       "p75": 0.0703,
+       "p95": 0.0703,
+       "max": 0.0703,
+       "p50_ci95": [
+        0.07,
+        0.0703
+       ]
+      },
+      "css_bytes_p50": 81789,
+      "font_bytes_p50": 143469,
+      "css_requests_p50": 21,
+      "font_requests_p50": 6,
+      "total_bytes_p50": 389876,
+      "render_blocking": [
+       "https://127.0.0.1:28453/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28453/app-assets/assets/react-listing-BaUEGDBb.css",
+       "https://127.0.0.1:28453/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28453/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28453/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28453/static/css/page-transition.css?v=20261112-1",
+       "https://127.0.0.1:28453/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28453/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28453/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28453/static/css/user-workspace.css?v=20261129-user-workspace-13",
+       "https://127.0.0.1:28453/static/fa-subset/fa-subset.css?v=6.7.1-subset-1",
+       "https://127.0.0.1:28453/static/vendor/flatpickr/4.6.13/flatpickr.min.css"
+      ],
+      "lcp_elements": {
+       "h1#listing-title": 15
+      },
+      "css_after_fcp_share": {
+       "https://cdn2.mielenosoitukset.fi/vendor/bootstrap/5.3.0/bootstrap.min.css": 1.0
+      }
+     },
+     "median_diff": {
+      "fcp": {
+       "median_diff": -48,
+       "ci95": [
+        -64,
+        -28
+       ]
+      },
+      "lcp": {
+       "median_diff": -48,
+       "ci95": [
+        -64,
+        -28
+       ]
+      },
+      "cls": {
+       "median_diff": 0.0,
+       "ci95": [
+        -0.0003,
+        0.0
+       ]
+      },
+      "cls_window": {
+       "median_diff": 0.0001,
+       "ci95": [
+        -0.0002,
+        0.0001
+       ]
+      },
+      "css_bytes": {
+       "median_diff": -28214,
+       "ci95": [
+        -28225,
+        -28168
+       ]
+      },
+      "font_bytes": {
+       "median_diff": -281352,
+       "ci95": [
+        -281400,
+        -281345
+       ]
+      },
+      "total_bytes": {
+       "median_diff": -309554,
+       "ci95": [
+        -310126,
+        -309507
+       ]
+      }
+     }
+    },
+    "/submit": {
+     "base": {
+      "n": 15,
+      "ttfb": {
+       "p50": 11.5,
+       "p75": 13.5,
+       "p95": 19.7,
+       "max": 85.7
+      },
+      "fcp": {
+       "p50": 2324,
+       "p75": 2332,
+       "p95": 2348,
+       "max": 2364,
+       "p50_ci95": [
+        2296,
+        2332
+       ]
+      },
+      "lcp": {
+       "p50": 2588,
+       "p75": 2608,
+       "p95": 2616,
+       "max": 2624,
+       "p50_ci95": [
+        2576,
+        2608
+       ]
+      },
+      "cls": {
+       "p50": 0.014,
+       "p75": 0.014,
+       "p95": 0.014,
+       "max": 0.014,
+       "p50_ci95": [
+        0.014,
+        0.014
+       ]
+      },
+      "cls_window": {
+       "p50": 0.014,
+       "p75": 0.014,
+       "p95": 0.014,
+       "max": 0.014,
+       "p50_ci95": [
+        0.014,
+        0.014
+       ]
+      },
+      "css_bytes_p50": 116200,
+      "font_bytes_p50": 399310,
+      "css_requests_p50": 20,
+      "font_requests_p50": 5,
+      "total_bytes_p50": 749317,
+      "render_blocking": [
+       "https://127.0.0.1:28452/app-assets/assets/SubmitScreen-CCd_DSSP.css",
+       "https://127.0.0.1:28452/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28452/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28452/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28452/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28452/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28452/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28452/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28452/static/css/submit.css?v=20261129-submit-touch-1",
+       "https://127.0.0.1:28452/static/css/user-workspace.css?v=20261129-user-workspace-13"
+      ],
+      "lcp_elements": {
+       "p.lead": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "icons": {
+      "n": 15,
+      "ttfb": {
+       "p50": 13.7,
+       "p75": 17,
+       "p95": 28.6,
+       "max": 38.5
+      },
+      "fcp": {
+       "p50": 2172,
+       "p75": 2192,
+       "p95": 2208,
+       "max": 2216,
+       "p50_ci95": [
+        2164,
+        2196
+       ]
+      },
+      "lcp": {
+       "p50": 2464,
+       "p75": 2468,
+       "p95": 2488,
+       "max": 2516,
+       "p50_ci95": [
+        2452,
+        2472
+       ]
+      },
+      "cls": {
+       "p50": 0.014,
+       "p75": 0.014,
+       "p95": 0.014,
+       "max": 0.014,
+       "p50_ci95": [
+        0.014,
+        0.014
+       ]
+      },
+      "cls_window": {
+       "p50": 0.014,
+       "p75": 0.014,
+       "p95": 0.014,
+       "max": 0.014,
+       "p50_ci95": [
+        0.014,
+        0.014
+       ]
+      },
+      "css_bytes_p50": 88013,
+      "font_bytes_p50": 138135,
+      "css_requests_p50": 20,
+      "font_requests_p50": 5,
+      "total_bytes_p50": 459955,
+      "render_blocking": [
+       "https://127.0.0.1:28453/app-assets/assets/SubmitScreen-CCd_DSSP.css",
+       "https://127.0.0.1:28453/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28453/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28453/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28453/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28453/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28453/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28453/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28453/static/css/submit.css?v=20261129-submit-touch-1",
+       "https://127.0.0.1:28453/static/css/user-workspace.css?v=20261129-user-workspace-13",
+       "https://127.0.0.1:28453/static/fa-subset/fa-subset.css?v=6.7.1-subset-1"
+      ],
+      "lcp_elements": {
+       "p.lead": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "median_diff": {
+      "fcp": {
+       "median_diff": -152,
+       "ci95": [
+        -164,
+        -120
+       ]
+      },
+      "lcp": {
+       "median_diff": -124,
+       "ci95": [
+        -152,
+        -112
+       ]
+      },
+      "cls": {
+       "median_diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "cls_window": {
+       "median_diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "css_bytes": {
+       "median_diff": -28187,
+       "ci95": [
+        -28218,
+        -28168
+       ]
+      },
+      "font_bytes": {
+       "median_diff": -261175,
+       "ci95": [
+        -261178,
+        -261172
+       ]
+      },
+      "total_bytes": {
+       "median_diff": -289362,
+       "ci95": [
+        -289385,
+        -289339
+       ]
+      }
+     }
+    }
+   }
+  },
+  "warm": {
+   "desktop": {
+    "/": {
+     "base": {
+      "n": 15,
+      "ttfb": {
+       "p50": 2.5,
+       "p75": 2.7,
+       "p95": 3.3,
+       "max": 4.9
+      },
+      "fcp": {
+       "p50": 180,
+       "p75": 180,
+       "p95": 184,
+       "max": 184,
+       "p50_ci95": [
+        168,
+        180
+       ]
+      },
+      "lcp": {
+       "p50": 180,
+       "p75": 180,
+       "p95": 184,
+       "max": 184,
+       "p50_ci95": [
+        168,
+        180
+       ]
+      },
+      "cls": {
+       "p50": 0,
+       "p75": 0,
+       "p95": 0,
+       "max": 0,
+       "p50_ci95": [
+        0,
+        0
+       ]
+      },
+      "cls_window": {
+       "p50": 0.0,
+       "p75": 0.0,
+       "p95": 0.0,
+       "max": 0.0,
+       "p50_ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "css_bytes_p50": 462,
+      "font_bytes_p50": 0,
+      "css_requests_p50": 19,
+      "font_requests_p50": 5,
+      "total_bytes_p50": 3888,
+      "render_blocking": [
+       "https://127.0.0.1:28452/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28452/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28452/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28452/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28452/static/css/page-transition.css?v=20261112-1",
+       "https://127.0.0.1:28452/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28452/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28452/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28452/static/css/user-workspace.css?v=20261129-user-workspace-13"
+      ],
+      "lcp_elements": {
+       "h1": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "icons": {
+      "n": 15,
+      "ttfb": {
+       "p50": 3,
+       "p75": 4.1,
+       "p95": 7.1,
+       "max": 8.4
+      },
+      "fcp": {
+       "p50": 180,
+       "p75": 184,
+       "p95": 192,
+       "max": 196,
+       "p50_ci95": [
+        172,
+        184
+       ]
+      },
+      "lcp": {
+       "p50": 180,
+       "p75": 184,
+       "p95": 192,
+       "max": 196,
+       "p50_ci95": [
+        172,
+        184
+       ]
+      },
+      "cls": {
+       "p50": 0,
+       "p75": 0,
+       "p95": 0,
+       "max": 0,
+       "p50_ci95": [
+        0,
+        0
+       ]
+      },
+      "cls_window": {
+       "p50": 0.0,
+       "p75": 0.0,
+       "p95": 0.0,
+       "max": 0.0,
+       "p50_ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "css_bytes_p50": 462,
+      "font_bytes_p50": 0,
+      "css_requests_p50": 19,
+      "font_requests_p50": 5,
+      "total_bytes_p50": 3893,
+      "render_blocking": [
+       "https://127.0.0.1:28453/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28453/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28453/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28453/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28453/static/css/page-transition.css?v=20261112-1",
+       "https://127.0.0.1:28453/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28453/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28453/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28453/static/css/user-workspace.css?v=20261129-user-workspace-13",
+       "https://127.0.0.1:28453/static/fa-subset/fa-subset.css?v=6.7.1-subset-1"
+      ],
+      "lcp_elements": {
+       "h1": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "median_diff": {
+      "fcp": {
+       "median_diff": 0,
+       "ci95": [
+        -8,
+        16
+       ]
+      },
+      "lcp": {
+       "median_diff": 0,
+       "ci95": [
+        -8,
+        16
+       ]
+      },
+      "cls": {
+       "median_diff": 0,
+       "ci95": [
+        0,
+        0
+       ]
+      },
+      "cls_window": {
+       "median_diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "css_bytes": {
+       "median_diff": 0,
+       "ci95": [
+        0,
+        0
+       ]
+      },
+      "font_bytes": {
+       "median_diff": 0,
+       "ci95": [
+        0,
+        0
+       ]
+      },
+      "total_bytes": {
+       "median_diff": 5,
+       "ci95": [
+        5,
+        5
+       ]
+      }
+     }
+    },
+    "/calendar/": {
+     "base": {
+      "n": 15,
+      "ttfb": {
+       "p50": 11.6,
+       "p75": 15.5,
+       "p95": 24.9,
+       "max": 43.3
+      },
+      "fcp": {
+       "p50": 172,
+       "p75": 180,
+       "p95": 180,
+       "max": 192,
+       "p50_ci95": [
+        164,
+        180
+       ]
+      },
+      "lcp": {
+       "p50": 476,
+       "p75": 484,
+       "p95": 488,
+       "max": 488,
+       "p50_ci95": [
+        472,
+        484
+       ]
+      },
+      "cls": {
+       "p50": 0,
+       "p75": 0,
+       "p95": 0,
+       "max": 0,
+       "p50_ci95": [
+        0,
+        0
+       ]
+      },
+      "cls_window": {
+       "p50": 0.0,
+       "p75": 0.0,
+       "p95": 0.0,
+       "max": 0.0,
+       "p50_ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "css_bytes_p50": 462,
+      "font_bytes_p50": 0,
+      "css_requests_p50": 21,
+      "font_requests_p50": 5,
+      "total_bytes_p50": 7577,
+      "render_blocking": [
+       "https://127.0.0.1:28452/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28452/app-assets/assets/calendar-FGpMXiMK.css",
+       "https://127.0.0.1:28452/app-assets/assets/react-listing-BaUEGDBb.css",
+       "https://127.0.0.1:28452/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28452/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28452/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28452/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28452/static/css/public-detail.css?v=20261211-related-1",
+       "https://127.0.0.1:28452/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28452/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28452/static/css/user-workspace.css?v=20261129-user-workspace-13"
+      ],
+      "lcp_elements": {
+       "h1": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "icons": {
+      "n": 15,
+      "ttfb": {
+       "p50": 8.9,
+       "p75": 10.7,
+       "p95": 30.2,
+       "max": 33.9
+      },
+      "fcp": {
+       "p50": 176,
+       "p75": 180,
+       "p95": 180,
+       "max": 204,
+       "p50_ci95": [
+        164,
+        180
+       ]
+      },
+      "lcp": {
+       "p50": 480,
+       "p75": 484,
+       "p95": 492,
+       "max": 640,
+       "p50_ci95": [
+        468,
+        484
+       ]
+      },
+      "cls": {
+       "p50": 0,
+       "p75": 0,
+       "p95": 0,
+       "max": 0,
+       "p50_ci95": [
+        0,
+        0
+       ]
+      },
+      "cls_window": {
+       "p50": 0.0,
+       "p75": 0.0,
+       "p95": 0.0,
+       "max": 0.0,
+       "p50_ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "css_bytes_p50": 462,
+      "font_bytes_p50": 0,
+      "css_requests_p50": 21,
+      "font_requests_p50": 5,
+      "total_bytes_p50": 7583,
+      "render_blocking": [
+       "https://127.0.0.1:28453/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28453/app-assets/assets/calendar-FGpMXiMK.css",
+       "https://127.0.0.1:28453/app-assets/assets/react-listing-BaUEGDBb.css",
+       "https://127.0.0.1:28453/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28453/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28453/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28453/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28453/static/css/public-detail.css?v=20261211-related-1",
+       "https://127.0.0.1:28453/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28453/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28453/static/css/user-workspace.css?v=20261129-user-workspace-13",
+       "https://127.0.0.1:28453/static/fa-subset/fa-subset.css?v=6.7.1-subset-1"
+      ],
+      "lcp_elements": {
+       "h1": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "median_diff": {
+      "fcp": {
+       "median_diff": 4,
+       "ci95": [
+        -8,
+        12
+       ]
+      },
+      "lcp": {
+       "median_diff": 4,
+       "ci95": [
+        -8,
+        8
+       ]
+      },
+      "cls": {
+       "median_diff": 0,
+       "ci95": [
+        0,
+        0
+       ]
+      },
+      "cls_window": {
+       "median_diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "css_bytes": {
+       "median_diff": 0,
+       "ci95": [
+        0,
+        0
+       ]
+      },
+      "font_bytes": {
+       "median_diff": 0,
+       "ci95": [
+        0,
+        0
+       ]
+      },
+      "total_bytes": {
+       "median_diff": 6,
+       "ci95": [
+        6,
+        6
+       ]
+      }
+     }
+    },
+    "/demonstration/6b1854831ccdfcdd7f4db00e": {
+     "base": {
+      "n": 15,
+      "ttfb": {
+       "p50": 2.4,
+       "p75": 2.8,
+       "p95": 3.5,
+       "max": 3.9
+      },
+      "fcp": {
+       "p50": 176,
+       "p75": 176,
+       "p95": 180,
+       "max": 184,
+       "p50_ci95": [
+        168,
+        176
+       ]
+      },
+      "lcp": {
+       "p50": 232,
+       "p75": 236,
+       "p95": 236,
+       "max": 240,
+       "p50_ci95": [
+        216,
+        236
+       ]
+      },
+      "cls": {
+       "p50": 0.2978,
+       "p75": 0.2978,
+       "p95": 0.2978,
+       "max": 0.2978,
+       "p50_ci95": [
+        0.2978,
+        0.2978
+       ]
+      },
+      "cls_window": {
+       "p50": 0.2978,
+       "p75": 0.2978,
+       "p95": 0.2978,
+       "max": 0.2978,
+       "p50_ci95": [
+        0.2978,
+        0.2978
+       ]
+      },
+      "css_bytes_p50": 462,
+      "font_bytes_p50": 0,
+      "css_requests_p50": 19,
+      "font_requests_p50": 4,
+      "total_bytes_p50": 6538,
+      "render_blocking": [
+       "https://127.0.0.1:28452/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28452/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28452/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28452/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28452/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28452/static/css/public-detail.css?v=20261211-related-1",
+       "https://127.0.0.1:28452/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28452/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28452/static/css/user-workspace.css?v=20261129-user-workspace-13"
+      ],
+      "lcp_elements": {
+       "h1": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "icons": {
+      "n": 15,
+      "ttfb": {
+       "p50": 2.4,
+       "p75": 3.1,
+       "p95": 3.8,
+       "max": 7.4
+      },
+      "fcp": {
+       "p50": 176,
+       "p75": 176,
+       "p95": 180,
+       "max": 180,
+       "p50_ci95": [
+        168,
+        176
+       ]
+      },
+      "lcp": {
+       "p50": 232,
+       "p75": 236,
+       "p95": 240,
+       "max": 240,
+       "p50_ci95": [
+        224,
+        236
+       ]
+      },
+      "cls": {
+       "p50": 0.2978,
+       "p75": 0.2978,
+       "p95": 0.2978,
+       "max": 0.2978,
+       "p50_ci95": [
+        0.2978,
+        0.2978
+       ]
+      },
+      "cls_window": {
+       "p50": 0.2978,
+       "p75": 0.2978,
+       "p95": 0.2978,
+       "max": 0.2978,
+       "p50_ci95": [
+        0.2978,
+        0.2978
+       ]
+      },
+      "css_bytes_p50": 462,
+      "font_bytes_p50": 0,
+      "css_requests_p50": 19,
+      "font_requests_p50": 4,
+      "total_bytes_p50": 6544,
+      "render_blocking": [
+       "https://127.0.0.1:28453/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28453/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28453/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28453/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28453/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28453/static/css/public-detail.css?v=20261211-related-1",
+       "https://127.0.0.1:28453/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28453/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28453/static/css/user-workspace.css?v=20261129-user-workspace-13",
+       "https://127.0.0.1:28453/static/fa-subset/fa-subset.css?v=6.7.1-subset-1"
+      ],
+      "lcp_elements": {
+       "h1": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "median_diff": {
+      "fcp": {
+       "median_diff": 0,
+       "ci95": [
+        -4,
+        8
+       ]
+      },
+      "lcp": {
+       "median_diff": 0,
+       "ci95": [
+        -12,
+        12
+       ]
+      },
+      "cls": {
+       "median_diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "cls_window": {
+       "median_diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "css_bytes": {
+       "median_diff": 0,
+       "ci95": [
+        0,
+        0
+       ]
+      },
+      "font_bytes": {
+       "median_diff": 0,
+       "ci95": [
+        0,
+        0
+       ]
+      },
+      "total_bytes": {
+       "median_diff": 6,
+       "ci95": [
+        6,
+        29
+       ]
+      }
+     }
+    },
+    "/demonstrations": {
+     "base": {
+      "n": 15,
+      "ttfb": {
+       "p50": 10,
+       "p75": 11,
+       "p95": 14.9,
+       "max": 27.7
+      },
+      "fcp": {
+       "p50": 132,
+       "p75": 132,
+       "p95": 132,
+       "max": 132,
+       "p50_ci95": [
+        124,
+        132
+       ]
+      },
+      "lcp": {
+       "p50": 132,
+       "p75": 132,
+       "p95": 132,
+       "max": 132,
+       "p50_ci95": [
+        124,
+        132
+       ]
+      },
+      "cls": {
+       "p50": 0.0362,
+       "p75": 0.0362,
+       "p95": 0.0362,
+       "max": 0.0362,
+       "p50_ci95": [
+        0.0362,
+        0.0362
+       ]
+      },
+      "cls_window": {
+       "p50": 0.0362,
+       "p75": 0.0362,
+       "p95": 0.0362,
+       "max": 0.0362,
+       "p50_ci95": [
+        0.0362,
+        0.0362
+       ]
+      },
+      "css_bytes_p50": 495,
+      "font_bytes_p50": 0,
+      "css_requests_p50": 21,
+      "font_requests_p50": 6,
+      "total_bytes_p50": 7840,
+      "render_blocking": [
+       "https://127.0.0.1:28452/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28452/app-assets/assets/react-listing-BaUEGDBb.css",
+       "https://127.0.0.1:28452/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28452/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28452/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28452/static/css/page-transition.css?v=20261112-1",
+       "https://127.0.0.1:28452/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28452/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28452/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28452/static/css/user-workspace.css?v=20261129-user-workspace-13",
+       "https://127.0.0.1:28452/static/vendor/flatpickr/4.6.13/flatpickr.min.css"
+      ],
+      "lcp_elements": {
+       "span": 15
+      },
+      "css_after_fcp_share": {
+       "https://127.0.0.1:28452/static/css/buttons.css": 1.0,
+       "https://127.0.0.1:28452/static/css/container.css?v=20261015-heading-1": 1.0,
+       "https://127.0.0.1:28452/static/css/table.css": 1.0,
+       "https://127.0.0.1:28452/static/css/variables.css": 1.0
+      }
+     },
+     "icons": {
+      "n": 15,
+      "ttfb": {
+       "p50": 10.8,
+       "p75": 15.1,
+       "p95": 16.5,
+       "max": 24.8
+      },
+      "fcp": {
+       "p50": 132,
+       "p75": 132,
+       "p95": 136,
+       "max": 144,
+       "p50_ci95": [
+        120,
+        132
+       ]
+      },
+      "lcp": {
+       "p50": 132,
+       "p75": 132,
+       "p95": 136,
+       "max": 144,
+       "p50_ci95": [
+        120,
+        132
+       ]
+      },
+      "cls": {
+       "p50": 0.0362,
+       "p75": 0.0362,
+       "p95": 0.0362,
+       "max": 0.0362,
+       "p50_ci95": [
+        0.0362,
+        0.0362
+       ]
+      },
+      "cls_window": {
+       "p50": 0.0362,
+       "p75": 0.0362,
+       "p95": 0.0362,
+       "max": 0.0362,
+       "p50_ci95": [
+        0.0362,
+        0.0362
+       ]
+      },
+      "css_bytes_p50": 495,
+      "font_bytes_p50": 0,
+      "css_requests_p50": 21,
+      "font_requests_p50": 6,
+      "total_bytes_p50": 7846,
+      "render_blocking": [
+       "https://127.0.0.1:28453/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28453/app-assets/assets/react-listing-BaUEGDBb.css",
+       "https://127.0.0.1:28453/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28453/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28453/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28453/static/css/page-transition.css?v=20261112-1",
+       "https://127.0.0.1:28453/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28453/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28453/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28453/static/css/user-workspace.css?v=20261129-user-workspace-13",
+       "https://127.0.0.1:28453/static/fa-subset/fa-subset.css?v=6.7.1-subset-1",
+       "https://127.0.0.1:28453/static/vendor/flatpickr/4.6.13/flatpickr.min.css"
+      ],
+      "lcp_elements": {
+       "span": 15
+      },
+      "css_after_fcp_share": {
+       "https://127.0.0.1:28453/static/css/buttons.css": 1.0,
+       "https://127.0.0.1:28453/static/css/container.css?v=20261015-heading-1": 1.0,
+       "https://127.0.0.1:28453/static/css/table.css": 1.0,
+       "https://127.0.0.1:28453/static/css/variables.css": 1.0
+      }
+     },
+     "median_diff": {
+      "fcp": {
+       "median_diff": 0,
+       "ci95": [
+        -8,
+        8
+       ]
+      },
+      "lcp": {
+       "median_diff": 0,
+       "ci95": [
+        -8,
+        8
+       ]
+      },
+      "cls": {
+       "median_diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "cls_window": {
+       "median_diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "css_bytes": {
+       "median_diff": 0,
+       "ci95": [
+        0,
+        0
+       ]
+      },
+      "font_bytes": {
+       "median_diff": 0,
+       "ci95": [
+        0,
+        0
+       ]
+      },
+      "total_bytes": {
+       "median_diff": 6,
+       "ci95": [
+        6,
+        6
+       ]
+      }
+     }
+    },
+    "/submit": {
+     "base": {
+      "n": 15,
+      "ttfb": {
+       "p50": 7.3,
+       "p75": 7.7,
+       "p95": 9.7,
+       "max": 12.5
+      },
+      "fcp": {
+       "p50": 172,
+       "p75": 176,
+       "p95": 180,
+       "max": 180,
+       "p50_ci95": [
+        164,
+        176
+       ]
+      },
+      "lcp": {
+       "p50": 480,
+       "p75": 484,
+       "p95": 488,
+       "max": 488,
+       "p50_ci95": [
+        468,
+        484
+       ]
+      },
+      "cls": {
+       "p50": 0,
+       "p75": 0,
+       "p95": 0,
+       "max": 0,
+       "p50_ci95": [
+        0,
+        0
+       ]
+      },
+      "cls_window": {
+       "p50": 0.0,
+       "p75": 0.0,
+       "p95": 0.0,
+       "max": 0.0,
+       "p50_ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "css_bytes_p50": 462,
+      "font_bytes_p50": 0,
+      "css_requests_p50": 20,
+      "font_requests_p50": 5,
+      "total_bytes_p50": 5719,
+      "render_blocking": [
+       "https://127.0.0.1:28452/app-assets/assets/SubmitScreen-CCd_DSSP.css",
+       "https://127.0.0.1:28452/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28452/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28452/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28452/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28452/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28452/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28452/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28452/static/css/submit.css?v=20261129-submit-touch-1",
+       "https://127.0.0.1:28452/static/css/user-workspace.css?v=20261129-user-workspace-13"
+      ],
+      "lcp_elements": {
+       "p.lead": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "icons": {
+      "n": 15,
+      "ttfb": {
+       "p50": 7.6,
+       "p75": 8.2,
+       "p95": 9.3,
+       "max": 9.6
+      },
+      "fcp": {
+       "p50": 172,
+       "p75": 176,
+       "p95": 184,
+       "max": 184,
+       "p50_ci95": [
+        164,
+        176
+       ]
+      },
+      "lcp": {
+       "p50": 480,
+       "p75": 484,
+       "p95": 492,
+       "max": 492,
+       "p50_ci95": [
+        468,
+        484
+       ]
+      },
+      "cls": {
+       "p50": 0,
+       "p75": 0,
+       "p95": 0,
+       "max": 0,
+       "p50_ci95": [
+        0,
+        0
+       ]
+      },
+      "cls_window": {
+       "p50": 0.0,
+       "p75": 0.0,
+       "p95": 0.0,
+       "max": 0.0,
+       "p50_ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "css_bytes_p50": 462,
+      "font_bytes_p50": 0,
+      "css_requests_p50": 20,
+      "font_requests_p50": 5,
+      "total_bytes_p50": 5724,
+      "render_blocking": [
+       "https://127.0.0.1:28453/app-assets/assets/SubmitScreen-CCd_DSSP.css",
+       "https://127.0.0.1:28453/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28453/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28453/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28453/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28453/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28453/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28453/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28453/static/css/submit.css?v=20261129-submit-touch-1",
+       "https://127.0.0.1:28453/static/css/user-workspace.css?v=20261129-user-workspace-13",
+       "https://127.0.0.1:28453/static/fa-subset/fa-subset.css?v=6.7.1-subset-1"
+      ],
+      "lcp_elements": {
+       "p.lead": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "median_diff": {
+      "fcp": {
+       "median_diff": 0,
+       "ci95": [
+        -12,
+        12
+       ]
+      },
+      "lcp": {
+       "median_diff": 0,
+       "ci95": [
+        -12,
+        12
+       ]
+      },
+      "cls": {
+       "median_diff": 0,
+       "ci95": [
+        0,
+        0
+       ]
+      },
+      "cls_window": {
+       "median_diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "css_bytes": {
+       "median_diff": 0,
+       "ci95": [
+        0,
+        0
+       ]
+      },
+      "font_bytes": {
+       "median_diff": 0,
+       "ci95": [
+        0,
+        0
+       ]
+      },
+      "total_bytes": {
+       "median_diff": 5,
+       "ci95": [
+        -16,
+        7
+       ]
+      }
+     }
+    }
+   },
+   "mobile": {
+    "/": {
+     "base": {
+      "n": 15,
+      "ttfb": {
+       "p50": 3.7,
+       "p75": 4.1,
+       "p95": 5.4,
+       "max": 6.4
+      },
+      "fcp": {
+       "p50": 652,
+       "p75": 660,
+       "p95": 664,
+       "max": 668,
+       "p50_ci95": [
+        644,
+        660
+       ]
+      },
+      "lcp": {
+       "p50": 652,
+       "p75": 660,
+       "p95": 664,
+       "max": 668,
+       "p50_ci95": [
+        644,
+        660
+       ]
+      },
+      "cls": {
+       "p50": 0.0003,
+       "p75": 0.0003,
+       "p95": 0.0003,
+       "max": 0.0003,
+       "p50_ci95": [
+        0.0003,
+        0.0003
+       ]
+      },
+      "cls_window": {
+       "p50": 0.0003,
+       "p75": 0.0003,
+       "p95": 0.0003,
+       "max": 0.0003,
+       "p50_ci95": [
+        0.0003,
+        0.0003
+       ]
+      },
+      "css_bytes_p50": 462,
+      "font_bytes_p50": 158419,
+      "css_requests_p50": 19,
+      "font_requests_p50": 6,
+      "total_bytes_p50": 162286,
+      "render_blocking": [
+       "https://127.0.0.1:28452/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28452/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28452/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28452/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28452/static/css/page-transition.css?v=20261112-1",
+       "https://127.0.0.1:28452/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28452/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28452/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28452/static/css/user-workspace.css?v=20261129-user-workspace-13"
+      ],
+      "lcp_elements": {
+       "h1": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "icons": {
+      "n": 15,
+      "ttfb": {
+       "p50": 3.4,
+       "p75": 4.7,
+       "p95": 7.4,
+       "max": 7.6
+      },
+      "fcp": {
+       "p50": 652,
+       "p75": 656,
+       "p95": 664,
+       "max": 668,
+       "p50_ci95": [
+        644,
+        660
+       ]
+      },
+      "lcp": {
+       "p50": 652,
+       "p75": 656,
+       "p95": 664,
+       "max": 668,
+       "p50_ci95": [
+        644,
+        660
+       ]
+      },
+      "cls": {
+       "p50": 0,
+       "p75": 0,
+       "p95": 0,
+       "max": 0,
+       "p50_ci95": [
+        0,
+        0
+       ]
+      },
+      "cls_window": {
+       "p50": 0.0,
+       "p75": 0.0,
+       "p95": 0.0,
+       "max": 0.0,
+       "p50_ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "css_bytes_p50": 462,
+      "font_bytes_p50": 0,
+      "css_requests_p50": 19,
+      "font_requests_p50": 5,
+      "total_bytes_p50": 3872,
+      "render_blocking": [
+       "https://127.0.0.1:28453/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28453/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28453/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28453/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28453/static/css/page-transition.css?v=20261112-1",
+       "https://127.0.0.1:28453/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28453/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28453/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28453/static/css/user-workspace.css?v=20261129-user-workspace-13",
+       "https://127.0.0.1:28453/static/fa-subset/fa-subset.css?v=6.7.1-subset-1"
+      ],
+      "lcp_elements": {
+       "h1": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "median_diff": {
+      "fcp": {
+       "median_diff": 0,
+       "ci95": [
+        -16,
+        8
+       ]
+      },
+      "lcp": {
+       "median_diff": 0,
+       "ci95": [
+        -16,
+        8
+       ]
+      },
+      "cls": {
+       "median_diff": -0.0003,
+       "ci95": [
+        -0.0003,
+        -0.0003
+       ]
+      },
+      "cls_window": {
+       "median_diff": -0.0003,
+       "ci95": [
+        -0.0003,
+        -0.0003
+       ]
+      },
+      "css_bytes": {
+       "median_diff": 0,
+       "ci95": [
+        0,
+        23
+       ]
+      },
+      "font_bytes": {
+       "median_diff": -158419,
+       "ci95": [
+        -158419,
+        -158419
+       ]
+      },
+      "total_bytes": {
+       "median_diff": -158414,
+       "ci95": [
+        -158414,
+        -158391
+       ]
+      }
+     }
+    },
+    "/calendar/": {
+     "base": {
+      "n": 15,
+      "ttfb": {
+       "p50": 11.7,
+       "p75": 13,
+       "p95": 17.5,
+       "max": 25.7
+      },
+      "fcp": {
+       "p50": 632,
+       "p75": 644,
+       "p95": 820,
+       "max": 844,
+       "p50_ci95": [
+        624,
+        644
+       ]
+      },
+      "lcp": {
+       "p50": 932,
+       "p75": 944,
+       "p95": 1120,
+       "max": 1152,
+       "p50_ci95": [
+        928,
+        948
+       ]
+      },
+      "cls": {
+       "p50": 0.0003,
+       "p75": 0.0003,
+       "p95": 0.0003,
+       "max": 0.0003,
+       "p50_ci95": [
+        0.0003,
+        0.0003
+       ]
+      },
+      "cls_window": {
+       "p50": 0.0003,
+       "p75": 0.0003,
+       "p95": 0.0003,
+       "max": 0.0003,
+       "p50_ci95": [
+        0.0003,
+        0.0003
+       ]
+      },
+      "css_bytes_p50": 462,
+      "font_bytes_p50": 158442,
+      "css_requests_p50": 21,
+      "font_requests_p50": 6,
+      "total_bytes_p50": 165997,
+      "render_blocking": [
+       "https://127.0.0.1:28452/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28452/app-assets/assets/calendar-FGpMXiMK.css",
+       "https://127.0.0.1:28452/app-assets/assets/react-listing-BaUEGDBb.css",
+       "https://127.0.0.1:28452/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28452/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28452/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28452/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28452/static/css/public-detail.css?v=20261211-related-1",
+       "https://127.0.0.1:28452/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28452/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28452/static/css/user-workspace.css?v=20261129-user-workspace-13"
+      ],
+      "lcp_elements": {
+       "h1": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "icons": {
+      "n": 15,
+      "ttfb": {
+       "p50": 13.1,
+       "p75": 16.6,
+       "p95": 20,
+       "max": 34.9
+      },
+      "fcp": {
+       "p50": 636,
+       "p75": 636,
+       "p95": 640,
+       "max": 640,
+       "p50_ci95": [
+        632,
+        636
+       ]
+      },
+      "lcp": {
+       "p50": 936,
+       "p75": 940,
+       "p95": 948,
+       "max": 948,
+       "p50_ci95": [
+        932,
+        940
+       ]
+      },
+      "cls": {
+       "p50": 0,
+       "p75": 0,
+       "p95": 0,
+       "max": 0,
+       "p50_ci95": [
+        0,
+        0
+       ]
+      },
+      "cls_window": {
+       "p50": 0.0,
+       "p75": 0.0,
+       "p95": 0.0,
+       "max": 0.0,
+       "p50_ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "css_bytes_p50": 462,
+      "font_bytes_p50": 0,
+      "css_requests_p50": 21,
+      "font_requests_p50": 5,
+      "total_bytes_p50": 7584,
+      "render_blocking": [
+       "https://127.0.0.1:28453/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28453/app-assets/assets/calendar-FGpMXiMK.css",
+       "https://127.0.0.1:28453/app-assets/assets/react-listing-BaUEGDBb.css",
+       "https://127.0.0.1:28453/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28453/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28453/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28453/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28453/static/css/public-detail.css?v=20261211-related-1",
+       "https://127.0.0.1:28453/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28453/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28453/static/css/user-workspace.css?v=20261129-user-workspace-13",
+       "https://127.0.0.1:28453/static/fa-subset/fa-subset.css?v=6.7.1-subset-1"
+      ],
+      "lcp_elements": {
+       "h1": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "median_diff": {
+      "fcp": {
+       "median_diff": 4,
+       "ci95": [
+        -8,
+        12
+       ]
+      },
+      "lcp": {
+       "median_diff": 4,
+       "ci95": [
+        -12,
+        8
+       ]
+      },
+      "cls": {
+       "median_diff": -0.0003,
+       "ci95": [
+        -0.0003,
+        -0.0003
+       ]
+      },
+      "cls_window": {
+       "median_diff": -0.0003,
+       "ci95": [
+        -0.0003,
+        -0.0003
+       ]
+      },
+      "css_bytes": {
+       "median_diff": 0,
+       "ci95": [
+        -23,
+        23
+       ]
+      },
+      "font_bytes": {
+       "median_diff": -158442,
+       "ci95": [
+        -158442,
+        -158442
+       ]
+      },
+      "total_bytes": {
+       "median_diff": -158413,
+       "ci95": [
+        -158436,
+        -158390
+       ]
+      }
+     }
+    },
+    "/demonstration/6b1854831ccdfcdd7f4db00e": {
+     "base": {
+      "n": 15,
+      "ttfb": {
+       "p50": 3.1,
+       "p75": 3.9,
+       "p95": 4.8,
+       "max": 5.4
+      },
+      "fcp": {
+       "p50": 632,
+       "p75": 640,
+       "p95": 648,
+       "max": 712,
+       "p50_ci95": [
+        628,
+        640
+       ]
+      },
+      "lcp": {
+       "p50": 840,
+       "p75": 848,
+       "p95": 876,
+       "max": 884,
+       "p50_ci95": [
+        832,
+        860
+       ]
+      },
+      "cls": {
+       "p50": 0.4072,
+       "p75": 0.4072,
+       "p95": 0.4072,
+       "max": 0.4072,
+       "p50_ci95": [
+        0.4072,
+        0.4072
+       ]
+      },
+      "cls_window": {
+       "p50": 0.4072,
+       "p75": 0.4072,
+       "p95": 0.4072,
+       "max": 0.4072,
+       "p50_ci95": [
+        0.4072,
+        0.4072
+       ]
+      },
+      "css_bytes_p50": 462,
+      "font_bytes_p50": 0,
+      "css_requests_p50": 19,
+      "font_requests_p50": 4,
+      "total_bytes_p50": 6561,
+      "render_blocking": [
+       "https://127.0.0.1:28452/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28452/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28452/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28452/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28452/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28452/static/css/public-detail.css?v=20261211-related-1",
+       "https://127.0.0.1:28452/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28452/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28452/static/css/user-workspace.css?v=20261129-user-workspace-13"
+      ],
+      "lcp_elements": {
+       "h1": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "icons": {
+      "n": 15,
+      "ttfb": {
+       "p50": 3.5,
+       "p75": 4.1,
+       "p95": 4.6,
+       "max": 6.3
+      },
+      "fcp": {
+       "p50": 624,
+       "p75": 632,
+       "p95": 644,
+       "max": 660,
+       "p50_ci95": [
+        620,
+        636
+       ]
+      },
+      "lcp": {
+       "p50": 832,
+       "p75": 844,
+       "p95": 852,
+       "max": 864,
+       "p50_ci95": [
+        824,
+        848
+       ]
+      },
+      "cls": {
+       "p50": 0.4072,
+       "p75": 0.4072,
+       "p95": 0.4072,
+       "max": 0.4072,
+       "p50_ci95": [
+        0.4072,
+        0.4072
+       ]
+      },
+      "cls_window": {
+       "p50": 0.4072,
+       "p75": 0.4072,
+       "p95": 0.4072,
+       "max": 0.4072,
+       "p50_ci95": [
+        0.4072,
+        0.4072
+       ]
+      },
+      "css_bytes_p50": 462,
+      "font_bytes_p50": 0,
+      "css_requests_p50": 19,
+      "font_requests_p50": 4,
+      "total_bytes_p50": 6567,
+      "render_blocking": [
+       "https://127.0.0.1:28453/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28453/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28453/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28453/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28453/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28453/static/css/public-detail.css?v=20261211-related-1",
+       "https://127.0.0.1:28453/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28453/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28453/static/css/user-workspace.css?v=20261129-user-workspace-13",
+       "https://127.0.0.1:28453/static/fa-subset/fa-subset.css?v=6.7.1-subset-1"
+      ],
+      "lcp_elements": {
+       "h1": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "median_diff": {
+      "fcp": {
+       "median_diff": -8,
+       "ci95": [
+        -16,
+        4
+       ]
+      },
+      "lcp": {
+       "median_diff": -8,
+       "ci95": [
+        -24,
+        8
+       ]
+      },
+      "cls": {
+       "median_diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "cls_window": {
+       "median_diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "css_bytes": {
+       "median_diff": 0,
+       "ci95": [
+        -23,
+        0
+       ]
+      },
+      "font_bytes": {
+       "median_diff": 0,
+       "ci95": [
+        0,
+        0
+       ]
+      },
+      "total_bytes": {
+       "median_diff": 6,
+       "ci95": [
+        6,
+        29
+       ]
+      }
+     }
+    },
+    "/demonstrations": {
+     "base": {
+      "n": 15,
+      "ttfb": {
+       "p50": 15.1,
+       "p75": 18.4,
+       "p95": 34.6,
+       "max": 46.5
+      },
+      "fcp": {
+       "p50": 488,
+       "p75": 500,
+       "p95": 524,
+       "max": 536,
+       "p50_ci95": [
+        484,
+        504
+       ]
+      },
+      "lcp": {
+       "p50": 488,
+       "p75": 500,
+       "p95": 524,
+       "max": 536,
+       "p50_ci95": [
+        484,
+        504
+       ]
+      },
+      "cls": {
+       "p50": 0.0699,
+       "p75": 0.0699,
+       "p95": 0.0726,
+       "max": 0.0726,
+       "p50_ci95": [
+        0.0699,
+        0.0699
+       ]
+      },
+      "cls_window": {
+       "p50": 0.0699,
+       "p75": 0.0699,
+       "p95": 0.0726,
+       "max": 0.0726,
+       "p50_ci95": [
+        0.0699,
+        0.0699
+       ]
+      },
+      "css_bytes_p50": 518,
+      "font_bytes_p50": 0,
+      "css_requests_p50": 21,
+      "font_requests_p50": 6,
+      "total_bytes_p50": 7709,
+      "render_blocking": [
+       "https://127.0.0.1:28452/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28452/app-assets/assets/react-listing-BaUEGDBb.css",
+       "https://127.0.0.1:28452/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28452/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28452/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28452/static/css/page-transition.css?v=20261112-1",
+       "https://127.0.0.1:28452/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28452/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28452/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28452/static/css/user-workspace.css?v=20261129-user-workspace-13",
+       "https://127.0.0.1:28452/static/vendor/flatpickr/4.6.13/flatpickr.min.css"
+      ],
+      "lcp_elements": {
+       "h1#listing-title": 15
+      },
+      "css_after_fcp_share": {
+       "https://127.0.0.1:28452/static/css/buttons.css": 0.8,
+       "https://127.0.0.1:28452/static/css/container.css?v=20261015-heading-1": 0.8,
+       "https://127.0.0.1:28452/static/css/table.css": 0.87,
+       "https://127.0.0.1:28452/static/css/variables.css": 0.87
+      }
+     },
+     "icons": {
+      "n": 15,
+      "ttfb": {
+       "p50": 15.7,
+       "p75": 16.4,
+       "p95": 18.1,
+       "max": 21.2
+      },
+      "fcp": {
+       "p50": 484,
+       "p75": 488,
+       "p95": 508,
+       "max": 516,
+       "p50_ci95": [
+        476,
+        488
+       ]
+      },
+      "lcp": {
+       "p50": 484,
+       "p75": 488,
+       "p95": 508,
+       "max": 516,
+       "p50_ci95": [
+        476,
+        488
+       ]
+      },
+      "cls": {
+       "p50": 0.0699,
+       "p75": 0.0699,
+       "p95": 0.0726,
+       "max": 0.0726,
+       "p50_ci95": [
+        0.0699,
+        0.0699
+       ]
+      },
+      "cls_window": {
+       "p50": 0.0699,
+       "p75": 0.0699,
+       "p95": 0.0726,
+       "max": 0.0726,
+       "p50_ci95": [
+        0.0699,
+        0.0699
+       ]
+      },
+      "css_bytes_p50": 495,
+      "font_bytes_p50": 0,
+      "css_requests_p50": 21,
+      "font_requests_p50": 6,
+      "total_bytes_p50": 7715,
+      "render_blocking": [
+       "https://127.0.0.1:28453/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28453/app-assets/assets/react-listing-BaUEGDBb.css",
+       "https://127.0.0.1:28453/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28453/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28453/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28453/static/css/page-transition.css?v=20261112-1",
+       "https://127.0.0.1:28453/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28453/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28453/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28453/static/css/user-workspace.css?v=20261129-user-workspace-13",
+       "https://127.0.0.1:28453/static/fa-subset/fa-subset.css?v=6.7.1-subset-1",
+       "https://127.0.0.1:28453/static/vendor/flatpickr/4.6.13/flatpickr.min.css"
+      ],
+      "lcp_elements": {
+       "h1#listing-title": 15
+      },
+      "css_after_fcp_share": {
+       "https://127.0.0.1:28453/static/css/buttons.css": 0.87,
+       "https://127.0.0.1:28453/static/css/container.css?v=20261015-heading-1": 0.8,
+       "https://127.0.0.1:28453/static/css/table.css": 0.93,
+       "https://127.0.0.1:28453/static/css/variables.css": 0.93
+      }
+     },
+     "median_diff": {
+      "fcp": {
+       "median_diff": -4,
+       "ci95": [
+        -16,
+        4
+       ]
+      },
+      "lcp": {
+       "median_diff": -4,
+       "ci95": [
+        -16,
+        4
+       ]
+      },
+      "cls": {
+       "median_diff": 0.0,
+       "ci95": [
+        -0.0027,
+        0.0
+       ]
+      },
+      "cls_window": {
+       "median_diff": 0.0,
+       "ci95": [
+        -0.0027,
+        0.0
+       ]
+      },
+      "css_bytes": {
+       "median_diff": -23,
+       "ci95": [
+        -23,
+        23
+       ]
+      },
+      "font_bytes": {
+       "median_diff": 0,
+       "ci95": [
+        0,
+        0
+       ]
+      },
+      "total_bytes": {
+       "median_diff": 6,
+       "ci95": [
+        6,
+        29
+       ]
+      }
+     }
+    },
+    "/submit": {
+     "base": {
+      "n": 15,
+      "ttfb": {
+       "p50": 10.8,
+       "p75": 13.1,
+       "p95": 16.8,
+       "max": 18.3
+      },
+      "fcp": {
+       "p50": 628,
+       "p75": 632,
+       "p95": 636,
+       "max": 636,
+       "p50_ci95": [
+        616,
+        632
+       ]
+      },
+      "lcp": {
+       "p50": 936,
+       "p75": 944,
+       "p95": 944,
+       "max": 944,
+       "p50_ci95": [
+        932,
+        944
+       ]
+      },
+      "cls": {
+       "p50": 0.0003,
+       "p75": 0.0003,
+       "p95": 0.0003,
+       "max": 0.0003,
+       "p50_ci95": [
+        0.0003,
+        0.0003
+       ]
+      },
+      "cls_window": {
+       "p50": 0.0003,
+       "p75": 0.0003,
+       "p95": 0.0003,
+       "max": 0.0003,
+       "p50_ci95": [
+        0.0003,
+        0.0003
+       ]
+      },
+      "css_bytes_p50": 462,
+      "font_bytes_p50": 158390,
+      "css_requests_p50": 20,
+      "font_requests_p50": 6,
+      "total_bytes_p50": 164131,
+      "render_blocking": [
+       "https://127.0.0.1:28452/app-assets/assets/SubmitScreen-CCd_DSSP.css",
+       "https://127.0.0.1:28452/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28452/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28452/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28452/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28452/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28452/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28452/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28452/static/css/submit.css?v=20261129-submit-touch-1",
+       "https://127.0.0.1:28452/static/css/user-workspace.css?v=20261129-user-workspace-13"
+      ],
+      "lcp_elements": {
+       "p.lead": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "icons": {
+      "n": 15,
+      "ttfb": {
+       "p50": 9.7,
+       "p75": 11,
+       "p95": 13.6,
+       "max": 15.1
+      },
+      "fcp": {
+       "p50": 624,
+       "p75": 628,
+       "p95": 632,
+       "max": 640,
+       "p50_ci95": [
+        620,
+        632
+       ]
+      },
+      "lcp": {
+       "p50": 936,
+       "p75": 940,
+       "p95": 956,
+       "max": 968,
+       "p50_ci95": [
+        936,
+        940
+       ]
+      },
+      "cls": {
+       "p50": 0,
+       "p75": 0,
+       "p95": 0,
+       "max": 0,
+       "p50_ci95": [
+        0,
+        0
+       ]
+      },
+      "cls_window": {
+       "p50": 0.0,
+       "p75": 0.0,
+       "p95": 0.0,
+       "max": 0.0,
+       "p50_ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "css_bytes_p50": 462,
+      "font_bytes_p50": 0,
+      "css_requests_p50": 20,
+      "font_requests_p50": 5,
+      "total_bytes_p50": 5724,
+      "render_blocking": [
+       "https://127.0.0.1:28453/app-assets/assets/SubmitScreen-CCd_DSSP.css",
+       "https://127.0.0.1:28453/app-assets/assets/app-_ytaLA_Q.css",
+       "https://127.0.0.1:28453/static/css/flash.css?v=20261121-plain-info-1",
+       "https://127.0.0.1:28453/static/css/fundraising-bar.css?v=20261113-1",
+       "https://127.0.0.1:28453/static/css/home.css?v=20261112-quick-picks",
+       "https://127.0.0.1:28453/static/css/product-tokens.css?v=20261110-pride-contrast-1",
+       "https://127.0.0.1:28453/static/css/public-header.css?v=20261129-header-large-2",
+       "https://127.0.0.1:28453/static/css/public_hero.css?v=20261015-hero-width-1",
+       "https://127.0.0.1:28453/static/css/submit.css?v=20261129-submit-touch-1",
+       "https://127.0.0.1:28453/static/css/user-workspace.css?v=20261129-user-workspace-13",
+       "https://127.0.0.1:28453/static/fa-subset/fa-subset.css?v=6.7.1-subset-1"
+      ],
+      "lcp_elements": {
+       "p.lead": 15
+      },
+      "css_after_fcp_share": {}
+     },
+     "median_diff": {
+      "fcp": {
+       "median_diff": -4,
+       "ci95": [
+        -12,
+        8
+       ]
+      },
+      "lcp": {
+       "median_diff": 0,
+       "ci95": [
+        -8,
+        8
+       ]
+      },
+      "cls": {
+       "median_diff": -0.0003,
+       "ci95": [
+        -0.0003,
+        -0.0003
+       ]
+      },
+      "cls_window": {
+       "median_diff": -0.0003,
+       "ci95": [
+        -0.0003,
+        -0.0003
+       ]
+      },
+      "css_bytes": {
+       "median_diff": 0,
+       "ci95": [
+        -23,
+        0
+       ]
+      },
+      "font_bytes": {
+       "median_diff": -158390,
+       "ci95": [
+        -158390,
+        -158390
+       ]
+      },
+      "total_bytes": {
+       "median_diff": -158407,
+       "ci95": [
+        -158409,
+        -158385
+       ]
+      }
+     }
+    }
+   }
+  }
+ },
+ "artifact": "docs/performance/velocity/benchmark-results/20261211-critpath-stack.json (per-load numbers for all six arms of this run)",
+ "verdict": "kept",
+ "side_effects": "Pixel parity with the base at 390 and 1440 px, light and dark, on the default and interaction states (zero differing pixels). New icon names in React code need python scripts/build_icon_subset.py; tests/test_icon_subset.py fails until it is run.",
+ "notes": [
+  "Lab only; field targets (p95 LCP, CLS, INP, TTFB) are judged from web_vitals_daily after deployment.",
+  "Preload experiment (separate interleaved run, mobile, n=10 per route and arm, on the base-CSS layer): removing the 48 KB Inter latin preload moved FCP and LCP by -210 to -250 ms; also removing the 12 KB icon-font preload by -276 to -312 ms in total. fonts_done did not change: the preloads only competed with the render-blocking CSS for bandwidth. Both preloads were therefore removed from the stack."
+ ],
+ "reviewer": "independent reviewer subagent: visual acceptance of the final snapshot against main (see PR #1647)"
+}
