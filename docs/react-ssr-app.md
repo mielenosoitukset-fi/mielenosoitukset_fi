@@ -674,6 +674,10 @@ PUBLIC_API_LOCAL=http://127.0.0.1:8080/api \
 APP_PORT=8090 npm run app:start
 ```
 
+`PUBLIC_API_BASE` is required: the host refuses to start without it, so a local
+or test host never falls back to the production API. Point it at a fixture API
+for local checks and labs.
+
 `PUBLIC_API_LOCAL` is the address the host uses for its own server-side reads; the
 browser keeps `PUBLIC_API_BASE`. Pointing the server at the API on loopback avoids
 a public round trip (measured 130-190 ms) that the host would otherwise pay to
