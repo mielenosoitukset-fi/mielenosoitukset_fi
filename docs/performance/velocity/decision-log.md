@@ -2,6 +2,32 @@
 
 Newest first. Decision, evidence, main alternative.
 
+- **2026-12-11: A second lab for fixture A/B runs on the dedicated runner.**
+  The lab workstation was too busy with parallel lab jobs for steady
+  timings, so `scripts/perf/remote-lab.mjs` runs a fixture A/B on the
+  dedicated runner from another machine. The runner fetches the given refs
+  from the public repository and refuses pull request refs and any commit
+  that none of the repository's own origin branches holds (a fork's code
+  would otherwise run on the runner's network). After an independent review
+  it also refuses a harness older than the first one with the fixture safety
+  nets, or one whose worktree differs from its commit, and gives the harness
+  fresh modules before each run. A separate build user unpacks and builds
+  each target commit once, so a target's install scripts cannot change the
+  harness. No name of the live site resolves on the runner itself: the
+  runner script checks that before the builds and again before timing,
+  together with a canary name that is not the site and a direct query to a
+  public resolver, and refuses the run otherwise. Builds and timing chunks
+  share the runner's own lab queue (`lab-queue.mjs`, `bench.mjs --lock`, the
+  same ticket rule as the Mac's `velocity-lab-run`, with `flock` on Linux),
+  so the runner never builds while it times. Both labs order the queue as the
+  Mac wrapper does since 2026-12-11: the running job, the head, short jobs
+  (at most 15 minutes, or waiting an hour), then long jobs, with the time cap
+  counted from the lock; a harness chunk declares 15 minutes. Results come
+  back as files and are unpacked only when every member is a regular file or
+  a directory; the runner holds no credentials. Alternative: a control
+  channel that relays the Mac's lock, gate and ledger for live-site runs from
+  the runner, not enabled here and ruled out while the runner blocks the
+  site's names.
 - **2026-12-11: Lab timing harness conditions.** `scripts/perf/bench.mjs`
   applies the protocol profiles with DevTools-protocol emulation in Chromium
   145 (Playwright 1.58.0) and injects the web-vitals 6.2.2 attribution build.
