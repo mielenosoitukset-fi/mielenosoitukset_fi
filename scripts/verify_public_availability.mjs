@@ -172,15 +172,88 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
   await settled();
   assert.equal(await read(), false, "a stuck read's late answer never overrides a newer one");
 }
-{ // a first read that never finishes is decided by the failed-read rules
-  for (const overridePresent of [false, true]) {
-    let t = 1_000_000;
-    const started = Date.now();
-    const hang = new Promise(() => {});
-    const clock = () => t + (Date.now() - started);
-    const read = availabilityReader('http://api', async () => { await hang; }, clock, () => overridePresent, () => {}, 20, 30);
-    assert.equal(await read(), !overridePresent, `stuck first read with override=${overridePresent}`);
-    assert.ok(Date.now() - started < 1000, 'a stuck first read does not hold requests');
-  }
+// resolvesWithin resolves to { done, value }: whether the promise settled within
+// ms of real time, so a test can show that a request is still waiting.
+const resolvesWithin = (promise, ms) => Promise.race([
+  promise.then((value) => ({ done: true, value })),
+  new Promise((resolve) => setTimeout(() => resolve({ done: false }), ms)),
+]);
+
+{ // B0: a stuck read after a known lockdown stays closed; its late "open" is dropped
+  const g = slowGate(() => false);
+  g.set({ available: false });
+  assert.equal(await g.read(), false);
+  g.set({ available: true }); // the stuck read will answer "open" when released
+  const release = g.hold(); g.advance(2000);
+  assert.equal(await g.read(), false, 'a known lockdown holds while the read is slow');
+  g.advance(2500);
+  assert.equal(await g.read(), false, 'a stuck read after a known lockdown never reopens');
+  release(); await settled();
+  assert.equal(await g.read(), false, "a stuck read's late 'open' never reopens a known lockdown");
+}
+{ // the stuck read after a known lockdown counts as a failed read
+  const failures = [];
+  let t = 1_000_000;
+  let reply = { available: false };
+  let held = null;
+  const fetcher = async () => {
+    const h = held;
+    held = null;
+    if (h) await h;
+    return { ok: true, json: async () => reply };
+  };
+  const read = availabilityReader('http://api', fetcher, () => t, () => false, (m) => failures.push(m), 20, 2500);
+  assert.equal(await read(), false);
+  let release;
+  held = new Promise((resolve) => { release = resolve; });
+  t += 2000;
+  await read();
+  t += 2500;
+  assert.equal(await read(), false);
+  assert.equal(failures.length, 1, 'a stuck read counts as a failed read');
+  release(); await settled();
+}
+{ // B1: a stuck read's late "locked" applies
+  const g = slowGate(() => false);
+  assert.equal(await g.read(), true);
+  g.set({ available: false }); // the stuck read will answer "locked" when released
+  const release = g.hold(); g.advance(2000);
+  assert.equal(await g.read(), true, 'the last answer serves while the read is slow');
+  g.advance(2500);
+  assert.equal(await g.read(), true, 'a stuck read after an open answer stays open inside the grace window');
+  release(); await settled();
+  assert.equal(await g.read(), false, "a stuck read's late 'locked' applies");
+}
+{ // with the override present, a request that finds a read pending is closed
+  const g = slowGate(() => true);
+  assert.equal(await g.read(), true, 'a successful open read wins over the override');
+  const release = g.hold(); g.advance(2000);
+  const answers = await Promise.all(Array.from({ length: 10 }, () => g.read()));
+  assert.ok(answers.every((a) => a === false), 'the override closes while a read is pending');
+  release(); await settled();
+  assert.equal(await g.read(), true, 'the pending read answered open');
+}
+{ // until the gate has an answer, a request waits for the read however long it takes
+  const g = slowGate(() => false);
+  g.set({ available: false });
+  const release = g.hold();
+  const first = g.read();
+  g.advance(10_000);
+  const second = g.read();
+  assert.equal((await resolvesWithin(second, 50)).done, false, 'no request serves before the first read answers');
+  release();
+  assert.equal(await first, false, 'the first request during a lockdown is closed');
+  assert.equal(await second, false);
+}
+{ // after a failed first read, the next read is awaited too
+  const g = slowGate(() => false);
+  g.set('fail');
+  assert.equal(await g.read(), true, 'no answer yet: a failed read stays open');
+  g.set({ available: false });
+  const release = g.hold(); g.advance(2000);
+  const next = g.read();
+  assert.equal((await resolvesWithin(next, 50)).done, false, 'nothing serves open while the read after a failed first read is pending');
+  release();
+  assert.equal(await next, false, "that read's lockdown applies");
 }
 console.log('public availability gate: ok');

@@ -422,26 +422,171 @@ func TestStuckReadCountsAsFailed(t *testing.T) {
 	}
 }
 
-// A first read that never finishes releases its waiters after stuckReadAfter
-// and is decided by the failed-read rules, so the override still closes the gate.
-func TestStuckFirstReadFollowsFailureRules(t *testing.T) {
-	for _, override := range []bool{false, true} {
-		g := newSlowGate(t, override)
-		clock = time.Now
-		stuckReadAfter = 30 * time.Millisecond
-		stuck := g.holdReads(false)
-		start := time.Now()
-		want := 200
-		if override {
-			want = 503
+// returnsWithin reports whether f returns within d of real time, so a test can
+// show that a request is still waiting for a held read.
+func returnsWithin(d time.Duration, f func() int) (int, bool) {
+	got := make(chan int, 1)
+	go func() { got <- f() }()
+	select {
+	case code := <-got:
+		return code, true
+	case <-time.After(d):
+		return 0, false
+	}
+}
+
+// waitFor polls status (without moving the clock, so no new read starts) until
+// it returns want.
+func (g *slowGate) waitFor(want int, why string) {
+	deadline := time.Now().Add(2 * time.Second)
+	for g.status() != want {
+		if time.Now().After(deadline) {
+			g.t.Fatalf("%s: want %d", why, want)
 		}
-		if code := g.status(); code != want {
-			t.Fatalf("override=%t: a stuck first read gave %d, want %d", override, code, want)
-		}
-		if took := time.Since(start); took > time.Second {
-			t.Fatalf("a stuck first read held the request for %v", took)
-		}
-		close(stuck)
+		time.Sleep(2 * time.Millisecond)
+	}
+}
+
+// A stuck read after a known lockdown counts as failed and never reopens the
+// gate; its late "open" answer is dropped.
+func TestStuckReadAfterKnownLockdownStaysClosed(t *testing.T) {
+	g := newSlowGate(t, false)
+	g.set(true, nil)
+	if g.status() != 503 {
+		t.Fatal("a lockdown read closes the gate")
+	}
+	g.set(false, nil) // the stuck read will answer "open" when released
+	release := g.holdReads(false)
+	g.advance(2 * time.Second)
+	if g.status() != 503 {
+		t.Fatal("a known lockdown holds while the read is slow")
+	}
+	failures := gateReadFailures.Load()
+	g.advance(stuckReadAfter)
+	if g.status() != 503 {
+		t.Fatal("a stuck read after a known lockdown reopened the gate")
+	}
+	if gateReadFailures.Load() != failures+1 {
+		t.Fatal("a stuck read counts as a failed read")
+	}
+	close(release)
+	time.Sleep(20 * time.Millisecond)
+	if g.status() != 503 {
+		t.Fatal("a stuck read's late 'open' reopened a known lockdown")
+	}
+}
+
+// A stuck read's late "locked" answer applies: a lockdown is never dropped.
+func TestStuckReadLateLockedApplies(t *testing.T) {
+	g := newSlowGate(t, false)
+	if g.status() != 200 {
+		t.Fatal("first read answers open")
+	}
+	g.set(true, nil) // the stuck read will answer "locked" when released
+	release := g.holdReads(false)
+	g.advance(2 * time.Second)
+	if g.status() != 200 {
+		t.Fatal("the last answer serves while the read is slow")
+	}
+	g.advance(stuckReadAfter)
+	if g.status() != 200 {
+		t.Fatal("a stuck read after an open answer stays open inside the grace window")
+	}
+	close(release)
+	g.waitFor(503, "a stuck read's late 'locked' must apply")
+}
+
+// With the local override present, a request that finds a read still in flight
+// after the wait budget is closed, as when every request waited for the read.
+func TestOverrideClosesWhileReadPending(t *testing.T) {
+	g := newSlowGate(t, true)
+	if g.status() != 200 {
+		t.Fatal("a successful open read wins over the override")
+	}
+	release := g.holdReads(false)
+	g.advance(2 * time.Second)
+	if codes := g.statuses(20); !allEqual(codes, 503) {
+		t.Fatalf("with the override, requests during a pending read got %v", codes)
+	}
+	close(release)
+	g.waitFor(200, "the pending read answered open")
+}
+
+// Until the gate has had a successful answer, a request waits for the read in
+// flight however long it takes, as before: it never serves "open" on a stuck
+// first read, and a lockdown that read returns applies to it.
+func TestFirstReadIsAwaitedPastTheStuckLimit(t *testing.T) {
+	g := newSlowGate(t, false)
+	g.set(true, nil)
+	release := g.holdReads(false)
+	waiting := make(chan int, 1)
+	go func() { waiting <- g.status() }()
+	time.Sleep(20 * time.Millisecond)
+	g.advance(stuckReadAfter + time.Second)
+	if _, done := returnsWithin(50*time.Millisecond, g.status); done {
+		t.Fatal("a request served before the first read answered")
+	}
+	close(release)
+	if code := <-waiting; code != 503 {
+		t.Fatalf("the first request during a lockdown got %d", code)
+	}
+	g.waitFor(503, "the first read's lockdown applies")
+}
+
+// After a failed first read (a restart during a database outage), the next
+// read is awaited too: with no successful answer yet, nothing serves "open"
+// while a read is pending.
+func TestReadAfterFailedFirstReadIsAwaited(t *testing.T) {
+	g := newSlowGate(t, false)
+	g.set(false, errDown)
+	if g.status() != 200 {
+		t.Fatal("no answer yet: a failed read stays open")
+	}
+	g.set(true, nil)
+	release := g.holdReads(false)
+	g.advance(2 * time.Second)
+	if _, done := returnsWithin(50*time.Millisecond, g.status); done {
+		t.Fatal("a request served open while the read after a failed first read was pending")
+	}
+	close(release)
+	g.waitFor(503, "the read's lockdown applies")
+}
+
+// Requests overlap reads that are completing, so the answer step must read the
+// gate state under its lock. Run with -race: without the lock the detector
+// reports the races.
+func TestConcurrentRequestsWhileReadsComplete(t *testing.T) {
+	var ticks atomic.Int64
+	base := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
+	clock = func() time.Time { return base.Add(time.Duration(ticks.Add(int64(300 * time.Millisecond)))) }
+	lockdownOverride = func() bool { return false }
+	gateWaitBudget = time.Millisecond
+	var reads atomic.Int64
+	handler := publicAvailability(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) }),
+		func(context.Context) (bool, error) { reads.Add(1); return false, nil })
+	var wg sync.WaitGroup
+	var bad atomic.Int64
+	for range 8 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for range 500 {
+				w := httptest.NewRecorder()
+				handler.ServeHTTP(w, httptest.NewRequest("GET", "/api/home", nil))
+				if w.Code != 200 {
+					bad.Add(1)
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	time.Sleep(50 * time.Millisecond) // let the last reads finish before the clock is restored
+	t.Cleanup(func() { clock = time.Now; gateWaitBudget = 50 * time.Millisecond })
+	if bad.Load() != 0 {
+		t.Fatalf("%d requests were closed with every read answering open", bad.Load())
+	}
+	if reads.Load() < 100 {
+		t.Fatalf("reads kept completing during the requests: %d", reads.Load())
 	}
 }
 

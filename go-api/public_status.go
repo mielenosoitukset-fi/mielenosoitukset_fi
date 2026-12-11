@@ -68,8 +68,9 @@ var clock = time.Now
 var gateWaitBudget = 50 * time.Millisecond
 
 // stuckReadAfter is when a status read that ignored its one-second timeout
-// counts as failed: the failed-read rules below then decide, a new read starts
-// and the stuck read's late answer is dropped. Replaceable in tests.
+// counts as failed, once the gate has had a successful answer: the failed-read
+// rules below then decide and a new read starts. The stuck read's late answer is
+// dropped, except a late "locked", which always applies. Replaceable in tests.
 var stuckReadAfter = 2 * time.Second
 
 var errStuckRead = errors.New("lockdown status read did not finish")
@@ -79,13 +80,15 @@ var errStuckRead = errors.New("lockdown status read did not finish")
 // The read runs on its own, not under the lock: while it is in flight, other
 // requests use the last answer (after waiting at most gateWaitBudget), so a slow
 // database does not queue every request, cached ones included, behind one read.
-// Until the first read has finished every request waits for it (at most
-// stuckReadAfter), so a process started during a lockdown never serves before
-// it has asked.
+// With the local override present, a request that finds the read still in
+// flight after that wait is closed, as it was when every request waited for the
+// read. Until the gate has had a successful answer, every request waits for the
+// read in flight however long it takes, as before, so a process started during
+// a lockdown never serves before it has asked.
 func publicAvailability(next http.Handler, read func(context.Context) (bool, error)) http.Handler {
 	var mu sync.Mutex
 	var checked, lastOpen, lastLog, readStarted time.Time
-	var locked, answered, everLocked, readOnce bool
+	var locked, answered, everLocked bool
 	var readErr error
 	var inflight chan struct{}
 	var generation uint64
@@ -103,7 +106,7 @@ func publicAvailability(next http.Handler, read func(context.Context) (bool, err
 	}
 	// apply records a read's outcome. Called with mu held.
 	apply := func(isLocked bool, err error) {
-		locked, readErr, readOnce = isLocked, err, true
+		locked, readErr = isLocked, err
 		checked = clock()
 		switch {
 		case readErr != nil:
@@ -123,15 +126,23 @@ func publicAvailability(next http.Handler, read func(context.Context) (bool, err
 		mu.Lock()
 		defer mu.Unlock()
 		if mine != generation {
-			return // abandoned as stuck; its waiters were released then
+			// Abandoned as stuck; its waiters were released then. A late
+			// "locked" still applies, so a lockdown is never dropped; a late
+			// "open" or failure is dropped, as a newer read may have answered.
+			if err == nil && isLocked {
+				apply(true, nil)
+			}
+			return
 		}
 		apply(isLocked, err)
 		inflight = nil
 		close(done)
 	}
-	// abandonStuck gives up on a read in flight for stuckReadAfter. Called with mu held.
+	// abandonStuck gives up on a read in flight for stuckReadAfter. Before the
+	// first successful answer it never does: requests wait for the read, as
+	// before. Called with mu held.
 	abandonStuck := func() {
-		if inflight != nil && clock().Sub(readStarted) >= stuckReadAfter {
+		if answered && inflight != nil && clock().Sub(readStarted) >= stuckReadAfter {
 			generation++
 			apply(false, errStuckRead)
 			close(inflight)
@@ -154,16 +165,23 @@ func publicAvailability(next http.Handler, read func(context.Context) (bool, err
 			readStarted = clock()
 			go refresh(inflight, generation)
 		}
-		wait, budget := inflight, gateWaitBudget
-		if !readOnce {
-			budget = stuckReadAfter
-		}
+		wait, waitAll := inflight, !answered
 		mu.Unlock()
-		if wait != nil {
-			timer := time.NewTimer(budget)
+		waitedOut, gone := false, false
+		switch {
+		case wait == nil:
+		case waitAll:
+			select {
+			case <-wait:
+			case <-r.Context().Done():
+				gone = true
+			}
+		default:
+			timer := time.NewTimer(gateWaitBudget)
 			select {
 			case <-wait:
 			case <-timer.C:
+				waitedOut = true
 			}
 			timer.Stop()
 		}
@@ -179,6 +197,11 @@ func publicAvailability(next http.Handler, read func(context.Context) (bool, err
 			default:
 				unavailable = clock().Sub(lastOpen) > availabilityGrace
 			}
+		}
+		if (waitedOut && inflight == wait && lockdownOverride()) || gone {
+			// The override closes while a read is still pending, as when
+			// every request waited for it; a client that left gets no page.
+			unavailable = true
 		}
 		mu.Unlock()
 		if r.URL.Path == "/api/public-status" {

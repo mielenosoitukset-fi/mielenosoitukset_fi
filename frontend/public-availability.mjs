@@ -6,12 +6,15 @@
 // stays open. The local emergency override closes the gate on every failed read
 // (PUBLIC_LOCKDOWN_OVERRIDE=closed, or the file PUBLIC_LOCKDOWN_OVERRIDE_FILE,
 // default /etc/mielenosoitukset/lockdown-override, exists). See docs/decisions.md.
-// Once a read has finished, a request that finds the next read in flight waits
-// at most PUBLIC_GATE_WAIT_MS (default 50 ms) and then uses the last answer, so a
-// slow status read does not hold every page behind it. Until the first read has
-// finished, every request waits for it. A read still in flight after
-// STUCK_READ_MS ignored its own timeout: it counts as a failed read, the rules
-// above decide, and its late answer is dropped.
+// Once the gate has had an answer, a request that finds the next read in flight
+// waits at most PUBLIC_GATE_WAIT_MS (default 50 ms) and then uses the last
+// answer, so a slow status read does not hold every page behind it; with the
+// override present it is closed instead, as when every request waited for the
+// read. Until the gate has had an answer, every request waits for the read in
+// flight however long it takes, as before. After that, a read still in flight
+// after STUCK_READ_MS ignored its own timeout: it counts as a failed read, the
+// rules above decide, and its late answer is dropped unless it is "locked",
+// which always applies.
 import { existsSync } from 'node:fs';
 
 const staleSeconds = Number.parseInt(process.env.PUBLIC_GATE_STALE_SECONDS ?? '', 10);
@@ -34,7 +37,6 @@ export function availabilityReader(apiReadBase, fetcher = fetch, now = Date.now,
   let everLocked = false;
   let failures = 0;
   let lastLogAt = 0;
-  let readOnce = false;
   let pending;
   let pendingSince = 0;
   let generation = 0;
@@ -55,7 +57,6 @@ export function availabilityReader(apiReadBase, fetcher = fetch, now = Date.now,
       available = answer;
     }
     expires = now() + 1000;
-    readOnce = true;
     return available;
   };
   const within = (promise, ms, late) => {
@@ -64,7 +65,7 @@ export function availabilityReader(apiReadBase, fetcher = fetch, now = Date.now,
     return Promise.race([promise, fallback]).finally(() => clearTimeout(timer));
   };
   return async function read() {
-    if (pending && now() - pendingSince >= stuckReadMs) {
+    if (answered && pending && now() - pendingSince >= stuckReadMs) {
       generation += 1;
       pending = null;
       settle(undefined);
@@ -82,10 +83,14 @@ export function availabilityReader(apiReadBase, fetcher = fetch, now = Date.now,
           const data = response.ok ? await response.json() : null;
           if (typeof data?.available === 'boolean') answer = data.available;
         } catch { /* No answer; decided below. */ }
-        return mine === generation ? settle(answer) : available;
+        if (mine === generation) return settle(answer);
+        // Abandoned as stuck: a late "locked" still applies, so a lockdown is
+        // never dropped; a late "open" or failure is dropped.
+        if (answer === false) settle(false);
+        return available;
       })().finally(() => { if (mine === generation) pending = null; });
     }
-    if (!readOnce) return within(pending, stuckReadMs, read);
-    return within(pending, waitBudgetMs, () => available);
+    if (!answered) return pending;
+    return within(pending, waitBudgetMs, () => (override() ? false : available));
   };
 }
