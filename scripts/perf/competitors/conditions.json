@@ -1,0 +1,56 @@
+{
+  "_comment": "Fallback copy of the mission harness conditions (scripts/perf/bench.config.json, unpublished draft of 2026-12-11), used only while that file is not on this branch. journeys.mjs prefers ../bench.config.json when it exists and records which file and its SHA-256 in every result.",
+  "profiles": {
+    "mobile": {
+      "cpu_slowdown": 4,
+      "latency_ms": 150,
+      "download_bits_per_s": 1600000,
+      "upload_bits_per_s": 750000,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "device_scale_factor": 3,
+      "is_mobile": true,
+      "has_touch": true,
+      "user_agent": "Mozilla/5.0 (Linux; Android 11; moto g power (2022)) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36 moso-velocity-bench/1"
+    },
+    "desktop": {
+      "cpu_slowdown": 1,
+      "latency_ms": 40,
+      "download_bits_per_s": 10000000,
+      "upload_bits_per_s": 10000000,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "device_scale_factor": 1,
+      "is_mobile": false,
+      "has_touch": false,
+      "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36 moso-velocity-bench/1"
+    }
+  },
+  "throttling_note": "Chrome DevTools Protocol request-level emulation (Network.emulateNetworkConditions, Emulation.setCPUThrottlingRate). Latency is added per request on top of the real path from the test machine; it is not packet-level RTT, so TCP/TLS round trips are under-represented compared with a real 150 ms link. Chromium 145 delivers response headers before the emulated delay (checked: a 100-byte page has responseStart 1 ms, responseEnd 157 ms at 150 ms latency), so lab TTFB is the real network path plus server time and excludes emulated latency; the latency shows in FCP and LCP. The desktop upload rate is not in the protocol; 10 Mbit/s is assumed. Local fixture targets are served through a gzip level 6 proxy, as production compresses.",
+  "runs": 15,
+  "cache_states": [
+    "cold",
+    "warm"
+  ],
+  "cache_note": "cold = first navigation in a fresh browser context; warm = a second navigation to the same URL in the same context right after.",
+  "observation": {
+    "after_load_quiet_ms": 3000,
+    "network_idle_timeout_ms": 15000,
+    "max_ms": 45000,
+    "tbt_window": "From FCP to the end of observation: load event, then network idle (500 ms without requests, at most network_idle_timeout_ms), then after_load_quiet_ms. Lighthouse ends the window at TTI instead; values are comparable only within this harness."
+  },
+  "min_navigation_interval_ms": 1000,
+  "blocked_urls": [
+    "*/api/analytics/*",
+    "*static.cloudflareinsights.com/*",
+    "*/cdn-cgi/rum*"
+  ],
+  "blocked_urls_note": "Pageview, event, track_view and Web Vitals beacons and the Cloudflare Web Analytics beacon (injected at the edge) are blocked so lab runs never enter production statistics. The Cloudflare beacon also fails TLS on the maintainer's network (ERR_SSL_PROTOCOL_ERROR), so blocking keeps machines comparable; real visitors load it after the page. Blocked with Network.setBlockedURLs, which keeps the HTTP cache on (Playwright routing would disable it).",
+  "first_party_domains": [
+    "mielenosoitukset.fi"
+  ]
+}

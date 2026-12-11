@@ -1,0 +1,13 @@
+{
+  "name": "moso-perf-competitors",
+  "private": true,
+  "type": "module",
+  "description": "VELOCITY competitor benchmark: journey runner and summaries. Pins the same playwright-core and web-vitals versions as the mission harness in scripts/perf.",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "dependencies": {
+    "playwright-core": "1.58.0",
+    "web-vitals": "6.2.2"
+  }
+}
