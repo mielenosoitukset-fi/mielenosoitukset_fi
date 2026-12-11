@@ -68,3 +68,9 @@ def test_public_head_loads_one_shell_bundle_with_content_stamps():
             f"{name} stamp is stale: run python scripts/build_public_css.py")
     order = [head.index(f"/static/css/{name}") for name in ("public-base.css", "public-fonts.css", "public-shell.css")]
     assert order == sorted(order) and head.index("/static/fa-subset/fa-subset.css") < order[2]
+
+
+def test_purge_keeps_rules_for_classes_libraries_add_at_runtime():
+    # flatpickr builds the date picker's markup itself; user-workspace.css styles it.
+    shell = (STATIC / "css" / "public-shell.css").read_text(encoding="utf-8")
+    assert ".flatpickr-weekday" in shell and ".numInputWrapper" in shell
