@@ -12,23 +12,26 @@ Same rule as the Go API and the React host (see docs/decisions.md):
   ``PUBLIC_LOCKDOWN_OVERRIDE_FILE`` (default
   ``/etc/mielenosoitukset/lockdown-override``) exists.
 
-The status is read in the background, at most once a second. Once a first read
-has finished, a request that finds the next read still running waits at most
-``PUBLIC_GATE_WAIT_MS`` (default 50 ms) and then uses the last answer, so a slow
-database does not hold every request. While the emergency override is set, a
-request that finds a read still running after that wait is closed, as it was
-when every request waited for the read. The first read after a start is
-awaited, so a process started during a lockdown never serves before it has
-asked.
+The status is read in the background, at most once a second. Once the gate has
+had a successful answer, a request that finds the next read still running waits
+at most ``PUBLIC_GATE_WAIT_MS`` (default 50 ms) and then uses the last answer,
+so a slow database does not hold every request. While the emergency override is
+set, such a request is closed instead, as it was when every request waited for
+the read and the read then failed. Until the gate has had a successful answer
+(after a start, or after only failed reads), every request waits for the read in
+flight however long it takes, as before, so a process started during a lockdown
+never serves before it has asked.
 
-A slow read that finishes is a successful read, however slow: the read is
-bounded by ``READ_TIMEOUT`` (the caller passes it to the database driver), so
-only a read that fails or exceeds that bound counts as failed, as before. A read
-still running ``STUCK_AFTER`` seconds after it started has ignored that bound:
-it counts as a failed read and its late answer is dropped. A new read may start
-while one abandoned read is still running, so the gate recovers as soon as the
-database answers again; no new read starts while ``MAX_ABANDONED`` (two) are, so
-at most two reads run at once and stuck reads cannot drain the connection pool.
+The read has no timeout beyond the database client's own, as before, so a slow
+read that finishes is applied like any other. Once the gate has had a
+successful answer, a read still running ``STUCK_AFTER`` seconds after it
+started is abandoned: it counts as a failed read and a new read may start. Its
+late answer is dropped if it is "open" or a failure, because a newer read may
+already have answered; a late "locked" always applies, so a lockdown is never
+dropped. A new read may start while one abandoned read is still running, so the
+gate recovers as soon as the database answers again; no new read starts while
+``MAX_ABANDONED`` (two) are, so at most two reads run at once and stuck reads
+cannot drain the connection pool.
 """
 
 import logging
@@ -40,13 +43,12 @@ log = logging.getLogger(__name__)
 
 DEFAULT_OVERRIDE_FILE = "/etc/mielenosoitukset/lockdown-override"
 
-# The status read's own bound, in seconds. It is at least the database client's
-# server-selection timeout (5 s), so reads that succeeded before this gate read
-# in the background still succeed; only reads that would have failed or hung
-# count as failures.
-READ_TIMEOUT = 10.0
-# A read still running this long after it started has ignored READ_TIMEOUT.
-STUCK_AFTER = READ_TIMEOUT + 2.0
+# A watchdog, not a read timeout: once the gate has had a successful answer, a
+# read still running this many seconds after it started is abandoned and counts
+# as failed. The value is a judgment, not a measurement. While every read takes
+# longer, failed-read rules apply: an open site closes after the stale window,
+# and a lifted lockdown is not applied until a read finishes in time.
+STUCK_AFTER = 12.0
 # No new read starts while this many abandoned reads are still running.
 MAX_ABANDONED = 2
 
@@ -103,7 +105,6 @@ class PublicGate:
         self._failed = False
         self.failures = 0
         self._last_log = float("-inf")
-        self._read_once = False
         self._inflight = None  # threading.Event set when the current read is applied or abandoned
         self._read_started = 0.0
         self._generation = 0
@@ -125,7 +126,6 @@ class PublicGate:
             self._ever_locked = value
             self._last_open = 0.0 if value else now
         self._checked = now
-        self._read_once = True
 
     def _run(self, done, mine):
         # The default covers a read ended by something other than an Exception
@@ -138,18 +138,23 @@ class PublicGate:
         finally:
             with self._lock:
                 if mine in self._abandoned:
-                    # Abandoned as stuck: its answer is dropped and its slot is free again.
+                    # Abandoned as stuck: its slot is free again. A late "locked"
+                    # still applies, so a lockdown is never dropped; a late
+                    # "open" or failure is dropped, as a newer read may have answered.
                     self._abandoned.discard(mine)
+                    if exc is None and value:
+                        self._apply(True, None)
                 elif mine == self._generation:
                     self._apply(value, exc)
                     self._inflight = None
                     done.set()
 
-    def _abandon_stuck(self, force=False):
-        """Count a read that is still running after ``stuck_after`` as failed. Lock held."""
-        if self._inflight is None:
+    def _abandon_stuck(self):
+        """Count a read still running after ``stuck_after`` as failed. Never before
+        the first successful answer: requests wait for the read then. Lock held."""
+        if self._inflight is None or not self._answered:
             return
-        if not force and self._clock() - self._read_started < self._stuck_after:
+        if self._clock() - self._read_started < self._stuck_after:
             return
         self._abandoned.add(self._generation)
         self._generation += 1
@@ -181,8 +186,7 @@ class PublicGate:
                 self._inflight, self._read_started = threading.Event(), self._clock()
                 start = (self._inflight, self._generation)
             done = self._inflight
-            first = not self._read_once
-            budget = self._stuck_after if first else self._wait_budget
+            wait_all = not self._answered
         if start is not None:
             try:
                 self._spawn(self._run, *start)
@@ -193,11 +197,14 @@ class PublicGate:
                         self._apply(False, error)
                         self._inflight = None
                 start[0].set()
-        waited_out = done is not None and not done.wait(budget)
+        waited_out = False
+        if done is not None:
+            if wait_all:
+                done.wait()  # no answer yet: wait for the read, as before
+            else:
+                waited_out = not done.wait(self._wait_budget)
         with self._lock:
-            # The first read is awaited for its whole budget; if it has not
-            # finished by then, it is stuck whatever the clock says.
-            self._abandon_stuck(force=waited_out and first and self._inflight is done)
+            self._abandon_stuck()
             if waited_out and self._inflight is done and self._override():
                 # A request used to wait for this read and was closed when it
                 # failed; with the override set it is closed rather than served

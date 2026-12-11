@@ -9,7 +9,7 @@ import threading
 import time
 import uuid
 import hashlib
-from mielenosoitukset_fi.utils.public_gate import READ_TIMEOUT as PUBLIC_GATE_READ_TIMEOUT, PublicGate
+from mielenosoitukset_fi.utils.public_gate import PublicGate
 
 # Served during a lockdown: Hallinto sign-in (OIDC issuer and the internal
 # backchannel) and the campaign pages the maintenance page links to.
@@ -5124,7 +5124,7 @@ def init_routes(app):
         )
         return render_template("upcoming/translations.html", translation_join_csrf_token=token)
     
-    _public_gate = PublicGate(lambda: site_locked(mongo, timeout=PUBLIC_GATE_READ_TIMEOUT))
+    _public_gate = PublicGate(lambda: site_locked(mongo))
 
     @app.before_request
     def _check_panic_mode():

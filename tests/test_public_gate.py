@@ -1,7 +1,7 @@
 import threading
 import time
 
-from mielenosoitukset_fi.utils import public_gate, site_lock
+from mielenosoitukset_fi.utils import public_gate
 from mielenosoitukset_fi.utils.public_gate import PublicGate, gate_wait_budget, stale_window
 
 
@@ -173,7 +173,7 @@ def test_slow_read_does_not_hold_requests():
 
 
 def test_slow_read_that_succeeds_keeps_the_site_open():
-    """A read slower than the wait budget but within READ_TIMEOUT is a success,
+    """A read slower than the wait budget but within the watchdog is a success,
     however long the database stays slow: the site must not close after the
     stale window while every read still succeeds."""
     slow = SlowRead()
@@ -184,51 +184,19 @@ def test_slow_read_that_succeeds_keeps_the_site_open():
         slow.hold.clear()
         slow.t += 1.5
         assert gate.locked() is False
-        slow.t += public_gate.READ_TIMEOUT - 1  # in flight this long by the gate's clock
+        slow.t += public_gate.STUCK_AFTER - 2  # in flight this long by the gate's clock
         assert gate.locked() is False
-        assert read_pending(gate), "a slow read is not abandoned before READ_TIMEOUT"
+        assert read_pending(gate), "a slow read is not abandoned before the watchdog"
         slow.hold.set()
         wait_until(lambda: not read_pending(gate))
         slow.t += 120
-        elapsed += 1.5 + public_gate.READ_TIMEOUT - 1 + 120
+        elapsed += 1.5 + public_gate.STUCK_AFTER - 2 + 120
         assert gate.locked() is False
     assert gate.failures == 0
 
 
-def test_read_bound_sits_below_the_stuck_threshold():
-    assert public_gate.READ_TIMEOUT >= 5, "at least the client's server-selection timeout"
-    assert public_gate.STUCK_AFTER > public_gate.READ_TIMEOUT
-    assert PublicGate(lambda: False)._stuck_after == public_gate.STUCK_AFTER
 
 
-def test_site_locked_bounds_the_read_when_asked(monkeypatch):
-    seen = []
-
-    class Recorder:
-        def __init__(self, seconds):
-            seen.append(("enter", seconds))
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *exc):
-            seen.append(("exit", None))
-            return False
-
-    class Panic:
-        def find_one(self, query, projection):
-            seen.append(("read", query["panic"]))
-            return {"_id": 1}
-
-    class Db:
-        panic = Panic()
-
-    monkeypatch.setattr(site_lock.pymongo, "timeout", Recorder)
-    assert site_lock.site_locked(Db(), timeout=public_gate.READ_TIMEOUT) is True
-    assert seen == [("enter", public_gate.READ_TIMEOUT), ("read", True), ("exit", None)]
-    seen.clear()
-    assert site_lock.site_locked(Db()) is True
-    assert seen == [("read", True)], "other callers keep their behaviour"
 
 
 def test_first_read_is_awaited():
@@ -276,28 +244,6 @@ def test_override_closes_while_a_read_is_pending():
     assert gate.locked() is False, "the read succeeded and said open"
 
 
-def test_stuck_read_counts_as_failed_and_late_answer_is_dropped():
-    slow = SlowRead()
-    gate = slow.gate(wait_budget=0.01, stuck_after=2.0)
-    try:
-        assert gate.locked() is False
-        slow.hold.clear()
-        slow.locked = True  # the stuck read would answer "locked" if it ever finished
-        slow.t += 1.5
-        assert gate.locked() is False, "pending: last answer"
-        slow.t += 2.5
-        assert gate.locked() is False, "stuck read counts as failed; open within the stale window"
-        assert gate.failures == 1
-        slow.locked = False
-    finally:
-        slow.hold.set()
-    wait_until(lambda: not gate._abandoned and not read_pending(gate))
-    assert gate.locked() is False, "the stuck read's late 'locked' was dropped"
-    slow.t += 1.5
-    gate.locked()
-    wait_until(lambda: not read_pending(gate))
-    assert gate.locked() is False
-    assert slow.calls >= 3
 
 
 class Scripted:
@@ -444,16 +390,6 @@ def test_failed_thread_start_counts_as_failed_read():
     assert env.check(closed) is True, "the override closes on a failed read"
 
 
-def test_stuck_first_read_follows_failure_rules():
-    for override, want in ((False, False), (True, True)):
-        slow = SlowRead(locked=True)
-        slow.hold.clear()
-        gate = PublicGate(slow.read, override=lambda o=override: o, wait_budget=0.01, stuck_after=0.2)
-        try:
-            assert gate.locked() is want
-            assert gate.failures == 1
-        finally:
-            slow.hold.set()
 
 
 def test_wait_budget_configurable(monkeypatch):
@@ -463,3 +399,130 @@ def test_wait_budget_configurable(monkeypatch):
     assert gate_wait_budget() == 0.2
     monkeypatch.setenv("PUBLIC_GATE_WAIT_MS", "junk")
     assert gate_wait_budget() == 0.05
+
+
+def test_watchdog_is_the_default():
+    assert PublicGate(lambda: False)._stuck_after == public_gate.STUCK_AFTER
+
+
+def test_stuck_read_counts_as_failed_and_late_locked_applies():
+    """B1: a read past the watchdog counts as failed, but a lockdown it returns
+    late is never dropped."""
+    slow = SlowRead()
+    gate = slow.gate(wait_budget=0.01, stuck_after=2.0)
+    try:
+        assert gate.locked() is False
+        slow.hold.clear()
+        slow.locked = True  # the stuck read answers "locked" when released
+        slow.t += 1.5
+        assert gate.locked() is False, "pending: last answer"
+        slow.t += 2.5
+        assert gate.locked() is False, "stuck read counts as failed; open within the stale window"
+        assert gate.failures == 1
+    finally:
+        slow.hold.set()
+    wait_until(lambda: not gate._abandoned)
+    assert gate.locked() is True, "the stuck read's late 'locked' applies at once"
+    assert slow.calls == 2, "no new read was needed to see it"
+
+
+def test_stuck_read_after_known_lockdown_stays_closed():
+    """B2: a stuck read after a known lockdown never reopens the gate, and its
+    late 'open' is dropped."""
+    slow = SlowRead(locked=True)
+    gate = slow.gate(wait_budget=0.01, stuck_after=2.0)
+    try:
+        assert gate.locked() is True
+        slow.hold.clear()
+        slow.locked = False  # the stuck read answers "open" when released
+        slow.t += 1.5
+        assert gate.locked() is True
+        slow.t += 2.5
+        assert gate.locked() is True, "a stuck read after a known lockdown never reopens"
+        assert gate.failures == 1
+    finally:
+        slow.hold.set()
+    wait_until(lambda: not gate._abandoned)
+    assert gate.locked() is True, "the stuck read's late 'open' is dropped"
+
+
+def test_late_open_never_overrides_a_newer_lockdown():
+    """B3: read A is abandoned; a newer read B says 'locked'; A's late 'open'
+    then lands and must be dropped."""
+    hold_a = threading.Event()
+    script = Scripted([False, (hold_a, False), True])
+    gate = script.gate()
+    try:
+        assert gate.locked() is False
+        script.t += 1.5
+        gate.locked()  # read A starts and is held
+        script.t += 2.5
+        gate.locked()  # A abandoned as stuck
+        assert gate.failures == 1
+        script.t += 1.5
+        gate.locked()  # read B starts and answers "locked"
+        wait_until(lambda: not read_pending(gate))
+        assert gate.locked() is True
+    finally:
+        hold_a.set()
+    wait_until(lambda: not gate._abandoned)
+    assert gate.locked() is True, "a late 'open' never overrides a newer lockdown"
+    assert script.calls == 3
+
+
+def test_first_read_is_awaited_past_the_watchdog():
+    """Cold start: until the gate has had a successful answer, a request waits
+    for the read however long it takes, as before; it is never served 'open'
+    while that read is pending."""
+    slow = SlowRead(locked=True)
+    slow.hold.clear()
+    gate = slow.gate(wait_budget=0.01, stuck_after=2.0)
+    answers = []
+    callers = [threading.Thread(target=lambda: answers.append(gate.locked())) for _ in range(3)]
+    try:
+        callers[0].start()
+        wait_until(lambda: slow.calls == 1)
+        slow.t += 30  # far past the watchdog by the gate's clock
+        for c in callers[1:]:
+            c.start()
+        for c in callers:
+            c.join(0.1)
+            assert c.is_alive(), "no request is served before the first read answers"
+        assert gate.failures == 0, "no read is abandoned before the first answer"
+    finally:
+        slow.hold.set()
+    for c in callers:
+        c.join(5)
+    assert answers == [True, True, True]
+
+
+def test_read_after_failed_first_read_is_awaited():
+    """A restart during an outage: after a failed first read there is still no
+    answer, so the next read is awaited too."""
+    hold = threading.Event()
+    script = Scripted([RuntimeError, (hold, True)])
+    real_read = script.read
+
+    def read():
+        if script.steps and script.steps[0] is RuntimeError:
+            script.steps.pop(0)
+            script.calls += 1
+            raise TimeoutError("database unavailable")
+        return real_read()
+
+    script.read = read
+    gate = PublicGate(script.read, clock=lambda: script.t, override=lambda: False,
+                      wait_budget=0.01, stuck_after=2.0)
+    assert gate.locked() is False, "no answer yet: a failed read stays open"
+    assert gate.failures == 1
+    script.t += 1.5
+    answers = []
+    caller = threading.Thread(target=lambda: answers.append(gate.locked()))
+    try:
+        caller.start()
+        caller.join(0.1)
+        assert caller.is_alive(), "nothing is served 'open' while that read is pending"
+    finally:
+        hold.set()
+    caller.join(5)
+    assert answers == [True], "that read's lockdown applies"
