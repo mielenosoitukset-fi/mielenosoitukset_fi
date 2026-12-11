@@ -1,0 +1,1 @@
+- Admin analytics: the overview now shows the Web Vitals field report: p50 to p99 with 95 % intervals, good and poor shares and sample counts for mobile, desktop and tablet over 24 hours, 7 days and 28 days, with release and measurement-change markers and a data-quality table. Values above the top bucket are shown as lower bounds.

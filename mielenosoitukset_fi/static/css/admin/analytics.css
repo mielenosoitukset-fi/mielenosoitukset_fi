@@ -311,3 +311,65 @@ html.dark {
   color: var(--admin-workspace-muted, inherit);
   font-variant-numeric: tabular-nums;
 }
+
+/* Field report: percentile interval under the value, device captions and
+   the release/definition annotation list. */
+.admin-site-analytics__interval {
+  display: block;
+  color: var(--admin-workspace-muted);
+  font-size: .8rem;
+  white-space: nowrap;
+}
+
+.admin-site-analytics__field-table caption {
+  caption-side: top;
+  padding: 1.5rem 0 .5rem;
+  color: var(--admin-workspace-blue-dark);
+  font-weight: 700;
+}
+
+.admin-site-analytics__field-table td {
+  white-space: nowrap;
+}
+
+.admin-site-analytics__annotations {
+  margin: 0 0 1.25rem;
+  padding-left: 1.25rem;
+}
+
+.admin-site-analytics__subheading {
+  margin: 1.75rem 0 .6rem;
+  color: var(--admin-workspace-text);
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+/* Both device tables share one column grid so the same percentile sits in the
+   same place for mobile and desktop. */
+.admin-site-analytics__device-table {
+  width: 100%;
+  min-width: 64rem;
+  table-layout: fixed;
+}
+
+.admin-site-analytics__device-table :is(th, td) {
+  padding-right: .75rem;
+  padding-left: .75rem;
+}
+
+.admin-site-analytics__nowrap {
+  white-space: nowrap;
+}
+
+/* Let a long interval wrap after "väli"; the numbers keep their no-break
+   spaces, so a value never splits. */
+.admin-site-analytics__device-table td,
+.admin-site-analytics__device-table .admin-site-analytics__interval {
+  white-space: normal;
+}
+
+.admin-site-analytics__col-metric { width: 7%; }
+.admin-site-analytics__col-count { width: 7.5%; }
+.admin-site-analytics__col-percentile { width: 12%; }
+.admin-site-analytics__col-share { width: 7%; }
+.admin-site-analytics__col-share--wide { width: 11.5%; }

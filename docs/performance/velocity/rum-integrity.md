@@ -230,4 +230,57 @@ every user agent containing "bot", so none of them reached the histograms.
 
 ### Desktop slower than mobile on /tag, /organization and /calendar
 
-Pending: see the shared VELOCITY notes until this section is filled in.
+Checked on 11 December 2026 with read-only Apache logs (27 Nov – 10 Dec) and
+MongoDB aggregates. Only counts were printed; no addresses, identifiers or full
+URLs were kept.
+
+**Verdict: the slow desktop medians on these three page families come from one
+automated crawler, not from real desktop visitors.** It is the rendering stage
+of the ExaSearchBot crawler. It uses an ordinary desktop Chrome user agent
+(`Chrome/145.0.0.0` on `X11; Linux x86_64`) with no "bot" or "headless" in it,
+so Flask files it as desktop.
+
+- It sends 93 % of desktop vitals visits on tag pages, 81 % on organization
+  pages and 67 % on the calendar, and nothing in the mobile bucket.
+- 1,463 of its 1,464 beacons follow an `ExaSearchBot/1.0` fetch of the same
+  page from the same network 4–7 seconds earlier. Its traffic comes from one
+  network block, runs around the clock and never interacts with the page
+  (INP per TTFB sample 0.07 on tag desktop, against about 0.5 for people).
+- It is not ours: none of it comes from the operator, home or CI addresses.
+- On days when the crawler is light, desktop TTFB p50 on these families is
+  250 ms and LCP p50 1,000 ms, close to mobile (100 ms and 850 ms).
+- Signed-in users (about 0 % of these beacons) and Cloudflare caching (the
+  HTML is `no-store` and `DYNAMIC`, origin p50 about 10 ms on every device) are
+  ruled out.
+
+Until the crawler is kept out, read desktop medians on tag, organization and
+calendar pages as crawler numbers. Keeping it out (robots.txt, a Cloudflare
+rule, or a filter in analytics) changes crawler policy or the measured
+population, so it is the maintainer's decision.
+
+### Coverage: vitals samples per pageview
+
+TTFB samples per server-counted pageview, 14 days (27 Nov – 10 Dec):
+
+| Page family | Desktop | Mobile |
+|---|---|---|
+| Front page | 0.86 | 0.85 |
+| Demonstration list | 1.07 | 1.00 |
+| City | 1.10 | 1.40 |
+| Tag | 0.36 | 1.07 |
+| Organization | 0.52 | 0.98 |
+| Calendar | no pageviews | no pageviews |
+
+- Ratios near 1 mean little survivorship loss on those families. Ratios above
+  1 come from pageviews that are not counted (city calendars, `DNT`), not from
+  extra samples.
+- Tag and organization desktop are low because of the crawler above.
+- The calendar has recorded no pageviews since 4 November:
+  `_public_app_listing_path` does not accept `/calendar`, `/city/<x>/calendar`
+  or the React information pages, so their beacons are dropped. This is a
+  separate bug.
+- Demonstration detail views are stored in the older `analytics` collection
+  without a device, so their ratio cannot be computed per device.
+- Apache shows the page HTML fetched far more often than the JavaScript
+  pageview beacon is sent (tag desktop: 869 page loads, 274 beacons), so both
+  pageviews and vitals miss clients that never run JavaScript.
