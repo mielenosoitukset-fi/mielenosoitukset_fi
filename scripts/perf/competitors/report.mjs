@@ -5,7 +5,11 @@
 //   node scripts/perf/competitors/report.mjs <result.json> [field-crux.json]
 //
 // Lab and field data are printed in separate sections and never combined.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+const harnessStats = new URL('../lib/stats.mjs', import.meta.url);
+const { medianDifference, percentile } = await import(existsSync(harnessStats) ? harnessStats : new URL('./stats-mirror.mjs', import.meta.url));
 
 const [resultFile, fieldFile] = process.argv.slice(2);
 if (!resultFile) { console.error('usage: report.mjs <result.json> [field.json]'); process.exit(2); }
@@ -63,6 +67,40 @@ for (const c of summary.comparisons) {
   out.push(`| ${c.profile} | ${c.cache} | ${c.step} | ${names[c.other]?.name ?? c.other} | ${delta(c.metrics.lcp)} | ${c.step === 'detail' ? delta(c.metrics.essential_ms) : '–'} | ${delta(c.metrics.ttfb)} |`);
 }
 out.push('');
+
+// Fastest site per cell. A site is called fastest only when the bootstrap 95%
+// interval of (runner-up median - its median) lies entirely above 0; otherwise
+// the cell is reported as a tie between them.
+const samplesFile = resultFile.replace(/\.json$/, '.ndjson');
+if (existsSync(samplesFile)) {
+  const samples = readFileSync(samplesFile, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line))
+    .filter(sample => !sample.error && !sample.blocked);
+  const label = id => names[id]?.name ?? id;
+  out.push('### Fastest site per step', '');
+  out.push('Sites ordered by median; "fastest" only where the bootstrap 95% interval of the runner-up minus the fastest lies above 0 (10,000 resamples, seed 1). mielenosoitukset.fi\'s place is shown as rank of the sites measured in that cell.');
+  out.push('');
+  out.push('| Profile | Cache | Step | Metric | Order by median (ms) | Fastest | Runner-up − fastest [95% CI] | mielenosoitukset.fi |');
+  out.push('| --- | --- | --- | --- | --- | --- | ---: | --- |');
+  for (const profile of meta.profiles) {
+    for (const cache of meta.cache_states) {
+      for (const step of meta.steps) {
+        for (const metric of step === 'detail' ? ['lcp', 'essential_ms'] : ['lcp']) {
+          const bySite = sites.map(site => ({ site, values: samples.filter(x => x.site === site && x.step === step && x.profile === profile && x.cache === cache).map(x => x[metric]).filter(Number.isFinite) }))
+            .filter(entry => entry.values.length >= 2)
+            .map(entry => ({ ...entry, median: percentile(entry.values, 50) }))
+            .sort((a, b) => a.median - b.median);
+          if (bySite.length < 2) continue;
+          const [first, second] = bySite;
+          const d = medianDifference(first.values, second.values);
+          const clear = d && d.ci95[0] > 0;
+          const rank = bySite.findIndex(entry => entry.site === 'mielenosoitukset');
+          out.push(`| ${profile} | ${cache} | ${step} | ${metric === 'lcp' ? 'LCP' : 'Heading visible'} | ${bySite.map(entry => `${label(entry.site)} ${Math.round(entry.median)}`).join(' < ')} | ${clear ? label(first.site) : `tie: ${label(first.site)}, ${label(second.site)}`} | ${d ? `${Math.round(d.difference)} [${Math.round(d.ci95[0])}, ${Math.round(d.ci95[1])}]` : '–'} | ${rank < 0 ? 'not measured' : `${rank + 1} of ${bySite.length}`} |`);
+        }
+      }
+    }
+  }
+  out.push('');
+}
 
 if (fieldFile) {
   const field = JSON.parse(readFileSync(fieldFile, 'utf8'));
