@@ -167,11 +167,13 @@ def load_mitigations(path):
     if not isinstance(entries, list):
         raise SystemExit(f"{path}: neither an intervals file nor a Cloudflare audit-log response")
     changes = []
-    for entry in entries:
+    for index, entry in enumerate(entries):
         meta = (entry or {}).get("metadata") or {}
         action = (entry or {}).get("action") or {}
         if meta.get("name") != "security_level" or action.get("result") is False:
             continue
+        if not entry.get("when"):
+            raise SystemExit(f'{path}: security_level change at index {index} has no time ("when")')
         changes.append((_when(entry["when"]), meta.get("old_value"), meta.get("value")))
     changes.sort(key=lambda change: change[0])
     intervals, opened = [], None
@@ -190,11 +192,21 @@ def load_mitigations(path):
 
 
 def mitigation_overlay(intervals, start, end):
-    """Intervals touching the window and the covered hours of each Helsinki date."""
-    first = datetime.datetime.combine(datetime.date.fromisoformat(start), datetime.time(), HELSINKI)
-    last = datetime.datetime.combine(
-        datetime.date.fromisoformat(end) + datetime.timedelta(days=1), datetime.time(), HELSINKI)
-    shown, days = [], {}
+    """Intervals touching the window and the covered hours of each Helsinki date.
+
+    Overlapping intervals (possible in a hand-written file) are counted once.
+    Every time is compared and subtracted in UTC: Python subtracts two
+    datetimes of the same zone by wall clock, which would give a
+    daylight-saving day 24 hours instead of 23 or 25.
+    """
+    utc = datetime.timezone.utc
+
+    def midnight(day):
+        return datetime.datetime.combine(day, datetime.time(), HELSINKI).astimezone(utc)
+
+    first = midnight(datetime.date.fromisoformat(start))
+    last = midnight(datetime.date.fromisoformat(end) + datetime.timedelta(days=1))
+    shown, ranges = [], []
     for begin, finish, mode in intervals:
         lo = max(begin or first, first)
         hi = min(finish or last, last)
@@ -205,10 +217,18 @@ def mitigation_overlay(intervals, start, end):
             "end": finish.isoformat().replace("+00:00", "Z") if finish else None,
             "mode": mode,
         })
+        ranges.append([lo, hi])
+    merged = []
+    for lo, hi in sorted(ranges):
+        if merged and lo <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], hi)
+        else:
+            merged.append([lo, hi])
+    days = {}
+    for lo, hi in merged:
         day = lo.astimezone(HELSINKI).date()
         while True:
-            day_start = datetime.datetime.combine(day, datetime.time(), HELSINKI)
-            day_end = datetime.datetime.combine(day + datetime.timedelta(days=1), datetime.time(), HELSINKI)
+            day_start, day_end = midnight(day), midnight(day + datetime.timedelta(days=1))
             covered = (min(hi, day_end) - max(lo, day_start)).total_seconds()
             if covered > 0:
                 key = day.isoformat()

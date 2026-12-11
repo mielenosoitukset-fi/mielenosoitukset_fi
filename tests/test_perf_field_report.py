@@ -399,3 +399,84 @@ def test_bfcache_restores_are_reported_beside_ttfb_not_in_it(tmp_path):
     output = subprocess.run([sys.executable, str(_SCRIPT), str(path), "7"],
                             capture_output=True, text=True, check=True).stdout
     assert "bfcache_restores=3 (not in TTFB)" in output
+
+
+@pytest.mark.parametrize("export_date, interval, hours", [
+    # Clocks go back on 25 October 2026: that Helsinki date has 25 hours.
+    ("2026-10-26", ("2026-10-24T12:00:00Z", "2026-10-26T12:00:00Z"),
+     {"2026-10-24": 9.0, "2026-10-25": 25.0, "2026-10-26": 14.0}),
+    # Clocks go forward on 29 March 2026: that Helsinki date has 23 hours.
+    ("2026-03-30", ("2026-03-28T12:00:00Z", "2026-03-30T12:00:00Z"),
+     {"2026-03-28": 10.0, "2026-03-29": 23.0, "2026-03-30": 15.0}),
+], ids=["clocks-back", "clocks-forward"])
+def test_daylight_saving_days_count_their_real_length(tmp_path, export_date, interval, hours):
+    report = _load()
+    path = tmp_path / "intervals.json"
+    path.write_text(json.dumps({"intervals": [{"start": interval[0], "end": interval[1]}]}))
+    result = report.main(str(_export(tmp_path, [_doc(export_date, "mobile", "LCP", 1, 900.0, {"b017": 1})])),
+                         7, [], mitigations=str(path))
+    assert result["mitigations"]["hours_by_date"] == hours
+
+
+def test_overlapping_intervals_are_counted_once(tmp_path):
+    report = _load()
+    path = tmp_path / "intervals.json"
+    path.write_text(json.dumps({"intervals": [
+        {"start": "2026-01-15T09:00:00Z", "end": "2026-01-15T11:00:00Z"},
+        {"start": "2026-01-15T10:00:00Z", "end": "2026-01-15T12:00:00Z"},
+        {"start": "2026-01-15T10:30:00Z", "end": "2026-01-15T10:45:00Z"},
+    ]}))
+    result = report.main(str(_export(tmp_path, [_doc("2026-01-15", "mobile", "LCP", 1, 900.0, {"b017": 1})])),
+                         7, [], mitigations=str(path))
+    assert result["mitigations"]["hours_by_date"] == {"2026-01-15": 3.0}
+    assert len(result["mitigations"]["intervals"]) == 3
+
+
+def test_zero_length_and_touching_intervals_are_left_out(tmp_path):
+    report = _load()
+    path = tmp_path / "intervals.json"
+    # The window starts at midnight Helsinki time on 9 Jan, 22:00Z on 8 Jan.
+    path.write_text(json.dumps({"intervals": [
+        {"start": "2026-01-15T09:00:00Z", "end": "2026-01-15T09:00:00Z"},
+        {"start": "2026-01-08T20:00:00Z", "end": "2026-01-08T22:00:00Z"},
+    ]}))
+    result = report.main(str(_export(tmp_path, [_doc("2026-01-15", "mobile", "LCP", 1, 900.0, {"b017": 1})])),
+                         7, [], mitigations=str(path))
+    assert result["mitigations"] == {"intervals": [], "hours_by_date": {}}
+
+
+def test_an_interval_from_before_the_window_counts_from_the_window_start(tmp_path):
+    report = _load()
+    path = tmp_path / "intervals.json"
+    # 22:00 to 01:00 Helsinki time across the window's first midnight.
+    path.write_text(json.dumps({"intervals": [
+        {"start": "2026-01-08T20:00:00Z", "end": "2026-01-08T23:00:00Z"},
+    ]}))
+    result = report.main(str(_export(tmp_path, [_doc("2026-01-15", "mobile", "LCP", 1, 900.0, {"b017": 1})])),
+                         7, [], mitigations=str(path))
+    assert result["mitigations"]["hours_by_date"] == {"2026-01-09": 1.0}
+
+
+def test_other_setting_changes_do_not_end_a_challenge_period(tmp_path):
+    report = _load()
+    path = tmp_path / "audit.json"
+    path.write_text(json.dumps([
+        _audit("2026-01-15T09:00:00Z", "med", "under_attack"),
+        _audit("2026-01-15T09:30:00Z", "off", "on", name="always_use_https"),
+        _audit("2026-01-15T10:30:00Z", "under_attack", "med"),
+    ]))
+    utc = report.datetime.timezone.utc
+    at = lambda text: report.datetime.datetime.fromisoformat(text).replace(tzinfo=utc)
+    assert report.load_mitigations(str(path)) == [
+        (at("2026-01-15T09:00:00"), at("2026-01-15T10:30:00"), "under_attack"),
+    ]
+
+
+def test_audit_entry_without_a_time_fails_clearly(tmp_path):
+    report = _load()
+    path = tmp_path / "audit.json"
+    entry = _audit("2026-01-15T09:00:00Z", "med", "under_attack")
+    del entry["when"]
+    path.write_text(json.dumps([entry]))
+    with pytest.raises(SystemExit, match="has no time"):
+        report.load_mitigations(str(path))
