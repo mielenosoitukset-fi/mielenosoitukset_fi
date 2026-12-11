@@ -187,9 +187,14 @@ def model_name() -> str:
 # Listing text
 # ---------------------------------------------------------------------------
 
+_EMAIL = re.compile(r"[^\s<>\"'()]+@[^\s<>\"'()]+\.[^\s<>\"'()]+")
+_CONTACT_KEY = re.compile(r"mail|phone|puhelin|tel$|contact|ip$|user_agent", re.I)
+
+
 def _plain(value: Any, limit: int) -> str:
+    """Plain text of a value. E-mail addresses never go to the model, wherever they hide."""
     text = re.sub(r"<[^>]*>", " ", str(value or ""))
-    text = html.unescape(text)
+    text = _EMAIL.sub("[sähköposti poistettu]", html.unescape(text))
     return " ".join(text.split())[:limit]
 
 
@@ -663,7 +668,7 @@ OTHER_KINDS = (
 
 def _short(value: Any, limit: int) -> Any:
     if isinstance(value, dict):
-        return {str(k)[:60]: _short(v, limit) for k, v in list(value.items())[:20]}
+        return {str(k)[:60]: _short(v, limit) for k, v in list(value.items())[:20] if not _CONTACT_KEY.search(str(k))}
     if isinstance(value, (list, tuple)):
         return [_short(v, limit) for v in list(value)[:20]]
     return _plain(value, limit)
@@ -729,6 +734,12 @@ def process_other_case(db, case: Dict[str, Any], *, now: datetime, client=None) 
     kind = case.get("type")
     payload = case_payload(db, case)
     if payload is None:
+        # Remember it, or such cases (recurring-parent reports, orphaned suggestions) would fill every batch.
+        db[RUNS].update_one(
+            {"_id": case["_id"]},
+            {"$setOnInsert": {"status": "done", "outcome": "no_data", "kind": case.get("type"), "attempts": 0, "claimed_at": now, "done_at": now}},
+            upsert=True,
+        )
         return "no_data"
     refused = budget_left(db, now) or reserve_call(db, now)
     if refused:
