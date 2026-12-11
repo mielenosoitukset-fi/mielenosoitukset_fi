@@ -26,6 +26,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"sort"
 	"strings"
@@ -95,7 +96,7 @@ func newEdgePurger(cfg edgePurgeConfig) *edgePurger {
 	if !cfg.Enabled {
 		return nil
 	}
-	if cfg.Zone == "" || cfg.Token == "" || !strings.HasPrefix(cfg.APIBase, "https://") && !strings.HasPrefix(cfg.APIBase, "http://127.0.0.1") {
+	if cfg.Zone == "" || cfg.Token == "" || !edgePurgeAPIBaseAllowed(cfg.APIBase) {
 		slog.Error("edge purge: EDGE_PURGE_ENABLED is on but the zone, token or API base is missing; purging stays off")
 		return nil
 	}
@@ -107,6 +108,17 @@ func newEdgePurger(cfg edgePurgeConfig) *edgePurger {
 		now:    time.Now,
 		sleep:  time.Sleep,
 	}
+}
+
+// edgePurgeAPIBaseAllowed accepts HTTPS, or plain HTTP only to the exact
+// loopback address (tests). A prefix check would also pass a host such as
+// 127.0.0.1.example.net and send the token over plain HTTP.
+func edgePurgeAPIBaseAllowed(base string) bool {
+	parsed, err := url.Parse(base)
+	if err != nil || parsed.Host == "" || parsed.User != nil {
+		return false
+	}
+	return parsed.Scheme == "https" || parsed.Scheme == "http" && parsed.Hostname() == "127.0.0.1"
 }
 
 func (p *edgePurger) purgeTags(tags ...string) {

@@ -112,6 +112,8 @@ func TestEdgePurgerOffOrIncomplete(t *testing.T) {
 		{Enabled: true, Token: "t", APIBase: "https://api.cloudflare.com/client/v4"},
 		{Enabled: true, Zone: "z", APIBase: "https://api.cloudflare.com/client/v4"},
 		{Enabled: true, Zone: "z", Token: "t", APIBase: "http://example.test"},
+		{Enabled: true, Zone: "z", Token: "t", APIBase: "http://127.0.0.1.example.test"},
+		{Enabled: true, Zone: "z", Token: "t", APIBase: "http://127.0.0.1@example.test"},
 	} {
 		if newEdgePurger(cfg) != nil {
 			t.Fatalf("purger created for %+v", cfg)

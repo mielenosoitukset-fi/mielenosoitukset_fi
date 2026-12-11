@@ -1,0 +1,74 @@
+"""Edits and moderation drop the demonstration from the public caches at once.
+
+Saves and decisions bump only ``last_modified``; the Go API's change watch reads
+``updated_at``, so without these calls an edit or a take-down would stay in the
+Go caches (and, with edge caching on, at the edge) until they expire.
+"""
+import pytest
+from bson import ObjectId
+
+from mielenosoitukset_fi.demonstrations import decisions
+from mielenosoitukset_fi.utils import public_cache
+
+
+class _Sender:
+    def queue_email(self, *args, **kwargs):
+        return True
+
+
+@pytest.fixture
+def invalidated(monkeypatch):
+    calls = []
+    monkeypatch.setattr(public_cache, "invalidate_public_demo", lambda demo_id, **kwargs: calls.append(str(demo_id)) or True)
+    return calls
+
+
+def _actor():
+    return {"user_id": str(ObjectId()), "username": "moderaattori"}
+
+
+def _pending(db):
+    return db.demonstrations.insert_one({
+        "title": "Välimuistitesti", "date": "2030-01-01", "city": "Helsinki",
+        "approved": False, "rejected": False,
+    }).inserted_id
+
+
+def test_save_invalidates_after_the_write(app, db, seeded_data, invalidated):
+    from mielenosoitukset_fi.utils.classes.Demonstration import Demonstration
+
+    demo_id = seeded_data["demo_id"]
+    with app.app_context():
+        demo = Demonstration.load_by_id(str(demo_id))
+        invalidated.clear()
+        demo.title = "Muokattu otsikko"
+        demo.save()
+    assert invalidated == [str(demo_id)]
+    assert db.demonstrations.find_one({"_id": demo_id})["title"] == "Muokattu otsikko"
+
+
+def test_decisions_invalidate(app, db, invalidated):
+    demo_id = _pending(db)
+    with app.app_context():
+        decisions.apply_demo_decision(db, demo_id, "approved", actor=_actor(), source="test",
+                                      email_sender=_Sender(), notify_submitter=False)
+        assert invalidated == [str(demo_id)]
+        decisions.undo_demo_approval(db, demo_id, actor=_actor(), source="test")
+        assert invalidated == [str(demo_id), str(demo_id)]
+        decisions.apply_demo_decision(db, demo_id, "approved", actor=_actor(), source="test",
+                                      email_sender=_Sender(), notify_submitter=False)
+        decisions.apply_demo_decision(db, demo_id, "taken_down", actor=_actor(), source="test", reason="testi",
+                                      email_sender=_Sender(), notify_submitter=False)
+    assert invalidated == [str(demo_id)] * 4
+    assert db.demonstrations.find_one({"_id": demo_id})["taken_down"] is True
+
+
+def test_failed_decisions_do_not_invalidate(app, db, invalidated):
+    demo_id = _pending(db)
+    with app.app_context():
+        with pytest.raises(LookupError):
+            decisions.apply_demo_decision(db, ObjectId(), "approved", actor=_actor(), source="test",
+                                          email_sender=_Sender(), notify_submitter=False)
+        with pytest.raises(decisions.UndoWindowClosed):
+            decisions.undo_demo_approval(db, demo_id, actor=_actor(), source="test")
+    assert invalidated == []

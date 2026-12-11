@@ -2,25 +2,28 @@
 
 Status: **built, off, waiting for maintainer approval.** Nothing in Cloudflare or
 Apache has changed. The code ships switched off: the React host marks nothing and
-the Go API sends no purges until the activation steps below are done.
+the Go API sends no purges until the activation steps below are done. Everything
+that depends on the live Cloudflare zone (its existing rules, their order, zone
+settings) is in a private activation checklist kept outside this public repository.
 
 ## Why, and what it can win
 
 The origin is not slow. Apache `%D` for every public HTML family stayed at or
 below 24 ms at p99 on 10–11 December 2026 (152k requests, none public over 1 s; see
-[ttfb-origin-tail.md](ttfb-origin-tail.md)). What a visitor waits for on a miss is the
+pull request #1638). What a visitor waits for on a miss is the
 Cloudflare edge to origin round trip plus the render. A cached page is answered by
 the visitor's Cloudflare colo, which saves that round trip: expected TTFB on a hit
 is about 20–40 ms in Helsinki against about 50 ms (p50) and 130 ms (p95) today for an
 anonymous wired request from Finland.
 
 The win is limited by hit rate. Each colo has its own cache, and the chance that a
-page is warm is about `1 - e^(-rate × TTL)` per colo. The existing incident rule
-(INC-2026-0002, anonymous `GET /`, 60 s) had 1,016 hits, 1,163 misses and 561
+page is warm is about `1 - e^(-rate × TTL)` per colo. The 60 s edge cache of
+anonymous `GET /` that is already in place had 1,016 hits, 1,163 misses and 561
 expired answers in 24 hours: a 37% hit rate on the busiest page. Rarely visited
 detail pages and visitors from distant colos will mostly miss. Edge caching helps the
 median and the busy pages; the p95/p99 tail is dominated by misses, cookie
-visitors, mobile last-mile time, challenge pages and the bad November days, which
+visitors, mobile last-mile time, pages answered by edge protection and the bad
+November days, which
 the other VELOCITY work addresses.
 
 ## Two keys
@@ -37,7 +40,11 @@ A page is cached only when both agree:
    `bypass_by_default`: a response without a cache header is not stored. Flask
    pages on the same paths send no such header and are never stored.
 
-Either key alone caches nothing. Turning either off restores today's behaviour.
+In this design either key alone caches nothing, and turning either off restores
+today's behaviour. The zone may already hold other cache rules that match some of
+these paths (the front page has one today). Each existing rule must be checked with
+Cloudflare Trace before activation, as the private activation checklist describes;
+until then this statement holds only for the new rule and the host.
 
 ## What may be cached
 
@@ -96,10 +103,16 @@ otherwise every hook is a no-op.
 
 | Trigger | Purged | Delay |
 | --- | --- | --- |
-| Flask cancels or restores a demonstration (`/internal/cache/demonstration`) | `html-demo-<id>`, `html-events` | 2 s debounce |
-| Go's change watcher sees a new data fingerprint (publish, edit, moderation, any write) | `html-events` | watcher poll (~10 s) + 2 s |
-| Public availability gate closes (lockdown) | everything | 2 s |
-| Public app deploy (`deploy/public-app/deploy.sh`, `/internal/cache/edge-purge`) | `html` | 2 s |
+| Flask cancels or restores a demonstration, saves it (`Demonstration.save()`, used by the admin edit form and the MCP admin tools), or records a moderation decision or its undo (`/internal/cache/demonstration`) | `html-demo-<id>`, `html-events` | 2 s debounce, plus up to 30 s broad-purge spacing |
+| Go's change watcher sees a new data fingerprint (document count or newest `updated_at`: a new or deleted demonstration, a Go submission) | `html-events` | watcher poll (~10 s) + the same |
+| Public availability gate closes (lockdown) | everything | the same |
+| Public app deploy (`deploy/public-app/deploy.sh`, `/internal/cache/edge-purge`) | `html` | the same |
+
+Other writers change demonstrations directly in the database and bump only
+`last_modified` (bulk admin actions, city assignment, maintenance scripts). They
+trigger no purge: their pages refresh when the edge copy expires and the host and Go
+caches have expired (see the bounds below). Moving such a writer to
+`Demonstration.save()` or calling `invalidate_public_demo` from it removes the gap.
 
 Each flush first empties the React host's own short caches
 (`/internal/cache/clear`, loopback only), then purges, and then schedules one
@@ -109,23 +122,31 @@ A test fails if a host cache is ever made longer than the repeat.
 
 Broad purges (those including `html` or `html-events`) are spaced at least 30 s
 apart and coalesce everything that arrives meanwhile. That keeps the rate at about
-two requests a minute at most, under the Free plan's purge limit (5 requests a
-minute, bucket of 25). Purge by tag is available on all plans since April 2025.
+two requests a minute at most, under Cloudflare's purge rate limit. That limit
+applies per account and is shared by every zone of the account; the private
+checklist records the limit that applies.
 Failed requests are retried after 1, 4 and 15 s; a purge that still fails is logged
 as an error with the count of consecutive failures. Tags are sent in chunks of 30.
 
 ## Staleness bounds
 
+`T` is the edge lifetime (`EDGE_HTML_TTL`, default 60 s, at most 600 s, never past
+Helsinki midnight). `H` is the host's longest in-process cache (60 s). A purge waits
+2 s, and a broad purge can wait up to 30 s more behind the previous one, so a working
+purge lands within about 32 s.
+
 | Event | Purge working | Purge failing |
 | --- | --- | --- |
-| Cancel or restore | ≤ ~5 s, repeated at 65 s | ≤ edge TTL (60 s) + host cache (≤60 s) |
-| Edit, publish, moderation, unpublish | ≤ ~15 s, repeated at 65 s | ≤ edge TTL + host cache + watcher (~130 s) |
-| Lockdown | host stops marking at once; edge emptied in ≤ ~5 s | cached pages may answer for ≤ edge TTL |
-| Deploy | old pages gone ≤ ~5 s after the host is warm | old pages (old asset names) for ≤ edge TTL |
+| Cancel, restore, save, moderation decision or undo | ≤ ~32 s, repeated at 65 s | ≤ T + H |
+| Other change the watcher sees (new or deleted demonstration) | ≤ ~42 s (watcher poll + purge), repeated at 65 s | ≤ T + H + ~10 s |
+| Direct database write that bumps only `last_modified` | not purged: ≤ T + H + the Go cache lifetime (details up to 15 min) | same |
+| Lockdown | host stops marking at once; edge emptied in ≤ ~32 s | cached pages may answer for ≤ T |
+| Deploy | old pages gone ≤ ~32 s after the host is warm | old pages (old asset names) for ≤ T |
 | Midnight | entries never live past Helsinki midnight | same |
 
-With the default 60 s TTL even a total purge failure leaves no page stale for more
-than about two minutes.
+With the default `T` of 60 s, a total purge failure leaves a cancelled or moderated
+page stale for at most about two minutes; with `T` at its 600 s maximum, about
+11 minutes.
 
 ## Stampede protection
 
@@ -151,24 +172,30 @@ than about two minutes.
   stop marking.
 - **Purge endpoints:** `/internal/cache/clear` on the host answers only loopback
   `POST` requests without any forwarding header; `/internal/cache/edge-purge` on
-  the Go API needs the cache token (an HMAC of the secret key) and only schedules a
-  purge.
-- **Token:** Cloudflare `Zone > Cache Purge` on this one zone, created by the
-  maintainer, stored only in `config.yaml` and the Go API's mode 0600 environment
-  file. Nothing logs or prints it.
+  the Go API is not proxied by the API virtual host (`ProxyPass /internal/ !`), needs
+  the cache token (an HMAC of the secret key) and only schedules a purge.
+- **Token:** Cloudflare `Zone > Cache Purge` on this one zone, created with the
+  Cloudflare connector at that smallest scope, stored only in `config.yaml` and the
+  Go API's mode 0600 environment file. Nothing logs or prints it. The purge client
+  sends it only over HTTPS (plain HTTP is accepted only to `127.0.0.1` in tests).
 
 ## Tests
 
 - `scripts/verify_public_host.mjs`: a property test over cacheable and never-cacheable
-  paths × cookies (none, session, analytics) × DNT × GET/HEAD × lockdown × flag;
+  paths × cookies (none, a signed-in session, a session cookie Flask reports as
+  anonymous, analytics) × DNT × GET/HEAD × lockdown × flag;
   detail tags; TTL midnight cap; the host cache clear; a spawned host with the flag
   off (no edge headers) and on (headers, tags, `no-store`, `Vary: Cookie`; none for
-  HEAD, session cookie, DNT, redirects and `/status`); the clear route's loopback
-  and forwarding checks.
+  HEAD, session cookies including an anonymous one, DNT, redirects and `/status`);
+  the clear route's loopback and forwarding checks.
 - `go-api/edge_purge_test.go`: off or incomplete config sends nothing; coalescing,
   host clear before purge and one repeat; retries and failure reporting; broad purge
   spacing; tag chunking; invalidate route hook; deploy trigger route; lockdown purges
-  once; the repeat outlasts every host cache.
+  once; the repeat outlasts every host cache; the API base must be HTTPS or exactly
+  `127.0.0.1`.
+- `tests/test_public_cache_hooks.py`: a save, a moderation decision and its undo
+  each ask the Go API to drop the demonstration, after the write; failed decisions
+  do not.
 - `tests/test_html_edge_cache_rule.py`: the rule is disabled in the repository,
   requires anonymous GET, uses `bypass_by_default` and no stale serving, and its
   path allowlist holds only public page paths (no admin, API, account, form or
@@ -178,37 +205,43 @@ than about two minutes.
 
 ## Activation (needs the maintainer)
 
-1. Create a Cloudflare API token with only `Zone > Cache Purge` on the
-   mielenosoitukset.fi zone.
+Follow the private activation checklist. It names the zone's existing cache rules,
+their order and which of them to keep or change, the zone settings to check first,
+and the Trace checks. In outline:
+
+1. Create a Cloudflare API token with only `Zone > Cache Purge` on this zone, with
+   the Cloudflare connector.
 2. In production `config.yaml` set `EDGE_HTML_PURGE: true`, `CLOUDFLARE_ZONE_ID` and
    `CLOUDFLARE_PURGE_TOKEN`; deploy the Go API. Its log must say `edge purge: on`, and a
    token-authenticated `POST /internal/cache/edge-purge` must answer `"scheduled": true`.
 3. Set `EDGE_HTML_CACHE=on` (and optionally `EDGE_HTML_TTL`) in
    `deploy/public-app/environment` through a pull request; deploy the public app.
-   From the host itself, an anonymous request to `/` must show
+   From the host itself, an anonymous request to `/demonstrations` must show
    `Cloudflare-CDN-Cache-Control` and `Cache-Tag`; one with a `session` cookie must
    not.
-4. In Cloudflare, create the cache rule from `public-html-cache-rule.json` and
-   disable the INC-2026-0002 rule, which caches `/` without the host's consent.
-5. Verify through Cloudflare from Finland, at most one request a second:
-   second anonymous request is `cf-cache-status: HIT`; with a `session` cookie
-   `DYNAMIC` or `BYPASS`; the client never sees `Cloudflare-CDN-Cache-Control`;
-   browsers get `Cache-Control: no-store`; a test edit or cancel on a test
-   demonstration turns its page to `MISS` within seconds. Also confirm that
-   `Cloudflare-CDN-Cache-Control` wins over `Cache-Control: no-store` on this plan,
-   that `Vary: Cookie` does not split or bypass the cache, and that Always Online is
-   off.
+4. Add the cache rule from `public-html-cache-rule.json` after the existing rules,
+   as the checklist says, after checking each existing rule that matches these paths
+   with Cloudflare Trace.
+5. Verify through Cloudflare from Finland on `/demonstrations` and a detail page, at
+   most one request a second: the second anonymous request is
+   `cf-cache-status: HIT`; with a `session` cookie `DYNAMIC` or `BYPASS`; the client
+   never sees `Cloudflare-CDN-Cache-Control`; browsers get
+   `Cache-Control: no-store`; `Vary: Cookie` does not split or bypass the cache; a
+   test cancel on a test demonstration turns its page to `MISS` within about 32 s.
 6. Watch for a week: hit ratio by family, purge failures in the Go API log, field
    TTFB.
 
 ## Rollback
 
-Any one step reverts it, fastest first:
+In this order:
 
-1. Disable the Cloudflare rule (and purge everything once). Nothing else is cached.
+1. Disable the new cache rule. Nothing more is stored at the edge.
 2. Remove `EDGE_HTML_CACHE=on` from the host environment and deploy: no page is
-   marked, so the rule stores nothing.
-3. Set `EDGE_HTML_PURGE: false` and redeploy the Go API; revoke the token in
-   Cloudflare.
+   marked.
+3. Wait `T` (`EDGE_HTML_TTL`), so every copy stored before step 1 has expired or been
+   purged.
+4. Set `EDGE_HTML_PURGE: false`, redeploy the Go API and revoke the token.
 
-Re-enable the INC-2026-0002 rule only if the home page needs its old protection.
+Turning purging off before caching would leave cached pages with no invalidation.
+Any zone rule or setting changed at activation is restored as the private checklist
+says.

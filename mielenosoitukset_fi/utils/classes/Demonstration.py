@@ -883,6 +883,12 @@ class Demonstration(BaseModel):
             print(
                 "Demonstration saved successfully."
             )  # TODO: #191 Use utils.logger instead of print
+        # Saves bump only last_modified, which the Go API's change watch does not
+        # read, so drop this demonstration from the public caches (and, when edge
+        # caching is on, its edge copies) right away. Best effort; never raises.
+        from mielenosoitukset_fi.utils import public_cache
+
+        public_cache.invalidate_public_demo(self._id)
     
     @classmethod
     def load_by_id(cls, demo_id: str) -> "Demonstration":

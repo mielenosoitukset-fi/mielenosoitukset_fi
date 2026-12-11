@@ -531,7 +531,11 @@ const detailSession = createServer((req, res) => {
   detailSessionReads++;
   const scopedId = new URL(req.url, 'http://session.test').searchParams.get('organization_id');
   res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-  res.end(JSON.stringify({ authenticated: Boolean(req.headers.cookie), name: null, locale: 'fi',
+  // `session=anon-en` is a Flask session cookie of an anonymous visitor who chose
+  // English: Flask reports it as not signed in, with a locale of its own.
+  const anonymousSession = req.headers.cookie === 'session=anon-en';
+  res.end(JSON.stringify({ authenticated: Boolean(req.headers.cookie) && !anonymousSession, name: null,
+    locale: anonymousSession ? 'en' : 'fi',
     locales: [{ code: 'fi', name: 'Suomi' }], site_analytics_enabled: true, matomo_enabled: false,
     ...(scopedId && req.headers.cookie ? { organization: { id: scopedId,
       following: req.headers.cookie === 'session=alice', invited: false, has_messages: false,
@@ -701,7 +705,9 @@ try {
     let marked = 0;
     const cases = [...cacheable.map(path => [path, '', true]), ...never.map(path => [path, '', false]), ...queries];
     for (const [path, search, eligible] of cases) {
-      for (const cookie of [undefined, 'session=alice', '_pk_id.1=abc; cf_clearance=x']) {
+      // `session=anon-en`: Flask says anonymous, but the page depends on the cookie
+      // (its locale), so only the session-cookie guards keep it from being marked.
+      for (const cookie of [undefined, 'session=alice', 'session=anon-en', '_pk_id.1=abc; cf_clearance=x']) {
         for (const dnt of [false, true]) {
           for (const method of ['GET', 'HEAD']) {
             for (const lockdown of [false, true]) {
@@ -710,7 +716,7 @@ try {
                 const headers = edgeHeaders({ enabled, method, candidate: result.edge, status: result.status,
                   sessionCookie: Boolean(cookie?.includes('session=')), doNotTrack: dnt, publicUnavailable: lockdown,
                   responseHeaders: result.headers, ttlSetting: undefined, now: new Date('2026-12-11T10:00:00Z') });
-                const expected = enabled && eligible && method === 'GET' && !lockdown && !dnt && cookie !== 'session=alice';
+                const expected = enabled && eligible && method === 'GET' && !lockdown && !dnt && !cookie?.includes('session=');
                 const label = `${path}${search} cookie=${cookie} dnt=${dnt} ${method} lockdown=${lockdown} flag=${enabled}`;
                 assert.equal(Boolean(headers['Cloudflare-CDN-Cache-Control']), expected, label);
                 if (!expected) { assert.deepEqual(headers, {}, label); continue; }
@@ -1343,7 +1349,8 @@ const hostApi = createServer((req, res) => {
 await new Promise(resolve => hostApi.listen(0, '127.0.0.1', resolve));
 const hostSession = createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-  res.end(JSON.stringify({ authenticated: true, name: 'Alice', locale: 'fi',
+  const anonymousSession = req.headers.cookie === 'session=anon-en';
+  res.end(JSON.stringify({ authenticated: !anonymousSession, name: anonymousSession ? null : 'Alice', locale: anonymousSession ? 'en' : 'fi',
     locales: [{ code: 'fi', name: 'Suomi' }], site_analytics_enabled: false, matomo_enabled: false }));
 });
 await new Promise(resolve => hostSession.listen(0, '127.0.0.1', resolve));
@@ -1419,11 +1426,17 @@ try {
       assert.equal(anonymous.headers['cache-tag'], `html,html-events,html-demo-${detailId}`);
       assert.equal(anonymous.headers['cache-control'], 'no-store', 'Browsers never store the page');
       assert.equal(anonymous.headers.vary, 'Cookie');
-      for (const [method, headers] of [['HEAD', {}], ['GET', { Cookie: 'session=alice' }], ['GET', { DNT: '1' }]]) {
+      for (const [method, headers] of [['HEAD', {}], ['GET', { Cookie: 'session=alice' }], ['GET', { Cookie: 'session=anon-en' }],
+        ['GET', { DNT: '1' }]]) {
         const response = await edgeGet('/demonstration/may-day-2026', method, headers);
         assert.equal(response.headers['cloudflare-cdn-cache-control'], undefined, `${method} ${JSON.stringify(headers)}`);
         assert.equal(response.headers['cache-tag'], undefined);
       }
+      // An anonymous Flask session still shapes the page (here its English locale).
+      const anonymousSession = await edgeGet('/', 'GET', { Cookie: 'session=anon-en' });
+      assert.equal(anonymousSession.status, 200);
+      assert.equal(anonymousSession.headers['cloudflare-cdn-cache-control'], undefined,
+        'A session cookie Flask reports as anonymous is never marked');
       const analyticsCookie = await edgeGet('/demonstration/may-day-2026', 'GET', { Cookie: '_pk_id.1=abc' });
       assert.match(analyticsCookie.headers['cloudflare-cdn-cache-control'], /^max-age=/, 'Non-session cookies are anonymous');
       assert.equal((await edgeGet('/demonstration/nonpublic', 'GET', { Cookie: 'session=alice' })).headers['cloudflare-cdn-cache-control'], undefined,

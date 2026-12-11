@@ -16,6 +16,7 @@ from mielenosoitukset_fi.utils.city_assignment import (
     CITY_ASSIGNMENT_FIELD,
     clear_city_assignment,
 )
+from mielenosoitukset_fi.utils import public_cache
 from mielenosoitukset_fi.utils.logger import logger
 from mielenosoitukset_fi.utils.time_utils import utcnow
 
@@ -475,6 +476,11 @@ def apply_demo_decision(
 
     decision_id = decision_meta["id"]
 
+    # The decision is written. Moderation bumps only last_modified, which the Go
+    # API's change watch does not read, so a take-down must leave the public
+    # caches now, not when they expire.
+    public_cache.invalidate_public_demo(demo_oid)
+
     # A resolved demo no longer belongs to the city admins' queue.
     try:
         clear_city_assignment(db, demo_oid)
@@ -677,6 +683,8 @@ def undo_demo_approval(db, demo_id, *, actor: dict, source: str, minutes=None) -
     )
     decision_meta["undone_decision_id"] = undone_id
     current = {**before, **UNDO_APPROVAL_STATE, "last_modified": now, "moderation_decision": decision_meta}
+    # The demonstration is no longer public: drop it from the public caches now.
+    public_cache.invalidate_public_demo(demo_oid)
     actor_name = _actor_label(actor or {})
 
     cases = db.cases.update_many(
