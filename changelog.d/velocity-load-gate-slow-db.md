@@ -1,0 +1,1 @@
+- Public pages no longer pause for up to a second whenever the database is slow: the lockdown check reads its status in the background and keeps using the last answer while a read is slow. A lockdown still applies as soon as the status read in progress returns, and a newly started server still asks before it serves.

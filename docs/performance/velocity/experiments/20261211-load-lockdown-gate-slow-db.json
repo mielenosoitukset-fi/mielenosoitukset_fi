@@ -1,0 +1,23 @@
+{
+  "id": "20261211-load-lockdown-gate-slow-db",
+  "lane": "load",
+  "problem": "When the database is slow or down, every public request waited for the lockdown status read, so a slow database added its delay to every page, including pages served from cache.",
+  "baseline_commit": "96d027cb (Go API as built from it; the React host's reader configured to wait for every read, like the old reader)",
+  "candidate_commit": "claude/velocity-load-gate (this pull request); Go API built from it, React host reader with its default wait budget",
+  "mechanism": "The Go publicAvailability middleware held its lock during the status read and the React host awaited its read, so one slow read held every request that arrived meanwhile.",
+  "expected": "With a short wait budget and the last answer kept, essential pages under a slow or unreachable database no longer pay the database's delay; failure rates unchanged.",
+  "conditions": "LAB, PROVISIONAL: local stack on loopback only (the lane's load kit): MongoDB behind a fault-injecting proxy, Redis, Go API, React host, Flask; no Apache, no edge. Open-model load (Poisson arrivals) at one fixed offered load, the same in every run. Faults: database faults and a process restart; the fault scenarios and their steps are kept in the maintainers' private records: lockdown timing under database faults is security-relevant, so timings and fault steps are not published. Shared development machine with other benchmarks running; each scenario ran alone through the machine's queue for timing runs. 2026-12-11 14:00 to 17:15 Europe/Helsinki. Essential = the home, listing, detail, city, tag, today, calendar and organisation pages and the listing and detail API reads.",
+  "n": 8,
+  "results": {
+    "summary": [
+      "Under a slow or unreachable database, essential-page latency in the candidate arm no longer followed the injected delay; in the baseline arm it did.",
+      "Essential failure rates were similar in both arms, and the service recovered promptly after the fault in both arms."
+    ],
+    "figures": "kept in the maintainers' private records: lockdown timing under database faults is security-relevant, so timings and fault steps are not published."
+  },
+  "artifact": "Raw run records are kept outside the repository in the lane's private lab output.",
+  "verdict": "kept",
+  "side_effects": "The failure rules are unchanged from the earlier decision (docs/decisions.md, approved 18.11.2026). Once the gate has had a successful answer, a read that runs past its stuck limit counts as failed and a new one starts; its late answer is dropped unless it says locked, which always applies. With the local override present, a request that finds a read pending is closed. Until the gate has had a successful answer, every request waits for the read in flight, as before. These rules were added after the runs (independent review); they do not change the database-fault phases, but the restart scenario was not re-measured after the cold-start change. One baseline run was lost to the harness's health-check wait.",
+  "reviewer": "Opus review of the code change: ship, with follow-ups (hung-read watchdog, panic test, sticky lockdown and override tests, React host equivalents) all done in this pull request. Independent review (CHANGES, tests only for Go and the React host) asked for a test that a stuck read after a known lockdown stays closed and a concurrency test for the Go lock; the maintainers' lead also asked for the late-locked, override-while-pending and cold-start rules in all three gates. All added with tests; each test was checked to fail against the code mutant it guards. Round 3 of the independent review: ship.",
+  "evidence_label": "LAB, PROVISIONAL (n = 1 complete candidate run per scenario; baseline 2 runs per scenario, 1 for the restart scenario; shared, noisy host). A second candidate run was excluded: an earlier API build was still serving."
+}
