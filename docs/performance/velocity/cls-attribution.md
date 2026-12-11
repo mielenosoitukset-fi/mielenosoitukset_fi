@@ -130,9 +130,10 @@ In `mielenosoitukset_fi/static/css/public-detail.css`:
    The existing height caps (530 px, 400 px on phones) still apply.
 
 The detail stylesheet's cache version changed to `20261211-cls-2`. The island
-assets and the app bundle (`app-*.css`) both include `public-detail.css`, so
-both need a rebuild when it changes. A lab run against an old app bundle
-measures the old rule, even when the stylesheet on disk is new.
+assets include `public-detail.css`, so they need a rebuild when it changes.
+Before the route split (#1629) the app bundle (`app-*.css`) carried a copy
+too, and a lab run against an old app bundle measured the old rule even when
+the stylesheet on disk was new.
 
 ### The gallery: which box
 
