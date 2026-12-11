@@ -388,8 +388,19 @@ def test_backfill_refuses_to_run_in_the_daytime():
     assert "refusing to run outside" in out.getvalue()
 
 
+QUIET_FLAGS = ("ENABLE_BACKGROUND_JOBS", "DISABLE_BACKGROUND_JOBS", "ENABLE_PANIC_THREAD", "ENABLE_EMAIL_WORKER",
+               "ENFORCE_RATELIMIT")
+
+
+def _keep_config(monkeypatch):
+    """main() switches these off for its own process; restore them for the tests that follow."""
+    for name in QUIET_FLAGS:
+        monkeypatch.setattr(Config, name, getattr(Config, name, None), raising=False)
+
+
 def test_backfill_apply_needs_the_database_name_typed(variants_db, monkeypatch):
     storage = _seed_backfill(variants_db)
+    _keep_config(monkeypatch)
     monkeypatch.setattr(s3_module, "_s3_client", storage)
     out = io.StringIO()
     assert backfill.main(["--apply"], now=NIGHT, ask=lambda prompt: "production", out=out) == 4
@@ -456,6 +467,16 @@ def test_takedown_removes_the_copies_and_blocks_every_rebuild(variants_db):
     assert not iv.claim(variants_db, key) and not iv.claim(variants_db, key, manual=True)
     plan = backfill.plan({key: True}, {key: 1}, {key: variants_db[iv.COLLECTION].find_one({"_id": key})}, iv.is_done)
     assert plan["to_process"] == [] and plan["taken_down"] == 1
+
+
+def test_takedown_apply_needs_the_database_name_typed(variants_db, monkeypatch):
+    storage = _takedown_storage()
+    _keep_config(monkeypatch)
+    monkeypatch.setattr(s3_module, "_s3_client", storage)
+    out = io.StringIO()
+    assert takedown.main(["DEM/demo_pics-1.jpg", "--apply"], ask=lambda prompt: "production", out=out) == 4
+    assert storage.deletes == [] and variants_db[iv.COLLECTION].count_documents({}) == 0
+    assert f"database: {variants_db.name}" in out.getvalue()
 
 
 def test_takedown_accepts_a_cdn_address_and_refuses_anything_else():

@@ -163,7 +163,8 @@ def run(args: argparse.Namespace, db, client, bucket: str, out=sys.stdout,
         if delay:
             time.sleep(delay)
     if stopped:
-        print(f"stopped ({stopped}); run again to continue", file=out)
+        hint = "remove the stop file, then run again" if stopped == "stop file" else "run again the next night"
+        print(f"stopped ({stopped}); {hint} to continue", file=out)
     print(f"built {built}, failed {failed}, skipped {skipped}", file=out)
     return {**result, "built": built, "failed": failed, "skipped": skipped, "stopped": stopped}
 
