@@ -2,6 +2,20 @@
 
 Newest first. Decision, evidence, main alternative.
 
+- **2026-12-11: Machine-enforced protection of definitions instead of
+  CODEOWNERS.** The repository has no CODEOWNERS file by maintainer decision,
+  and agents follow process rules only about half the time, so
+  `scripts/perf/definitions_guard.py` (CI job `perf-definitions`) fails a
+  change that loosens a target, drops a route, changes the measurement block
+  or edits a protected harness file unless this log gains a new dated entry.
+  The `status:` subtree stays free. Resource budgets are checked
+  deterministically by `scripts/perf/budgets.mjs` (CI job `perf-budgets`)
+  from the build served on a local stack with fixture data; compression is
+  gzip level 6 because production serves gzip (app-*.js 127608 B on the wire,
+  127489 B locally). Both jobs report only until the lead proposes them as
+  required checks; timing gates wait for noise calibration over at least 10
+  CI runs. Alternative: a reviewer-only rule, rejected because it is not
+  enforced.
 - **2026-12-11: Fix CSS loading and size reservation before server-rendering
   more routes.** The home page is client-rendered yet has the best CLS (p95
   0.03-0.06). Server-rendering it while core CSS still loads asynchronously
