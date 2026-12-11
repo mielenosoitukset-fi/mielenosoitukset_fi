@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -59,13 +61,83 @@ var gateReadFailures atomic.Int64
 // clock is replaceable in tests.
 var clock = time.Now
 
+// gateWaitBudget is how long a request waits for a status read already in
+// flight once an earlier read has finished. A slow database then costs each request
+// at most this much instead of the whole read; a read that is not back in time
+// is used by the requests after it. Replaceable in tests.
+var gateWaitBudget = 50 * time.Millisecond
+
+// stuckReadAfter is when a status read that ignored its one-second timeout
+// counts as failed: the failed-read rules below then decide, a new read starts
+// and the stuck read's late answer is dropped. Replaceable in tests.
+var stuckReadAfter = 2 * time.Second
+
+var errStuckRead = errors.New("lockdown status read did not finish")
+
 // The gate is outside response caches, including Redis. One coalesced Mongo
 // read per second per process bounds activation latency without a read per hit.
+// The read runs on its own, not under the lock: while it is in flight, other
+// requests use the last answer (after waiting at most gateWaitBudget), so a slow
+// database does not queue every request, cached ones included, behind one read.
+// Until the first read has finished every request waits for it (at most
+// stuckReadAfter), so a process started during a lockdown never serves before
+// it has asked.
 func publicAvailability(next http.Handler, read func(context.Context) (bool, error)) http.Handler {
 	var mu sync.Mutex
-	var checked, lastOpen, lastLog time.Time
-	var locked, answered, everLocked bool
+	var checked, lastOpen, lastLog, readStarted time.Time
+	var locked, answered, everLocked, readOnce bool
 	var readErr error
+	var inflight chan struct{}
+	var generation uint64
+	readSafely := func() (isLocked bool, err error) {
+		// The read runs outside any request, where a panic would end the
+		// process; it counts as a failed read instead.
+		defer func() {
+			if p := recover(); p != nil {
+				err = fmt.Errorf("lockdown status read panicked: %v", p)
+			}
+		}()
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		return read(ctx)
+	}
+	// apply records a read's outcome. Called with mu held.
+	apply := func(isLocked bool, err error) {
+		locked, readErr, readOnce = isLocked, err, true
+		checked = clock()
+		switch {
+		case readErr != nil:
+			n := gateReadFailures.Add(1)
+			if checked.Sub(lastLog) >= 30*time.Second {
+				lastLog = checked
+				log.Printf("public gate: lockdown status read failed (%d since start, answered=%t, locked=%t): %v", n, answered, everLocked, readErr)
+			}
+		case locked:
+			answered, everLocked, lastOpen = true, true, time.Time{}
+		default:
+			answered, everLocked, lastOpen = true, false, checked
+		}
+	}
+	refresh := func(done chan struct{}, mine uint64) {
+		isLocked, err := readSafely()
+		mu.Lock()
+		defer mu.Unlock()
+		if mine != generation {
+			return // abandoned as stuck; its waiters were released then
+		}
+		apply(isLocked, err)
+		inflight = nil
+		close(done)
+	}
+	// abandonStuck gives up on a read in flight for stuckReadAfter. Called with mu held.
+	abandonStuck := func() {
+		if inflight != nil && clock().Sub(readStarted) >= stuckReadAfter {
+			generation++
+			apply(false, errStuckRead)
+			close(inflight)
+			inflight = nil
+		}
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// The campaign page stays readable during a lockdown (it is what the
 		// maintenance page links to), so its two read endpoints pass.
@@ -75,24 +147,28 @@ func publicAvailability(next http.Handler, read func(context.Context) (bool, err
 			return
 		}
 		mu.Lock()
-		if clock().Sub(checked) >= time.Second {
-			ctx, cancel := context.WithTimeout(r.Context(), time.Second)
-			locked, readErr = read(ctx)
-			cancel()
-			checked = clock()
-			switch {
-			case readErr != nil:
-				n := gateReadFailures.Add(1)
-				if checked.Sub(lastLog) >= 30*time.Second {
-					lastLog = checked
-					log.Printf("public gate: lockdown status read failed (%d since start, answered=%t, locked=%t): %v", n, answered, everLocked, readErr)
-				}
-			case locked:
-				answered, everLocked, lastOpen = true, true, time.Time{}
-			default:
-				answered, everLocked, lastOpen = true, false, checked
-			}
+		abandonStuck()
+		if inflight == nil && clock().Sub(checked) >= time.Second {
+			inflight = make(chan struct{})
+			generation++
+			readStarted = clock()
+			go refresh(inflight, generation)
 		}
+		wait, budget := inflight, gateWaitBudget
+		if !readOnce {
+			budget = stuckReadAfter
+		}
+		mu.Unlock()
+		if wait != nil {
+			timer := time.NewTimer(budget)
+			select {
+			case <-wait:
+			case <-timer.C:
+			}
+			timer.Stop()
+		}
+		mu.Lock()
+		abandonStuck()
 		unavailable := locked
 		if readErr != nil {
 			switch {

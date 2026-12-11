@@ -1,0 +1,295 @@
+{
+  "id": "20261211-load-lockdown-gate-slow-db",
+  "lane": "load",
+  "problem": "When the database is slow or down, every public request waited for the lockdown status read (up to its 1 s timeout), so a slow database added its delay to every page, including pages served from cache.",
+  "baseline_commit": "96d027cb (Go API as built from it; the React host's reader run with PUBLIC_GATE_WAIT_MS=60000, which waits for the read like the old reader)",
+  "candidate_commit": "claude/velocity-load-gate (this pull request); Go API built from it, React host reader with the default 50 ms budget",
+  "mechanism": "The Go publicAvailability middleware held its lock during the status read and the React host awaited its read, so one slow read held every request that arrived meanwhile.",
+  "expected": "With a 50 ms wait budget and the last answer kept, essential-page p95 under a slow or unreachable database falls from about the injected delay (capped by the 1 s read timeout) to the cost of the page's own reads; failure rates unchanged.",
+  "conditions": "LAB, PROVISIONAL: local stack on loopback only (the lane's load kit, not yet in the repository): MongoDB behind a fault-injecting TCP proxy, Redis, Go API, React host, Flask; no Apache, no edge. Open-model load (Poisson arrivals) of the measured production request mix at one fixed offered load, the same in every run (the rate is in the maintainers' notes, not here). Faults: slow_db adds 100, 500, 1500 and 3000 ms per database operation in 30 s steps, then recovers; db_down refuses database connections for 60 s; restart_go_slow_db restarts the Go API while each database operation takes 1000 ms. Shared development machine with other benchmarks running (host noise is recorded in the private run records); each scenario ran alone through the machine's queue for timing runs. 2026-12-11 14:00 to 17:15 Europe/Helsinki. Phase values are the median over the phase's seconds of each second's p95, first 2 s of each phase skipped. Essential = the home, listing, detail, city, tag, today, calendar and organisation pages and the listing and detail API reads.",
+  "n": 11,
+  "results": {
+    "baseline": {
+      "slow_db": {
+        "runs": 2,
+        "essential_success_during_fault": [
+          0.9834,
+          0.9805
+        ],
+        "essential_p95_ms_median_second": {
+          "before": [
+            3.1,
+            4.2
+          ],
+          "mongo_delay=100": [
+            103.6,
+            104.6
+          ],
+          "mongo_delay=500": [
+            504.9,
+            504.8
+          ],
+          "mongo_delay=1500": [
+            958.2,
+            954.6
+          ],
+          "mongo_delay=3000": [
+            783.7,
+            949.9
+          ],
+          "mongo_delay=0": [
+            3.8,
+            3.6
+          ]
+        },
+        "essential_fail_rate": {
+          "before": [
+            0.0,
+            0.0
+          ],
+          "mongo_delay=100": [
+            0.0,
+            0.0
+          ],
+          "mongo_delay=500": [
+            0.0,
+            0.0
+          ],
+          "mongo_delay=1500": [
+            0.0312,
+            0.0409
+          ],
+          "mongo_delay=3000": [
+            0.0341,
+            0.0366
+          ],
+          "mongo_delay=0": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "db_down": {
+        "runs": 2,
+        "essential_success_during_fault": [
+          0.9725,
+          0.9713
+        ],
+        "essential_p95_ms_median_second": {
+          "before": [
+            4.7,
+            4.1
+          ],
+          "mongo_down(on)": [
+            1004.5,
+            1004.2
+          ],
+          "mongo_down(off)": [
+            3.6,
+            3.6
+          ]
+        },
+        "essential_fail_rate": {
+          "before": [
+            0.0,
+            0.0
+          ],
+          "mongo_down(on)": [
+            0.0258,
+            0.0271
+          ],
+          "mongo_down(off)": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "restart_go_slow_db": {
+        "runs": 1,
+        "essential_success_during_fault": [
+          0.9849
+        ],
+        "essential_p95_ms_median_second": {
+          "before": [
+            4.9
+          ],
+          "mongo_delay=1000": [
+            1004.7
+          ],
+          "restart:go": [
+            807.7
+          ],
+          "mongo_delay=0": [
+            4.4
+          ]
+        },
+        "essential_fail_rate": {
+          "before": [
+            0.0
+          ],
+          "mongo_delay=1000": [
+            0.0
+          ],
+          "restart:go": [
+            0.0159
+          ],
+          "mongo_delay=0": [
+            0.0
+          ]
+        }
+      }
+    },
+    "candidate": {
+      "slow_db": {
+        "runs": 2,
+        "essential_success_during_fault": [
+          0.9769,
+          0.9941
+        ],
+        "essential_p95_ms_median_second": {
+          "before": [
+            3.5,
+            3.5
+          ],
+          "mongo_delay=100": [
+            53,
+            104.1
+          ],
+          "mongo_delay=500": [
+            53.6,
+            280.3
+          ],
+          "mongo_delay=1500": [
+            52.7,
+            588.7
+          ],
+          "mongo_delay=3000": [
+            906.3,
+            513.5
+          ],
+          "mongo_delay=0": [
+            3.7,
+            3.7
+          ]
+        },
+        "essential_fail_rate": {
+          "before": [
+            0.0,
+            0.0
+          ],
+          "mongo_delay=100": [
+            0.0,
+            0.0
+          ],
+          "mongo_delay=500": [
+            0.0,
+            0.0
+          ],
+          "mongo_delay=1500": [
+            0.0361,
+            0.0144
+          ],
+          "mongo_delay=3000": [
+            0.0561,
+            0.0098
+          ],
+          "mongo_delay=0": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "db_down": {
+        "runs": 2,
+        "essential_success_during_fault": [
+          0.975,
+          0.9913
+        ],
+        "essential_p95_ms_median_second": {
+          "before": [
+            7.5,
+            3.7
+          ],
+          "mongo_down(on)": [
+            55,
+            613.7
+          ],
+          "mongo_down(off)": [
+            5.8,
+            3.2
+          ]
+        },
+        "essential_fail_rate": {
+          "before": [
+            0.0,
+            0.0
+          ],
+          "mongo_down(on)": [
+            0.0232,
+            0.009
+          ],
+          "mongo_down(off)": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "restart_go_slow_db": {
+        "runs": 2,
+        "essential_success_during_fault": [
+          0.9786,
+          0.9973
+        ],
+        "essential_p95_ms_median_second": {
+          "before": [
+            3.9,
+            4.9
+          ],
+          "mongo_delay=1000": [
+            56,
+            383.4
+          ],
+          "restart:go": [
+            802.7,
+            664.5
+          ],
+          "mongo_delay=0": [
+            3.8,
+            4.2
+          ]
+        },
+        "essential_fail_rate": {
+          "before": [
+            0.0,
+            0.0
+          ],
+          "mongo_delay=1000": [
+            0.0,
+            0.0039
+          ],
+          "restart:go": [
+            0.0245,
+            0.0024
+          ],
+          "mongo_delay=0": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "summary": [
+      "slow_db 500 ms: essential p95 504.9 / 504.8 ms (baseline) vs 53.6 / 280.3 ms (candidate).",
+      "slow_db 1500 ms: 958.2 / 954.6 ms vs 52.7 / 588.7 ms.",
+      "db_down: 1004.5 / 1004.2 ms vs 55 / 613.7 ms.",
+      "restart_go_slow_db, 1000 ms delay before the restart: 1004.7 ms vs 56 / 383.4 ms; during the restart both arms are about 0.7 to 0.8 s.",
+      "slow_db 3000 ms: no difference (783.7 / 949.9 vs 906.3 / 513.5 ms); every read times out and page reads set the latency.",
+      "Essential failure rates stay within run-to-run noise (0 to 5.6 % in fault phases in both arms); recovery after the fault is immediate in both arms."
+    ]
+  },
+  "artifact": "Raw run records are kept outside the repository in the lane's private lab output.",
+  "verdict": "kept",
+  "side_effects": "During a long outage the site follows the last known answer for 15 minutes, then the failure rules (unchanged from the earlier decision). A read that takes more than about 2 s is counted as failed and a new one starts. One baseline restart_go_slow_db run was lost: the harness waits for the Go /health check, which pings MongoDB with a 1 s timeout and so failed under the injected 1000 ms delay; the candidate arm's two runs passed the same wait.",
+  "reviewer": "Opus review of the code change: ship, with follow-ups (hung-read watchdog, panic test, sticky lockdown and override tests, React host equivalents) all done in this pull request.",
+  "evidence_label": "LAB, PROVISIONAL (n = 2 runs per arm and scenario, 1 for the baseline restart; shared, noisy host)"
+}
