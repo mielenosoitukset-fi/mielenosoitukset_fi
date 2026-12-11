@@ -286,11 +286,15 @@ def stamp(css: str) -> str:
 
 
 def stamp_head(render: str, built: dict[str, str]) -> str:
-    """Point every head link to a public stylesheet at its current content."""
+    """Point every link to these stylesheets at their current content.
+
+    A file may be linked more than once (the 404 page, or a route that adds a
+    stylesheet in two branches); every link gets the same version.
+    """
     for name, css in built.items():
         pattern = re.compile(rf'(href="/static/css/{re.escape(name)})\?v=[^"]*"')
-        if len(pattern.findall(render)) != 1:
-            raise SystemExit(f"Expected one link to {name} in {RENDER}")
+        if not pattern.findall(render):
+            raise SystemExit(f"Expected a versioned link to {name} in {RENDER}")
         render = pattern.sub(rf'\g<1>?v={stamp(css)}"', render)
     return render
 
@@ -306,7 +310,9 @@ def main() -> int:
         if (updated := with_fallback(source)) != source:
             path.write_text(updated, encoding="utf-8")
             print(f"added the fallback to {name}")
-    RENDER.write_text(stamp_head(RENDER.read_text(encoding="utf-8"), built), encoding="utf-8")
+    # The route stylesheets are edited in place above, so their links need a new version too.
+    route = {name: (CSS / name).read_text(encoding="utf-8") for name in ROUTE_CSS}
+    RENDER.write_text(stamp_head(RENDER.read_text(encoding="utf-8"), {**built, **route}), encoding="utf-8")
     print(f"stamped {RENDER.relative_to(ROOT)}")
     return 0
 
