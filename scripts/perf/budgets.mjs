@@ -202,7 +202,7 @@ async function measure(appRoot) {
     for (const plugin of await loadPlugins()) {
       try {
         const output = await plugin.module.default({
-          repoRoot, appRoot, baseUrl: stack.baseUrl, pageOrigin: PAGE_ORIGIN, instances,
+          repoRoot, appRoot, baseUrl: stack.baseUrl, apiUrl: stack.apiUrl, pageOrigin: PAGE_ORIGIN, instances,
           resourceBudgets: definitions.resourceBudgets, acceptance: definitions.acceptance, manifest,
           compression: config.compression, compressedSizes,
         });

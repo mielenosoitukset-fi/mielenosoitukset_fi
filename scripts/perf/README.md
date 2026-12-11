@@ -75,6 +75,7 @@ export const needsBrowser = false; // true: CI installs Chromium (playwright-cor
 /** Runs once against the local stack. Throwing records an error result. */
 export default async function check(ctx) {
   // ctx.baseUrl      local React host, e.g. http://127.0.0.1:41234
+  // ctx.apiUrl       fixture public API the host and the browser use, e.g. http://127.0.0.1:41233/api
   // ctx.pageOrigin   https://mielenosoitukset.fi (absolute URLs in the HTML)
   // ctx.instances    [{ path, label, route: { route, page_type, TTFB, LCP, INP, CLS, ssr } }]
   // ctx.resourceBudgets, ctx.acceptance   parsed definitions

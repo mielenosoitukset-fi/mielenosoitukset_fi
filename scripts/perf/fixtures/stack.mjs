@@ -1,6 +1,9 @@
 // A local public stack for deterministic checks: the real React host
 // (frontend/server.mjs, after `npm run app:build`) in front of a fake public API
-// and session endpoint. No database, credentials or network.
+// and session endpoint. No database or credentials. The server render and the
+// browser both read the fixture API (PUBLIC_API_LOCAL and PUBLIC_API_BASE), so
+// no request reaches the production API; the pages still reference their
+// third-party fonts and the cdn2 stylesheet, as production does.
 //
 // The fixture data is synthetic. Event titles carry FIXTURE_MARK so a check can
 // tell server-rendered event text from shell copy.
@@ -38,10 +41,14 @@ function detailDoc(identifier) {
     _id: identifier, title: `${FIXTURE_MARK} yksityiskohta`, description: '<p>Kuvaus.</p>',
     slug: identifier, running_number: 4242, date: day(10), start_time: '14:00', end_time: '15:00',
     cancelled: false, city: 'Helsinki', address: 'Testikatu 1', preview_image: null, parent: null,
+    tags: ['ilmasto', 'rauha'],
+    organizers: [{ name: 'Velocity-testijärjestö', organization_id: FIXTURE_IDS.organization, is_private: false }],
   };
   if (identifier === FIXTURE_IDS.withImage) {
+    base.img = '/static/images/og-default.jpg';
     base.cover_picture = '/static/images/og-default.jpg';
     base.preview_image = '/static/images/og-default.jpg';
+    base.gallery_images = ['/static/images/og-default.jpg'];
   }
   if (identifier === FIXTURE_IDS.cancelled) base.cancelled = true;
   if (identifier === FIXTURE_IDS.longText) base.description = `<p>${'Pitkä kuvaus. '.repeat(400)}</p>`;
@@ -53,8 +60,11 @@ function apiHandler(cityCatalog) {
   const rows = Array.from({ length: 12 }, (_, index) => listingRow(index + 1));
   return (req, res) => {
     const url = new URL(req.url, 'http://api.test');
+    // Browsers on the stack call this API cross-origin, as they call the real one.
+    const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS' };
+    if (req.method === 'OPTIONS') { res.writeHead(204, cors); res.end(); return; }
     const send = (status, body) => {
-      res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...cors });
       res.end(JSON.stringify(body));
     };
     const path = url.pathname.replace(/^\/api/, '');
@@ -129,7 +139,7 @@ export async function startStack({ appRoot, repoRoot = appRoot }) {
     env: {
       PATH: process.env.PATH, APP_PORT: String(port), APP_ADDR: '127.0.0.1',
       APP_ORIGIN: 'https://mielenosoitukset.fi',
-      PUBLIC_API_BASE: 'https://api.mielenosoitukset.fi/api', PUBLIC_API_LOCAL: `${apiUrl}/api`,
+      PUBLIC_API_BASE: `${apiUrl}/api`, PUBLIC_API_LOCAL: `${apiUrl}/api`,
       SESSION_URL: `${apiUrl}/api/session`, STATIC_DIR: join(appRoot, 'mielenosoitukset_fi/static'),
       PUBLIC_LOCKDOWN_OVERRIDE_FILE: join(scratch, 'no-override'), TZ: 'Europe/Helsinki',
     },
@@ -139,22 +149,25 @@ export async function startStack({ appRoot, repoRoot = appRoot }) {
   child.stdout.on('data', chunk => { output += chunk; });
   child.stderr.on('data', chunk => { output += chunk; });
   const baseUrl = `http://127.0.0.1:${port}`;
-  const deadline = Date.now() + 20_000;
-  for (;;) {
-    if (child.exitCode !== null) throw new Error(`React host exited: ${output}`);
-    try {
-      if ((await fetch(`${baseUrl}/health`)).ok) break;
-    } catch { /* not listening yet */ }
-    if (Date.now() > deadline) throw new Error(`React host did not start: ${output}`);
-    await new Promise(resolve => setTimeout(resolve, 100));
-  }
-  return {
-    baseUrl,
-    output: () => output,
-    async stop() {
-      child.kill('SIGTERM');
-      await new Promise(resolve => api.close(resolve));
-      rmSync(scratch, { recursive: true, force: true });
-    },
+  // Only the processes and servers started here are stopped, by handle, never by pattern.
+  const stop = async () => {
+    if (child.exitCode === null) child.kill('SIGTERM');
+    await new Promise(resolve => api.close(resolve));
+    rmSync(scratch, { recursive: true, force: true });
   };
+  const deadline = Date.now() + 20_000;
+  try {
+    for (;;) {
+      if (child.exitCode !== null) throw new Error(`React host exited: ${output}`);
+      try {
+        if ((await fetch(`${baseUrl}/health`)).ok) break;
+      } catch { /* not listening yet */ }
+      if (Date.now() > deadline) throw new Error(`React host did not start: ${output}`);
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+  return { baseUrl, apiUrl: `${apiUrl}/api`, pid: child.pid, output: () => output, stop };
 }
