@@ -6,8 +6,15 @@ set by the security cases (name ``security``) and the older one (name
 ``global`` and showed "off" while the site was closed.
 """
 
+import pymongo
+
 LOCK_NAMES = ["global", "security"]
 
 
-def site_locked(db) -> bool:
-    return bool(db.panic.find_one({"name": {"$in": LOCK_NAMES}, "panic": True}, {"_id": 1}))
+def site_locked(db, timeout=None) -> bool:
+    """``timeout`` (seconds) bounds the whole read, server selection included."""
+    query = {"name": {"$in": LOCK_NAMES}, "panic": True}
+    if timeout is None:
+        return bool(db.panic.find_one(query, {"_id": 1}))
+    with pymongo.timeout(timeout):
+        return bool(db.panic.find_one(query, {"_id": 1}))
