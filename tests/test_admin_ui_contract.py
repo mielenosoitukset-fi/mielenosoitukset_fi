@@ -802,7 +802,7 @@ def test_audit_and_developer_pages_use_canonical_hero_navigation():
     route_start = route.index('def submission_errors_dashboard():')
     route_end = route.index('admin_demo_api_bp = Blueprint', route_start)
     route_block = route[route_start - 160:route_end]
-    assert '@permission_required("VIEW_LOGS")' in route_block
+    assert '@global_permission_required("VIEW_LOGS")' in route_block
     assert 'parse_admin_pagination(args)' in route_block
     assert '("_id", DESCENDING)' in route_block
     assert '.skip(pagination["slice_start"])' in route_block
