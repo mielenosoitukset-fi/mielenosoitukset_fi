@@ -23,7 +23,8 @@ import { dayLabel, findCity, helsinkiDay, loadCities, monthLabel, placePhrase } 
 import type { CitiesData } from './cities';
 import { CityDirectory } from '../components/cities/CityDirectory';
 import { citiesMeta, todayMeta, cityItems, todayItems, discoveryStructuredData } from './discovery-meta';
-import { calendarPlace, dateForDay, loadCalendar, monthName, monthPath, selectedDay } from './calendar';
+import { calendarPlace, dateForDay, dayEventsQuery, loadCalendar, monthName, monthPath, selectedDay } from './calendar';
+import CalendarScreen from './CalendarScreen';
 import { CalendarFallback } from './CalendarFallback';
 import type { CalendarBootstrap } from './calendar';
 import type { HomeData } from '../pages/HomePage';
@@ -285,6 +286,13 @@ function unavailableDocument(locale: AppLocale = 'fi') {
     + `<p><a href="/status">${en ? 'See the service status' : 'Katso palvelun tila'}</a></p></main></body></html>`;
 }
 
+/** Resolves to null when the read takes longer than the page should wait for an optional part. */
+function within<T>(read: Promise<T | null>, milliseconds: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), milliseconds); });
+  return Promise.race([read, late]).finally(() => clearTimeout(timer));
+}
+
 export async function renderPage(input: RenderInput, assets: RenderAssets): Promise<RenderResult> {
   const route = routeForPath(input.path);
   if (!route) return { status: 404, html: notFoundDocument() };
@@ -353,6 +361,11 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     path: input.path, locales: session.locales,
   });
   const text = catalog(config.locale);
+  // The plain view of the current month opens on today: read today's events alongside the month summary.
+  const calendarToday = route.name === 'calendar' && !input.search && helsinkiDay().slice(0, 7) === dateForDay(route, 1).slice(0, 7)
+    ? helsinkiDay() : null;
+  const calendarTodayRead = calendarToday && route.name === 'calendar'
+    ? loadListingPage(readBase, dayEventsQuery(route, calendarToday, 1, config.locale)) : null;
   // Like Flask's before_app_request: an account with a required step sees only that step and sign-out.
   if (session.authenticated && (session.forced?.password || session.forced?.identity)
     && route.name !== 'forced-password' && route.name !== 'forced-identity' && (route.name as string) !== 'logout') {
@@ -930,10 +943,13 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     // still reads only the small summary before its first paint.
     const selectedDate = dateForDay(calendar, calendar.day);
     if (data && route.month && search.has('day')) {
-      const query = new URLSearchParams({ date_start: selectedDate,
-        date_end: selectedDate, in_past: 'true', lang: config.locale, page: String(calendar.page), per_page: '20' });
-      if (route.city) query.set('city', findCity(route.city)!.name);
-      calendar.events = await loadListingPage(readBase, query.toString());
+      calendar.events = await loadListingPage(readBase, dayEventsQuery(route, selectedDate, calendar.page, config.locale));
+    } else if (data && route.month && (data.days.find(row => row.date === selectedDate)?.count ?? 0) > 0) {
+      // Optional for the plain month view: a slow or failed read leaves the day to the browser, and the page still answers 200.
+      const events = await within(calendarToday === selectedDate && calendarTodayRead
+        ? calendarTodayRead
+        : loadListingPage(readBase, dayEventsQuery(route, selectedDate, calendar.page, config.locale)), 250);
+      if (events) calendar.events = events;
     }
     const label = route.month ? (config.locale === 'en' ? monthLabel(route, 'en') : monthName(route)) : String(route.year);
     const calendarPlaceLabel = config.locale === 'en' ? (route.city ? placePhrase(findCity(route.city), route.city, 'en') : 'in Finland') : calendarPlace(route);
@@ -949,6 +965,17 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     extraHead = ((route.month ? assets.calendar : assets.calendarYear) ?? '') + `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
     noscript = `<noscript>${renderToStaticMarkup(<CalendarFallback calendar={calendar} config={config} />)}</noscript>`;
     if (!data || calendar.events === null) { status = 503; headers['Retry-After'] = '30'; headers['X-Robots-Tag'] = 'noindex, follow'; }
+    // The browser hydrates on the same test (client.tsx, App.tsx): a month with data and no failed day read.
+    else if (route.name === 'calendar') {
+      // The month and the selected day render on the server, so a day link's fragment scroll lands on the final layout.
+      // Card links resolve against the public origin; the render is synchronous, so setting it here cannot leak between requests.
+      (globalThis as { __MOSO_ORIGIN__?: string }).__MOSO_ORIGIN__ = config.origin;
+      appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path}
+        serverPage={<CalendarScreen calendar={calendar} config={config} session={session} />} />);
+      // The rendered month, its day links and the agenda work without JavaScript, so the
+      // fallback copy would only repeat them.
+      noscript = '';
+    }
   }
   if (route.name === 'cities') {
     cities = await citiesRead;

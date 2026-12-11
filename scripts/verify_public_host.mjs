@@ -783,13 +783,22 @@ try {
   assert.equal(bootstrap(month.html).calendar.day, 29);
   assert.match(month.html, /<link rel="canonical" href="https:\/\/example.test\/calendar\/2028\/2\/">/);
   assert.match(month.html, /"@type":"CollectionPage"/);
-  assert.match(month.html, /<noscript>.*helmikuu 2028/);
+  // The month and the selected day's events are in the HTML, so the agenda does not push the page later.
+  const monthApp = month.html.replace(/<script[^]*?<\/script>/g, '').replace(/<noscript>[^]*?<\/noscript>/g, '');
+  assert.match(monthApp, /helmikuu 2028/);
+  assert.doesNotMatch(month.html, /<noscript>[^]*?(month-calendar|Selected calendar event)[^]*?<\/noscript>/, 'A server-rendered month carries no fallback copy of itself');
+  assert.match(monthApp, /class="month-calendar"/, 'The month calendar is server-rendered');
+  assert.match(monthApp, /class="month-calendar-grid"/);
+  assert.match(monthApp, /Selected calendar event/, 'The selected day of a plain month view is server-rendered');
+  assert.doesNotMatch(monthApp, /Ladataan kalenteria|Ladataan mielenosoituksia/);
+  assert.equal(bootstrap(month.html).calendar.events.results[0].date, '2028-02-29');
   const leapSelection = await detailPage({ path: '/calendar/2028/2/', search: '?day=29&page=2' });
   assert.equal(bootstrap(leapSelection.html).calendar.day, 29);
   assert.equal(bootstrap(leapSelection.html).calendar.page, 2);
   assert.equal(bootstrap(leapSelection.html).calendar.events.results[0].date, '2028-02-29');
-  assert.match(leapSelection.html, /<noscript>[\s\S]*Selected calendar event<\/a>/);
-  assert.match(leapSelection.html, /href="\?day=29&amp;page=1#calendar-agenda"|href="\?day=29&page=1#calendar-agenda"/);
+  assert.doesNotMatch(leapSelection.html, /<noscript>[^]*?Selected calendar event[^]*?<\/noscript>/);
+  assert.match(leapSelection.html.replace(/<noscript>[^]*?<\/noscript>/g, ''), /id="calendar-agenda"[^]*Selected calendar event/, 'A day link renders its agenda on the server');
+  assert.match(leapSelection.html, /href="\/calendar\/2028\/2\/\?day=29#calendar-agenda"/, 'The server-rendered agenda links back to its first page');
   assert.match(leapSelection.html, /noindex, follow/);
   assert.equal((await detailPage({ path: '/calendar/2028/2', search: '?day=29' })).redirect, '/calendar/2028/2/?day=29');
   for (const path of ['/calendar/2028/13/', '/calendar/1999/12/', '/city/not-a-city/calendar/']) assert.equal((await detailPage({ path })).status, 404);

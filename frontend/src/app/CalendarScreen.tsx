@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { adjacentMonth, calendarDemonstrations, runsOn, currentMonth, dateForDay, monthPath } from './calendar';
+import { adjacentMonth, calendarDemonstrations, runsOn, currentMonth, dateForDay, dayEventsQuery, monthPath } from './calendar';
 import { calendarCopy } from './calendar-copy';
 import type { CalendarBootstrap } from './calendar';
 import type { AppConfig } from './config';
@@ -39,8 +39,7 @@ export default function CalendarScreen({ calendar, config, session }: {
     if (!data || count === 0) return;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10_000);
-    const query = new URLSearchParams({ date_start: date, date_end: date, in_past: 'true', lang: config.locale, page: String(page), per_page: '20' });
-    if (calendar.city) query.set('city', findCity(calendar.city)?.name ?? calendar.city);
+    const query = dayEventsQuery(calendar, date, page, config.locale);
     void fetch(`${config.apiBase}/demonstrations?${query}`, { signal: controller.signal, credentials: 'omit' })
       .then(async response => {
         if (!response.ok) throw new Error('Calendar day unavailable');
@@ -69,7 +68,7 @@ export default function CalendarScreen({ calendar, config, session }: {
       {!data ? <div role="alert" className="calendar-notice"><p>{copy.loadFailed}</p><button type="button" className="detail-button" onClick={() => window.location.reload()}>{copy.retry}</button></div> : <>
         <p className="month-calendar-summary">{copy.monthSummary(calendarDemonstrations(data), copy.demonstrations(calendarDemonstrations(data)))}</p>
         <CalendarGrid period={calendar} days={data.days} selected={day} locale={locale} />
-        <div className="month-calendar-links"><span>{copy.today(dayLabel(helsinkiDay(), locale))}</span><a href={monthPath({ ...calendar, month: 0 })}>{copy.year(calendar.year)}</a></div>
+        <div className="month-calendar-links"><span suppressHydrationWarning>{copy.today(dayLabel(helsinkiDay(), locale))}</span><a href={monthPath({ ...calendar, month: 0 })}>{copy.year(calendar.year)}</a></div>
       </>}
     </section>
     {data && <section className="calendar-agenda public-demonstration-list" id="calendar-agenda" aria-labelledby="calendar-day">
