@@ -46,7 +46,8 @@ export default function DetailMap({ latitude, longitude, query, messages }: {
   }, [query]);
 
   if (failed) return <p className="detail-note" role="status">{messages.mapError ?? messages.error}</p>;
-  if (!point) return <p role="status">{messages.mapLoading}</p>;
+  // The same box as the map, so the page below does not move when it arrives.
+  if (!point) return <div className="detail-map" role="status">{messages.mapLoading}</div>;
   const bbox = [Math.max(-180, point.longitude - .012), Math.max(-90, point.latitude - .006),
     Math.min(180, point.longitude + .012), Math.min(90, point.latitude + .006)].join(',');
   const params = new URLSearchParams({ bbox, layer: 'mapnik', marker: `${point.latitude},${point.longitude}` });

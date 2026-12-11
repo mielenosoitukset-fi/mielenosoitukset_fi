@@ -87,6 +87,7 @@ real application captures at 390px and 1440px in both themes, including no-JS.
 | Header, page components, event cards, footer, in-app navigation | Browser (`frontend/src/app/client.tsx`) |
 | Event data | Browser requests the public Go `/api/home?lang=...` contract |
 | Detail head (title, canonical, JSON-LD, robots) | Server requests the same public API once, `/api/demonstrations/<identifier>` |
+| Detail and series page body (heading, date and time, place, organizers, cancellation notice, description, linked events) | Server renders it with `renderToString` from that same read; the browser hydrates it. The map, gallery viewer, participation and action dialogs start in the browser. See [Server-rendered event page](#server-rendered-event-page). |
 | Home card batch | Server reads `/api/home` once, caches it for 30 s and inlines it in the bootstrap |
 | Home shortcuts | Browser-side links only: `Tänään` to `/mielenosoitukset-tanaan`, `Viikonloppuna` to `/demonstrations?date_start=…&date_end=…` (Saturday–Sunday, Helsinki time), and the end-of-picks link to `/demonstrations`. `static/css/page-transition.css`, linked by the home page and listings, opts both into a cross-document View Transition. |
 | Information pages | Server renders the React page and shell. The client hydrates the navigation and theme controls. The content, guide anchors, FAQ and translator form work without JavaScript. |
@@ -362,8 +363,10 @@ chooser. A series with no active occurrence is 404 with `noindex`; a nonpublic o
 unknown parent is 404; an unavailable API is 503. The Apache rule for this path
 is enabled alongside the detail rule.
 
-The head comes from one bounded (1.5 s) read of the public API. The host caches
-successful metadata for 60 seconds, not session-bound HTML. The identifier is
+The head comes from one bounded (1.5 s) read of the public API. Because the same
+read renders the page body (below), the detail and series routes read the event
+on every request; the host keeps the successful metadata for 60 seconds only as a
+fallback, never session-bound HTML. The identifier is
 resolved by the API in the same precedence the site already uses (ObjectId,
 alias, running number, slug), and the canonical link always uses
 `slug`, then `running_number`, then the id. Description text is stripped of markup
@@ -376,6 +379,51 @@ the same URL with `?preview=1` so the existing Flask preview workflow still
 answers; the flag is excluded from the host routing rule and a flagged request
 that reaches the host returns 404 instead of redirecting again. An API failure
 returns 503 with `Retry-After`, never a page that looks indexable.
+
+### Server-rendered event page
+
+The same read also renders the event page. `loadDetail` validates the payload
+with the browser's own `parseDetail`; when it passes, the host reads the linked
+events (`/api/demonstrations/<id>/related`, bounded to 250 ms, and started
+alongside the event read when the address carries the event id), renders `App` with `renderToString`, and adds the event, the linked
+events, the server clock and the rendered address to the bootstrap. The client
+hydrates that tree (`client.tsx`) and then refreshes the event once in the
+background, without a loading state; a failed refresh keeps the server event.
+
+When the API sends `description_html`, the description comes from it: the Go
+API reduces the description to the detail page's formatting with an HTML parser
+(see [go-public-api.md](go-public-api.md)). Until the API sends the field, the
+server renders an empty description box, so a visitor without JavaScript sees
+no description. The client's first render uses the same
+string, so hydration never compares rich text. A payload without the field (an
+older API during a deploy) leaves an empty description box during hydration,
+and the browser fills it with its own sanitizer right after.
+
+Text that depends on the clock (the countdown, and date labels that can read
+"today" or "tomorrow") starts from the server's clock and updates after
+hydration; those nodes carry `suppressHydrationWarning`. The map keeps its
+290 px box while its chunk loads, and the linked events are in the HTML, so
+nothing below the description moves when they arrive.
+
+The page body shows whether the event is cancelled and offers the reminder and
+attendance actions, so it is never rendered from a copy kept in the host. Flask
+clears the Go API's caches when it cancels, restores or moves an event, and the
+host cannot see that, so the event and its linked events are read for every
+request; the Go API answers them from its own caches. If the event read fails
+while the 60-second head entry is still there, the page keeps that head (200)
+without the server event, and the browser renders the body. The series
+navigation's "Peruttu" marks come from the series read, which the host keeps
+for 30 seconds: with the Go API's change watch (about 10 seconds, #1675), a
+newly cancelled date can show in that list as active for up to about 40
+seconds, while the shown occurrence's own status is always fresh.
+
+If the payload does not parse, or rendering throws, the host logs the error,
+drops the server event from the bootstrap and serves the browser-rendered page
+as before. Because the page itself is now in the HTML, the no-JavaScript
+summary is replaced by a one-line notice that the page works best with
+JavaScript. `scripts/verify_public_host.mjs` checks the rendered heading, date,
+time, place, organizer, description, tags, linked events, cancellation class,
+the empty description box for an older payload, and the series page.
 
 Detail views are counted by the screen's existing `POST /api/analytics/track_view`
 call, so the generic pageview beacon is not sent for this route and cannot
@@ -579,11 +627,17 @@ measured page-load speedup.
 ### Server-side public caching
 
 - Detail head metadata: 60 s TTL, 500 entries, keyed by read base, locale and
-  identifier. Only successful public metadata is stored, so a newly published or
-  edited event appears within a minute and failures are never cached.
+  identifier. Only successful public metadata is stored and failures are never
+  cached. The detail and series pages read the event on every request (their
+  body shows its status) and use the entry only when that read fails; the
+  series route's membership checks still use it.
 - Home batch: 30 s TTL, 4 entries, keyed by read base and locale. The same batch
   is inlined into the document, so the browser paints cards without a second
   request; a failed or invalid batch falls back to the browser request.
+- Linked events of a server-rendered event: not cached in the host, because a
+  linked event's cancellation clears only the Go API's caches and the browser
+  does not re-read rows the server supplied. A failed or slow read (250 ms) gives
+  no rows; the browser then reads them itself.
 - Nothing session-bound is ever cached here: the session summary keeps its own
   rules and private responses stay uncached.
 

@@ -1,5 +1,8 @@
 export type DetailEvent = {
-  _id: string; title: string; description: string; date: string | null;
+  _id: string; title: string; description: string;
+  /** The description reduced to the page's vocabulary by the API; null when the API did not send it. */
+  description_html?: string | null;
+  date: string | null;
   /** Last day of a multi-day demonstration (YYYY-MM-DD); null for one day. */
   end_date?: string | null;
   start_time: string | null; end_time: string | null; city: string | null; address: string | null;	latitude: number | null; longitude: number | null; tags: string[]; route: string[];
@@ -50,4 +53,10 @@ export type DetailProps = {
    * but sends no requests, records no view and its controls do nothing.
    */
   preview?: { event: unknown };
+  /** The event the server already rendered; the page starts from it and refreshes it once. */
+  initialEvent?: DetailEvent;
+  /** Linked demonstrations the server already read for `initialEvent`. */
+  initialRelated?: RelatedDemo[];
+  /** Milliseconds since the epoch at server render, so the countdown hydrates with the same text. */
+  renderedAt?: number;
 };

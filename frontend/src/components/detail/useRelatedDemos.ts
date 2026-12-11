@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { RelatedDemo } from './types';
 import { safeHref } from './content';
 
-function parseRelated(value: unknown): RelatedDemo[] {
+export function parseRelated(value: unknown): RelatedDemo[] {
   const rows = value && typeof value === 'object' ? (value as { related?: unknown }).related : null;
   if (!Array.isArray(rows)) return [];
   const result: RelatedDemo[] = [];
@@ -22,12 +22,19 @@ function parseRelated(value: unknown): RelatedDemo[] {
  * The list is a courtesy: a failed or slow request shows nothing and never
  * blocks the page. Admin previews skip it, because the event may not be public.
  */
-export function useRelatedDemos(endpoint: string, id: string, locale: string, enabled: boolean): RelatedDemo[] {
-  const [stored, setStored] = useState<{ key: string; rows: RelatedDemo[] }>({ key: '', rows: [] });
+export function useRelatedDemos(endpoint: string, id: string, locale: string, enabled: boolean,
+  initial?: { id: string; rows: RelatedDemo[] }): RelatedDemo[] {
   const key = `${endpoint}\n${id}\n${locale}`;
+  // Rows the server already read for the first event are shown without a second request.
+  const seeded = useRef(initial && initial.id === id ? key : '');
+  const [stored, setStored] = useState<{ key: string; rows: RelatedDemo[] }>(() =>
+    initial && initial.id === id ? { key, rows: initial.rows } : { key: '', rows: [] });
   useEffect(() => {
     const base = safeHref(endpoint);
-    if (!enabled || !base || !/^[a-f\d]{24}$/i.test(id)) return undefined;
+    // The seed covers the first event only; coming back to it later reads it again.
+    const fromServer = seeded.current === key;
+    seeded.current = '';
+    if (!enabled || !base || !/^[a-f\d]{24}$/i.test(id) || fromServer) return undefined;
     const controller = new AbortController();
     fetch(`${base.replace(/\/$/, '')}/${encodeURIComponent(id)}/related?lang=${encodeURIComponent(locale)}`, {
       signal: controller.signal, credentials: 'omit', headers: { Accept: 'application/json' },

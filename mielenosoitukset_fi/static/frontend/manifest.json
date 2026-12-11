@@ -44,7 +44,7 @@
     "name": "server-messages"
   },
   "src/components/detail/DetailMap.tsx": {
-    "file": "assets/DetailMap-uKjRRwbO.js",
+    "file": "assets/DetailMap-CDj67CJ8.js",
     "name": "DetailMap",
     "src": "src/components/detail/DetailMap.tsx",
     "isDynamicEntry": true,
@@ -74,7 +74,7 @@
     ]
   },
   "src/entries/detail.tsx": {
-    "file": "assets/detail-CgGWwbmO.js",
+    "file": "assets/detail-CaxjtXyF.js",
     "name": "detail",
     "src": "src/entries/detail.tsx",
     "isEntry": true,

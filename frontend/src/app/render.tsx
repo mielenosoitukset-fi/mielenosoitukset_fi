@@ -2,7 +2,7 @@ import type { PublicOrganization } from '../components/organization/types';
 import { appConfig } from './config';
 import { randomUUID } from 'node:crypto';
 import { renderToStaticMarkup, renderToString } from 'react-dom/server';
-import { App } from './App';
+import { App, preloadRouteScreen } from './App';
 import type { AppLocale } from './config';
 import InformationScreen from './InformationScreen';
 import { SubmitFallback } from './SubmitFallback';
@@ -11,7 +11,7 @@ import { submitProps } from './submit';
 import type { SubmitBootstrap } from './submit';
 import { detailMessages } from './detail';
 import { detailPath } from './detail';
-import { loadDetailHead, loadSeries, selectOccurrence, seriesNavigation, seriesPath } from './detail-route';
+import { loadDetailHead, loadDetailPage, loadRelated, loadSeries, selectOccurrence, seriesNavigation, seriesPath } from './detail-route';
 import type { DetailBootstrap, DetailSeries } from './detail-route';
 import { catalog } from './i18n';
 import { ttlCache } from './server-cache';
@@ -283,6 +283,27 @@ function unavailableDocument(locale: AppLocale = 'fi') {
     + `<body><main id="main-content"><h1>${en ? 'The service is not available right now' : 'Palvelu ei ole juuri nyt käytettävissä'}</h1>`
     + `<p>${en ? 'Please try again in a moment.' : 'Yritä hetken kuluttua uudelleen.'}</p>`
     + `<p><a href="/status">${en ? 'See the service status' : 'Katso palvelun tila'}</a></p></main></body></html>`;
+}
+
+/** Starts the optional linked-events read alongside the event read when the event id is already known. */
+function earlyRelated(identifier: string, config: ReturnType<typeof appConfig>, readBase: string) {
+  if (!/^[a-f\d]{24}$/i.test(identifier)) return null;
+  const id = identifier.toLowerCase();
+  return { id, rows: loadRelated(id, config, readBase) };
+}
+
+/** Adds what the server needs to render the detail body; without a usable event the browser renders it. */
+async function withServerEvent(loaded: Extract<Awaited<ReturnType<typeof loadDetailPage>>, { status: 'ready' }>,
+  config: ReturnType<typeof appConfig>, readBase: string, input: RenderInput,
+  early: ReturnType<typeof earlyRelated> = null): Promise<DetailBootstrap> {
+  if (!loaded.event) return loaded.bootstrap;
+  // An identifier can be an alias of another event: use the early read only when it is this event's.
+  const related = await (early?.id === loaded.event._id ? early.rows : loadRelated(loaded.event._id, config, readBase));
+  // The page shows description_html when it has it, so the raw description would only
+  // double the inline bootstrap. The server render and the bootstrap use this same object.
+  const event = typeof loaded.event.description_html === 'string' ? { ...loaded.event, description: '' } : loaded.event;
+  return { ...loaded.bootstrap, event, ...(related ? { related } : {}), renderedAt: Date.now(),
+    href: `${config.origin}${input.path}${input.search ?? ''}` };
 }
 
 export async function renderPage(input: RenderInput, assets: RenderAssets): Promise<RenderResult> {
@@ -811,7 +832,8 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
   }
 
   if (route.name === 'detail') {
-    const loaded = await loadDetailHead(route.identifier, config, readBase);
+    const related = earlyRelated(route.identifier, config, readBase);
+    const loaded = await loadDetailPage(route.identifier, config, readBase);
     if (loaded.status === 'unavailable') {
       // Never answer a down backend with a page that looks fine to a crawler.
       return { status: 503, html: unavailableDocument(config.locale), headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } };
@@ -836,7 +858,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     }
     const messages = detailMessages(config.locale);
     meta = loaded.meta;
-    detail = loaded.bootstrap;
+    detail = await withServerEvent(loaded, config, readBase, input, related);
     jsonLd = loaded.jsonLd;
     extraHead = (assets.detail ?? '') + `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
     if (loaded.noindex) headers['X-Robots-Tag'] = 'noindex, follow';
@@ -885,7 +907,8 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       // chooser's empty state, and must stay out of the index.
       return { status: 404, html: notFoundDocument(config.locale), headers: { 'X-Robots-Tag': 'noindex, follow' } };
     }
-    const event = await loadDetailHead(selected.id, config, readBase);
+    const related = earlyRelated(selected.id, config, readBase);
+    const event = await loadDetailPage(selected.id, config, readBase);
     if (event.status === 'unavailable') {
       return { status: 503, html: unavailableDocument(config.locale), headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } };
     }
@@ -900,7 +923,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       canonical,
       robots: loaded.indexable ? 'index, follow' : 'noindex, follow',
     };
-    detail = { ...event.bootstrap, canonicalUrl: canonical };
+    detail = { ...await withServerEvent(event, config, readBase, input, related), canonicalUrl: canonical };
     series = seriesNavigation(config, { ...loaded, occurrences }, selected.id, messages.series);
     jsonLd = event.jsonLd;
     extraHead = (assets.detail ?? '') + `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
@@ -912,6 +935,21 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       + `</article></noscript>`;
   }
 
+  if ((route.name === 'detail' || route.name === 'series') && detail?.event) {
+    // The essential facts are in the first response; the browser hydrates them.
+    try {
+      // The detail screen is a route chunk: load it first, or the render emits the Suspense fallback.
+      await preloadRouteScreen(route);
+      appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path} detail={detail} series={series} />);
+      noscript = `<noscript><p class="container-main-content">${config.locale === 'en' ? 'This page works best with JavaScript enabled.' : 'Sivu toimii parhaiten, kun JavaScript on käytössä.'}</p></noscript>`;
+    } catch (error) {
+      // A render bug must not take the page down: the browser renders the body as before.
+      console.error('Detail server render failed', error);
+      const { event: _event, related: _related, renderedAt: _renderedAt, href: _href, ...plain } = detail;
+      detail = plain;
+      appMarkup = '';
+    }
+  }
   if (route.name === 'home') {
     home = await loadHomeBatch(readBase, config.locale);
     extraHead = (assets.home ?? '') + PAGE_TRANSITION_STYLESHEET;
