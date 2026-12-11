@@ -242,10 +242,10 @@ ${options.canonical ? `<link rel="canonical" href="${escapeHtml(options.canonica
 <meta name="twitter:creator" content="@Mielenosoitukset" />
 <meta name="twitter:image:alt" content="${options.locale === 'en' ? 'Demonstration image' : 'Mielenosoituksen kuva'}" />
 ${options.jsonLd ? `<script type="application/ld+json">${serialize(options.jsonLd)}</script>` : ''}
-<link rel="stylesheet" href="/static/css/public-base.css?v=852b6fb770">
-<link rel="stylesheet" href="/static/css/public-fonts.css?v=021e6151fc">
+<link rel="stylesheet" href="/static/css/public-base.css?v=d72b2e6af8">
+<link rel="stylesheet" href="/static/css/public-fonts.css?v=665ee46844">
 <link rel="stylesheet" href="/static/fa-subset/fa-subset.css?v=6.7.1-subset-1">
-<link rel="stylesheet" href="/static/css/public-shell.css?v=140ebc9b6c">
+<link rel="stylesheet" href="/static/css/public-shell.css?v=1526cb87d5">
 ${options.extraHead ?? ''}
 ${options.siteAnalyticsEnabled ? `<script src="https://cdn2.mielenosoitukset.fi/vendor/web-vitals/6.2.2/web-vitals.iife.js" integrity="sha256-Hl6bmva41xz+9QjlqGnFO0zyu8ytjJtaxmTDTpP2FRo=" defer crossorigin="anonymous"></script>
 <script src="/static/js/site_analytics.js" defer></script>` : ''}
