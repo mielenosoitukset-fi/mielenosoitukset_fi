@@ -436,6 +436,12 @@ def apply_demo_decision(
         current = db.demonstrations.find_one({"_id": demo_oid})
         if not current:
             raise LookupError("Demonstration not found")
+        if only_if and not current.get("moderation_decision"):
+            # The caller's precondition failed and nothing was decided: touch nothing
+            # (no token revocation, no projection, no audit of a decision never saved).
+            return DemoDecisionResult(
+                demo=current, decision_id="", changed=False, cases_updated=0, tokens_revoked=0, notification_queued=False,
+            )
         decision_meta = current.get("moderation_decision") or decision_meta
         # A different decision can commit between the conditional transition
         # and this read. Reconcile the snapshot we actually read, not a mixture
