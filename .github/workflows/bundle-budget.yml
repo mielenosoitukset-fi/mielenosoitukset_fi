@@ -5,25 +5,17 @@ name: Bundle budget
 # page exceeds 100 KiB or a page still over that grows past its recorded
 # ceiling. Kept out of the pinned Python shard workflow, which changes only
 # through an allowlisted revision (docs/decisions.md).
+#
+# It runs on every pull request and merge queue entry and decides inside the
+# job whether the change touches the client bundle, so the check always
+# reports: a required check with a `paths` filter, or without a merge_group
+# trigger, would wait forever on changes it skips.
 
 on:
   pull_request:
-    paths:
-      - "frontend/**"
-      - "go-api/city_catalog.json"
-      - "package.json"
-      - "package-lock.json"
-      - "scripts/perf/bundle_budget.mjs"
-      - ".github/workflows/bundle-budget.yml"
+  merge_group:
   push:
     branches: [main]
-    paths:
-      - "frontend/**"
-      - "go-api/city_catalog.json"
-      - "package.json"
-      - "package-lock.json"
-      - "scripts/perf/bundle_budget.mjs"
-      - ".github/workflows/bundle-budget.yml"
   workflow_dispatch:
 
 permissions:
@@ -42,17 +34,40 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Check whether the client bundle can change
+        id: scope
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ] || [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch --no-tags --depth=1 origin "$BASE"
+          changed=$(git diff --name-only "$BASE" HEAD)
+          if printf '%s\n' "$changed" | grep -Eq '^(frontend/|go-api/city_catalog\.json$|package\.json$|package-lock\.json$|\.nvmrc$|scripts/perf/bundle_budget\.mjs$|\.github/workflows/bundle-budget\.yml$)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "No client bundle input changed; nothing to measure." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: steps.scope.outputs.run == 'true'
         with:
           node-version-file: ".nvmrc"
           cache: "npm"
 
       - name: Build the public app client
+        if: steps.scope.outputs.run == 'true'
         run: |
           npm ci
           npx vite build --config frontend/vite.app.config.ts
 
       - name: Check initial JS per route
+        if: steps.scope.outputs.run == 'true'
         shell: bash
         run: |
           status=0
