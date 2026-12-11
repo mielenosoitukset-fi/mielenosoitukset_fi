@@ -120,7 +120,7 @@ export type RenderInput = {
   timing?: (name: string, milliseconds: number, description?: string) => void;
 };
 
-export type RenderAssets = { head: string; scripts: string; caseAnswer?: string; listing?: string; organization?: string; cities?: string; today?: string; submit?: string; calendar?: string; calendarYear?: string; godAuth?: string; campaign?: string; fundraising?: string; contact?: string; follow?: string; cityAdmin?: string; orgRequest?: string; orgRequestStatus?: string; orgRecovery?: string; organizationFill?: string; suggestChange?: string; cancelLink?: string; volunteerConfirm?: string; emailConfirm?: string; orgInvite?: string; developer?: string; profile?: string; accountSettings?: string; passwordResetRequest?: string; login?: string; notifications?: string; register?: string; logout?: string; registerNextSteps?: string; forcedPassword?: string; forcedIdentity?: string; passwordReset?: string; status?: string; pride?: string; information?: string };
+export type RenderAssets = { head: string; scripts: string; home?: string; detail?: string; caseAnswer?: string; listing?: string; organization?: string; cities?: string; today?: string; submit?: string; calendar?: string; calendarYear?: string; godAuth?: string; campaign?: string; fundraising?: string; contact?: string; follow?: string; cityAdmin?: string; orgRequest?: string; orgRequestStatus?: string; orgRecovery?: string; organizationFill?: string; suggestChange?: string; cancelLink?: string; volunteerConfirm?: string; emailConfirm?: string; orgInvite?: string; developer?: string; profile?: string; accountSettings?: string; passwordResetRequest?: string; login?: string; notifications?: string; register?: string; logout?: string; registerNextSteps?: string; forcedPassword?: string; forcedIdentity?: string; passwordReset?: string; status?: string; pride?: string; information?: string };
 
 export type RenderResult = {
   status: number;
@@ -840,7 +840,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     meta = loaded.meta;
     detail = loaded.bootstrap;
     jsonLd = loaded.jsonLd;
-    extraHead = `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
+    extraHead = (assets.detail ?? '') + `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
     if (loaded.noindex) headers['X-Robots-Tag'] = 'noindex, follow';
     noscript = `<noscript><article class="public-detail container-main-content">`
       + `<h1>${escapeHtml(loaded.heading)}</h1>`
@@ -906,7 +906,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     series = seriesNavigation(config, { ...loaded, occurrences }, selected.id, messages.series);
     // The occurrence lives on this page: its own path would only redirect here.
     jsonLd = { ...event.jsonLd, url: `${config.origin}${seriesPath(config, route.parent, selected.slug ?? selected.id)}` };
-    extraHead = `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
+    extraHead = (assets.detail ?? '') + `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
     if (!loaded.indexable) headers['X-Robots-Tag'] = 'noindex, follow';
     noscript = `<noscript><article class="public-detail container-main-content">`
       + `<h1>${escapeHtml(event.heading)}</h1>`
@@ -917,7 +917,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
 
   if (route.name === 'home') {
     home = await loadHomeBatch(readBase, config.locale);
-    extraHead = PAGE_TRANSITION_STYLESHEET;
+    extraHead = (assets.home ?? '') + PAGE_TRANSITION_STYLESHEET;
   }
   if (calendarRoute) {
     const data = await calendarRead;

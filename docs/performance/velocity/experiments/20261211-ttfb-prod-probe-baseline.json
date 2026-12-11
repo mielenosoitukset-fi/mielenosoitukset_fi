@@ -1,0 +1,106 @@
+{
+  "id": "20261211-ttfb-prod-probe-baseline",
+  "lane": "ttfb",
+  "problem": "Field TTFB over 28 days is p50 200 ms, p95 1050 ms, p99 2850 ms; it was not known whether the origin, a dummy cookie (Flask session read) or the path from Finland causes the tail.",
+  "baseline_commit": "96d027cb (the production build at the time, read from the host's /health)",
+  "candidate_commit": null,
+  "mechanism": "A request with any cookie made the React host call Flask for the session; the suspicion was that this costs about 160 ms.",
+  "expected": "If the cookie path were expensive, the dummy-cookie variant would show a clearly higher TTFB after TLS.",
+  "conditions": "Production https://mielenosoitukset.fi/demonstrations, GET, Accept text/html. Client: a client in Finland; a new HTTP client process per request, so a new TCP and TLS connection every time (no connection reuse). Cloudflare Helsinki colo. Anonymous and 'Cookie: foo=bar' interleaved (ABAB), one request a second. Window 2026-12-11 13:43:15 to 13:44:02 Europe/Helsinki. All 40 answers were 200 from the origin (cf-cache-status DYNAMIC).",
+  "n": 40,
+  "results": {
+    "baseline": {
+      "anonymous": {
+        "ttfb": {
+          "n": 20,
+          "p50": 110.4,
+          "p75": 147.3,
+          "p95": 295.6,
+          "max": 553.1
+        },
+        "after_tls": {
+          "n": 20,
+          "p50": 34.6,
+          "p75": 76.6,
+          "p95": 121.3,
+          "max": 130.9
+        },
+        "connect": {
+          "n": 20,
+          "p50": 20.1,
+          "p75": 38.7,
+          "p95": 114.2,
+          "max": 144.2
+        }
+      },
+      "dummy_cookie": {
+        "ttfb": {
+          "n": 20,
+          "p50": 119.1,
+          "p75": 181.3,
+          "p95": 300.5,
+          "max": 393.9
+        },
+        "after_tls": {
+          "n": 20,
+          "p50": 38.1,
+          "p75": 61.7,
+          "p95": 132.7,
+          "max": 232.0
+        },
+        "connect": {
+          "n": 20,
+          "p50": 24.1,
+          "p75": 39.7,
+          "p95": 96.4,
+          "max": 131.6
+        }
+      }
+    },
+    "candidate": {},
+    "cookie_minus_anonymous_median": {
+      "ttfb": {
+        "median_diff_ms": 8.8,
+        "ci95_ms": [
+          -55.8,
+          76.2
+        ]
+      },
+      "after_tls": {
+        "median_diff_ms": 3.5,
+        "ci95_ms": [
+          -29.6,
+          30.0
+        ]
+      }
+    },
+    "units": "milliseconds; ttfb = time to first byte, after_tls = TTFB minus the TLS handshake end, connect = TCP connect; ci95 = bootstrap of the median difference, 10000 resamples",
+    "earlier_probe_same_day": {
+      "window": "2026-12-11 about 13:24-13:25 Europe/Helsinki, same client, sequential, n=20 each",
+      "edge_only_cdn_cgi_trace_n40": {
+        "ttfb_p50": 35,
+        "ttfb_p95": 103,
+        "ttfb_max": 120,
+        "after_tls_p50": 11
+      },
+      "anonymous": {
+        "ttfb_p50": 49,
+        "ttfb_p95": 131,
+        "ttfb_max": 258,
+        "after_tls_p50": 26
+      },
+      "dummy_cookie": {
+        "ttfb_p50": 52,
+        "ttfb_p95": 122,
+        "ttfb_max": 147,
+        "after_tls_p50": 27
+      }
+    }
+  },
+  "artifact": "docs/performance/velocity/ttfb-origin-tail.md",
+  "verdict": "inconclusive",
+  "side_effects": "None; 40 ordinary page loads at one a second.",
+  "reviewer": "not reviewed",
+  "notes": "No measurable cost from the dummy cookie: the median difference after TLS was 3.5 ms, 95% CI -29.6 to 30.0 ms, so the upper bound is about 30 ms, far below the 160 ms suspected. The Flask read is removed anyway in #1623 because it is wasted work. Total TTFB in this run (p50 110 ms) is higher than in the earlier sequential run (p50 49 ms) because connection setup on the client's link was slower (connect p50 20 ms against 8 ms); the time after TLS is comparable. The probe script is a loop of one HTTP client process per request with a 1 s pause, anonymous and dummy-cookie requests alternating; percentiles by linear interpolation, CI by bootstrap of the median difference (10,000 resamples, fixed seed). At n = 20 each p95 and max rests on one or two requests. The run fell inside the measuring machine's overload (about 11:30-12:05 UTC on 11 Dec), which inflates client-side connect and TLS times; interleaving keeps the variant comparison fair, but the absolute values are not a clean baseline. A rerun under the production testing protocol is pending.",
+  "conclusion": "The dummy-cookie Flask read has no measurable TTFB cost: median difference after TLS 3.5 ms, 95% CI -29.6 to 30.0 ms. The CI upper limit, about 30 ms, rules out the suspected 160 ms. The verdict stays inconclusive because no gain is claimed."
+}
