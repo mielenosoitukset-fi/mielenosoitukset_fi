@@ -10,6 +10,7 @@ import { MaintenancePage } from './MaintenancePage';
 import { submitProps } from './submit';
 import type { SubmitBootstrap } from './submit';
 import { detailMessages } from './detail';
+import { detailPath } from './detail';
 import { loadDetailHead, loadSeries, selectOccurrence, seriesNavigation, seriesPath } from './detail-route';
 import type { DetailBootstrap, DetailSeries } from './detail-route';
 import { catalog } from './i18n';
@@ -851,10 +852,19 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     if (loaded.status === 'unavailable') {
       return { status: 503, html: unavailableDocument(config.locale), headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } };
     }
+    const requested = new URLSearchParams(input.search ?? '').get('occurrence')?.trim() || null;
     if (loaded.status === 'not-found') {
+      // Cards link occurrences of a public series straight here. If the series
+      // became private since a card was cached, its public occurrence still
+      // stands alone on its own page, as the detail route would show it.
+      if (requested) {
+        const standalone = await loadDetailHead(requested, config, readBase);
+        if (standalone.status === 'ready') {
+          return { status: 302, html: '', redirect: detailPath(config, requested) };
+        }
+      }
       return { status: 404, html: notFoundDocument(config.locale), headers: { 'X-Robots-Tag': 'noindex, follow' } };
     }
-    const requested = new URLSearchParams(input.search ?? '').get('occurrence')?.trim() || null;
     let occurrences = loaded.occurrences;
     if (requested && !loaded.occurrences.some((occurrence) => occurrence.slug === requested
       || occurrence.id === requested

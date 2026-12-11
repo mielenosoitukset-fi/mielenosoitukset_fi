@@ -50,7 +50,7 @@ func (a *API) getHome(w http.ResponseWriter, r *http.Request) {
 
 func homeProjection() bson.M {
 	fields := bson.M{}
-	for _, field := range []string{"_id", "title", "date", "end_date", "start_time", "end_time", "city", "address", "tags", "default_language", "gallery_images", "images", "img", "cover_picture", "cover_image", "preview_image"} {
+	for _, field := range []string{"_id", "title", "date", "end_date", "start_time", "end_time", "city", "address", "tags", "default_language", "gallery_images", "images", "img", "cover_picture", "cover_image", "preview_image", "parent", "slug"} {
 		fields[field] = 1
 	}
 	for _, lang := range []string{"fi", "en", "sv"} {
@@ -96,7 +96,9 @@ func (s mongoStore) FindHome(ctx context.Context, lang string) (bson.M, error) {
 			return nil, err
 		}
 	}
-	return bson.M{"events": homeCards(docs, lang), "recommended": recommended}, nil
+	events := homeCards(docs, lang)
+	s.linkSeriesCards(ctx, homeCardDocs(docs), events)
+	return bson.M{"events": events, "recommended": recommended}, nil
 }
 
 func (s mongoStore) homeRecommendations(ctx context.Context) (bson.A, map[bson.ObjectID]string, error) {
