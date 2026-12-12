@@ -520,7 +520,7 @@ _EXPORT_FIELDS = (
 # release and the TTFB sub-parts. The histogram and counts stay.
 EXPORT_K_THRESHOLD = 5
 _SMALL_CELL_FIELDS = ("min", "max", "parts", "release_seen")
-_SMALL_CELL_MARGINALS = ("hour", "release")
+_SMALL_CELL_MARGINALS = ("hour", "release", "lh", "lc")
 
 
 def _exportable(document):
@@ -574,7 +574,12 @@ def export(days=28, now=None):
             "nav": list(sa.WEB_VITAL_NAVIGATION_TYPES) + ["other", "unknown"],
             "ect": list(sa.WEB_VITAL_CONNECTION_TYPES) + ["other", "unknown"],
             "ttfb_parts": list(sa.WEB_VITAL_TTFB_PARTS),
+            "lcp_parts": list(sa.WEB_VITAL_LCP_PARTS),
+            "lcp_host": list(sa.WEB_VITAL_LCP_HOSTS) + ["unknown"],
+            "lcp_cache": list(sa.WEB_VITAL_LCP_CACHE) + ["unknown"],
         },
+        # TTFB and LCP sub-parts share one bucket list.
+        "part_boundaries": {"TTFB": "ttfb_parts", "LCP": "ttfb_parts"},
         "vitals": [_exportable(document) for document in documents],
         "pageviews": _pageviews(start, now),
         "releases": releases(documents),
