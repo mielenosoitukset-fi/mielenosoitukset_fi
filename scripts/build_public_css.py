@@ -59,6 +59,23 @@ INTER_SUBSETS = {
 }
 WEIGHTS = (300, 400, 500, 600, 700, 800)
 FAMILIES = ("Inter", "Montserrat", "Roboto")
+FALLBACK_FAMILY = "Inter Fallback"
+# Arial scaled to Inter v21 (unitsPerEm 2048, ascender 1984, descender -494, no line gap), the fontaine and
+# capsize method: size-adjust makes Arial as wide as Inter, and the vertical overrides are Inter's metrics
+# divided by it. size-adjust is the width ratio over the text the public pages show (canvas widths of every
+# text node rendered in Inter on eight routes at 390 and 1440 px), per weight, because a generic prose
+# sample was 1-2 % off for interface text and made a tight 600-weight label wrap. Arial Bold from 600 up.
+INTER_ASCENT, INTER_DESCENT, INTER_UPM = 1984, 494, 2048
+FALLBACK_FACES = (
+    ("100 400", ("Arial", "ArialMT"), 1.0547),
+    ("500", ("Arial", "ArialMT"), 1.0798),
+    ("600", ("Arial Bold", "Arial-BoldMT"), 1.0064),
+    ("700", ("Arial Bold", "Arial-BoldMT"), 1.0245),
+    ("800 900", ("Arial Bold", "Arial-BoldMT"), 1.0457),
+)
+# Static stylesheets that public React pages link besides the generated ones; their font stacks get the
+# fallback too (checked by tests/test_public_css_build.py, written in place by this script).
+ROUTE_CSS = ("submit.css", "campaign.css", "campaign-v2.css", "pride.css", "public-guides.css")
 GOOGLE_IMPORT = re.compile(r'@import url\("https://fonts\.googleapis\.com/[^"]+"\);\n?')
 LOCAL_IMPORT = re.compile(r'^@import url\("([a-z0-9_-]+\.css)(?:\?[^"]*)?"\);\n?', re.M)
 
@@ -77,7 +94,24 @@ def fonts_css() -> str:
                     f"@font-face{{font-family:'{family}';font-style:normal;font-weight:{weight};font-display:swap;"
                     f"src:url({FONT_DIR}/inter-{subset}.woff2?{FONT_VERSION}) format('woff2');"
                     f"unicode-range:{unicode_range}}}")
+    lines.append("/* Metric-matched fallback used while Inter loads, so the swap barely moves text. Limited to the")
+    lines.append("   characters Inter has, so the others (arrows, for example) keep the next family in the stack. */")
+    inter_range = ",".join(dict.fromkeys(part.strip() for value in INTER_SUBSETS.values() for part in value.split(",")))
+    for weights, sources, size_adjust in FALLBACK_FACES:
+        src = ",".join(f'local("{name}")' for name in sources)
+        overrides = (f"size-adjust:{size_adjust * 100:.2f}%;"
+                     f"ascent-override:{INTER_ASCENT / INTER_UPM / size_adjust * 100:.2f}%;"
+                     f"descent-override:{INTER_DESCENT / INTER_UPM / size_adjust * 100:.2f}%;line-gap-override:0%")
+        lines.append(f"@font-face{{font-family:'{FALLBACK_FAMILY}';font-style:normal;font-weight:{weights};src:{src};"
+                     f"{overrides};unicode-range:{inter_range}}}")
     return "\n".join(lines) + "\n"
+
+
+def with_fallback(css: str) -> str:
+    """Add the metric-matched fallback right after Inter (or a family mapped to it) in each font stack."""
+    first = "|".join(FAMILIES)
+    stack = re.compile(rf"(font-family\s*:\s*)(['\"]?(?:{first})['\"]?)(?!\s*,\s*'{FALLBACK_FAMILY}')(\s*[,;}}!])")
+    return stack.sub(lambda m: f"{m.group(1)}{m.group(2)}, '{FALLBACK_FAMILY}'{m.group(3)}", css)
 
 
 BOOTSTRAP = ROOT / "mielenosoitukset_fi" / "static" / "vendor" / "bootstrap" / "5.3.0" / "bootstrap.min.css"
@@ -227,7 +261,7 @@ def base_css() -> str:
               "   Both purged to rules the React pages can match. */\n")
     style = purge(parse(strip_comments(style_bundle()))[0], tokens, prefixes)
     vendor = purge(parse(strip_comments(bootstrap))[0], tokens, prefixes)
-    return header + style + "\n" + vendor + "\n"
+    return with_fallback(header + style + "\n" + vendor + "\n")
 
 
 SHELL_SOURCES = ("home.css", "product-tokens.css", "user-workspace.css", "public-header.css", "flash.css",
@@ -240,7 +274,7 @@ def shell_css() -> str:
               f"   Sources, in cascade order: {', '.join(SHELL_SOURCES)}; purged to rules the React pages can match. */\n")
     parts = [purge(parse(strip_comments((CSS / name).read_text(encoding="utf-8")))[0], tokens, prefixes)
              for name in SHELL_SOURCES]
-    return header + "\n".join(part for part in parts if part) + "\n"
+    return with_fallback(header + "\n".join(part for part in parts if part) + "\n")
 
 
 OUTPUTS = {"public-fonts.css": fonts_css, "public-base.css": base_css, "public-shell.css": shell_css}
@@ -266,6 +300,12 @@ def main() -> int:
     for name, css in built.items():
         (CSS / name).write_text(css, encoding="utf-8")
         print(f"wrote {name}")
+    for name in ROUTE_CSS:
+        path = CSS / name
+        source = path.read_text(encoding="utf-8")
+        if (updated := with_fallback(source)) != source:
+            path.write_text(updated, encoding="utf-8")
+            print(f"added the fallback to {name}")
     RENDER.write_text(stamp_head(RENDER.read_text(encoding="utf-8"), built), encoding="utf-8")
     print(f"stamped {RENDER.relative_to(ROOT)}")
     return 0
