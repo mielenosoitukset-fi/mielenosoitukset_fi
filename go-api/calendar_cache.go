@@ -30,19 +30,26 @@ const (
 	calendarServeStaleTTL = 5 * time.Minute
 )
 
-// read returns the stored month. fresh is false when a reload is due.
-func (c *calendarCache) read(month calendarMonth) (data []byte, fresh bool) {
+// calendarLoaded is one load's result and the generation it started in.
+type calendarLoaded struct {
+	data []byte
+	gen  uint64
+}
+
+// read returns the stored month. fresh is false when a reload is due; changed
+// is true when the copy predates the latest change.
+func (c *calendarCache) read(month calendarMonth) (data []byte, fresh, changed bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	entry := c.items[month]
 	if entry.data == nil {
-		return nil, false
+		return nil, false, false
 	}
 	age := time.Since(entry.loaded)
 	if age >= calendarServeStaleTTL {
-		return nil, false
+		return nil, false, false
 	}
-	return entry.data, age < calendarFreshTTL && entry.gen == c.gen
+	return entry.data, age < calendarFreshTTL && entry.gen == c.gen, entry.gen != c.gen
 }
 
 func (c *calendarCache) markStale() {
@@ -71,12 +78,12 @@ func (c *calendarCache) warm() {
 
 func (c *calendarCache) load(month calendarMonth) <-chan singleflight.Result {
 	return c.group.DoChan(month.key(), func() (any, error) {
-		if data, fresh := c.read(month); data != nil && fresh {
-			return data, nil
-		}
 		c.mu.Lock()
 		gen := c.gen
 		c.mu.Unlock()
+		if data, fresh, _ := c.read(month); data != nil && fresh {
+			return calendarLoaded{data, gen}, nil
+		}
 		select {
 		case c.sem <- struct{}{}:
 			defer func() { <-c.sem }()
@@ -106,32 +113,37 @@ func (c *calendarCache) load(month calendarMonth) <-chan singleflight.Result {
 		}
 		c.items[month] = calendarEntry{data: data, loaded: time.Now(), gen: gen}
 		c.mu.Unlock()
-		return data, nil
+		return calendarLoaded{data, gen}, nil
 	})
 }
 
-func (c *calendarCache) get(ctx context.Context, month calendarMonth) ([]byte, error) {
-	if data, fresh := c.read(month); data != nil {
+// get returns the month and whether it predates the latest change.
+func (c *calendarCache) get(ctx context.Context, month calendarMonth) ([]byte, bool, error) {
+	if data, fresh, changed := c.read(month); data != nil {
 		if !fresh {
 			go func() { <-c.load(month) }()
 		}
-		return data, nil
+		return data, changed, nil
 	}
 	result := c.load(month)
 	select {
 	case loaded := <-result:
 		if loaded.Err != nil {
-			return nil, loaded.Err
+			return nil, false, loaded.Err
 		}
-		return loaded.Val.([]byte), nil
+		value := loaded.Val.(calendarLoaded)
+		c.mu.Lock()
+		changed := value.gen != c.gen
+		c.mu.Unlock()
+		return value.data, changed, nil
 	case <-ctx.Done():
-		return nil, ctx.Err()
+		return nil, false, ctx.Err()
 	}
 }
 
-func (s *cachedDetailStore) FindCalendarJSON(ctx context.Context, month calendarMonth) ([]byte, error) {
+func (s *cachedDetailStore) FindCalendarJSON(ctx context.Context, month calendarMonth) ([]byte, bool, error) {
 	if s.calendar == nil {
-		return nil, errors.New("calendar unavailable")
+		return nil, false, errors.New("calendar unavailable")
 	}
 	return s.calendar.get(ctx, month)
 }
