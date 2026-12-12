@@ -18,6 +18,7 @@
 // lockf on the same file) is refused: it would wait for itself.
 import { execFileSync, spawn } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 
 export const DEFAULT_QUEUE = '/tmp/moso-velocity-queue';
@@ -58,6 +59,25 @@ export function liveTickets(queueDir, { now = BigInt(timeNs()), shortMax = Numbe
   return live.sort((a, b) => a.rank - b.rank || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
+/**
+ * The queue-length log: one JSON line per queued, running and done job. The
+ * default queue's log lives in the home directory, because /tmp is emptied at
+ * a reboot (a tmpfs on the runner) and the log has to cover whole days; a
+ * private queue's log sits next to it. VELOCITY_LAB_QUEUE_LOG overrides both.
+ */
+export function queueLog(queueDir) {
+  if (process.env.VELOCITY_LAB_QUEUE_LOG) return process.env.VELOCITY_LAB_QUEUE_LOG;
+  if (resolve(queueDir) !== DEFAULT_QUEUE) return join(dirname(resolve(queueDir)), 'moso-velocity-queue-lengths.log');
+  return join(process.env.XDG_STATE_HOME || join(homedir(), '.local', 'state'), 'moso-velocity', 'queue-lengths.log');
+}
+
+function logQueue(queueDir, record) {
+  try {
+    mkdirSync(dirname(queueLog(queueDir)), { recursive: true, mode: 0o700 });
+    appendFileSync(queueLog(queueDir), `${JSON.stringify({ at: new Date().toISOString(), ...record })}\n`, { mode: 0o600 });
+  } catch { /* the queue matters more than its statistics */ }
+}
+
 /** This process's ancestors: pid -> command line. */
 function ancestors() {
   const found = new Map();
@@ -88,13 +108,14 @@ export function lockingAncestor(file, commands = ancestors()) {
  * Queue for and take the lock. Returns {waited_ms, queued_ms, position,
  * contended, pid, release()}. contended is true when another job was ahead in
  * the queue or held the lock.
- * - lane names the ticket (characters other than letters, digits, _ and . become _).
+ * - lane names the ticket (characters other than letters, digits, _ and . become _);
+ *   command is what the ticket says runs (default bench.mjs).
  * - maxMinutes bounds one hold: past it, the overrun is recorded next to the
  *   queue and onOverrun(maxMinutes) runs; the caller should stop and release.
  *   Without onOverrun, this process ends, which releases the lock.
  */
 export async function acquireLock(file, { lane = 'bench', queueDir = process.env.VELOCITY_LAB_QUEUE || DEFAULT_QUEUE,
-  maxMinutes = 15, pollMs = 1000, onOverrun = null } = {}) {
+  maxMinutes = 15, pollMs = 1000, onOverrun = null, command = 'bench.mjs' } = {}) {
   mkdirSync(queueDir, { recursive: true });
   const family = ancestors();
   const holder = lockingAncestor(file, family);
@@ -108,9 +129,10 @@ export async function acquireLock(file, { lane = 'bench', queueDir = process.env
   }
   const safeLane = lane.replace(/[^A-Za-z0-9_.]/g, '_') || 'bench';
   const ticket = join(queueDir, `${timeNs()}-${process.pid}-${safeLane}`);
-  writeFileSync(ticket, `lane=${safeLane} max_min=${maxMinutes} queued=${new Date().toISOString().replace(/\.\d+Z$/, 'Z')} cmd=bench.mjs\n`,
+  writeFileSync(ticket, `lane=${safeLane} max_min=${maxMinutes} queued=${new Date().toISOString().replace(/\.\d+Z$/, 'Z')} cmd=${String(command).replace(/\s+/g, '_')}\n`,
     // A new file only, readable by this user only: the queue sits in /tmp.
     { flag: 'wx', mode: 0o600 });
+  logQueue(queueDir, { event: 'queued', lane: safeLane, max_min: maxMinutes, queue: liveTickets(queueDir).length });
   const dropTicket = () => rmSync(ticket, { force: true });
   process.once('exit', dropTicket);
   const started = Date.now();
@@ -145,6 +167,8 @@ export async function acquireLock(file, { lane = 'bench', queueDir = process.env
     // Marked running once the lock is held; the hold's time cap counts from here.
     appendFileSync(ticket, 'state=running\n');
     const waited = Date.now() - started;
+    const lockedAt = Date.now();
+    logQueue(queueDir, { event: 'running', lane: safeLane, position, waited_ms: waited, queue: liveTickets(queueDir).length });
     const overrun = setTimeout(() => {
       try {
         appendFileSync(join(dirname(queueDir), 'moso-velocity-queue-overruns.log'),
@@ -171,6 +195,7 @@ export async function acquireLock(file, { lane = 'bench', queueDir = process.env
         }
         dropTicket();
         process.off('exit', dropTicket);
+        logQueue(queueDir, { event: 'done', lane: safeLane, held_ms: Date.now() - lockedAt });
       },
     };
   } catch (error) {

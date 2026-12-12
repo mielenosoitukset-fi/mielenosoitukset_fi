@@ -2,10 +2,10 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { acquireLock, liveTickets } from '../lib/lock.mjs';
+import { DEFAULT_QUEUE, acquireLock, liveTickets, queueLog } from '../lib/lock.mjs';
 
 function lab(t) {
   const dir = mkdtempSync(join(tmpdir(), 'lock-test-'));
@@ -179,4 +179,20 @@ test('a run inside lockf or flock on the same lock, under another spelling of it
   const args = lockTool.endsWith('lockf') ? ['-k', join(dir, 'alias', 'lab.lock'), 'sh', '-c', inner] : [join(dir, 'alias', 'lab.lock'), 'sh', '-c', inner];
   const result = spawnSync(lockTool, args, { encoding: 'utf8', timeout: 20000 });
   assert.match(result.stdout, /^refused: This run is already inside ".*(lockf|flock).*", which holds .*lab\.lock/, `${result.stdout}${result.stderr}`);
+});
+
+test('the default queue logs its lengths in the home directory, which a reboot keeps', () => {
+  const saved = { log: process.env.VELOCITY_LAB_QUEUE_LOG, state: process.env.XDG_STATE_HOME };
+  try {
+    delete process.env.VELOCITY_LAB_QUEUE_LOG;
+    delete process.env.XDG_STATE_HOME;
+    assert.equal(queueLog(DEFAULT_QUEUE), join(homedir(), '.local', 'state', 'moso-velocity', 'queue-lengths.log'));
+    assert.equal(queueLog('/x/queue'), '/x/moso-velocity-queue-lengths.log');
+    process.env.VELOCITY_LAB_QUEUE_LOG = '/y/lengths.log';
+    assert.equal(queueLog(DEFAULT_QUEUE), '/y/lengths.log');
+  } finally {
+    for (const [name, value] of [['VELOCITY_LAB_QUEUE_LOG', saved.log], ['XDG_STATE_HOME', saved.state]]) {
+      if (value === undefined) delete process.env[name]; else process.env[name] = value;
+    }
+  }
 });
