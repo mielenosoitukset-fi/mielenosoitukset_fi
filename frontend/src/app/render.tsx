@@ -78,6 +78,8 @@ import { helsinkiToday, loadFundraisingData, fundraisingExtras, withoutAccount }
 import { fundraisingData as fundraisingBundled } from './FundraisingScreen';
 export { fundraisingDetails, fundraisingExtras, activeMobilepayUrl } from './fundraising';
 export { readReminderLink } from './fundraising-reminder';
+// Re-exported for scripts/verify_public_host.mjs: the related list parses in the browser only.
+export { parseRelated } from '../components/detail/useRelatedDemos';
 import { BAR_STYLESHEET, barMilestone, dismissScript } from './fundraising-bar';
 export { barPhase, barMilestone, isDismissed, normalizeBar, dismissScript, shortDate } from './fundraising-bar';
 import { campaignPath, loadCampaignPublication } from './campaign-route';
@@ -902,7 +904,8 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     };
     detail = { ...event.bootstrap, canonicalUrl: canonical };
     series = seriesNavigation(config, { ...loaded, occurrences }, selected.id, messages.series);
-    jsonLd = event.jsonLd;
+    // The occurrence lives on this page: its own path would only redirect here.
+    jsonLd = { ...event.jsonLd, url: `${config.origin}${seriesPath(config, route.parent, selected.slug ?? selected.id)}` };
     extraHead = (assets.detail ?? '') + `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
     if (!loaded.indexable) headers['X-Robots-Tag'] = 'noindex, follow';
     noscript = `<noscript><article class="public-detail container-main-content">`

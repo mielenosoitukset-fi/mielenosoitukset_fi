@@ -464,6 +464,17 @@ function createApi(log) {
         social_media_links: {}, invitations: ['private@example.test'], members: ['private-user'] });
     }
     if (url.pathname === '/api/demonstrations') {
+      // Cards as the Go API links them: an occurrence of a public series points
+      // at the series page, one of a missing series and a standalone event at
+      // their own pages.
+      if (url.searchParams.get('tag') === 'linkcheck') return send(200, { page: 1, per_page: 12, total: 3, total_pages: 1,
+        result_start: 1, result_end: 3, results: [
+          { _id: childUpcoming, title: 'Series occurrence', slug: 'occurrence-a', parent: seriesParent, date: day(30),
+            detail_url: `/demonstration/${seriesParent}/children?occurrence=occurrence-a` },
+          { _id: orphanChild, title: 'Orphan occurrence', slug: 'orphan-child', parent: orphanParent, date: day(30),
+            detail_url: '/demonstration/orphan-child' },
+          { _id: detailId, title: 'Standalone event', slug: 'may-day-2026', date: day(30), detail_url: '/demonstration/may-day-2026' },
+        ] });
       if (url.searchParams.get('per_page') === '20') return send(200, { page: Number(url.searchParams.get('page')), per_page: 20,
         total: 21, total_pages: 2, result_start: 21, result_end: 21,
         results: [{ _id: detailId, title: 'Selected calendar event', date: url.searchParams.get('date_start'), detail_url: `/demonstration/${detailId}` }] });
@@ -724,6 +735,49 @@ try {
   assert(localReads.some(read => read.startsWith('/api/demonstrations?') && read.includes('tag=pride') && read.includes('city=Tampere')
     && !read.includes('tag=rauha')), 'Pride keeps its fixed tag and accepts listing filters');
   console.log('PASS: listing bootstrap, query coalescing/cache, canonical city/tag titles and fixed scopes, Pride aliases');
+
+  // Every event link a public page renders, in its markup, bootstrap or
+  // structured data, answers 200 directly: no redirect before the page. The
+  // occurrence path itself keeps its 301 for old external links.
+  const eventLinks = new Map();
+  const linkSources = [['/tag/linkcheck', ''], ['/', ''], [`/demonstration/${seriesParent}/children`, ''],
+    [`/demonstration/${seriesParent}/children`, '?occurrence=occurrence-b'], ['/demonstration/may-day-2026', '']];
+  for (const [path, search] of linkSources) {
+    const source = await detailPage({ path, search });
+    assert.equal(source.status, 200, `${path}${search}`);
+    const text = source.html.replaceAll('&amp;', '&').replaceAll('\\u0026', '&');
+    for (const match of text.matchAll(/(?:https:\/\/example\.test)?(\/demonstration\/[A-Za-z0-9_-]+(?:\/children)?(?:\?occurrence=[A-Za-z0-9_-]+)?)(?=["'#\s])/g)) {
+      if (!match[1].includes('__')) eventLinks.set(match[1], `${path}${search}`);
+    }
+  }
+  for (const expected of ['/demonstration/may-day-2026', '/demonstration/orphan-child',
+    `/demonstration/${seriesParent}/children?occurrence=occurrence-a`, `/demonstration/${seriesParent}/children?occurrence=occurrence-b`]) {
+    assert(eventLinks.has(expected), `The link check must see ${expected}`);
+  }
+  for (const [link, from] of eventLinks) {
+    const target = new URL(link, 'https://example.test');
+    const answer = await detailPage({ path: target.pathname, search: target.search });
+    assert.equal(answer.status, 200, `${link} (rendered on ${from}) must answer 200 without a redirect, got ${answer.status} ${answer.redirect ?? ''}`);
+  }
+  // Old occurrence links still work, through the redirect.
+  const oldLink = await detailPage({ path: '/demonstration/occurrence-a' });
+  assert.equal(oldLink.status, 301);
+  assert.equal(oldLink.redirect, `/demonstration/${seriesParent}/children?occurrence=occurrence-a`);
+  console.log(`PASS: ${eventLinks.size} rendered event links answer 200 with no redirect; old occurrence links keep the 301`);
+  {
+    // The related list loads in the browser, so check its parser directly: a
+    // series link from the Go API is kept, anything else falls back to the
+    // occurrence's own path (which still answers through the 301).
+    const { parseRelated } = await import(pathToFileURL(`${root}/frontend/dist/server/render.js`));
+    const row = { id: 'a'.repeat(24), title: 'Viikko', slug: 'viikko-1' };
+    const good = `/demonstration/${'b'.repeat(24)}/children?occurrence=viikko-1`;
+    assert.equal(parseRelated({ related: [{ ...row, detail_url: good }] })[0].detail_url, good);
+    for (const bad of ['//evil.example/x', `/DEMONSTRATION/${'b'.repeat(24)}/children?occurrence=x`,
+      `/demonstration/${'b'.repeat(24)}/children?occurrence=x&preview=1`, 'https://evil.example/', `${good}#x`, '/demonstration/viikko-1']) {
+      assert.equal(parseRelated({ related: [{ ...row, detail_url: bad }] })[0].detail_url, undefined, bad);
+    }
+    console.log('PASS: related list keeps only series links shaped like the Go API\'s');
+  }
   const beforeCities = localReads.filter(read => read === '/api/cities').length;
   const cityDocuments = await Promise.all(Array.from({ length: 8 }, () => detailPage({ path: '/cities' })));
   assert.equal(localReads.filter(read => read === '/api/cities').length, beforeCities + 1);
