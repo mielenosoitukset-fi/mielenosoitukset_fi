@@ -9,16 +9,23 @@ requests deep and from a third party. This script writes, for the React host:
   weights and unicode ranges, so text renders exactly as before. The design
   system uses Inter only; legacy rules that still name Montserrat or Roboto
   resolve to the same Inter files on these pages.
-- `static/css/public-base.css`: `style.css` with its local imports inlined in
-  cascade order and the Google Fonts imports removed.
+- `static/css/public-base.css`: the stylesheets the public pages loaded
+  asynchronously, in their cascade order, now small enough to block first
+  paint so the first paint is the final layout: `style.css` with its local
+  imports inlined and no Google Fonts imports, then Bootstrap 5.3.0 (the file
+  cdn2 serves). Both are purged to the rules the React code can match: a rule
+  is kept unless it needs a class or id that appears nowhere in the React
+  sources or the scripts the pages load. Element, attribute and `:root` rules
+  always stay, and so do classes the code builds from parts (`page-${n}`).
 
-Flask templates keep `style.css` and Google Fonts unchanged.
+Flask templates keep `style.css`, Bootstrap from cdn2 and Google Fonts.
 `tests/test_public_css_build.py` fails when the output is stale.
 
 Usage: python scripts/build_public_css.py
 """
 from __future__ import annotations
 
+import hashlib
 import re
 from pathlib import Path
 
@@ -64,19 +71,149 @@ def fonts_css() -> str:
     return "\n".join(lines) + "\n"
 
 
-def base_css() -> str:
+BOOTSTRAP = ROOT / "mielenosoitukset_fi" / "static" / "vendor" / "bootstrap" / "5.3.0" / "bootstrap.min.css"
+BOOTSTRAP_SHA256 = "7f1d37f0d90b6385354c2ac10e2bb91563c46bd7a266ed351222ebcac8496c2a"  # as in upload_vendor_assets.py
+# Markup the public React pages can contain comes from these sources.
+TOKEN_SOURCES = [
+    *(ROOT / "frontend" / "src").rglob("*.ts"),
+    *(ROOT / "frontend" / "src").rglob("*.tsx"),
+    ROOT / "frontend" / "render-api-docs.py",
+    *(ROOT / "mielenosoitukset_fi" / "static" / "js" / name for name in ("consent.js", "matomo.js", "site_analytics.js")),
+]
+GROUPS = ("@media", "@supports", "@container", "@layer")
+FUNCTIONAL = re.compile(r":(?:not|is|where|has|-webkit-any|matches)\((?:[^()]|\([^()]*\))*\)")
+
+
+def used_tokens() -> tuple[set[str], tuple[str, ...]]:
+    """Every word in the sources, and the prefixes of classes built from parts."""
+    tokens, prefixes = set(), set()
+    for path in sorted(set(TOKEN_SOURCES)):
+        text = path.read_text(encoding="utf-8")
+        tokens.update(re.findall(r"[A-Za-z0-9_-]+", text))
+        prefixes.update(re.findall(r"([A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*-)\$\{", text))
+    return tokens, tuple(sorted(prefixes))
+
+
+def _skip_string(css: str, i: int) -> int:
+    quote = css[i]
+    i += 1
+    while css[i] != quote:
+        i += 2 if css[i] == "\\" else 1
+    return i
+
+
+def strip_comments(css: str) -> str:
+    out, i = [], 0
+    while i < len(css):
+        if css[i] in "\"'":
+            end = _skip_string(css, i)
+            out.append(css[i:end + 1])
+            i = end + 1
+        elif css.startswith("/*", i):
+            i = css.index("*/", i + 2) + 2
+        else:
+            out.append(css[i])
+            i += 1
+    return "".join(out)
+
+
+def parse(css: str, i: int = 0, nested: bool = False) -> tuple[list, int]:
+    """Nodes: ("stmt", text), ("rule", prelude, body), ("group", prelude, children)."""
+    nodes, start = [], i
+    while i < len(css):
+        char = css[i]
+        if char in "\"'":
+            i = _skip_string(css, i)
+        elif char == ";" and css[start:i].strip().startswith("@"):
+            nodes.append(("stmt", css[start:i].strip()))
+            start = i + 1
+        elif char == "{":
+            prelude = css[start:i].strip()
+            if prelude.split(" ")[0].split("(")[0] in GROUPS:
+                children, i = parse(css, i + 1, nested=True)
+                nodes.append(("group", prelude, children))
+            else:
+                depth, j = 1, i + 1
+                while depth:
+                    if css[j] in "\"'":
+                        j = _skip_string(css, j)
+                    elif css[j] == "{":
+                        depth += 1
+                    elif css[j] == "}":
+                        depth -= 1
+                    j += 1
+                nodes.append(("rule", prelude, css[i + 1:j - 1].strip()))
+                i = j - 1
+            start = i + 1
+        elif char == "}" and nested:
+            return nodes, i
+        i += 1
+    return nodes, i
+
+
+def split_selectors(prelude: str) -> list[str]:
+    parts, depth, start = [], 0, 0
+    for index, char in enumerate(prelude):
+        if char in "([":
+            depth += 1
+        elif char in ")]":
+            depth -= 1
+        elif char == "," and depth == 0:
+            parts.append(prelude[start:index].strip())
+            start = index + 1
+    parts.append(prelude[start:].strip())
+    return parts
+
+
+def selector_used(selector: str, tokens: set[str], prefixes: tuple[str, ...]) -> bool:
+    required = re.sub(r"\[[^\]]*\]", "", FUNCTIONAL.sub("", selector))
+    return all(name in tokens or name.startswith(prefixes)
+               for name in re.findall(r"[.#](-?[_a-zA-Z][\w-]*)", required))
+
+
+def purge(nodes: list, tokens: set[str], prefixes: tuple[str, ...]) -> str:
+    out = []
+    for node in nodes:
+        if node[0] == "stmt":
+            if not node[1].startswith("@charset"):
+                out.append(node[1] + ";")
+        elif node[0] == "group":
+            inner = purge(node[2], tokens, prefixes)
+            if inner:
+                out.append(f"{node[1]}{{{inner}}}")
+        elif node[1].startswith("@"):
+            out.append(f"{node[1]}{{{node[2]}}}")  # @keyframes, @font-face: kept whole
+        else:
+            kept = [s for s in split_selectors(node[1]) if selector_used(s, tokens, prefixes)]
+            if kept:
+                body = re.sub(r"\s*\n\s*", "", node[2])
+                out.append(f"{','.join(kept)}{{{body}}}")
+    return "\n".join(out)
+
+
+def style_bundle() -> str:
     source = (CSS / "style.css").read_text(encoding="utf-8")
     source = GOOGLE_IMPORT.sub("", source)
-    imported = []
-    for match in LOCAL_IMPORT.finditer(source):
-        name = match.group(1)
-        imported.append(f"/* {name} */\n" + (CSS / name).read_text(encoding="utf-8").strip() + "\n")
-    body = LOCAL_IMPORT.sub("", source).strip() + "\n"
-    if "@import" in "".join(imported) + re.sub(r"/\*.*?\*/", "", body, flags=re.S):
+    imported = [(CSS / match.group(1)).read_text(encoding="utf-8") for match in LOCAL_IMPORT.finditer(source)]
+    bundle = "\n".join(imported) + "\n" + LOCAL_IMPORT.sub("", source)
+    if "@import" in strip_comments(bundle):
         raise SystemExit("Nested or unknown @import; extend scripts/build_public_css.py")
-    header = ("/* style.css for the public React pages with its local imports inlined and no Google Fonts;\n"
-              "   built by scripts/build_public_css.py from style.css and its imports, do not edit. */\n")
-    return header + "".join(imported) + "/* style.css */\n" + body
+    return bundle
+
+
+def base_css() -> str:
+    tokens, prefixes = used_tokens()
+    raw = BOOTSTRAP.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != BOOTSTRAP_SHA256:
+        raise SystemExit(f"{BOOTSTRAP} does not match the pinned Bootstrap 5.3.0 SHA-256")
+    bootstrap = raw.decode("utf-8")
+    header = ("/* Base styles for the public React pages; built by scripts/build_public_css.py, do not edit.\n"
+              "   1. style.css and its local imports, without Google Fonts. 2. Bootstrap v5.3.0\n"
+              "   (https://getbootstrap.com/, Copyright 2011-2023 The Bootstrap Authors, MIT License).\n"
+              "   Both purged to rules the React pages can match. */\n")
+    style = purge(parse(strip_comments(style_bundle()))[0], tokens, prefixes)
+    vendor = purge(parse(strip_comments(bootstrap))[0], tokens, prefixes)
+    return header + style + "\n" + vendor + "\n"
 
 
 OUTPUTS = {"public-fonts.css": fonts_css, "public-base.css": base_css}

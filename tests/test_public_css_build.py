@@ -44,3 +44,15 @@ def test_public_head_makes_no_third_party_font_requests():
     # No font preload: on a slow link it competes with the render-blocking CSS and
     # delayed first paint by about 230 ms in the lab, without the font arriving sooner.
     assert 'as="font"' not in head
+
+
+def test_public_base_bundles_the_pinned_bootstrap_instead_of_the_cdn_copy():
+    import hashlib
+
+    builder = _builder()
+    assert hashlib.sha256(builder.BOOTSTRAP.read_bytes()).hexdigest() == builder.BOOTSTRAP_SHA256
+    upload = (ROOT / "scripts" / "upload_vendor_assets.py").read_text(encoding="utf-8")
+    assert builder.BOOTSTRAP_SHA256 in upload
+    head = _head()
+    assert "vendor/bootstrap/" not in head
+    assert '<link rel="stylesheet" href="/static/css/public-base.css' in head
