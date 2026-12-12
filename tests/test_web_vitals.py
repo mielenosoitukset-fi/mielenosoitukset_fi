@@ -236,7 +236,34 @@ def test_public_pages_load_pinned_first_party_vitals_without_identifiers():
         assert f'"{attribution_field}"' not in script
 
 
-def _install_vitals_harness(browser_page, crypto=True):
+# An ordinary Linux desktop Chrome, with the exact user agent the December 2026
+# crawler used: the harness emulates it so Playwright's own automation flag does
+# not reach the beacons, and so a plain user agent is shown never to be flagged.
+HUMAN_BROWSER = {
+    "webdriver": False,
+    "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+          "Chrome/145.0.0.0 Safari/537.36",
+    "hints": {"brands": [{"brand": "Chromium", "version": "145"},
+                         {"brand": "Google Chrome", "version": "145"}],
+              "platform": "Linux"},
+}
+
+
+def _install_vitals_harness(browser_page, crypto=True, browser=HUMAN_BROWSER):
+    browser_page.evaluate(
+        """browser => {
+            const define = (name, value) => Object.defineProperty(
+                Navigator.prototype, name, { get: () => value, configurable: true });
+            define("webdriver", browser.webdriver);
+            define("userAgent", browser.ua);
+            define("userAgentData", browser.hints);
+            // Tests run on about:blank, which is not a secure context; a real
+            // page on the site is (HTTPS).
+            Object.defineProperty(window, "isSecureContext", {
+                get: () => browser.secure !== false, configurable: true });
+        }""",
+        browser,
+    )
     browser_page.evaluate(
         """crypto => {
             window.vitalCallbacks = {};
@@ -409,6 +436,35 @@ def test_admin_overview_reads_vitals_once_and_preserves_devices(
     assert render.call_args.kwargs["vitals_explorer"] == (None if summary_fails else summary)
     assert render.call_args.kwargs["range_days"] == 7
     assert breakdown.call_args_list[1].args == ("device",)
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("browser,expected", [
+    (HUMAN_BROWSER, None),
+    ({**HUMAN_BROWSER, "webdriver": True}, "wd"),
+    ({**HUMAN_BROWSER, "hints": {"brands": [{"brand": "HeadlessChrome", "version": "145"}],
+                                 "platform": "Linux"}}, "hb"),
+    ({**HUMAN_BROWSER, "hints": None}, "nd"),
+    ({**HUMAN_BROWSER, "ua": HUMAN_BROWSER["ua"].replace("X11; Linux x86_64", "Windows NT 10.0; Win64; x64")},
+     "pm"),
+    ({**HUMAN_BROWSER, "webdriver": True, "hints": None}, "wd,nd"),
+    # Client hints present but without brands (a crawler that blanks them).
+    ({**HUMAN_BROWSER, "hints": {"brands": [], "platform": ""}}, "nd"),
+    # ChromeOS Flex and Chromium builds report "Chromium OS" for a CrOS agent.
+    ({**HUMAN_BROWSER, "ua": HUMAN_BROWSER["ua"].replace("X11; Linux x86_64", "X11; CrOS x86_64 14541.0.0"),
+      "hints": {**HUMAN_BROWSER["hints"], "platform": "Chromium OS"}}, None),
+    # Client hints exist only in secure contexts, so their absence there is no signal.
+    ({**HUMAN_BROWSER, "hints": None, "secure": False}, None),
+])
+def test_automation_signals_are_sent_as_short_codes_only(browser_page, browser, expected):
+    _install_vitals_harness(browser_page, browser=browser)
+    browser_page.evaluate(
+        """() => window.vitalCallbacks.TTFB({ name: "TTFB", value: 300, navigationType: "navigate" })"""
+    )
+    _hide(browser_page)
+    payload = _beacons(browser_page)[0]["payload"]
+    assert payload.get("auto") == expected
+    assert "Chrome/145" not in str(payload) and "Linux" not in str(payload)
 
 
 # Fixture navigation entries and the parts the web-vitals 6.2.2 attribution

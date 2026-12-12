@@ -220,6 +220,54 @@ clips overflow silently. The report section of the export already handles
 this; `scripts/perf/field_report.py` needs the same treatment and must use
 `by.def.v2` for CLS and INP.
 
+### Automated browsers: exclude on strong signals, count everything
+
+Chosen: field population 2 keeps samples out when the browser announces
+automation (`navigator.webdriver`, a HeadlessChrome client-hint brand, or the
+same brand in `Sec-CH-UA`) or the user agent carries our own lab marker
+(`moso-velocity-lab`, `VelocityLab`, `velocity-critpath`), and counts each
+signal per page family and device. User agents that name themselves a bot,
+crawler, spider or headless browser (`HeadlessChrome/…`, `ShapBot/0.1.0`)
+were already dropped before any counter by the device classification; that
+is unchanged, so such beacons never reached the histograms and are not
+counted either.
+On 11 December 2026 the VELOCITY lead decided, under the maintainer's rules,
+to filter in RUM only and to block nothing: robots.txt and Cloudflare stay
+unchanged.
+
+- **Not a user-agent rule.** The crawler behind the desktop anomaly sends
+  `Chrome/145.0.0.0` on `X11; Linux x86_64`, which real Linux users share.
+- **Weak signals are counted only.** User-agent and client-hint mismatches also
+  come from real people: user-agent switchers, Android Chrome's "Desktop
+  site" mode (Linux user agent, Android hints) and older in-app WebViews.
+- **Unverified reach.** The crawler already strips "Headless" from its user
+  agent and may hide the other signals as well. Beacon bodies and client
+  hints are not logged, so this cannot be checked before release. Success
+  check after release: for the same window, compare `quality.automated` on
+  the TTFB documents (one beacon per visit) of tag and organization desktop
+  with the crawler share of the same pages' requests in the access logs, and
+  mark Cloudflare challenge periods, which keep most crawlers out of both. If
+  the automated share stays near zero while the logs still
+  show the crawler, the filter does not reach it and the anomaly stays open.
+  Read `automation_nd` on the same documents too: a crawler that overrides
+  its user agent through automation tools usually leaves empty brands and
+  trips only `nd`, and that count decides whether `nd` should become strong.
+- **No before/after claim across the population marker.** The field report
+  flags windows that start before the first population-2 day
+  (`crosses_population_marker`): desktop percentiles on crawled families will
+  move when crawler samples leave, which is not a speed gain.
+- **Known limits of the counters.** Only a visit's first beacon of a metric
+  is counted, so a visit whose first beacon was lost is not counted, and a
+  first beacon delivered twice is counted twice (rare: `sendBeacon` does not
+  retry). `nd` now also fires when client hints exist but carry no brands.
+- **No definition bump.** CLS/INP readers select `by.def.v2`; bumping the
+  measurement definition would silently drop new samples from them. The
+  population has its own counter (`pop.v2`; `pop.v1` in observe-only mode)
+  and dated marker; the export names the population new samples join.
+- **Revert.** `WEB_VITALS_EXCLUDE_AUTOMATED: false` in `config.yaml`
+  (observe-only, counters keep running; a quoted `"false"` works too), or
+  `git revert -m 1 <merge commit of the pull request>` on `main`.
+
 ## Coverage and known blind spots
 
 - CLS has no samples from Safari (no Layout Instability API), so CLS is a
