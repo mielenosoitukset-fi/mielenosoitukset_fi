@@ -17,7 +17,16 @@ const manifestPath = join(clientDir, '.vite', 'manifest.json');
 
 const port = Number(process.env.APP_PORT || 8090);
 const origin = (process.env.APP_ORIGIN || `http://127.0.0.1:${port}`).replace(/\/+$/, '');
-const apiBase = (process.env.PUBLIC_API_BASE || 'https://api.mielenosoitukset.fi/api').replace(/\/+$/, '');
+// The API address has no default. A default to production once sent every local
+// and test host's reads to the live API, so a host started without it refuses
+// to start. Production sets it in deploy/public-app/environment.
+const apiBaseSetting = (process.env.PUBLIC_API_BASE || '').trim();
+if (!apiBaseSetting) {
+  console.error('PUBLIC_API_BASE is not set. Set it to the public API address the browser uses, '
+    + 'for example a local fixture API for tests and labs. The host has no default.');
+  process.exit(1);
+}
+const apiBase = apiBaseSetting.replace(/\/+$/, '');
 // Server-side reads prefer a local API address, so the host does not pay a
 // public round trip to itself. Browsers keep using PUBLIC_API_BASE.
 const apiReadBase = (process.env.PUBLIC_API_LOCAL || apiBase).replace(/\/+$/, '');
