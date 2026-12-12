@@ -20,6 +20,8 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { loadDefinitions, repoRoot, routeInstances } from './lib/definitions.mjs';
 import { compressedSizes, cssImports, documentResources, manifestImports, party, servedText } from './lib/resources.mjs';
+import { vendorHashes } from './lib/vendor.mjs';
+import { unresolvableHosts } from './lib/mirror.mjs';
 import { FIXTURE_MARK, startStack } from './fixtures/stack.mjs';
 
 const here = join(repoRoot, 'scripts/perf');
@@ -65,19 +67,6 @@ for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
   });
 }
 
-/** sha256 per CDN vendor file, as pinned in scripts/upload_vendor_assets.py. */
-function vendorHashes() {
-  const hashes = new Map();
-  let prefix = null;
-  let file = null;
-  for (const line of readFileSync(join(repoRoot, 'scripts/upload_vendor_assets.py'), 'utf8').split('\n')) {
-    const key = /^\s*"([^"]+)":\s*\{\s*$/.exec(line);
-    if (key) { if (key[1].startsWith('vendor/')) prefix = key[1]; else file = key[1]; continue; }
-    const sha = /"sha256":\s*"([0-9a-f]{64})"/.exec(line);
-    if (sha && prefix && file) hashes.set(`${prefix}/${file}`, sha[1]);
-  }
-  return hashes;
-}
 
 function gitCommit(root) {
   try { return execFileSync('git', ['-C', root, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); }
@@ -218,7 +207,8 @@ async function measure(appRoot) {
     for (const plugin of await loadPlugins()) {
       try {
         const output = await plugin.module.default({
-          repoRoot, appRoot, baseUrl: stack.baseUrl, apiUrl: stack.apiUrl, pageOrigin: PAGE_ORIGIN, instances,
+          repoRoot, appRoot, baseUrl: stack.baseUrl, compressedUrl: stack.compressedUrl,
+          browserArgs: [unresolvableHosts([new URL(PAGE_ORIGIN).hostname])], apiUrl: stack.apiUrl, pageOrigin: PAGE_ORIGIN, instances,
           resourceBudgets: definitions.resourceBudgets, acceptance: definitions.acceptance, manifest,
           compression: config.compression, compressedSizes,
         });
@@ -252,7 +242,7 @@ async function refreshExternal() {
       if (resource.party !== 'same-origin' && ['js', 'css'].includes(resource.kind)) urls.add(new URL(resource.url, PAGE_ORIGIN).href);
     }
   }
-  const pinnedHashes = vendorHashes();
+  const pinnedHashes = vendorHashes(repoRoot);
   const assets = {};
   const queue = [...urls].sort();
   while (queue.length) {
