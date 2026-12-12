@@ -4,6 +4,7 @@ from importlib import import_module
 from inspect import unwrap
 from pathlib import Path
 from unittest.mock import Mock
+import re
 
 import pytest
 
@@ -206,16 +207,26 @@ def test_public_pages_load_pinned_first_party_vitals_without_identifiers():
     assert 'document.addEventListener("visibilitychange"' in script
     assert 'document.visibilityState === "hidden"' in script
     assert 'window.addEventListener("pageshow"' in script
-    assert "if (!event.persisted) return;" in script
+    # A capture listener, so the new visit exists before web-vitals reports a
+    # restored page's TTFB from its own capture-phase listener.
+    assert "if (event.persisted) visit = newVisit();\n  }, true);" in script
     assert "visit = newVisit();" in script
     # The per-visit nonce lives only in memory and comes from the crypto API.
     assert "window.crypto.getRandomValues(bytes)" in script
     for storage in ("localStorage", "sessionStorage", "document.cookie", "indexedDB"):
         assert storage not in script
-    # Only the allowlisted metric fields are read: no metric id, entries,
-    # URLs, elements or selectors from the web-vitals attribution build.
+    # Only the allowlisted metric fields are read: no metric id, URLs,
+    # elements or selectors, and nothing from the attribution build. The one
+    # performance entry read is TTFB's navigation entry, and from it only the
+    # timing fields the sub-parts need (never its name, which is the URL).
     assert "metric.id" not in script
-    assert "metric.entries" not in script
+    assert "metric.attribution" not in script
+    assert script.count("metric.entries") == 2
+    assert "var navEntry = metric.entries && metric.entries[0];" in script
+    assert set(re.findall(r"\bnavEntry\.(\w+)", script)) == {
+        "entryType", "activationStart", "workerStart", "fetchStart",
+        "domainLookupStart", "connectStart", "connectEnd",
+    }
     for attribution_field in (
         "lcpEntry", "lcpResourceEntry", "url", "target", "largestShiftTarget",
         "interactionTarget", "navigationEntry", "longAnimationFrameEntries",
@@ -223,9 +234,6 @@ def test_public_pages_load_pinned_first_party_vitals_without_identifiers():
     ):
         assert f"attribution.{attribution_field}" not in script
         assert f'"{attribution_field}"' not in script
-    assert "var attribution = metric.attribution;" in script
-    assert 'waiting: "waitingDuration"' in script
-    assert 'request: "requestDuration"' in script
 
 
 def _install_vitals_harness(browser_page, crypto=True):
@@ -324,11 +332,12 @@ def test_later_cls_growth_is_sent_as_a_replacement_with_the_same_nonce(browser_p
             window.vitalCallbacks.CLS({ name: "CLS", value: 0.05, navigationType: "reload" });
             window.vitalCallbacks.TTFB({
                 name: "TTFB", value: 420, navigationType: "reload",
-                attribution: {
-                    waitingDuration: 3.04, cacheDuration: 0, dnsDuration: 12.26,
-                    connectionDuration: 40, requestDuration: 364.7,
-                    navigationEntry: { name: "https://example.invalid/private?q=1" },
-                },
+                entries: [{
+                    entryType: "navigation", name: "https://example.invalid/private?q=1",
+                    activationStart: 0, workerStart: 0, fetchStart: 3.04,
+                    domainLookupStart: 3.04, connectStart: 15.3, connectEnd: 55.3,
+                    responseStart: 420,
+                }],
             });
         }"""
     )
@@ -400,6 +409,106 @@ def test_admin_overview_reads_vitals_once_and_preserves_devices(
     assert render.call_args.kwargs["vitals_explorer"] == (None if summary_fails else summary)
     assert render.call_args.kwargs["range_days"] == 7
     assert breakdown.call_args_list[1].args == ("device",)
+
+
+# Fixture navigation entries and the parts the web-vitals 6.2.2 attribution
+# build's onTTFB formulas give for them (src/attribution/onTTFB.ts), worked out
+# by hand. The library's TTFB value is max(responseStart - activationStart, 0).
+_TTFB_FIXTURES = {
+    "navigate": (
+        {"fetchStart": 2.5, "workerStart": 0, "domainLookupStart": 5,
+         "connectStart": 17.3, "connectEnd": 57.3, "responseStart": 420},
+        420,
+        {"waiting": 2.5, "cache": 2.5, "dns": 12.3, "connection": 40, "request": 362.7},
+    ),
+    "service worker: waiting ends at workerStart": (
+        {"fetchStart": 4, "workerStart": 1.2, "domainLookupStart": 30,
+         "connectStart": 30, "connectEnd": 30, "responseStart": 95},
+        95,
+        {"waiting": 1.2, "cache": 28.8, "dns": 0, "connection": 0, "request": 65},
+    ),
+    "prerender activated during the connection": (
+        {"activationStart": 100, "fetchStart": 3, "domainLookupStart": 6,
+         "connectStart": 10, "connectEnd": 130, "responseStart": 300},
+        200,
+        {"waiting": 0, "cache": 0, "dns": 0, "connection": 30, "request": 170},
+    ),
+    "prerender activated after the response": (
+        {"activationStart": 1000, "fetchStart": 3, "domainLookupStart": 6,
+         "connectStart": 10, "connectEnd": 30, "responseStart": 200},
+        0,
+        {"waiting": 0, "cache": 0, "dns": 0, "connection": 0, "request": 0},
+    ),
+    "inconsistent timings are clamped at zero": (
+        {"fetchStart": 2, "workerStart": 8, "domainLookupStart": 5,
+         "connectStart": 9, "connectEnd": 60, "responseStart": 50},
+        50,
+        {"waiting": 8, "cache": 0, "dns": 4, "connection": 51, "request": 0},
+    ),
+}
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("case", list(_TTFB_FIXTURES))
+def test_ttfb_parts_follow_the_web_vitals_attribution_formulas(browser_page, case):
+    entry, value, expected = _TTFB_FIXTURES[case]
+    _install_vitals_harness(browser_page)
+    browser_page.evaluate(
+        """([entry, value]) => window.vitalCallbacks.TTFB({
+            name: "TTFB", value, navigationType: entry.activationStart ? "prerender" : "navigate",
+            entries: [{ entryType: "navigation", name: "https://example.invalid/x", ...entry }],
+        })""",
+        [entry, value],
+    )
+    _hide(browser_page)
+    (beacon,) = [b["payload"] for b in _beacons(browser_page)]
+    assert beacon["value"] == value
+    assert beacon["parts"] == expected
+    assert "example.invalid" not in str(beacon)
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("metric", [
+    {"name": "TTFB", "value": 0, "navigationType": "back-forward-cache", "entries": []},
+    {"name": "TTFB", "value": 0, "navigationType": "back-forward-cache",
+     "entries": [{"entryType": "navigation", "fetchStart": 1, "responseStart": 9}]},
+    {"name": "TTFB", "value": 300, "navigationType": "navigate", "entries": []},
+    {"name": "TTFB", "value": 300, "navigationType": "navigate",
+     "entries": [{"entryType": "soft-navigation", "responseStart": 9}]},
+])
+def test_ttfb_without_a_navigation_entry_sends_no_parts(browser_page, metric):
+    _install_vitals_harness(browser_page)
+    browser_page.evaluate("metric => window.vitalCallbacks.TTFB(metric)", metric)
+    _hide(browser_page)
+    (beacon,) = [b["payload"] for b in _beacons(browser_page)]
+    assert "parts" not in beacon
+
+
+@pytest.mark.e2e
+def test_bfcache_restore_ttfb_belongs_to_the_new_visit(browser_page):
+    """web-vitals reports a restored page's TTFB from a capture-phase pageshow
+    listener added after load; the new visit must already exist by then."""
+    _install_vitals_harness(browser_page)
+    browser_page.evaluate(
+        """() => {
+            window.vitalCallbacks.TTFB({ name: "TTFB", value: 300, navigationType: "navigate", entries: [] });
+            window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+            // Like web-vitals' onBFCacheRestore: capture phase, registered later.
+            window.addEventListener("pageshow", event => {
+                if (event.persisted) window.vitalCallbacks.TTFB({
+                    name: "TTFB", value: 0, navigationType: "back-forward-cache", entries: [],
+                });
+            }, true);
+            window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+        }"""
+    )
+    _hide(browser_page)
+    first, restored = [b["payload"] for b in _beacons(browser_page)]
+    assert first["value"] == 300 and first["seq"] == 1
+    assert restored["nonce"] != first["nonce"]
+    assert (restored["metric"], restored["value"], restored["nav"], restored["seq"]) == (
+        "TTFB", 0, "back-forward-cache", 1)
+    assert "parts" not in restored
 
 
 @pytest.mark.e2e

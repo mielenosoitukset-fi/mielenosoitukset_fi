@@ -10,8 +10,9 @@
  *     the target *hostname* only, so counters stay small and useful)
  *
  * Web Vitals are submitted as metric name, numeric value, the web-vitals
- * navigation type, the coarse effective connection type and, for TTFB, the
- * numeric sub-part durations when the attribution build is loaded. Each beacon
+ * navigation type, the coarse effective connection type and, for TTFB, five
+ * numeric sub-part durations computed from the page's navigation timing entry
+ * (the entry itself is never sent). Each beacon
  * also carries a random per-visit nonce, kept only in this page's memory, and
  * a per-metric sequence number, so the server can replace a visit's earlier
  * CLS/INP value instead of counting it twice. The server derives a coarse
@@ -33,13 +34,6 @@
   var VITAL_NAMES = ["CLS", "INP", "LCP", "TTFB"];
   var NAVIGATION_TYPES = ["navigate", "reload", "back-forward", "back-forward-cache", "prerender", "restore"];
   var CONNECTION_TYPES = ["slow-2g", "2g", "3g", "4g"];
-  var TTFB_PARTS = {
-    waiting: "waitingDuration",
-    cache: "cacheDuration",
-    dns: "dnsDuration",
-    connection: "connectionDuration",
-    request: "requestDuration",
-  };
 
   // Connection quality when the page loaded (Chromium only); other browsers
   // and unexpected values are reported as unknown by the server.
@@ -90,19 +84,42 @@
   }
   var visit = newVisit();
 
+  function nonNegative(value) {
+    return typeof value === "number" && isFinite(value) && value > 0 ? value : 0;
+  }
+
+  // TTFB sub-parts with the formulas of the web-vitals 6.2.2 attribution build
+  // (src/attribution/onTTFB.ts), so the standard build is enough: every time
+  // is taken relative to activationStart (a prerendered page is measured from
+  // activation) and clamped at zero, the waiting part ends at workerStart or
+  // fetchStart, and the request part runs from connectEnd to the TTFB value.
+  // Unlike the library, a negative part from inconsistent browser timings is
+  // also clamped to zero. A bfcache restore has no navigation entry of its
+  // own and sends no parts.
   function ttfbParts(metric) {
-    var attribution = metric.attribution;
-    if (metric.name !== "TTFB" || !attribution) return null;
+    if (metric.name !== "TTFB" || metric.navigationType === "back-forward-cache") return null;
+    var navEntry = metric.entries && metric.entries[0];
+    if (!navEntry || navEntry.entryType !== "navigation") return null;
+    var activationStart = nonNegative(navEntry.activationStart);
+    var since = function (time) {
+      return nonNegative(nonNegative(time) - activationStart);
+    };
+    var waitEnd = since(navEntry.workerStart || navEntry.fetchStart || 0);
+    var dnsStart = since(navEntry.domainLookupStart);
+    var connectStart = since(navEntry.connectStart);
+    var connectEnd = since(navEntry.connectEnd);
+    var spans = {
+      waiting: waitEnd,
+      cache: dnsStart - waitEnd,
+      dns: connectStart - dnsStart,
+      connection: connectEnd - connectStart,
+      request: metric.value - connectEnd,
+    };
     var parts = {};
-    var found = false;
-    Object.keys(TTFB_PARTS).forEach(function (part) {
-      var value = attribution[TTFB_PARTS[part]];
-      if (typeof value === "number" && isFinite(value) && value >= 0) {
-        parts[part] = Math.round(value * 10) / 10;
-        found = true;
-      }
+    Object.keys(spans).forEach(function (part) {
+      parts[part] = Math.round(nonNegative(spans[part]) * 10) / 10;
     });
-    return found ? parts : null;
+    return parts;
   }
 
   function sendVital(metric) {
@@ -146,6 +163,15 @@
     });
   }
 
+  // A restored bfcache page is a new visit. web-vitals reports the restored
+  // page's TTFB from its own capture-phase pageshow listener, added after the
+  // load event, so this listener is a capture listener added first: the new
+  // visit exists before that report arrives. The previous visit was flushed
+  // by pagehide before the page entered the cache.
+  window.addEventListener("pageshow", function (event) {
+    if (event.persisted) visit = newVisit();
+  }, true);
+
   // The pinned, self-hosted web-vitals library is deferred before this file.
   // Unsupported browsers or a failed optional library download simply omit
   // these metrics without affecting the page or the other analytics beacons.
@@ -163,13 +189,6 @@
 
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "hidden") flushVitals();
-  });
-
-  window.addEventListener("pageshow", function (event) {
-    if (!event.persisted) return;
-    // web-vitals starts fresh metric instances for a restored bfcache visit.
-    // The previous visit was flushed by pagehide before entering the cache.
-    visit = newVisit();
   });
 
   // Map interaction — at most one event per page load.

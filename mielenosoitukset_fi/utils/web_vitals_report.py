@@ -61,6 +61,9 @@ QUALITY_COUNTERS = (
     "dedupe_unavailable",
     "dedupe_full",
     "bad_sequence",
+    # bfcache restores of TTFB documents: counted here, never stored as
+    # samples (their TTFB is 0 by definition).
+    "bfcache_restore",
     # Derived when read, not stored: bucket cells below zero. The replacement
     # guards keep this at zero; anything else means Redis and MongoDB disagreed.
     "negative_buckets",

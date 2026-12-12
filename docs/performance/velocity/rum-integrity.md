@@ -140,6 +140,45 @@ trusting a client-supplied string. Limitation: a tab opened before a deploy
 and hidden after it is attributed to the new release. The first time each
 release reports a sample (`release_seen`) is the deployment annotation.
 
+### TTFB sub-parts from the navigation entry, not the attribution build
+
+Chosen (option B, approved by the VELOCITY lead on 11 December 2026): the
+page computes the five TTFB parts itself from the navigation timing entry
+that the standard web-vitals build already passes with TTFB, using the
+attribution build's formulas. Loading the attribution build instead would
+need a new file on cdn2 and a change to the page head, which belongs to the
+critical-path lane.
+
+- **Same formulas as the library.** Times relative to `activationStart`, each
+  clamped at zero; waiting ends at `workerStart || fetchStart`; request runs
+  from `connectEnd` to the TTFB value. Tests pin the result for fixture
+  entries (normal, service worker, prerender during and after the response,
+  inconsistent timings).
+- **One difference.** The library can return a negative part when a browser
+  reports timings out of order; the page clamps every part at zero, so the
+  parts can then add up to more than the TTFB value (the library's always
+  add up to it exactly).
+- **bfcache restores** report TTFB 0 with no navigation entry of their own and
+  send no parts. Before this change that value was lost: web-vitals
+  reports it from a capture-phase `pageshow` listener, which ran before the
+  page's own non-capture listener started the new visit, so the value went
+  into the discarded previous visit. The page's listener is now a capture
+  listener registered before the web-vitals callbacks.
+- **Restores are counted, not stored as TTFB samples** (asked by the
+  VELOCITY lead on 11 December 2026: telemetry must not look like a speed
+  gain). Stored as samples, every restore would add a TTFB of 0 (the
+  library's definition, also used by CrUX), and the TTFB percentiles would
+  drop at the release without any page getting faster. Removing them when
+  reading is not exact: the hour marginals behind the rolling 24-hour window
+  are not split by navigation type. So the server counts a restore's TTFB in
+  `quality.bfcache_restore` on the TTFB document and adds nothing to
+  `count`, `sum`, the histogram or any marginal. TTFB therefore has no break
+  at the release, `ttfb_per_pageview` keeps meaning page loads (a restore
+  never reaches the server as a pageview), and no population marker is
+  needed. For a CrUX-style TTFB, add the counted restores as 0 ms samples.
+  LCP, CLS and INP restore samples were already recorded before this change
+  and keep their meaning.
+
 ### Rolling 24 hours from hour marginals
 
 Chosen: `by.hour.<HH>` lets the report build a true rolling 24-hour window
