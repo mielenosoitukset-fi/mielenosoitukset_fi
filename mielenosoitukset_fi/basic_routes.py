@@ -1307,6 +1307,25 @@ def init_routes(app):
     @app.route("/robots.txt")
     def robots_txt():
         year = date.today().year
+        # A named group replaces "*" for that bot, so private/auth disallows
+        # are repeated in every named group below.
+        private_rules = (
+            "Disallow: /admin/\n"
+            "Disallow: /ohjeet/k/\n"
+            "Disallow: /users/auth/login/\n"
+            "Disallow: /users/auth/register/\n"
+            "Disallow: /users/auth/forgot/\n"
+        )
+        calendar_rules = (
+            f"Allow: /calendar/{year}/\n"
+            f"Allow: /city/*/calendar/{year}/\n"
+            "Disallow: /calendar/\n"
+            "Disallow: /city/*/calendar/\n"
+        )
+        # TODO(calendar crawl trap): calendar pages link to every day, including
+        # empty days, for all municipalities, so crawlers can walk an unbounded
+        # URL space. Robots rules only mitigate it; fix the links themselves
+        # (omit/nofollow empty days and far years). Not fixed yet.
         txt = (
             "User-agent: *\n"
             "    Disallow: /admin/\n"
@@ -1316,11 +1335,13 @@ def init_routes(app):
             "    Disallow: /users/auth/forgot/\n"
             "\n"
             + "".join(f"User-agent: {bot}\n" for bot in CALENDAR_BLOCKED_BOTS)
-            + f"Allow: /calendar/{year}/\n"
-            f"Allow: /city/*/calendar/{year}/\n"
-            "Disallow: /calendar/\n"
-            "Disallow: /city/*/calendar/\n"
-            "\n"
+            + calendar_rules
+            + "\n"
+            "User-agent: ShapBot\n"
+            "Crawl-delay: 5\n"
+            + private_rules
+            + calendar_rules
+            + "\n"
             "Sitemap: https://mielenosoitukset.fi/sitemap.xml\n"
         )
         return Response(txt, mimetype="text/plain")
