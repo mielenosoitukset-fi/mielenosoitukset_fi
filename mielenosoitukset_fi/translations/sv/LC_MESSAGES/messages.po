@@ -16143,3 +16143,11 @@ msgstr "Länken hittades inte."
 #: mielenosoitukset_fi/admin/admin_demo_bp.py
 msgid "Liitos poistettu."
 msgstr "Länken har tagits bort."
+
+#: mielenosoitukset_fi/templates/submit_react.html
+msgid "Kuvaustekstin kenttä ei latautunut, mutta kirjoittamasi tiedot palautuvat, kun lataat sivun uudelleen. Jos olit valinnut kuvan, valitse se uudestaan."
+msgstr ""
+
+#: mielenosoitukset_fi/templates/submit_react.html
+msgid "Lataa sivu uudelleen"
+msgstr ""
