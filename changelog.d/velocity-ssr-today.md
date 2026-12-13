@@ -1,0 +1,1 @@
+- The "Mielenosoitukset tänään" pages now arrive with today's demonstrations already on the page, instead of drawing them after the page's JavaScript runs.

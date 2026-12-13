@@ -393,7 +393,7 @@ def test_typed_date_and_time_are_sent_after_tapping_away(app, live_server, brows
 
     def type_then_tap_away(field, text):
         page.locator(f"#{field}-display").click()
-        page.keyboard.press("Control+A")
+        page.keyboard.press("ControlOrMeta+A")  # Control+A only moves the caret on macOS
         page.keyboard.type(text)
         page.locator("#page-3 h2").first.click()
 
@@ -409,10 +409,11 @@ def test_typed_date_and_time_are_sent_after_tapping_away(app, live_server, brows
     assert page.locator("#start_time-display").input_value() == "18:30"
     assert hidden("start_time") == "18:30"
 
-    # An impossible day is not stored as a different day.
+    # An impossible day is not stored as a different day: the field is cleared,
+    # so the form asks for the date again.
     type_then_tap_away("date", "31.02.2099")
     assert hidden("date") == ""
-    assert page.locator("#date-display").input_value() in ("", "31.02.2099")
+    assert page.locator("#date-display").input_value() == ""
 
 
 def test_tab_leaves_the_description_editor(app, live_server, browser_page):

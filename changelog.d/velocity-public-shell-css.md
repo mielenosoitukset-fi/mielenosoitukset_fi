@@ -1,0 +1,1 @@
+- Public pages load their shared header, layout and notice styles as one smaller stylesheet (about 11 KB compressed instead of about 23 KB in six files), so the first view appears sooner on slow connections. The pages look the same.

@@ -35,3 +35,7 @@ frontend/dist/
 
 # Compiled translation catalogs: built by scripts/compile_translations.py
 mielenosoitukset_fi/translations/*/LC_MESSAGES/*.mo
+
+# Load-test results and stack state belong outside the repository; never commit them.
+*.run.json
+*.loadgen.json
