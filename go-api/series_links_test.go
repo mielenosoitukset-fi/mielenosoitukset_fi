@@ -166,3 +166,81 @@ func TestSeriesCardLinksMongo(t *testing.T) {
 		}
 	}
 }
+
+func TestLinkRelatedOccurrences(t *testing.T) {
+	public, hidden := bson.NewObjectID(), bson.NewObjectID()
+	docs := []bson.M{
+		{"_id": bson.NewObjectID(), "slug": "weekly-1", "parent": public},
+		{"_id": bson.NewObjectID(), "slug": "hidden-series", "parent": hidden},
+		{"_id": bson.NewObjectID(), "slug": "standalone"},
+	}
+	items := make([]relatedDemonstration, len(docs))
+	linkRelatedOccurrences(docs, items, map[bson.ObjectID]bool{public: true})
+	want := []string{"/demonstration/" + public.Hex() + "/children?occurrence=weekly-1", "", ""}
+	for index, item := range items {
+		if item.DetailURL != want[index] {
+			t.Fatalf("item %d: %q, want %q", index, item.DetailURL, want[index])
+		}
+	}
+	// Fewer items than docs must not panic.
+	linkRelatedOccurrences(docs, items[:1], map[bson.ObjectID]bool{public: true})
+}
+
+// Related links to an occurrence of a public series point at the series page;
+// a private series keeps the occurrence path (empty detail_url).
+func TestRelatedSeriesLinksMongo(t *testing.T) {
+	uri := os.Getenv("TEST_MONGODB_URI")
+	if uri == "" {
+		t.Skip("set TEST_MONGODB_URI for isolated MongoDB integration")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	client, err := mongo.Connect(options.Client().ApplyURI(uri))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Disconnect(context.Background())
+	db := ciMongoDB(t, client, "moso_go_related_links_test_"+bson.NewObjectID().Hex(), "main")
+	defer db.Drop(context.Background())
+	store := mongoStore{db.Collection("demonstrations"), client}
+	public, hidden := bson.NewObjectID(), bson.NewObjectID()
+	if _, err := db.Collection("recu_demos").InsertMany(ctx, []any{
+		bson.M{"_id": public, "approved": true, "title": "Weekly"},
+		bson.M{"_id": hidden, "approved": true, "hide": true, "title": "Hidden"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	source, weekly, private, standalone := bson.NewObjectID(), bson.NewObjectID(), bson.NewObjectID(), bson.NewObjectID()
+	day := localDay(time.Now())
+	for _, doc := range []bson.M{
+		{"_id": source, "slug": "source", "related_demos": bson.A{weekly, private, standalone}},
+		{"_id": weekly, "slug": "weekly-occurrence", "parent": public},
+		{"_id": private, "slug": "private-occurrence", "parent": hidden},
+		{"_id": standalone, "slug": "standalone"},
+	} {
+		doc["approved"] = true
+		doc["date"] = day
+		doc["title"] = "Event"
+		doc["city"] = "Helsinki"
+		if _, err := store.collection.InsertOne(ctx, doc); err != nil {
+			t.Fatal(err)
+		}
+	}
+	related, err := store.FindRelated(ctx, source, "fi")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		weekly.Hex():     "/demonstration/" + public.Hex() + "/children?occurrence=weekly-occurrence",
+		private.Hex():    "",
+		standalone.Hex(): "",
+	}
+	if len(related) != len(want) {
+		t.Fatalf("related: %+v", related)
+	}
+	for _, item := range related {
+		if item.DetailURL != want[item.ID] {
+			t.Fatalf("related %s: %q, want %q", item.Slug, item.DetailURL, want[item.ID])
+		}
+	}
+}

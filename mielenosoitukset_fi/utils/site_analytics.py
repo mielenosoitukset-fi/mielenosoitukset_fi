@@ -107,7 +107,7 @@ _WEB_VITAL_CLS_BUCKETS = tuple(
     [round(value / 100, 2) for value in range(1, 101)]
     + [round(value / 10, 1) for value in range(11, 51)]
 )
-# TTFB sub-parts from the web-vitals attribution build use their own finer
+# TTFB sub-parts (computed in the page from its navigation entry) use finer
 # fixed buckets, because DNS and connection times are usually tens of ms.
 _WEB_VITAL_PART_BUCKETS = (
     5, 10, 20, 30, 50, 75, 100, 150, 200, 300, 500, 750,
@@ -132,7 +132,44 @@ WEB_VITAL_NAVIGATION_TYPES = (
 )
 WEB_VITAL_CONNECTION_TYPES = ("slow-2g", "2g", "3g", "4g")
 WEB_VITAL_TTFB_PARTS = ("waiting", "cache", "dns", "connection", "request")
+# LCP sub-parts (web-vitals attribution formulas, computed in the page) and two
+# bounded classes of the LCP element: where its resource came from and how it
+# was fetched. Never a URL: "self" is the page's own host, "cdn2" the image
+# host, "inline" a data: or blob: URL, "text" an element without a resource.
+WEB_VITAL_LCP_PARTS = ("ttfb", "load_delay", "load_duration", "render_delay")
+WEB_VITAL_LCP_HOSTS = ("self", "cdn2", "other", "inline", "text")
+# "hit": no bytes transferred but a body (memory or disk cache); "revalidated":
+# fewer bytes transferred than the body (a 304); "network": the body came over
+# the network; "opaque": a cross-origin resource without Timing-Allow-Origin,
+# whose sizes and request start the browser hides; "missing": no resource
+# timing entry (buffer full, or the browser left it out); "none": no resource.
+WEB_VITAL_LCP_CACHE = ("hit", "revalidated", "network", "opaque", "missing", "none")
+_WEB_VITAL_PART_NAMES = {"TTFB": WEB_VITAL_TTFB_PARTS, "LCP": WEB_VITAL_LCP_PARTS}
 _RELEASE_PATTERN = re.compile(r"[0-9a-f]{12}")
+
+# Field population 2 (December 2026): samples from browsers that announce
+# automation are kept out of the field histograms and counted per page family
+# and device instead. Population 1 was every browser not classified as a bot.
+# The population number is independent of the measurement definition above.
+#
+# Strong signals are set only by automation: ``navigator.webdriver`` ("wd"),
+# a HeadlessChrome brand in the browser's own client hints ("hb") or in the
+# ``Sec-CH-UA`` request header ("hh", server-side only), or the marker our own
+# lab runs add to their user agent ("lu", server-side only). User agents that
+# name themselves a bot, crawler, spider or headless browser never get this
+# far: ``classify_device`` drops them before any counter (see _BOT_PATTERN).
+# Only the codes are stored, never the user agent or the header. Weak signals, a
+# user agent that contradicts the browser's client hints ("nd": claims Chrome
+# without client hints, "pm": platform mismatch), also come from real people
+# with user-agent switchers, so they are only counted. A plain user-agent
+# string never decides: real Linux desktops send the same one as crawlers.
+WEB_VITALS_POPULATION = 2
+WEB_VITAL_AUTOMATION_STRONG = ("wd", "hb", "hh", "lu")
+WEB_VITAL_AUTOMATION_WEAK = ("nd", "pm")
+_WEB_VITAL_CLIENT_SIGNALS = frozenset({"wd", "hb", "nd", "pm"})
+_HEADLESS_HINT = re.compile(r"headless", re.IGNORECASE)
+# VELOCITY lab user agents (scripts/perf and the lab protocol's UA marker).
+_LAB_USER_AGENT = re.compile(r"moso-velocity-lab|velocitylab|velocity-critpath", re.IGNORECASE)
 
 # Maximum stored length for resource identifiers (demo ids, search terms,
 # external hostnames). Anything longer is truncated — analytics counters do
@@ -965,20 +1002,21 @@ def _web_vital_release():
     return release if _RELEASE_PATTERN.fullmatch(release) else "unknown"
 
 
-def _web_vital_dimension(value, allowed, missing="unknown"):
+def _web_vital_dimension(value, allowed, missing="unknown", invalid="other"):
     if value is None or value == "":
         return missing
     value = str(value)[:32]
-    return value if value in allowed else "other"
+    return value if value in allowed else invalid
 
 
 def _web_vital_parts(metric, payload):
-    """Validated TTFB sub-part durations from the attribution build, if any."""
+    """Validated TTFB or LCP sub-part durations sent by the page, if any."""
     raw = payload.get("parts")
-    if metric != "TTFB" or not isinstance(raw, dict):
+    names = _WEB_VITAL_PART_NAMES.get(metric)
+    if not names or not isinstance(raw, dict):
         return {}
     parts = {}
-    for name in WEB_VITAL_TTFB_PARTS:
+    for name in names:
         try:
             value = float(raw.get(name))
         except (TypeError, ValueError):
@@ -1015,13 +1053,45 @@ def _web_vital_sequence(payload):
     return nonce, seq
 
 
+def _web_vital_automation(payload, request):
+    """Return the automation signal codes of one beacon (a set of short codes)."""
+    signals = set()
+    raw = payload.get("auto")
+    if isinstance(raw, str) and len(raw) <= 32:
+        signals.update(code for code in raw.split(",") if code in _WEB_VITAL_CLIENT_SIGNALS)
+    hint = request.headers.get("Sec-CH-UA") or ""
+    if len(hint) <= 512 and _HEADLESS_HINT.search(hint):
+        signals.add("hh")
+    if _LAB_USER_AGENT.search((request.headers.get("User-Agent") or "")[:1024]):
+        signals.add("lu")
+    return signals
+
+
+def _web_vitals_exclude_automated():
+    try:
+        from flask import current_app
+
+        value = current_app.config.get("WEB_VITALS_EXCLUDE_AUTOMATED", True)
+    except RuntimeError:
+        return True
+    if isinstance(value, str):
+        return value.strip().lower() not in {"0", "false", "no", "off"}
+    return bool(value)
+
+
+def web_vitals_population():
+    """The field population new samples belong to under the current setting."""
+    return WEB_VITALS_POPULATION if _web_vitals_exclude_automated() else 1
+
+
 def _web_vital_quality(dimensions, counter, moment, expires_at):
-    """Count a data-quality event without adding a sample."""
+    """Count data-quality events (one name or several) without adding a sample."""
+    counters = [counter] if isinstance(counter, str) else list(counter)
     try:
         _web_vitals_collection().update_one(
             dimensions,
             {
-                "$inc": {f"quality.{counter}": 1},
+                "$inc": {f"quality.{name}": 1 for name in counters},
                 "$setOnInsert": {**dimensions, "expires_at": expires_at},
             },
             upsert=True,
@@ -1031,7 +1101,7 @@ def _web_vital_quality(dimensions, counter, moment, expires_at):
 
 
 def _web_vital_marginal_keys(record, bucket):
-    return [
+    keys = [
         f"histogram.{bucket}",
         f"by.def.{record.get('f', 'v2')}.{bucket}",
         f"by.nav.{record['n']}.{bucket}",
@@ -1039,14 +1109,20 @@ def _web_vital_marginal_keys(record, bucket):
         f"by.release.{record['r']}.{bucket}",
         f"by.hour.{record['h']}.{bucket}",
     ]
+    # LCP element classes, only on samples that carry LCP sub-parts.
+    if "lh" in record:
+        keys += [f"by.lh.{record['lh']}.{bucket}", f"by.lc.{record['lc']}.{bucket}"]
+    return keys
 
 
 def _record_new_web_vital(dimensions, record, value, parts, definition, moment, expires_at,
-                          quality=None):
+                          quality=None, population=None):
     boundaries = _web_vital_buckets(dimensions["metric"])
     increments = {"count": 1, "sum": value, f"defs.v{definition}": 1}
-    if quality:
-        increments[f"quality.{quality}"] = 1
+    for name in ([quality] if isinstance(quality, str) else (quality or ())):
+        increments[f"quality.{name}"] = 1
+    if population:
+        increments[f"pop.v{population}"] = 1
     for key in _web_vital_marginal_keys(record, record["b"]):
         increments[key] = 1
     if value > boundaries[-1]:
@@ -1170,10 +1246,6 @@ def record_web_vital(payload, request=None, when=None):
             "device": device,
             "metric": metric,
         }
-        if value > _WEB_VITAL_CEILINGS.get(metric, _WEB_VITAL_MS_CEILING):
-            _web_vital_quality(dimensions, "over_ceiling", moment, expires_at)
-            return False
-
         boundaries = _web_vital_buckets(metric)
         sequence = _web_vital_sequence(payload)
         if sequence is None:
@@ -1181,6 +1253,29 @@ def record_web_vital(payload, request=None, when=None):
             return False
         nonce, seq = sequence
         definition = WEB_VITALS_DEFINITION if nonce else 1
+
+        # Automation is decided before the replacement claim, so an excluded
+        # visit never holds a dedupe key. Only a visit's first beacon of a
+        # metric is counted, so the counters stay comparable to sample counts.
+        signals = _web_vital_automation(payload, request)
+        strong = [code for code in WEB_VITAL_AUTOMATION_STRONG if code in signals]
+        weak = [code for code in WEB_VITAL_AUTOMATION_WEAK if code in signals]
+        first_beacon = nonce is None or seq == 1
+        signal_counters = (
+            (["automated"] if strong else []) + [f"automation_{code}" for code in strong + weak]
+            if first_beacon else []
+        )
+        exclude = _web_vitals_exclude_automated()
+        if strong and exclude:
+            if signal_counters:
+                _web_vital_quality(dimensions, signal_counters, moment, expires_at)
+            return False
+        population = WEB_VITALS_POPULATION if exclude else 1
+        # Checked after the automation filter, so an excluded visit is counted
+        # as automated, not as over the ceiling.
+        if value > _WEB_VITAL_CEILINGS.get(metric, _WEB_VITAL_MS_CEILING):
+            _web_vital_quality(dimensions, ["over_ceiling", *signal_counters], moment, expires_at)
+            return False
         record = {
             "d": dimensions["date"], "p": dimensions["page_type"],
             "v": device, "m": metric,
@@ -1192,18 +1287,40 @@ def record_web_vital(payload, request=None, when=None):
             "f": f"v{definition}",
         }
         parts = _web_vital_parts(metric, payload)
+        if metric == "LCP" and parts:
+            # "other" is a real host class, so a value outside the lists
+            # counts as "unknown", not as another host.
+            record["lh"] = _web_vital_dimension(payload.get("lh"), WEB_VITAL_LCP_HOSTS,
+                                                invalid="unknown")
+            record["lc"] = _web_vital_dimension(payload.get("lc"), WEB_VITAL_LCP_CACHE,
+                                                invalid="unknown")
+
+        if metric == "TTFB" and record["n"] == "back-forward-cache":
+            # web-vitals reports a bfcache restore's TTFB as 0 by definition.
+            # Stored as samples, restores would lower the TTFB percentiles
+            # from the release that started recording them without any page
+            # getting faster, and the hourly marginals behind the rolling
+            # 24-hour window cannot separate them. Count restores instead.
+            if nonce is not None and seq != 1:
+                _web_vital_quality(dimensions, "replacement_unexpected", moment, expires_at)
+                return False
+            _web_vital_quality(dimensions, "bfcache_restore", moment, expires_at)
+            return True
 
         if nonce is None:
             # Definition 1 or a browser without crypto.getRandomValues: the
             # client sends each metric once, so count it once.
-            _record_new_web_vital(dimensions, record, value, parts, definition, moment, expires_at)
+            _record_new_web_vital(dimensions, record, value, parts, definition, moment, expires_at,
+                                  quality=signal_counters, population=population)
             return True
         if metric not in _REPLACEABLE_WEB_VITALS:
+            # LCP is final at the first hide and TTFB is sent once: no record.
             if seq != 1:
                 _web_vital_quality(dimensions, "replacement_unexpected", moment, expires_at)
                 return False
             _record_new_web_vital(
-                dimensions, record, value, parts, WEB_VITALS_DEFINITION, moment, expires_at
+                dimensions, record, value, parts, WEB_VITALS_DEFINITION, moment, expires_at,
+                quality=signal_counters, population=population,
             )
             return True
 
@@ -1233,7 +1350,7 @@ def record_web_vital(payload, request=None, when=None):
             if seq == 1:
                 _record_new_web_vital(
                     dimensions, {**record, "f": "v1"}, value, parts, 1, moment, expires_at,
-                    quality=fallback,
+                    quality=[fallback, *signal_counters], population=population,
                 )
                 return True
             _web_vital_quality(dimensions, fallback, moment, expires_at)
@@ -1241,7 +1358,8 @@ def record_web_vital(payload, request=None, when=None):
         if status == "new":
             try:
                 _record_new_web_vital(
-                    dimensions, record, value, parts, WEB_VITALS_DEFINITION, moment, expires_at
+                    dimensions, record, value, parts, WEB_VITALS_DEFINITION, moment, expires_at,
+                    quality=signal_counters, population=population,
                 )
             except Exception:
                 store.release(key, seq)

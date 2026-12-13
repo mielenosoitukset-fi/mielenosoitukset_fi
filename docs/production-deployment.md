@@ -331,6 +331,11 @@ The workflow sends `rollback <failed sha>`. The host acts only if that release
 reached production: it is the receipt's commit (target: its `previous`), or the
 checkout or worker label already moved to it (target: the receipt's commit).
 A release refused before any effect (stale, held, lock timeout) is a no-op.
+A stale refusal (a newer `origin/main` exists) is not a failure of the workflow:
+`deploy/classify_deploy_result.py` recognises the host's refusal for this exact
+SHA (exit 1 and the host's refusal line, or exit 3 and `deploy_skipped=stale <sha>`),
+the deploy step ends with a notice and `skipped=stale`, and the health checks and
+rollback steps are skipped. Any other non-zero result still fails the run and rolls back.
 Known limits: the rollback driver is `origin/main`'s `production_deploy.sh`,
 while helpers come from the target checkout, so a broken deploy script on main
 also breaks rollback; a rollback that fails half-way can leave Flask on the

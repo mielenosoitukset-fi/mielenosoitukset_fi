@@ -1,0 +1,1 @@
+- A date that does not exist, such as 31.2., typed in the submit form is no longer saved as a different day. The field is left empty, so the form asks for the date again.

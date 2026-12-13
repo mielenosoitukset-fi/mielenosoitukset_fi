@@ -442,6 +442,13 @@ origin loader. The shared API tier permits five minutes, capped at midnight;
 these layers can add freshness delay. Only public counts and the generated
 city catalog reach the document. See [the contract](go-cities-api.md).
 
+The today pages are server-rendered like the listing pages: when the batch
+loaded, the host renders `TodayScreen` with `renderToString` and the client
+imports the screen's chunk and hydrates it, so the day's cards are in the first
+response. Their no-JavaScript list is then replaced by a one-line notice, since
+the cards themselves are in the HTML. A failed batch keeps the 503 with the
+browser-rendered retry.
+
 Navigation between pages uses normal links and browser document loads, including
 Back/Forward. React owns in-page search and filter history. The initial document
 contains canonical/title/description and collection structured data, with
@@ -673,6 +680,10 @@ PUBLIC_API_BASE=https://api.mielenosoitukset.fi/api \
 PUBLIC_API_LOCAL=http://127.0.0.1:8080/api \
 APP_PORT=8090 npm run app:start
 ```
+
+`PUBLIC_API_BASE` is required: the host refuses to start without it, so a local
+or test host never falls back to the production API. Point it at a fixture API
+for local checks and labs.
 
 `PUBLIC_API_LOCAL` is the address the host uses for its own server-side reads; the
 browser keeps `PUBLIC_API_BASE`. Pointing the server at the API on loopback avoids

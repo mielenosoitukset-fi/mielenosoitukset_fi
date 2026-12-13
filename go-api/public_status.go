@@ -77,6 +77,8 @@ var errStuckRead = errors.New("lockdown status read did not finish")
 
 // The gate is outside response caches, including Redis. One coalesced Mongo
 // read per second per process bounds activation latency without a read per hit.
+// onClose hooks run once each time the gate turns from open to closed (the
+// edge purge empties every cached copy, which never reaches this gate).
 // The read runs on its own, not under the lock: while it is in flight, other
 // requests use the last answer (after waiting at most gateWaitBudget), so a slow
 // database does not queue every request, cached ones included, behind one read.
@@ -85,10 +87,10 @@ var errStuckRead = errors.New("lockdown status read did not finish")
 // read. Until the gate has had a successful answer, every request waits for the
 // read in flight however long it takes, as before, so a process started during
 // a lockdown never serves before it has asked.
-func publicAvailability(next http.Handler, read func(context.Context) (bool, error)) http.Handler {
+func publicAvailability(next http.Handler, read func(context.Context) (bool, error), onClose ...func()) http.Handler {
 	var mu sync.Mutex
 	var checked, lastOpen, lastLog, readStarted time.Time
-	var locked, answered, everLocked bool
+	var locked, answered, everLocked, wasClosed bool
 	var readErr error
 	var inflight chan struct{}
 	var generation uint64
@@ -203,7 +205,14 @@ func publicAvailability(next http.Handler, read func(context.Context) (bool, err
 			// every request waited for it; a client that left gets no page.
 			unavailable = true
 		}
+		closing := unavailable && !wasClosed
+		wasClosed = unavailable
 		mu.Unlock()
+		if closing {
+			for _, hook := range onClose {
+				go hook()
+			}
+		}
 		if r.URL.Path == "/api/public-status" {
 			w.Header().Set("Cache-Control", "no-store")
 			writeJSON(w, http.StatusOK, map[string]bool{"available": !unavailable})

@@ -33,9 +33,35 @@ a later hide:
   is never stored in the browser and never reaches MongoDB.
 - `seq` counts the beacons of that metric in the visit.
 - A TTFB beacon also carries `parts` with the numeric `waiting`, `cache`,
-  `dns`, `connection` and `request` durations when the web-vitals attribution
-  build is loaded. No other attribution field (URLs, entries, elements,
-  selectors) is read.
+  `dns`, `connection` and `request` durations. The page computes them from
+  the navigation timing entry the standard web-vitals build reports with
+  TTFB, using the attribution build's formulas (web-vitals 6.2.2,
+  `src/attribution/onTTFB.ts`): times are measured from `activationStart`
+  for a prerendered page, the waiting part ends at `workerStart` or
+  `fetchStart`, and the request part runs from `connectEnd` to the TTFB
+  value. Every part is clamped at zero. A bfcache restore has no navigation
+  entry and sends no parts; its TTFB (always 0) is counted, not stored as a
+  sample (see `quality.bfcache_restore`). Only the five numbers leave the page, never the
+  entry, its URL or any other timing field.
+- An LCP beacon carries `parts` with `ttfb`, `load_delay`, `load_duration`
+  and `render_delay` (web-vitals 6.2.2, `src/attribution/onLCP.ts`): time to
+  first byte, the wait until the LCP resource's request started, its load
+  time, and the render delay after it arrived, each measured from
+  `activationStart` and clamped at zero. Each is rounded to 0.1 ms, and they
+  add up to the LCP value except when the resource entry found starts after
+  the LCP value: its load duration is then clamped to zero and the sum is
+  larger. The page finds the LCP element's resource timing entry by its URL,
+  but sends only two classes: `lh`, where the resource came from (`self` the
+  page's host, `cdn2` the image host, `other`, `inline` for data: and blob: URLs,
+  `text` for an element without a resource), and `lc`, how it was fetched
+  (`hit` no bytes transferred but a body, `revalidated` fewer bytes than the
+  body, `network`, `opaque` a cross-origin resource without
+  Timing-Allow-Origin, `missing` no resource entry, `none` no resource). A
+  response from a service worker reports a `transferSize` of 0 and counts as
+  `hit`. A bfcache restore, or a page without a valid navigation entry (its
+  `responseStart` must be above zero and in the past, the library's own
+  check), sends neither. The server stores a class value outside these lists
+  as `unknown`.
 
 It does not send the library's metric ID, the page URL, a DOM selector, a
 user or session identifier, or any browser fingerprint. Without
@@ -82,14 +108,27 @@ maximum and fixed-bucket histogram, plus (since definition 2):
   the allowlists become `other`; missing ones `unknown`. They are marginals:
   the document can answer "TTFB of back/forward navigations on mobile tag
   pages", not cross-tabulations such as navigation type by release.
-- `parts.<name>` on TTFB documents: fixed-bucket histograms of the TTFB
+- `parts.<name>` on TTFB and LCP documents: fixed-bucket histograms of the
   sub-parts (5 ms to 60 s buckets plus overflow).
+- `by.lh.<class>` and `by.lc.<class>` on LCP documents: the LCP histogram by
+  element source and cache state, only for samples that carry LCP parts.
+  Their total is the population with LCP parts; it starts at the release
+  that added them. cdn2 has sent `Timing-Allow-Origin` since 11 December 2026
+  12:39:15 UTC. Copies of cdn2 images that browsers cached before then lack
+  the header and show as `opaque` until they expire; for those the request
+  start is unknown and the split between load delay and load duration uses
+  the resource's start time instead (as the library does).
 - `defs.v1` / `defs.v2`: samples per measurement definition, and `by.def`:
   the histogram of each definition's samples, so reports can use only
   definition-2 CLS and INP values.
 - `quality.*`: data-quality counters (overflow, over_ceiling, replaced,
   replacement_stale, replacement_orphaned, replacement_unmatched,
   dedupe_unavailable).
+- `quality.bfcache_restore` on TTFB documents: bfcache restores. web-vitals
+  reports a restore's TTFB as 0, so restores are counted here and kept out of
+  `count`, `sum`, the histogram and every marginal: TTFB figures describe
+  page loads that reached the network or the HTTP cache. For a CrUX-style
+  TTFB that includes restores, add this many 0 ms samples.
 - `release_seen.<release>`: when the release first reported a sample, used
   as the deployment annotation.
 
@@ -132,6 +171,59 @@ ceiling are rejected, and those are counted in `quality.over_ceiling`. Before
 definition 2 values above 60 000 ms were rejected, so a TTFB or LCP window
 that spans the first definition-2 day is flagged
 (`crosses_definition_marker`).
+
+### Automated browsers (field population 2)
+
+Since December 2026 a sample is kept out of the histograms when the browser
+announces automation:
+
+- `navigator.webdriver` is set (client code `wd`);
+- the browser's own client hints name a HeadlessChrome brand (`hb`);
+- the `Sec-CH-UA` request header names one (`hh`, checked by the server);
+- the user agent carries a VELOCITY lab marker: `moso-velocity-lab`,
+  `VelocityLab` or `velocity-critpath` (`lu`, checked by the server).
+
+User agents that name themselves a bot, crawler, spider or headless browser
+were already dropped by the device classification before any counter, and
+still are. The server stores only the codes' counters, never the user agent
+or the `Sec-CH-UA` value.
+
+The page computes the codes once per page load and sends only the codes in
+`auto`, never the user agent or the hints themselves. Two weaker signals are
+counted but never exclude a sample, because real browsers trip them too
+(user-agent switchers, Android Chrome's "Desktop site" mode, which sends a
+Linux desktop user agent while the hints say Android, and older in-app
+WebViews without client hints): `nd` (the user agent claims Chrome 90 or later but the browser
+has no client hints, or hints without brands) and `pm` (the user agent names a
+different platform than the client hints; "Chromium OS" counts as
+"Chrome OS"). A plain user-agent string never decides on its own: the
+crawler found in December 2026 sends the same string as real Linux desktops.
+
+Counters, per page family, device and metric, only on a visit's first beacon
+of the metric:
+
+- `quality.automated`: samples kept out (or, in observe-only mode, recorded)
+  because of a strong signal;
+- `quality.automation_<code>`: each signal, weak ones included, so their reach
+  can be compared with the volume found in the logs.
+
+The check runs before the replacement claim, so an excluded visit never holds
+a dedupe key. Every new sample of the filtered population adds `pop.v2`; the
+report and export derive a dated `population_markers` entry from the first day
+it appears. Older documents are not rewritten.
+
+`WEB_VITALS_EXCLUDE_AUTOMATED: false` in `config.yaml` (a quoted `"false"`,
+`"0"`, `"no"` or `"off"` too) switches to observe-only mode: the counters keep
+running, samples are recorded as before and add `pop.v1` instead of `pop.v2`,
+and the export's `population` is 1. An excluded visit is counted as
+`automated` even when its value is above the sanity ceiling. Pageviews are
+not filtered, so samples per pageview on families that crawlers visit drop
+after the change; that drop is not survivorship loss.
+
+The field report flags every row whose window starts before the first
+population-2 day (`crosses_population_marker`): percentiles there mix samples
+with and without automated browsers, so a change across the marker is not a
+speed change.
 
 ## Percentiles and interpretation
 
