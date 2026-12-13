@@ -22,9 +22,14 @@ export type DetailScreenProps = {
   id: string;
   /** Canonical public URL to share for the first loaded event. */
   canonicalUrl: string;
-  /** Start URL; the current location when the page was rendered. */
+  /** Absolute start URL for a server render, which has no location. The browser uses its own. */
   initialHref?: string;
 };
+
+/** The page's address: the browser's own, or the one the server was asked for. */
+function startHref(initialHref: string | undefined) {
+  return typeof window === 'undefined' ? initialHref ?? 'http://localhost/' : window.location.href;
+}
 
 export function DetailScreen({ base, id, canonicalUrl, initialHref }: DetailScreenProps) {
   const [followedOrganizations, setFollowedOrganizations] = useState(base.followedOrganizations ?? []);
@@ -35,9 +40,17 @@ export function DetailScreen({ base, id, canonicalUrl, initialHref }: DetailScre
       : current.filter(value => value !== organizationId));
   }
 
-  const [route, setRoute] = useState<Route>(() => ({ id, href: initialHref ?? window.location.href }));
+  const [route, setRoute] = useState<Route>(() => ({ id, href: startHref(initialHref) }));
   const trackedView = useRef<string | null>(null);
-  useEffect(() => { trackedView.current = null; }, [route.id]);
+  const trackedRoute = useRef(route.id);
+  useEffect(() => {
+    // Moving to another event counts its view again. The first run is skipped: on
+    // a server-rendered page the page's own effect runs before this one and has
+    // already counted the view, and clearing it here would count a refresh again.
+    if (trackedRoute.current === route.id) return;
+    trackedRoute.current = route.id;
+    trackedView.current = null;
+  }, [route.id]);
   const loaded = useCallback((event: DetailEvent) => {
     if (event._id !== route.id) return;
     document.title = `${event.title} | Mielenosoitukset.fi`;
@@ -46,7 +59,7 @@ export function DetailScreen({ base, id, canonicalUrl, initialHref }: DetailScre
     trackDemoView(base.urls.trackView, event._id);
   }, [route.id, base.urls.trackView, base.preview]);
   const [intent, setIntent] = useState<'attend' | 'invite' | null>(() => {
-    const action = new URL(window.location.href).searchParams.get('action');
+    const action = new URL(startHref(initialHref)).searchParams.get('action');
     return action === 'like' ? 'attend' : action === 'inviteFriends' ? 'invite' : null;
   });
   const consumeIntent = useCallback(() => {
@@ -79,7 +92,7 @@ export function DetailScreen({ base, id, canonicalUrl, initialHref }: DetailScre
     setRoute({ id: nextId, href: url.href });
   }
   function loginHref(action: string) {
-    const login = new URL(base.urls.login, window.location.origin);
+    const login = new URL(base.urls.login, route.href);
     const selected = new URL(route.href);
     selected.searchParams.set('action', action);
     login.searchParams.set('next', selected.pathname + selected.search);

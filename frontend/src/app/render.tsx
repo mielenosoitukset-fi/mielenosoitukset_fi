@@ -2,7 +2,7 @@ import type { PublicOrganization } from '../components/organization/types';
 import { appConfig } from './config';
 import { randomUUID } from 'node:crypto';
 import { renderToStaticMarkup, renderToString } from 'react-dom/server';
-import { App } from './App';
+import { App, preloadRouteScreen } from './App';
 import type { AppLocale } from './config';
 import InformationScreen from './InformationScreen';
 import { SubmitFallback } from './SubmitFallback';
@@ -11,7 +11,7 @@ import { submitProps } from './submit';
 import type { SubmitBootstrap } from './submit';
 import { detailMessages } from './detail';
 import { detailPath } from './detail';
-import { loadDetailHead, loadSeries, selectOccurrence, seriesNavigation, seriesPath } from './detail-route';
+import { loadDetailHead, loadDetailPage, loadRelated, loadSeries, selectOccurrence, seriesNavigation, seriesPath } from './detail-route';
 import type { DetailBootstrap, DetailSeries } from './detail-route';
 import { catalog } from './i18n';
 import { noRead, sentNoStore, ttlCache, type ApiRead } from './server-cache';
@@ -23,7 +23,8 @@ import { dayLabel, findCity, helsinkiDay, loadCities, monthLabel, placePhrase } 
 import type { CitiesData } from './cities';
 import { CityDirectory } from '../components/cities/CityDirectory';
 import { citiesMeta, todayMeta, cityItems, todayItems, discoveryStructuredData } from './discovery-meta';
-import { calendarPlace, dateForDay, loadCalendar, monthName, monthPath, selectedDay } from './calendar';
+import { calendarPlace, dateForDay, dayEventsQuery, loadCalendar, monthName, monthPath, selectedDay } from './calendar';
+import CalendarScreen from './CalendarScreen';
 import { CalendarFallback } from './CalendarFallback';
 import type { CalendarBootstrap } from './calendar';
 import type { HomeData } from '../pages/HomePage';
@@ -148,7 +149,7 @@ const serialize = (value: unknown) => JSON.stringify(value)
   .replaceAll('&', '\\u0026').replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029');
 
 /** The existing detail stylesheet; the host page uses the same markup. */
-const DETAIL_STYLESHEET = '/static/css/public-detail.css?v=20261211-related-1';
+const DETAIL_STYLESHEET = '/static/css/public-detail.css?v=20261211-cls-2';
 
 /**
  * The home batch is the same for every anonymous visitor, so the server reads it
@@ -285,6 +286,34 @@ function unavailableDocument(locale: AppLocale = 'fi') {
     + `<p><a href="/status">${en ? 'See the service status' : 'Katso palvelun tila'}</a></p></main></body></html>`;
 }
 
+/** Resolves to null when the read takes longer than the page should wait for an optional part. */
+function within<T>(read: Promise<T | null>, milliseconds: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), milliseconds); });
+  return Promise.race([read, late]).finally(() => clearTimeout(timer));
+}
+
+/** Starts the optional linked-events read alongside the event read when the event id is already known. */
+function earlyRelated(identifier: string, config: ReturnType<typeof appConfig>, readBase: string) {
+  if (!/^[a-f\d]{24}$/i.test(identifier)) return null;
+  const id = identifier.toLowerCase();
+  return { id, rows: loadRelated(id, config, readBase) };
+}
+
+/** Adds what the server needs to render the detail body; without a usable event the browser renders it. */
+async function withServerEvent(loaded: Extract<Awaited<ReturnType<typeof loadDetailPage>>, { status: 'ready' }>,
+  config: ReturnType<typeof appConfig>, readBase: string, input: RenderInput,
+  early: ReturnType<typeof earlyRelated> = null): Promise<DetailBootstrap> {
+  if (!loaded.event) return loaded.bootstrap;
+  // An identifier can be an alias of another event: use the early read only when it is this event's.
+  const related = await (early?.id === loaded.event._id ? early.rows : loadRelated(loaded.event._id, config, readBase));
+  // The page shows description_html when it has it, so the raw description would only
+  // double the inline bootstrap. The server render and the bootstrap use this same object.
+  const event = typeof loaded.event.description_html === 'string' ? { ...loaded.event, description: '' } : loaded.event;
+  return { ...loaded.bootstrap, event, ...(related ? { related } : {}), renderedAt: Date.now(),
+    href: `${config.origin}${input.path}${input.search ?? ''}` };
+}
+
 export async function renderPage(input: RenderInput, assets: RenderAssets): Promise<RenderResult> {
   const route = routeForPath(input.path);
   if (!route) return { status: 404, html: notFoundDocument() };
@@ -361,6 +390,11 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     path: input.path, locales: session.locales,
   });
   const text = catalog(config.locale);
+  // The plain view of the current month opens on today: read today's events alongside the month summary.
+  const calendarToday = route.name === 'calendar' && !input.search && helsinkiDay().slice(0, 7) === dateForDay(route, 1).slice(0, 7)
+    ? helsinkiDay() : null;
+  const calendarTodayRead = calendarToday && route.name === 'calendar'
+    ? loadListingPage(readBase, dayEventsQuery(route, calendarToday, 1, config.locale)) : null;
   // Like Flask's before_app_request: an account with a required step sees only that step and sign-out.
   if (session.authenticated && (session.forced?.password || session.forced?.identity)
     && route.name !== 'forced-password' && route.name !== 'forced-identity' && (route.name as string) !== 'logout') {
@@ -819,7 +853,8 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
   }
 
   if (route.name === 'detail') {
-    const loaded = await loadDetailHead(route.identifier, config, readBase);
+    const related = earlyRelated(route.identifier, config, readBase);
+    const loaded = await loadDetailPage(route.identifier, config, readBase);
     if (loaded.status === 'unavailable') {
       // Never answer a down backend with a page that looks fine to a crawler.
       return { status: 503, html: unavailableDocument(config.locale), headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } };
@@ -844,7 +879,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     }
     const messages = detailMessages(config.locale);
     meta = loaded.meta;
-    detail = loaded.bootstrap;
+    detail = await withServerEvent(loaded, config, readBase, input, related);
     jsonLd = loaded.jsonLd;
     extraHead = (assets.detail ?? '') + `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
     if (loaded.noindex) headers['X-Robots-Tag'] = 'noindex, follow';
@@ -893,7 +928,8 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       // chooser's empty state, and must stay out of the index.
       return { status: 404, html: notFoundDocument(config.locale), headers: { 'X-Robots-Tag': 'noindex, follow' } };
     }
-    const event = await loadDetailHead(selected.id, config, readBase);
+    const related = earlyRelated(selected.id, config, readBase);
+    const event = await loadDetailPage(selected.id, config, readBase);
     if (event.status === 'unavailable') {
       return { status: 503, html: unavailableDocument(config.locale), headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } };
     }
@@ -908,7 +944,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       canonical,
       robots: loaded.indexable ? 'index, follow' : 'noindex, follow',
     };
-    detail = { ...event.bootstrap, canonicalUrl: canonical };
+    detail = { ...await withServerEvent(event, config, readBase, input, related), canonicalUrl: canonical };
     series = seriesNavigation(config, { ...loaded, occurrences }, selected.id, messages.series);
     // The occurrence lives on this page: its own path would only redirect here.
     jsonLd = { ...event.jsonLd, url: `${config.origin}${seriesPath(config, route.parent, selected.slug ?? selected.id)}` };
@@ -921,6 +957,21 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       + `</article></noscript>`;
   }
 
+  if ((route.name === 'detail' || route.name === 'series') && detail?.event) {
+    // The essential facts are in the first response; the browser hydrates them.
+    try {
+      // The detail screen is a route chunk: load it first, or the render emits the Suspense fallback.
+      await preloadRouteScreen(route);
+      appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path} detail={detail} series={series} />);
+      noscript = `<noscript><p class="container-main-content">${config.locale === 'en' ? 'This page works best with JavaScript enabled.' : 'Sivu toimii parhaiten, kun JavaScript on käytössä.'}</p></noscript>`;
+    } catch (error) {
+      // A render bug must not take the page down: the browser renders the body as before.
+      console.error('Detail server render failed', error);
+      const { event: _event, related: _related, renderedAt: _renderedAt, href: _href, ...plain } = detail;
+      detail = plain;
+      appMarkup = '';
+    }
+  }
   if (route.name === 'home') {
     home = used(await loadHomeBatch(readBase, config.locale));
     extraHead = (assets.home ?? '') + PAGE_TRANSITION_STYLESHEET;
@@ -939,10 +990,13 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     // still reads only the small summary before its first paint.
     const selectedDate = dateForDay(calendar, calendar.day);
     if (data && route.month && search.has('day')) {
-      const query = new URLSearchParams({ date_start: selectedDate,
-        date_end: selectedDate, in_past: 'true', lang: config.locale, page: String(calendar.page), per_page: '20' });
-      if (route.city) query.set('city', findCity(route.city)!.name);
-      calendar.events = used(await loadListingPage(readBase, query.toString()));
+      calendar.events = used(await loadListingPage(readBase, dayEventsQuery(route, selectedDate, calendar.page, config.locale)));
+    } else if (data && route.month && (data.days.find(row => row.date === selectedDate)?.count ?? 0) > 0) {
+      // Optional for the plain month view: a slow or failed read leaves the day to the browser, and the page still answers 200.
+      const events = await within(calendarToday === selectedDate && calendarTodayRead
+        ? calendarTodayRead
+        : loadListingPage(readBase, dayEventsQuery(route, selectedDate, calendar.page, config.locale)), 250);
+      if (events) calendar.events = used(events);
     }
     const label = route.month ? (config.locale === 'en' ? monthLabel(route, 'en') : monthName(route)) : String(route.year);
     const calendarPlaceLabel = config.locale === 'en' ? (route.city ? placePhrase(findCity(route.city), route.city, 'en') : 'in Finland') : calendarPlace(route);
@@ -958,6 +1012,17 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     extraHead = ((route.month ? assets.calendar : assets.calendarYear) ?? '') + `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
     noscript = `<noscript>${renderToStaticMarkup(<CalendarFallback calendar={calendar} config={config} />)}</noscript>`;
     if (!data || calendar.events === null) { status = 503; headers['Retry-After'] = '30'; headers['X-Robots-Tag'] = 'noindex, follow'; }
+    // The browser hydrates on the same test (client.tsx, App.tsx): a month with data and no failed day read.
+    else if (route.name === 'calendar') {
+      // The month and the selected day render on the server, so a day link's fragment scroll lands on the final layout.
+      // Card links resolve against the public origin; the render is synchronous, so setting it here cannot leak between requests.
+      (globalThis as { __MOSO_ORIGIN__?: string }).__MOSO_ORIGIN__ = config.origin;
+      appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path}
+        serverPage={<CalendarScreen calendar={calendar} config={config} session={session} />} />);
+      // The rendered month, its day links and the agenda work without JavaScript, so the
+      // fallback copy would only repeat them.
+      noscript = '';
+    }
   }
   if (route.name === 'cities') {
     cities = used(await citiesRead);

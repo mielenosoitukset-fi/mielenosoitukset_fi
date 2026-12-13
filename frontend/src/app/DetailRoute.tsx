@@ -15,10 +15,11 @@ export default function DetailRoute({ config, session, detail, series }: {
           endpoint: detailEndpoint(config), locale: config.locale,
           authenticated: session.authenticated,
           urls: detailUrls(config), messages,
-          series,
+          series, initialEvent: detail.event, initialRelated: detail.related, renderedAt: detail.renderedAt,
         }}
         id={detail.id}
         canonicalUrl={detail.canonicalUrl}
+        initialHref={detail.href}
       />
     : <section className="detail-error" role="alert">
         <h1>{messages.error}</h1>
