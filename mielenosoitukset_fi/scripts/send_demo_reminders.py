@@ -18,6 +18,8 @@ from datetime import datetime, timedelta, time as dt_time
 from mielenosoitukset_fi.database_manager import DatabaseManager
 from mielenosoitukset_fi.emailer.EmailSender import EmailSender
 from mielenosoitukset_fi.utils.classes import Demonstration
+from mielenosoitukset_fi.utils.logger import logger
+from mielenosoitukset_fi.utils.public_links import public_demo_path
 
 REMINDER_STAGES = [
     ("week_before", timedelta(days=7)),
@@ -254,6 +256,17 @@ def schedule_reminder(reminder, demo_obj, demo_date, demo_time, stage, db):
         }
     ]
 
+    # An occurrence of a public series links to the series page directly; its own
+    # path would only redirect there. A failed lookup must not stop this or any
+    # later reminder: the template then uses the demonstration's own link.
+    try:
+        demo_path = public_demo_path(
+            {"_id": demo_obj._id, "parent": getattr(demo_obj, "parent", None),
+             "slug": getattr(demo_obj, "slug", None)}, db)
+    except Exception:
+        logger.warning("Series link lookup failed for reminder of demonstration %s", demo_obj._id)
+        demo_path = None
+
     # Mark as sent immediately to avoid duplicates
     db["demo_reminders"].update_one(
         {"_id": reminder["_id"]},
@@ -275,6 +288,7 @@ def schedule_reminder(reminder, demo_obj, demo_date, demo_time, stage, db):
                       "stage": stage,
                       "ical_event": ical_text,
                       "demo_id": str(demo_obj._id),
+                      "demo_path": demo_path,
                   },
                   attachments)
     )

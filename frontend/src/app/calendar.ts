@@ -1,4 +1,4 @@
-import { ttlCache } from './server-cache';
+import { noRead, sentNoStore, ttlCache, type ApiRead } from './server-cache';
 import { findCity, helsinkiDay } from './cities';
 import type { Page } from '../components/listings/types';
 
@@ -39,6 +39,12 @@ export function readCalendar(value: unknown, month: CalendarMonth): CalendarData
   if (data.demonstrations !== undefined && (!Number.isSafeInteger(data.demonstrations) || data.demonstrations < 0 || data.demonstrations > data.total)) return null;
   return total === data.total ? data : null;
 }
+/** The public listing query for one calendar day's events, exactly as the agenda reads them. */
+export function dayEventsQuery(month: CalendarMonth, date: string, page: number, locale: string) {
+  const query = new URLSearchParams({ date_start: date, date_end: date, in_past: 'true', lang: locale, page: String(page), per_page: '20' });
+  if (month.city) query.set('city', findCity(month.city)?.name ?? month.city);
+  return query.toString();
+}
 export function selectedDay(month: CalendarMonth, data: CalendarData | null, search: string): number {
   const value = new URLSearchParams(search).get('day');
   const day = value && /^\d{1,2}$/.test(value) ? Number(value) : 0;
@@ -49,23 +55,26 @@ export function selectedDay(month: CalendarMonth, data: CalendarData | null, sea
 }
 
 const months = ttlCache<CalendarData>(60_000, 64);
-const pending = new Map<string, Promise<CalendarData | null>>();
-export async function loadCalendar(base: string, month: CalendarMonth): Promise<CalendarData | null> {
+const pending = new Map<string, Promise<ApiRead<CalendarData>>>();
+/** One calendar period; `outdated` when the API answered with `no-store` (see ApiRead). */
+export async function loadCalendar(base: string, month: CalendarMonth): Promise<ApiRead<CalendarData>> {
   const key = `${base}/calendar/${month.year}${month.month ? `/${month.month}` : ''}${month.city ? `?city=${encodeURIComponent(month.city)}` : ''}`;
   const cached = months.get(key);
-  if (cached) return cached;
+  if (cached) return { data: cached, outdated: false };
   if (pending.has(key)) return pending.get(key)!;
-  if (pending.size >= 8) return null;
-  const request = (async () => {
+  if (pending.size >= 8) return noRead();
+  const request = (async (): Promise<ApiRead<CalendarData>> => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 1500);
     try {
       const response = await fetch(key, { signal: controller.signal, credentials: 'omit' });
-      if (!response.ok) return null;
+      if (!response.ok) return noRead();
       const data = readCalendar(await response.json(), month);
-      if (data && !/no-store/i.test(response.headers.get('Cache-Control') ?? '')) months.set(key, data);
-      return data;
-    } catch { return null; }
+      if (!data) return noRead();
+      const outdated = sentNoStore(response);
+      if (!outdated) months.set(key, data);
+      return { data, outdated };
+    } catch { return noRead(); }
     finally { clearTimeout(timer); }
   })().finally(() => pending.delete(key));
   pending.set(key, request);

@@ -184,7 +184,7 @@ Response fields: `_id`, `title`, `description`, `tags`, `date`, `start_time`,
 `end_time`, `city`, `address`, `route`, `latitude`, `longitude`, `cancelled`,
 `slug`, `running_number`, `parent`, `event_type`, `facebook`, `img`, `cover_picture`,
 `cover_source`, `preview_image`, `gallery_images`, `organizers`, `default_language`,
-`resolved_language`, `available_languages`, `likes`. `parent` is the series identifier of a
+`resolved_language`, `available_languages`, `likes`, and on the detail endpoint `description_html`. `parent` is the series identifier of a
 recurring occurrence, or null; it lets a host link back to the series without a
 second Flask request. `likes` is the public attendance total the detail page
 already prints; it is null when the stored counter is missing, negative or not a
@@ -193,6 +193,34 @@ are null when absent or malformed; arrays are empty instead of null. Coordinates
 accept legacy numeric strings. `cover_source` belongs to each returned event,
 so changing a recurring occurrence does not reuse another occurrence's image
 policy. Descriptions are content, not a trusted HTML rendering instruction.
+
+The detail endpoint (not listings or home cards) also returns `description_html`:
+the served `description`, parsed with the HTML5 parser in `golang.org/x/net/html`
+(scripting off, like a browser's `DOMParser`) and rebuilt from the detail page's
+vocabulary only: `p`, `br`, `ul`, `ol`, `li`, `strong`, `b`, `em`, `i`,
+`blockquote`, `h2`-`h4`, `hr`, `code`, `pre` and `a`. Script, style, embedded
+content and form controls are dropped with their text; other elements are
+unwrapped. No attribute survives except a link's `href`, which must be an http(s)
+URL or a site-relative path or fragment and gets `rel="noopener noreferrer"`. The
+rules mirror `sanitizeDescription` in `frontend/src/components/detail/content.ts`,
+so the React host can render the description on the server and the browser shows
+the same markup. It is an empty string when there is no description. It is left
+out in two cases, and the detail page then sanitizes the description in the
+browser, as it does for responses cached before the field existed:
+
+- its JSON encoding would be longer than 64 KiB. `encoding/json` writes `<`, `>`
+  and `&` as six-byte escapes, so that is roughly 18 KiB of markup or more; the
+  limit keeps a very long description from pushing the response past the shared
+  cache's 256 KiB entry limit;
+- the parser refuses the description (for example more than 512 open elements),
+  since serving it escaped would show the markup as text.
+
+Treat the field as optional for these reasons.
+
+The rules exist three times: this Go function, the browser's
+`sanitizeDescription`, and Flask's `sanitize_stored_html` (which also allows
+`mailto:` links and `h1`, `h5`, `h6`). There is no shared test fixture yet; a
+change to one needs the same change, or a stated difference, in the others.
 
 The public organizer DTO now contains nullable `name`, `website`, `logo`,
 `organization_id` and `email`, plus boolean `is_private`. This extends the

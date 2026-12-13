@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { adjacentMonth, calendarDemonstrations, runsOn, currentMonth, dateForDay, monthPath } from './calendar';
+import { adjacentMonth, calendarDemonstrations, runsOn, currentMonth, dateForDay, dayEventsQuery, monthPath } from './calendar';
 import { calendarCopy } from './calendar-copy';
 import type { CalendarBootstrap } from './calendar';
 import type { AppConfig } from './config';
@@ -27,11 +27,18 @@ export default function CalendarScreen({ calendar, config, session }: {
   const [attempt, setAttempt] = useState(0);
   const props = listingProps({ name: 'listing', scope: 'all' }, config, session);
   useEffect(() => {
-    if (window.location.hash === '#calendar-agenda') {
-      const heading = document.getElementById('calendar-day');
+    if (window.location.hash !== '#calendar-agenda') return;
+    const land = () => {
       document.getElementById('calendar-agenda')?.scrollIntoView({ block: 'start' });
-      heading?.focus({ preventScroll: true });
-    }
+      document.getElementById('calendar-day')?.focus({ preventScroll: true });
+    };
+    // A server-rendered month can hydrate before the asynchronously loaded style.css
+    // applies, and that stylesheet makes <body> the scroll container: a scroll made
+    // before it is lost, and it also cancels the browser's own fragment scroll. The
+    // load event waits for those stylesheets.
+    if (document.readyState === 'complete') { land(); return; }
+    window.addEventListener('load', land, { once: true });
+    return () => window.removeEventListener('load', land);
   }, [date, page]);
   useEffect(() => {
     if (calendar.events && attempt === 0) { setEvents(calendar.events); setFailed(false); return; }
@@ -39,8 +46,7 @@ export default function CalendarScreen({ calendar, config, session }: {
     if (!data || count === 0) return;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10_000);
-    const query = new URLSearchParams({ date_start: date, date_end: date, in_past: 'true', lang: config.locale, page: String(page), per_page: '20' });
-    if (calendar.city) query.set('city', findCity(calendar.city)?.name ?? calendar.city);
+    const query = dayEventsQuery(calendar, date, page, config.locale);
     void fetch(`${config.apiBase}/demonstrations?${query}`, { signal: controller.signal, credentials: 'omit' })
       .then(async response => {
         if (!response.ok) throw new Error('Calendar day unavailable');
@@ -69,7 +75,7 @@ export default function CalendarScreen({ calendar, config, session }: {
       {!data ? <div role="alert" className="calendar-notice"><p>{copy.loadFailed}</p><button type="button" className="detail-button" onClick={() => window.location.reload()}>{copy.retry}</button></div> : <>
         <p className="month-calendar-summary">{copy.monthSummary(calendarDemonstrations(data), copy.demonstrations(calendarDemonstrations(data)))}</p>
         <CalendarGrid period={calendar} days={data.days} selected={day} locale={locale} />
-        <div className="month-calendar-links"><span>{copy.today(dayLabel(helsinkiDay(), locale))}</span><a href={monthPath({ ...calendar, month: 0 })}>{copy.year(calendar.year)}</a></div>
+        <div className="month-calendar-links"><span suppressHydrationWarning>{copy.today(dayLabel(helsinkiDay(), locale))}</span><a href={monthPath({ ...calendar, month: 0 })}>{copy.year(calendar.year)}</a></div>
       </>}
     </section>
     {data && <section className="calendar-agenda public-demonstration-list" id="calendar-agenda" aria-labelledby="calendar-day">

@@ -1,5 +1,5 @@
 import type { AppConfig } from './config';
-import { applyCopy } from './i18n';
+import { applyCopy } from './city-admin-apply-copy';
 import type { Catalog } from './i18n';
 import type { ListingRoute } from './listing';
 import { currentMonth } from './calendar';
