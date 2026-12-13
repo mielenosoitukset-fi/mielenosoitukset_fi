@@ -96,11 +96,23 @@ test('the guard stops the host when it cannot catch a connection out', async t =
   assert.match(shipped.out, /^started$/m);
 });
 
-// Without the API URLs frontend/server.mjs uses its production default; with
-// a production base set by mistake it goes there directly. Either way the
+// Without the API URL frontend/server.mjs has no default and refuses to start,
+// so it cannot reach production at all.
+test('the React host with no API base set refuses to start', { timeout: 30000 }, async () => {
+  const host = spawn(process.execPath, ['--import', guard, join(repoRoot, 'frontend/server.mjs')], {
+    env: { PATH: process.env.PATH, APP_PORT: '0', APP_ADDR: '127.0.0.1', TZ: 'Europe/Helsinki' },
+    stdio: ['ignore', 'ignore', 'pipe'],
+  });
+  let err = '';
+  host.stderr.on('data', chunk => { err += chunk; });
+  const code = await new Promise(resolve => host.on('exit', resolve));
+  assert.notEqual(code, 0);
+  assert.match(err, /PUBLIC_API_BASE is not set/);
+});
+
+// With a production base set by mistake the host goes there directly; the
 // guard refuses the site's hosts, because no name of the site is loopback.
 for (const [name, apiEnv] of [
-  ['with no API base set', {}],
   ['with a production API base set by mistake', { PUBLIC_API_BASE: 'https://api.mielenosoitukset.fi/api', PUBLIC_API_LOCAL: 'https://mielenosoitukset.fi/api' }],
 ]) test(`the React host ${name} fails closed instead of reaching the production API`, { skip: !built && 'needs a client build (npm run app:build)', timeout: 60000 }, async t => {
   const dir = scratch(t);
