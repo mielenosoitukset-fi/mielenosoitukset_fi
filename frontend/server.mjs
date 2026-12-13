@@ -1,7 +1,7 @@
 // Public app host: server-owned document metadata and the React client bundle.
 //
-// Information pages include server-rendered React markup. Event routes keep
-// their client-rendered bodies and load data through the public API.
+// Most public pages, event pages included, carry server-rendered React markup
+// that the client hydrates; see docs/react-ssr-app.md for the rendering split.
 import { createServer } from 'node:http';
 import { isIP } from 'node:net';
 import { readFileSync, existsSync } from 'node:fs';
