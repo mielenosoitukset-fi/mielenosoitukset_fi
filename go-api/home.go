@@ -98,6 +98,7 @@ func (s mongoStore) FindHome(ctx context.Context, lang string) (bson.M, error) {
 	}
 	events := homeCards(docs, lang)
 	s.linkSeriesCards(ctx, homeCardDocs(docs), events)
+	s.attachCardVariants(ctx, events)
 	return bson.M{"events": events, "recommended": recommended}, nil
 }
 

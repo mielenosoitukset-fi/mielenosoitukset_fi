@@ -146,7 +146,9 @@ def _server_images(base, path):
         html = response.read().decode()
     start = html.index('id="demos-grid"')
     # HTML attribute names are case-insensitive; React writes fetchPriority.
-    return [chunk.split(">", 1)[0].lower() for chunk in html[start:].split('<div class="demo-card-image"><img ')[1:]]
+    # A card with copies wraps its img in <picture>, so find the img inside each card's image box.
+    cards = html[start:].split('<div class="demo-card-image">')[1:]
+    return [card[card.index("<img "):].split(">", 1)[0].lower() for card in cards]
 
 
 def test_only_the_first_card_image_loads_eagerly_at_high_priority(listing_host, browser_page):

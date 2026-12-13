@@ -1,0 +1,1 @@
+- Demonstration cards load smaller WebP copies of uploaded pictures (at most 800 pixels wide) instead of the full-size original, which can be several megabytes. Copies are made in the background after each upload, and a one-off script makes them for existing pictures; a card keeps the original until its copies exist, and falls back to it if a copy fails to load.

@@ -325,6 +325,7 @@ func (s mongoStore) FindListing(ctx context.Context, q listingQuery) (listingPag
 		return result, err
 	}
 	s.linkSeriesCards(ctx, docs, result.Results)
+	s.attachCardVariants(ctx, result.Results)
 	if len(result.Results) > 0 {
 		result.ResultStart = int64(q.Page-1)*int64(q.PerPage) + 1
 		result.ResultEnd = result.ResultStart + int64(len(result.Results)) - 1
