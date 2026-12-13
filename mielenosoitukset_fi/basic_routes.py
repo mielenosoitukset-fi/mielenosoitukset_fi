@@ -10,6 +10,7 @@ import time
 import uuid
 import hashlib
 from mielenosoitukset_fi.utils.public_gate import PublicGate
+from mielenosoitukset_fi.utils.public_links import parent_series_publicly_visible
 
 # Served during a lockdown: Hallinto sign-in (OIDC issuer and the internal
 # backchannel) and the campaign pages the maintenance page links to.
@@ -314,24 +315,7 @@ def _demo_detail_identifier(demo):
 
 def _parent_series_publicly_visible(parent_id):
     """Whether the recurring parent series is publicly visible (sitemap rule)."""
-    if not parent_id or not ObjectId.is_valid(str(parent_id)):
-        return False
-
-    parent_oid = ObjectId(str(parent_id))
-    cache = None
-    if has_app_context():
-        cache = getattr(g, "_series_visibility_cache", None)
-        if cache is None:
-            cache = g._series_visibility_cache = {}
-        elif str(parent_oid) in cache:
-            return cache[str(parent_oid)]
-
-    visible = bool(
-        mongo.recu_demos.find_one({"_id": parent_oid, **DEMO_FILTER}, {"_id": 1})
-    )
-    if cache is not None:
-        cache[str(parent_oid)] = visible
-    return visible
+    return parent_series_publicly_visible(parent_id, mongo)
 
 
 def _demo_public_path(demo):
@@ -1307,6 +1291,25 @@ def init_routes(app):
     @app.route("/robots.txt")
     def robots_txt():
         year = date.today().year
+        # A named group replaces "*" for that bot, so private/auth disallows
+        # are repeated in every named group below.
+        private_rules = (
+            "Disallow: /admin/\n"
+            "Disallow: /ohjeet/k/\n"
+            "Disallow: /users/auth/login/\n"
+            "Disallow: /users/auth/register/\n"
+            "Disallow: /users/auth/forgot/\n"
+        )
+        calendar_rules = (
+            f"Allow: /calendar/{year}/\n"
+            f"Allow: /city/*/calendar/{year}/\n"
+            "Disallow: /calendar/\n"
+            "Disallow: /city/*/calendar/\n"
+        )
+        # TODO(calendar crawl trap): calendar pages link to every day, including
+        # empty days, for all municipalities, so crawlers can walk an unbounded
+        # URL space. Robots rules only mitigate it; fix the links themselves
+        # (omit/nofollow empty days and far years). Not fixed yet.
         txt = (
             "User-agent: *\n"
             "    Disallow: /admin/\n"
@@ -1316,11 +1319,13 @@ def init_routes(app):
             "    Disallow: /users/auth/forgot/\n"
             "\n"
             + "".join(f"User-agent: {bot}\n" for bot in CALENDAR_BLOCKED_BOTS)
-            + f"Allow: /calendar/{year}/\n"
-            f"Allow: /city/*/calendar/{year}/\n"
-            "Disallow: /calendar/\n"
-            "Disallow: /city/*/calendar/\n"
-            "\n"
+            + calendar_rules
+            + "\n"
+            "User-agent: ShapBot\n"
+            "Crawl-delay: 5\n"
+            + private_rules
+            + calendar_rules
+            + "\n"
             "Sitemap: https://mielenosoitukset.fi/sitemap.xml\n"
         )
         return Response(txt, mimetype="text/plain")

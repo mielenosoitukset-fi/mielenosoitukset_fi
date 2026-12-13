@@ -17,8 +17,25 @@ export type TtlCache<V> = {
   size(): number;
 };
 
+const registry = new Set<Map<string, unknown>>();
+
+/**
+ * Empties every TTL cache in this process. The Go API calls it (through the
+ * host's loopback route) before an edge purge, so a page refilled at the edge
+ * right after a change is never rendered from an older in-process copy.
+ */
+export function clearServerCaches(): number {
+  let cleared = 0;
+  for (const entries of registry) {
+    cleared += entries.size;
+    entries.clear();
+  }
+  return cleared;
+}
+
 export function ttlCache<V>(ttlMs: number, maxEntries: number): TtlCache<V> {
   const entries = new Map<string, Entry<V>>();
+  registry.add(entries);
   return {
     get(key) {
       const entry = entries.get(key);
@@ -43,4 +60,21 @@ export function ttlCache<V>(ttlMs: number, maxEntries: number): TtlCache<V> {
     },
     size: () => entries.size,
   };
+}
+
+/**
+ * One public API read and whether its answer may predate the latest change. The
+ * Go API sends `no-store` on such an answer (an old copy served while its reload
+ * runs). It is used once, for this render: neither this process nor the edge may
+ * keep it or a page built from it. A failed read is `{ data: null, outdated: false }`.
+ */
+export type ApiRead<T> = { data: T | null; outdated: boolean };
+
+export function noRead<T>(): ApiRead<T> {
+  return { data: null, outdated: false };
+}
+
+/** Whether the API asked that this answer not be stored. */
+export function sentNoStore(response: Response): boolean {
+  return /no-store/i.test(response.headers.get('Cache-Control') ?? '');
 }

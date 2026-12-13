@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // Run after npm run app:build. No MongoDB, credentials or external services required.
 const root = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
 const cityCatalog = JSON.parse(readFileSync(`${root}/go-api/city_catalog.json`, 'utf8'));
-const { renderPage } = await import(pathToFileURL(`${root}/frontend/dist/server/render.js`));
+const { renderPage, edgeHeaders, clearServerCaches } = await import(pathToFileURL(`${root}/frontend/dist/server/render.js`));
 let reads = 0;
 const sessionServer = createServer((req, res) => {
   reads++;
@@ -38,6 +38,28 @@ const input = { path: '/', origin: 'https://example.test', apiBase: `${base}/api
 const assets = { head: '', scripts: '' };
 const page = (changes = {}) => renderPage({ ...input, ...changes }, assets);
 const bootstrap = html => JSON.parse(html.match(/id="app-bootstrap">([\s\S]*?)<\/script>/)[1]);
+// Drops each <tag …>…</tag> element by string search, not a regular expression, so
+// a check of server-rendered markup never counts text that is only inside a script
+// or noscript. An element left open drops the rest of the page.
+const withoutElements = (html, tags) => {
+  let text = html;
+  for (let previous; previous !== text;) {
+    previous = text;
+    for (const tag of tags) {
+      let kept = '';
+      let from = 0;
+      for (let start = text.indexOf(`<${tag}`); start >= 0; start = text.indexOf(`<${tag}`, from)) {
+        kept += text.slice(from, start);
+        const close = text.indexOf(`</${tag}`, start);
+        from = close < 0 ? text.length : (text.indexOf('>', close) + 1 || text.length);
+      }
+      text = kept + text.slice(from);
+    }
+  }
+  return text;
+};
+assert.equal(withoutElements('a<script>b</script >c<noscript>d</noscript>e<scr<script></script>ipt>f</script>g<script>h',
+  ['script', 'noscript']), 'aceg');
 try {
   assert.equal((await page({ path: '/not-migrated' })).status, 404);
   assert.equal(reads, 0, 'Unknown routes must not fetch a session');
@@ -464,6 +486,17 @@ function createApi(log) {
         social_media_links: {}, invitations: ['private@example.test'], members: ['private-user'] });
     }
     if (url.pathname === '/api/demonstrations') {
+      // Cards as the Go API links them: an occurrence of a public series points
+      // at the series page, one of a missing series and a standalone event at
+      // their own pages.
+      if (url.searchParams.get('tag') === 'linkcheck') return send(200, { page: 1, per_page: 12, total: 3, total_pages: 1,
+        result_start: 1, result_end: 3, results: [
+          { _id: childUpcoming, title: 'Series occurrence', slug: 'occurrence-a', parent: seriesParent, date: day(30),
+            detail_url: `/demonstration/${seriesParent}/children?occurrence=occurrence-a` },
+          { _id: orphanChild, title: 'Orphan occurrence', slug: 'orphan-child', parent: orphanParent, date: day(30),
+            detail_url: '/demonstration/orphan-child' },
+          { _id: detailId, title: 'Standalone event', slug: 'may-day-2026', date: day(30), detail_url: '/demonstration/may-day-2026' },
+        ] });
       if (url.searchParams.get('per_page') === '20') return send(200, { page: Number(url.searchParams.get('page')), per_page: 20,
         total: 21, total_pages: 2, result_start: 21, result_end: 21,
         results: [{ _id: detailId, title: 'Selected calendar event', date: url.searchParams.get('date_start'), detail_url: `/demonstration/${detailId}` }] });
@@ -531,7 +564,11 @@ const detailSession = createServer((req, res) => {
   detailSessionReads++;
   const scopedId = new URL(req.url, 'http://session.test').searchParams.get('organization_id');
   res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-  res.end(JSON.stringify({ authenticated: Boolean(req.headers.cookie), name: null, locale: 'fi',
+  // `session=anon-en` is a Flask session cookie of an anonymous visitor who chose
+  // English: Flask reports it as not signed in, with a locale of its own.
+  const anonymousSession = req.headers.cookie === 'session=anon-en';
+  res.end(JSON.stringify({ authenticated: Boolean(req.headers.cookie) && !anonymousSession, name: null,
+    locale: anonymousSession ? 'en' : 'fi',
     locales: [{ code: 'fi', name: 'Suomi' }], site_analytics_enabled: true, matomo_enabled: false,
     ...(scopedId && req.headers.cookie ? { organization: { id: scopedId,
       following: req.headers.cookie === 'session=alice', invited: false, has_messages: false,
@@ -688,6 +725,68 @@ try {
   assert.equal(standalone.status, 200, 'The occurrence of a private series renders on its own page, no redirect loop');
   assert.equal((await detailPage({ path: `/demonstration/${orphanParent}/children`, search: '?occurrence=nonpublic' })).status, 404,
     'A private occurrence of a private series stays 404');
+  {
+    // Edge caching: a response is marked cacheable only when every condition
+    // holds, over every route kind x cookie x DNT x method x lockdown x flag.
+    const cacheable = ['/', '/demonstrations', '/city/helsinki', '/tag/rauha', '/demonstration/may-day-2026',
+      '/mielenosoitukset-tanaan', '/cities', '/info', '/privacy', `/organization/${organizationId}`, '/calendar/2028/2/'];
+    const never = ['/submit', '/contact', '/users/auth/login', '/users/auth/register', '/upcoming/translations/',
+      `/demonstration/${seriesParent}/children`, '/status', '/auth/god', '/demonstration/nonpublic',
+      '/demonstration/broken', '/kampanja/', '/developer', '/not-migrated'];
+    const queries = [['/demonstrations', '?utm_source=x&fbclid=y', true], ['/demonstrations', '?page=2', false],
+      ['/demonstration/may-day-2026', '?preview=1', false], ['/', '?lang=en', false]];
+    let marked = 0;
+    const cases = [...cacheable.map(path => [path, '', true]), ...never.map(path => [path, '', false]), ...queries];
+    for (const [path, search, eligible] of cases) {
+      // `session=anon-en`: Flask says anonymous, but the page depends on the cookie
+      // (its locale), so only the session-cookie guards keep it from being marked.
+      for (const cookie of [undefined, 'session=alice', 'session=anon-en', '_pk_id.1=abc; cf_clearance=x']) {
+        for (const dnt of [false, true]) {
+          for (const method of ['GET', 'HEAD']) {
+            for (const lockdown of [false, true]) {
+              const result = await detailPage({ path, search, cookie, doNotTrack: dnt, headOnly: method === 'HEAD', publicUnavailable: lockdown });
+              for (const enabled of [false, true]) {
+                const headers = edgeHeaders({ enabled, method, candidate: result.edge, status: result.status,
+                  sessionCookie: Boolean(cookie?.includes('session=')), doNotTrack: dnt, publicUnavailable: lockdown,
+                  responseHeaders: result.headers, ttlSetting: undefined, now: new Date('2026-12-11T10:00:00Z') });
+                const expected = enabled && eligible && method === 'GET' && !lockdown && !dnt && !cookie?.includes('session=');
+                const label = `${path}${search} cookie=${cookie} dnt=${dnt} ${method} lockdown=${lockdown} flag=${enabled}`;
+                assert.equal(Boolean(headers['Cloudflare-CDN-Cache-Control']), expected, label);
+                if (!expected) { assert.deepEqual(headers, {}, label); continue; }
+                marked++;
+                assert.equal(result.status, 200, label);
+                assert.equal(headers['Cloudflare-CDN-Cache-Control'], 'max-age=60', label);
+                assert.match(headers['Cache-Tag'], /^html,html-(events|info)(,html-demo-[a-f0-9]{24})?$/, label);
+                assert(!Object.keys(result.headers ?? {}).some(name => /^(set-cookie|cache-control)$/i.test(name)), label);
+                const shared = bootstrap(result.html).session;
+                assert.equal(shared.authenticated, false, label);
+                assert.equal(shared.name, null, label);
+                assert(!result.html.includes('logout_token'), label);
+              }
+            }
+          }
+        }
+      }
+    }
+    assert(marked >= cacheable.length * 2, `cacheable pages must be marked (${marked})`);
+    const detailTags = edgeHeaders({ enabled: true, method: 'GET', candidate: (await detailPage({ path: '/demonstration/may-day-2026' })).edge,
+      status: 200, sessionCookie: false, doNotTrack: false, publicUnavailable: false, responseHeaders: {}, ttlSetting: '300' });
+    assert.equal(detailTags['Cache-Tag'], `html,html-events,html-demo-${detailId}`, 'A detail page is tagged by its canonical id');
+    const { edgeTtl } = await import(pathToFileURL(`${root}/frontend/dist/server/render.js`)).then(module => ({ edgeTtl: module.edgeTtl }));
+    if (edgeTtl) {
+      assert.equal(edgeTtl('300', new Date('2026-12-11T21:59:30Z')), 30, 'Edge lifetime stops at Helsinki midnight');
+      assert.equal(edgeTtl('99999', new Date('2026-12-11T10:00:00Z')), 600);
+      assert.equal(edgeTtl('nonsense', new Date('2026-12-11T10:00:00Z')), 60);
+      assert.equal(edgeTtl('120', new Date('2026-07-01T20:59:00Z')), 60, 'Summer time midnight');
+    }
+    // The Go API empties every in-process page cache before an edge purge.
+    await detailPage({ path: '/demonstration/may-day-2026' });
+    const readsBeforeClear = localReads.length;
+    assert(clearServerCaches() > 0, 'there was something to clear');
+    await detailPage({ path: '/demonstration/may-day-2026' });
+    assert(localReads.length > readsBeforeClear, 'A cleared cache reads the API again');
+    console.log('PASS: edge caching marks only anonymous GET 200 pages of allowlisted routes without DNT, lockdown, session cookie, Set-Cookie or non-tracking query; TTL capped at Helsinki midnight; host caches clear');
+  }
   console.log('PASS: detail head metadata, canonical, JSON-LD, noindex header, preview redirect, bounded 503, local read base, head and home caching, series page and occurrence redirect, unowned sub-paths');
   const beforeListing = localReads.filter(read => read.startsWith('/api/demonstrations?')).length;
   const listings = await Promise.all(Array.from({ length: 8 }, () => detailPage({ path: '/demonstrations', search: '?utm_source=review' })));
@@ -724,6 +823,49 @@ try {
   assert(localReads.some(read => read.startsWith('/api/demonstrations?') && read.includes('tag=pride') && read.includes('city=Tampere')
     && !read.includes('tag=rauha')), 'Pride keeps its fixed tag and accepts listing filters');
   console.log('PASS: listing bootstrap, query coalescing/cache, canonical city/tag titles and fixed scopes, Pride aliases');
+
+  // Every event link a public page renders, in its markup, bootstrap or
+  // structured data, answers 200 directly: no redirect before the page. The
+  // occurrence path itself keeps its 301 for old external links.
+  const eventLinks = new Map();
+  const linkSources = [['/tag/linkcheck', ''], ['/', ''], [`/demonstration/${seriesParent}/children`, ''],
+    [`/demonstration/${seriesParent}/children`, '?occurrence=occurrence-b'], ['/demonstration/may-day-2026', '']];
+  for (const [path, search] of linkSources) {
+    const source = await detailPage({ path, search });
+    assert.equal(source.status, 200, `${path}${search}`);
+    const text = source.html.replaceAll('&amp;', '&').replaceAll('\\u0026', '&');
+    for (const match of text.matchAll(/(?:https:\/\/example\.test)?(\/demonstration\/[A-Za-z0-9_-]+(?:\/children)?(?:\?occurrence=[A-Za-z0-9_-]+)?)(?=["'#\s])/g)) {
+      if (!match[1].includes('__')) eventLinks.set(match[1], `${path}${search}`);
+    }
+  }
+  for (const expected of ['/demonstration/may-day-2026', '/demonstration/orphan-child',
+    `/demonstration/${seriesParent}/children?occurrence=occurrence-a`, `/demonstration/${seriesParent}/children?occurrence=occurrence-b`]) {
+    assert(eventLinks.has(expected), `The link check must see ${expected}`);
+  }
+  for (const [link, from] of eventLinks) {
+    const target = new URL(link, 'https://example.test');
+    const answer = await detailPage({ path: target.pathname, search: target.search });
+    assert.equal(answer.status, 200, `${link} (rendered on ${from}) must answer 200 without a redirect, got ${answer.status} ${answer.redirect ?? ''}`);
+  }
+  // Old occurrence links still work, through the redirect.
+  const oldLink = await detailPage({ path: '/demonstration/occurrence-a' });
+  assert.equal(oldLink.status, 301);
+  assert.equal(oldLink.redirect, `/demonstration/${seriesParent}/children?occurrence=occurrence-a`);
+  console.log(`PASS: ${eventLinks.size} rendered event links answer 200 with no redirect; old occurrence links keep the 301`);
+  {
+    // The related list loads in the browser, so check its parser directly: a
+    // series link from the Go API is kept, anything else falls back to the
+    // occurrence's own path (which still answers through the 301).
+    const { parseRelated } = await import(pathToFileURL(`${root}/frontend/dist/server/render.js`));
+    const row = { id: 'a'.repeat(24), title: 'Viikko', slug: 'viikko-1' };
+    const good = `/demonstration/${'b'.repeat(24)}/children?occurrence=viikko-1`;
+    assert.equal(parseRelated({ related: [{ ...row, detail_url: good }] })[0].detail_url, good);
+    for (const bad of ['//evil.example/x', `/DEMONSTRATION/${'b'.repeat(24)}/children?occurrence=x`,
+      `/demonstration/${'b'.repeat(24)}/children?occurrence=x&preview=1`, 'https://evil.example/', `${good}#x`, '/demonstration/viikko-1']) {
+      assert.equal(parseRelated({ related: [{ ...row, detail_url: bad }] })[0].detail_url, undefined, bad);
+    }
+    console.log('PASS: related list keeps only series links shaped like the Go API\'s');
+  }
   const beforeCities = localReads.filter(read => read === '/api/cities').length;
   const cityDocuments = await Promise.all(Array.from({ length: 8 }, () => detailPage({ path: '/cities' })));
   assert.equal(localReads.filter(read => read === '/api/cities').length, beforeCities + 1);
@@ -769,7 +911,104 @@ try {
   assert(todayRead && todayRead.includes('city=Helsinki') && !/date_start|in_past|parent_id/.test(todayRead));
   assert.equal((todayDocument.html.match(/rel="canonical"/g) ?? []).length, 1);
   assert.equal((await detailPage({ path: '/city/not-a-city/tanaan' })).status, 404);
-  assert.equal((await detailPage({ path: '/mielenosoitukset-tanaan' })).status, 200);
+  const todayPage = await detailPage({ path: '/mielenosoitukset-tanaan' });
+  assert.equal(todayPage.status, 200);
+  // Today's events are in the HTML, so the page paints before the bundle runs.
+  const todayApp = withoutElements(todayPage.html, ['script', 'noscript']);
+  assert.match(todayApp, /class="[^"]*demo-card[^"]*"/, 'Today results are server-rendered');
+  assert.match(todayApp, /Test listing event/);
+  assert.match(todayApp, /class="today-context"/);
+  assert.doesNotMatch(todayPage.html, /Ladataan mielenosoituksia/, 'Server-rendered today page must not show the loading placeholder');
+  assert.doesNotMatch(todayPage.html, /<noscript><article/, 'The no-JavaScript list is not repeated under server-rendered events');
+  assert.match(todayDocument.html, /class="[^"]*demo-card[^"]*"/, 'City today results are server-rendered');
+  { // Own scope: the today and calendar pages each carry this check.
+  // Cards decide their "Tänään" badge by Helsinki's day, the day the API and the
+  // browser use, so a host in another time zone renders what the browser hydrates.
+  // A separate fixture API serves rows dated the requested day, plus hostile rows
+  // under /hostile/, for the escaping checks.
+  const helsinkiToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Helsinki' }).format(new Date());
+  const hostileCardText = 'Paha </script><!-- \u2028 \u2029 <b>x</b> & "q" >';
+  const cardRows = (date, hostile) => hostile ? [
+    { _id: '66fa58601102367d5d5289b1', title: hostileCardText, date, start_time: '12:00', city: '"><img src=x onerror=alert(1)>',
+      address: hostileCardText, tags: ['"><img src=x onerror=alert(2)>'], detail_url: 'javascript:alert(3)' },
+    { _id: '66fa58601102367d5d5289b2', title: 'Off-site', date, start_time: '12:00', city: 'Helsinki', tags: [], detail_url: 'https://evil.example/x' },
+    { _id: '66fa58601102367d5d5289b3', title: 'Protocol-relative', date, start_time: '12:00', city: 'Helsinki', tags: [], detail_url: '//evil.example/y' },
+  ] : [
+    { _id: '66fa58601102367d5d5289a1', title: 'Päivän tapahtuma 1', date, start_time: '12:00', city: 'Helsinki', tags: [], detail_url: '/demonstration/paivan-1' },
+    { _id: '66fa58601102367d5d5289a2', title: 'Päivän tapahtuma 2', date, start_time: '13:00', city: 'Tampere', tags: [], detail_url: '/demonstration/paivan-2' },
+  ];
+  const cardApi = createServer((req, res) => {
+    const url = new URL(req.url, 'http://cards.test');
+    const hostile = url.pathname.startsWith('/hostile/');
+    const path = url.pathname.replace(/^\/hostile/, '');
+    const send = body => { res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(body)); };
+    const calendarMonth = /^\/api\/calendar\/(\d{4})\/(\d{1,2})$/.exec(path);
+    if (calendarMonth) {
+      // Every day of the month has events, so the selected day always reads its batch.
+      const [year, month] = [Number(calendarMonth[1]), Number(calendarMonth[2])];
+      const days = Array.from({ length: new Date(Date.UTC(year, month, 0)).getUTCDate() },
+        (_, index) => ({ date: `${year}-${String(month).padStart(2, '0')}-${String(index + 1).padStart(2, '0')}`, count: 2 }));
+      return send({ year, month, total: days.length * 2, days });
+    }
+    if (path === '/api/demonstrations') {
+      const date = url.searchParams.get('date_start') || helsinkiToday();
+      const results = cardRows(date, hostile);
+      return send({ page: 1, per_page: Number(url.searchParams.get('per_page') || 12), total: results.length, total_pages: 1,
+        result_start: 1, result_end: results.length, day: helsinkiToday(), results });
+    }
+    send({});
+  });
+  await new Promise(resolve => cardApi.listen(0, '127.0.0.1', resolve));
+  const cardBase = `http://127.0.0.1:${cardApi.address().port}`;
+  const cardPage = (changes = {}, hostile = false) => detailPage({ apiBase: `${cardBase}/api`,
+    apiReadBase: `${cardBase}${hostile ? '/hostile' : ''}/api`, ...changes });
+  const badges = html => (withoutElements(html, ['script']).match(/today-badge/g) ?? []).length;
+  // Render at a fixed instant on a host whose zone is UTC: new Date() and Date.now()
+  // both move, as they would on a production host.
+  const RealDate = Date;
+  const hostZone = process.env.TZ;
+  const at = iso => {
+    const fixed = RealDate.parse(iso);
+    globalThis.Date = class extends RealDate {
+      constructor(...args) { if (args.length) super(...args); else super(fixed); }
+      static now() { return fixed; }
+    };
+  };
+  const restoreClock = () => {
+    globalThis.Date = RealDate;
+    if (hostZone === undefined) delete process.env.TZ; else process.env.TZ = hostZone;
+  };
+  // Inline JSON must not carry raw <, >, &, U+2028 or U+2029, and data links must
+  // never become executable or off-site.
+  const assertSafeCards = (html, title) => {
+    const scripts = [...html.matchAll(/<script type="application\/(?:ld\+)?json"[^>]*>([^]*?)<\/script>/g)].map(match => match[1]);
+    assert(scripts.length >= 1);
+    for (const text of scripts) assert(!/[<>&\u2028\u2029]/.test(text), `${title}: inline JSON carries no raw <, >, &, U+2028 or U+2029`);
+    assert(JSON.stringify(bootstrap(html)).includes(JSON.stringify(hostileCardText).slice(1, -1)), `${title}: the bootstrap parses back to the exact title`);
+    for (const [, url] of html.matchAll(/\b(?:href|src)="([^"]*)"/g)) {
+      assert(!/^\s*(javascript|data|vbscript):/i.test(url), `${title}: no executable link: ${url}`);
+      assert(!url.startsWith('//') && !/^https?:\/\/evil\.example/.test(url), `${title}: no off-site card link: ${url}`);
+    }
+    const app = withoutElements(html, ['script']);
+    assert(!/<img[^>]*onerror|<b>x<\/b>/i.test(app), `${title}: card text is never markup`);
+    assert(app.includes('Paha &lt;/script&gt;&lt;!-- '), `${title}: card text is escaped where it is shown`);
+  };
+  try {
+    process.env.TZ = 'UTC';
+    for (const [iso, moment] of [['2026-12-11T10:00:00Z', '12:00 Helsinki'], ['2026-12-11T23:30:00Z', '01:30 Helsinki, 12 Dec'],
+      ['2026-06-15T22:30:00Z', '01:30 Helsinki, 16 Jun'], ['2026-03-28T22:30:00Z', '00:30 Helsinki, 29 Mar (DST day)']]) {
+      at(iso);
+      const shifted = await cardPage({ path: '/mielenosoitukset-tanaan' });
+      assert.equal(shifted.status, 200);
+      assert.equal(badges(shifted.html), 2, `Both of today's cards carry the today badge at ${moment} on a UTC host`);
+    }
+  } finally { restoreClock(); }
+  const hostileToday = await cardPage({ path: '/mielenosoitukset-tanaan' }, true);
+  assert.equal(hostileToday.status, 200);
+  assertSafeCards(hostileToday.html, 'Today page');
+  cardApi.close();
+  }
+
   const unavailableCities = await detailPage({ path: '/cities', apiReadBase: `${apiReadBase}/missing-api` });
   assert.equal(unavailableCities.status, 503);
   assert.equal(bootstrap(unavailableCities.html).cities, null);
@@ -1259,7 +1498,23 @@ await new Promise(resolve => listener.close(resolve));
 // The spawned host serves a detail page through the real HTTP server: headers,
 // the preview redirect and the query flag all have to survive that layer.
 let publicAvailable = true;
+// The Go API sends no-store on a list answer that may predate the latest change
+// (an old copy served while its reload runs); the edge test below flips this.
+let listNoStore = false;
+const helsinkiToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Helsinki' }).format(new Date());
 const hostApi = createServer((req, res) => {
+  const listAnswer = {
+    '/api/home': { events: [], recommended: false },
+    '/api/demonstrations': { page: 1, per_page: 20, total: 0, total_pages: 1, result_start: 0, result_end: 0, results: [] },
+    '/api/cities': { day: helsinkiToday, cities: [] },
+    '/api/calendar/2026/12': { year: 2026, month: 12, total: 0, days: [] },
+  }[new URL(req.url, 'http://api.test').pathname];
+  if (listAnswer) {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': listNoStore ? 'no-store' : 'public, max-age=60, s-maxage=300' });
+    res.end(JSON.stringify(listAnswer));
+    return;
+  }
   if (req.url === '/api/status') {
     res.writeHead(503); res.end('{}'); return;
   }
@@ -1283,7 +1538,8 @@ const hostApi = createServer((req, res) => {
 await new Promise(resolve => hostApi.listen(0, '127.0.0.1', resolve));
 const hostSession = createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-  res.end(JSON.stringify({ authenticated: true, name: 'Alice', locale: 'fi',
+  const anonymousSession = req.headers.cookie === 'session=anon-en';
+  res.end(JSON.stringify({ authenticated: !anonymousSession, name: anonymousSession ? null : 'Alice', locale: anonymousSession ? 'en' : 'fi',
     locales: [{ code: 'fi', name: 'Suomi' }], site_analytics_enabled: false, matomo_enabled: false }));
 });
 await new Promise(resolve => hostSession.listen(0, '127.0.0.1', resolve));
@@ -1318,6 +1574,85 @@ try {
   assert.match(head.headers['cache-control'], /immutable/);
   const detail = await get('/demonstration/may-day-2026');
   assert.equal(detail.status, 200);
+  assert.equal(detail.headers['cloudflare-cdn-cache-control'], undefined, 'Edge caching is off by default');
+  assert.equal(detail.headers['cache-tag'], undefined);
+  assert.equal(detail.headers['cache-control'], 'no-store');
+  // Only a direct loopback POST may empty the host caches; a proxied call looks like an unknown path.
+  assert.equal((await get('/internal/cache/clear', 'POST')).status, 200);
+  assert.equal(JSON.parse((await get('/internal/cache/clear', 'POST')).body).status, 'success');
+  for (const headers of [{ 'X-Forwarded-For': '203.0.113.9' }, { Forwarded: 'for=203.0.113.9' }, { 'CF-Connecting-IP': '203.0.113.9' }]) {
+    assert.equal((await get('/internal/cache/clear', 'POST', headers)).status, 404);
+  }
+  assert.equal((await get('/internal/cache/clear')).status, 404);
+  {
+    const edgeListener = createServer();
+    await new Promise(resolve => edgeListener.listen(0, '127.0.0.1', resolve));
+    const edgePort = edgeListener.address().port;
+    await new Promise(resolve => edgeListener.close(resolve));
+    const edgeChild = spawn(process.execPath, ['frontend/server.mjs'], { cwd: root,
+      env: { ...process.env, APP_PORT: String(edgePort), EDGE_HTML_CACHE: 'on', EDGE_HTML_TTL: '45',
+        SESSION_URL: `http://127.0.0.1:${hostSession.address().port}/api/session`,
+        PUBLIC_API_BASE: `http://127.0.0.1:${hostApi.address().port}/api`,
+        APP_BUILD_SHA: 'verification-build', FLASK_SOCKET_PATH: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
+    try {
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('Edge host startup timeout')), 10_000);
+        edgeChild.stdout.on('data', data => { if (String(data).includes('Public app listening')) { clearTimeout(timer); resolve(); } });
+        let stderr = '';
+        edgeChild.stderr.on('data', data => { stderr += data; });
+        edgeChild.once('exit', code => reject(new Error(`Edge host exited ${code}: ${stderr.slice(0, 500)}`)));
+      });
+      const edgeGet = (path, method = 'GET', headers = {}) => new Promise((resolve, reject) => {
+        const req = request({ hostname: '127.0.0.1', port: edgePort, path, method, headers }, res => {
+          let body = ''; res.on('data', value => { body += value; });
+          res.on('end', () => resolve({ status: res.statusCode, body, headers: res.headers }));
+        });
+        req.on('error', reject); req.end();
+      });
+      const anonymous = await edgeGet('/demonstration/may-day-2026');
+      assert.equal(anonymous.status, 200);
+      assert.match(anonymous.headers['cloudflare-cdn-cache-control'], /^max-age=(4[0-5]|[1-3]?\d)$/);
+      assert.equal(anonymous.headers['cache-tag'], `html,html-events,html-demo-${detailId}`);
+      assert.equal(anonymous.headers['cache-control'], 'no-store', 'Browsers never store the page');
+      assert.equal(anonymous.headers.vary, 'Cookie');
+      for (const [method, headers] of [['HEAD', {}], ['GET', { Cookie: 'session=alice' }], ['GET', { Cookie: 'session=anon-en' }],
+        ['GET', { DNT: '1' }]]) {
+        const response = await edgeGet('/demonstration/may-day-2026', method, headers);
+        assert.equal(response.headers['cloudflare-cdn-cache-control'], undefined, `${method} ${JSON.stringify(headers)}`);
+        assert.equal(response.headers['cache-tag'], undefined);
+      }
+      // An anonymous Flask session still shapes the page (here its English locale).
+      const anonymousSession = await edgeGet('/', 'GET', { Cookie: 'session=anon-en' });
+      assert.equal(anonymousSession.status, 200);
+      assert.equal(anonymousSession.headers['cloudflare-cdn-cache-control'], undefined,
+        'A session cookie Flask reports as anonymous is never marked');
+      const analyticsCookie = await edgeGet('/demonstration/may-day-2026', 'GET', { Cookie: '_pk_id.1=abc' });
+      assert.match(analyticsCookie.headers['cloudflare-cdn-cache-control'], /^max-age=/, 'Non-session cookies are anonymous');
+      assert.equal((await edgeGet('/demonstration/nonpublic', 'GET', { Cookie: 'session=alice' })).headers['cloudflare-cdn-cache-control'], undefined,
+        'Redirects are never edge cached');
+      assert.equal((await edgeGet('/status')).headers['cloudflare-cdn-cache-control'], undefined);
+      // A page built from a list answer the API sent with no-store is never marked,
+      // and neither is the next one while the host would otherwise reuse it.
+      for (const path of ['/', '/demonstrations', '/cities', '/calendar/2026/12/']) {
+        assert.equal((await edgeGet('/internal/cache/clear', 'POST')).status, 200, 'Earlier requests may have cached a current answer');
+        listNoStore = true;
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          const outdated = await edgeGet(path);
+          assert.equal(outdated.status, 200, path);
+          assert.equal(outdated.headers['cloudflare-cdn-cache-control'], undefined, `${path} built from a no-store answer`);
+          assert.equal(outdated.headers['cache-tag'], undefined, path);
+          assert.equal(outdated.headers['cache-control'], 'no-store', path);
+        }
+        listNoStore = false;
+        const current = await edgeGet(path);
+        assert.match(current.headers['cloudflare-cdn-cache-control'] ?? '', /^max-age=/, `${path} built from a current answer`);
+      }
+      console.log('PASS: with EDGE_HTML_CACHE=on the real server marks only anonymous GET pages, keeps no-store for browsers and Vary: Cookie');
+      console.log('PASS: pages built from a list answer the API sent with no-store are never edge marked or reused');
+    } finally {
+      edgeChild.kill('SIGTERM');
+    }
+  }
   // Server-Timing names come from a fixed list and carry durations only.
   const serverTiming = detail.headers['server-timing'];
   assert.match(serverTiming, /(^|, )session;dur=\d+\.\d;desc=shared(,|$)/);

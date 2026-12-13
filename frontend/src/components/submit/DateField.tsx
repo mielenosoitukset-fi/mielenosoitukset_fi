@@ -66,6 +66,14 @@ function isRealIsoDate(iso: string): boolean {
     && date.getUTCDate() === Number(match[3]);
 }
 
+/** The day typed in the field, or an invalid `Date` when that day does not exist. */
+function typedDay(text: string): Date {
+  const iso = displayToIso(text);
+  if (!isRealIsoDate(iso)) return new Date(Number.NaN);
+  const [year, month, day] = iso.split('-').map(Number);
+  return new Date(year, month - 1, day);
+}
+
 /** `14:30`, `14.30` or `9:05` -> `14:30` / `09:05`; anything else becomes empty. */
 export function displayToTime(display: string): string {
   const match = /^(\d{1,2})[:.](\d{2})$/.exec(display.trim());
@@ -115,6 +123,10 @@ export function DateField({
           disableMobile: true,
           locale: locale === 'en' ? ENGLISH_LOCALE : FINNISH_LOCALE,
           ariaDateFormat: locale === 'en' ? 'l, j F Y' : 'l, j. F Y',
+          // Flatpickr's own parser rolls an impossible day over (31.02. becomes 3 March) when
+          // it rereads typed text, for example on a tap outside the calendar. Read the text the
+          // way the form does, so an impossible day is left unsaved instead of becoming another.
+          parseDate: (text: string) => typedDay(text),
           onChange: (_dates: Date[], text: string) => onChangeRef.current(committedValue(text ?? '', 'date')),
         }
       : {

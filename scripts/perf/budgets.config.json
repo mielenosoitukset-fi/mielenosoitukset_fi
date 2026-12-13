@@ -1,0 +1,33 @@
+{
+  "_comment": "Measurement settings for scripts/perf/budgets.mjs. Budget values are not here: they come from docs/performance/velocity/acceptance-criteria.yaml. Changing this file needs a decision-log.md entry (definitions guard).",
+  "compression": {
+    "algorithm": "gzip",
+    "level": 6,
+    "reason": "Production serves gzip at origin and edge even when br is offered (checked 2026-12-11: app-*.js 127608 B on the wire, local gzip -6 of the same file 127489 B). Brotli quality 11 is recorded for reference only."
+  },
+  "first_party_domains": ["mielenosoitukset.fi"],
+  "external_assets_file": "external-assets.json",
+  "total_transfer_scope": "HTML document + initial CSS + initial JS. Fonts and eager images are not sized statically; bench.mjs measures the full transfer.",
+  "regression": {
+    "bytes_tolerance_kib": 1,
+    "count_tolerance": 0
+  },
+  "routes": {
+    "/": [{ "path": "/", "label": "home" }],
+    "/demonstration/:id": [
+      { "path": "/demonstration/6750aa000000000000000001", "label": "plain" },
+      { "path": "/demonstration/6750aa000000000000000002", "label": "with-image" },
+      { "path": "/demonstration/6750aa000000000000000003", "label": "cancelled" },
+      { "path": "/demonstration/6750aa000000000000000004", "label": "long-text" },
+      { "path": "/demonstration/6750aa000000000000000101", "label": "recurring-occurrence" }
+    ],
+    "/demonstrations": [{ "path": "/demonstrations", "label": "all" }],
+    "/city/:city": [{ "path": "/city/helsinki", "label": "helsinki" }],
+    "/calendar/*": [{ "path": "/calendar/", "label": "current-month" }],
+    "/mielenosoitukset-tanaan": [{ "path": "/mielenosoitukset-tanaan", "label": "today" }],
+    "/organization/:id": [{ "path": "/organization/6750aa000000000000000200", "label": "organization" }],
+    "/tag/:tag": [{ "path": "/tag/ilmasto", "label": "ilmasto" }],
+    "/submit": [{ "path": "/submit", "label": "form" }],
+    "/cities": [{ "path": "/cities", "label": "directory", "essential_text": ["Helsinki", "Tampere", "Oulu"] }]
+  }
+}
