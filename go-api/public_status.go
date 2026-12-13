@@ -78,7 +78,8 @@ var errStuckRead = errors.New("lockdown status read did not finish")
 // The gate is outside response caches, including Redis. One coalesced Mongo
 // read per second per process bounds activation latency without a read per hit.
 // onClose hooks run once each time the gate turns from open to closed (the
-// edge purge empties every cached copy, which never reaches this gate).
+// edge purge empties every marked page and the front page, whose cached
+// copies never reach this gate).
 // The read runs on its own, not under the lock: while it is in flight, other
 // requests use the last answer (after waiting at most gateWaitBudget), so a slow
 // database does not queue every request, cached ones included, behind one read.

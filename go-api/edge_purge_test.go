@@ -121,7 +121,7 @@ func TestEdgePurgerOffOrIncomplete(t *testing.T) {
 	}
 	var off *edgePurger
 	off.purgeTags("html")
-	off.purgeEverything()
+	off.purgeLockdown()
 	t.Setenv("EDGE_PURGE_ENABLED", "")
 	if newEdgePurger(edgePurgeConfigFromEnv()) != nil {
 		t.Fatal("purging must be off by default")
@@ -165,11 +165,11 @@ func TestEdgePurgerCoalescesClearsHostAndRepeats(t *testing.T) {
 func TestEdgePurgerRetriesAndReportsFailure(t *testing.T) {
 	tp := newTestPurger(t)
 	tp.recorder.fail = 2
-	tp.purgeEverything()
+	tp.purgeTags("html")
 	tp.runNext(t)
 	purges := 0
 	for _, event := range tp.recorder.list() {
-		if event == `purge {"purge_everything":true}` {
+		if event == `purge {"tags":["html"]}` {
 			purges++
 		}
 	}
@@ -216,8 +216,33 @@ func TestEdgePurgeBodiesChunkTags(t *testing.T) {
 	if len(bodies) != 3 || len(bodies[0]["tags"].([]string)) != 30 || len(bodies[2]["tags"].([]string)) != 5 {
 		t.Fatalf("chunks: %d", len(bodies))
 	}
-	if all := edgePurgeBodies(edgePurgeBatch{tags: tags, everything: true}); len(all) != 1 || all[0]["purge_everything"] != true {
-		t.Fatal("everything must win over tags")
+	files := map[string]bool{"https://mielenosoitukset.fi/": true}
+	if mixed := edgePurgeBodies(edgePurgeBatch{tags: map[string]bool{"html": true}, files: files}); len(mixed) != 2 ||
+		mixed[0]["tags"] == nil || mixed[1]["files"] == nil {
+		t.Fatalf("tags and URLs need separate requests: %v", mixed)
+	}
+}
+
+// A lockdown purges all marked pages and the front page by URL, never the
+// whole zone (that would also empty other hosts' long-lived caches).
+func TestLockdownPurgeIsScoped(t *testing.T) {
+	tp := newTestPurger(t)
+	tp.cfg.FrontURLs = edgeFrontURLs(defaultEdgeFrontURLs)
+	tp.purgeLockdown()
+	tp.runNext(t)
+	want := []string{"host-clear", `purge {"tags":["html"]}`,
+		`purge {"files":["https://mielenosoitukset.fi/","https://www.mielenosoitukset.fi/"]}`}
+	got := tp.recorder.list()
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("lockdown purge: %v", got)
+	}
+	for _, event := range got {
+		if strings.Contains(event, "purge_everything") {
+			t.Fatal("never purge the whole zone")
+		}
+	}
+	if urls := edgeFrontURLs("http://mielenosoitukset.fi/, /, https://user@x.test/, https://ok.test/a"); len(urls) != 1 || urls[0] != "https://ok.test/a" {
+		t.Fatalf("front URL filter: %v", urls)
 	}
 }
 
@@ -272,7 +297,7 @@ func TestEdgePurgeTriggerRoute(t *testing.T) {
 }
 
 // The edge copy of a page must never outlive a lockdown: closing the gate
-// purges everything, once per closing.
+// purges once per closing.
 func TestLockdownClosingPurgesOnce(t *testing.T) {
 	current := time.Unix(2_000_000, 0)
 	previous := clock
