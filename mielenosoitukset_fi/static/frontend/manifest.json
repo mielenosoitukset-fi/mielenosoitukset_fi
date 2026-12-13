@@ -5,8 +5,8 @@
     "src": "../node_modules/flatpickr/dist/esm/index.js",
     "isDynamicEntry": true
   },
-  "_DemonstrationCard-Cl7Q2Oz5.js": {
-    "file": "assets/DemonstrationCard-Cl7Q2Oz5.js",
+  "_DemonstrationCard-BNTMhF2F.js": {
+    "file": "assets/DemonstrationCard-BNTMhF2F.js",
     "name": "DemonstrationCard",
     "imports": [
       "_mount-island-Bd8CA551.js",
@@ -103,7 +103,7 @@
     ]
   },
   "src/entries/detail.tsx": {
-    "file": "assets/detail-15d6RFD8.js",
+    "file": "assets/detail-ByJafWLb.js",
     "name": "detail",
     "src": "src/entries/detail.tsx",
     "isEntry": true,
@@ -128,44 +128,44 @@
     ]
   },
   "src/entries/home.tsx": {
-    "file": "assets/home-DPyCoJR8.js",
+    "file": "assets/home-Ccga9yky.js",
     "name": "home",
     "src": "src/entries/home.tsx",
     "isEntry": true,
     "imports": [
       "_mount-island-Bd8CA551.js",
-      "_DemonstrationCard-Cl7Q2Oz5.js"
+      "_DemonstrationCard-BNTMhF2F.js"
     ],
     "css": [
       "assets/public-detail-D5Y99e23.css"
     ]
   },
   "src/entries/listing.tsx": {
-    "file": "assets/listing-D2Gr7Bu-.js",
+    "file": "assets/listing-CZvgJf94.js",
     "name": "listing",
     "src": "src/entries/listing.tsx",
     "isEntry": true,
     "imports": [
       "_mount-island-Bd8CA551.js",
-      "_DemonstrationCard-Cl7Q2Oz5.js"
+      "_DemonstrationCard-BNTMhF2F.js"
     ],
     "css": [
       "assets/public-detail-D5Y99e23.css"
     ]
   },
   "src/entries/pride.tsx": {
-    "file": "assets/pride-vrg0Rk6m.js",
+    "file": "assets/pride-pnHohC8C.js",
     "name": "pride",
     "src": "src/entries/pride.tsx",
     "isEntry": true,
     "imports": [
       "_mount-island-Bd8CA551.js",
       "_format-date-BGbrwSvF.js",
-      "_DemonstrationCard-Cl7Q2Oz5.js"
+      "_DemonstrationCard-BNTMhF2F.js"
     ]
   },
   "src/entries/submit-react.tsx": {
-    "file": "assets/submitReact-LU9x5lzi.js",
+    "file": "assets/submitReact-DnUCiYAK.js",
     "name": "submitReact",
     "src": "src/entries/submit-react.tsx",
     "isEntry": true,
