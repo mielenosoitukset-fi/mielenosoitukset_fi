@@ -49,7 +49,7 @@ def test_production_hosts_are_recognised(url, expected):
     ("http://mielenosoitukset.fi.", False),
     ("http://localhost.mielenosoitukset.fi/", False),
     ("http://10.0.0.5:8091", False),
-    ("http://192.168.1.10/", False),
+    ("http://192.0.2.10/", False),
     ("http://0.0.0.0:8091", False),
     ("http://user@127.0.0.1@mielenosoitukset.fi/", False),
     ("//127.0.0.1:8091", False),
