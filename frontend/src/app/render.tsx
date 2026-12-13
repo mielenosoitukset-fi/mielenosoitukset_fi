@@ -2,7 +2,7 @@ import type { PublicOrganization } from '../components/organization/types';
 import { appConfig } from './config';
 import { randomUUID } from 'node:crypto';
 import { renderToStaticMarkup, renderToString } from 'react-dom/server';
-import { App } from './App';
+import { App, preloadRouteScreen } from './App';
 import type { AppLocale } from './config';
 import InformationScreen from './InformationScreen';
 import { SubmitFallback } from './SubmitFallback';
@@ -11,10 +11,10 @@ import { submitProps } from './submit';
 import type { SubmitBootstrap } from './submit';
 import { detailMessages } from './detail';
 import { detailPath } from './detail';
-import { loadDetailHead, loadSeries, selectOccurrence, seriesNavigation, seriesPath } from './detail-route';
+import { loadDetailHead, loadDetailPage, loadRelated, loadSeries, selectOccurrence, seriesNavigation, seriesPath } from './detail-route';
 import type { DetailBootstrap, DetailSeries } from './detail-route';
 import { catalog } from './i18n';
-import { ttlCache } from './server-cache';
+import { noRead, sentNoStore, ttlCache, type ApiRead } from './server-cache';
 import { listingProps, listingQuery, loadCityAdminStatus, loadListingPage } from './listing';
 import type { ListingBootstrap } from './listing';
 import { loadOrganization } from './organization';
@@ -23,12 +23,14 @@ import { dayLabel, findCity, helsinkiDay, loadCities, monthLabel, placePhrase } 
 import type { CitiesData } from './cities';
 import { CityDirectory } from '../components/cities/CityDirectory';
 import { citiesMeta, todayMeta, cityItems, todayItems, discoveryStructuredData } from './discovery-meta';
-import { calendarPlace, dateForDay, loadCalendar, monthName, monthPath, selectedDay } from './calendar';
+import { calendarPlace, dateForDay, dayEventsQuery, loadCalendar, monthName, monthPath, selectedDay } from './calendar';
+import CalendarScreen from './CalendarScreen';
 import { CalendarFallback } from './CalendarFallback';
 import type { CalendarBootstrap } from './calendar';
 import type { HomeData } from '../pages/HomePage';
 import { PrideDetails, pageCopyFor as prideTextFor, prideCopyFor, prideRoute } from './PrideScreen';
 import ListingScreen from './ListingScreen';
+import TodayScreen from './TodayScreen';
 import CitiesPage from '../pages/CitiesPage';
 import CampaignScreen from './CampaignScreen';
 import FundraisingScreen from './FundraisingScreen';
@@ -78,12 +80,19 @@ import { helsinkiToday, loadFundraisingData, fundraisingExtras, withoutAccount }
 import { fundraisingData as fundraisingBundled } from './FundraisingScreen';
 export { fundraisingDetails, fundraisingExtras, activeMobilepayUrl } from './fundraising';
 export { readReminderLink } from './fundraising-reminder';
+// Re-exported for scripts/verify_public_host.mjs: the related list parses in the browser only.
+export { parseRelated } from '../components/detail/useRelatedDemos';
 import { BAR_STYLESHEET, barMilestone, dismissScript } from './fundraising-bar';
 export { barPhase, barMilestone, isDismissed, normalizeBar, dismissScript, shortDate } from './fundraising-bar';
 import { campaignPath, loadCampaignPublication } from './campaign-route';
 import { routeForPath, routeMeta } from './routes';
 import type { RouteMeta } from './routes';
 import { fetchSession, sessionCookieHeader } from './session-server';
+import { edgeCandidate } from './edge-cache';
+import type { EdgeCandidate } from './edge-cache';
+export { sessionCookieHeader } from './session-server';
+export { edgeHeaders, edgeTtl } from './edge-cache';
+export { clearServerCaches } from './server-cache';
 import type { SessionSummary } from './session';
 
 /**
@@ -126,6 +135,8 @@ export type RenderResult = {
   headers?: Record<string, string | string[]>;
   /** Absolute or site-relative redirect target; the server sends Location. */
   redirect?: string;
+  /** Set only when the page is the same for every anonymous visitor (edge-cache.ts). */
+  edge?: EdgeCandidate;
 };
 
 const escapeHtml = (value: string) => value
@@ -138,7 +149,7 @@ const serialize = (value: unknown) => JSON.stringify(value)
   .replaceAll('&', '\\u0026').replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029');
 
 /** The existing detail stylesheet; the host page uses the same markup. */
-const DETAIL_STYLESHEET = '/static/css/public-detail.css?v=20261211-related-1';
+const DETAIL_STYLESHEET = '/static/css/public-detail.css?v=20261211-cls-2';
 
 /**
  * The home batch is the same for every anonymous visitor, so the server reads it
@@ -162,24 +173,26 @@ function validHomeData(value: unknown): value is HomeData {
   });
 }
 
-async function loadHomeBatch(readBase: string, locale: string): Promise<HomeData | null> {
+/** The home batch; `outdated` when the API answered with `no-store` (see ApiRead). */
+async function loadHomeBatch(readBase: string, locale: string): Promise<ApiRead<HomeData>> {
   const key = `${readBase}\n${locale}`;
   const cached = homeBatches.get(key);
-  if (cached) return cached;
+  if (cached) return { data: cached, outdated: false };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), HOME_TIMEOUT_MS);
   try {
     const response = await fetch(`${readBase}/home?lang=${encodeURIComponent(locale)}`, {
       signal: controller.signal, credentials: 'omit', headers: { Accept: 'application/json' },
     });
-    if (!response.ok) return null;
+    if (!response.ok) return noRead();
     const data = await response.json();
-    if (!validHomeData(data)) return null;
-    homeBatches.set(key, data);
-    return data;
+    if (!validHomeData(data)) return noRead();
+    const outdated = sentNoStore(response);
+    if (!outdated) homeBatches.set(key, data);
+    return { data, outdated };
   } catch {
     // The page still works: the browser retries its own request after hydration.
-    return null;
+    return noRead();
   } finally {
     clearTimeout(timer);
   }
@@ -196,11 +209,7 @@ function headMarkup(options: {
   const ogImage = options.image ?? `${options.origin}/static/images/og-default.jpg`;
   return `<meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://cdn2.mielenosoitukset.fi" crossorigin>
-<link rel="preload" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
-<noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
+<link rel="preconnect" href="https://cdn2.mielenosoitukset.fi">
 <script>
   (function () {
     let theme = null;
@@ -246,18 +255,10 @@ ${options.canonical ? `<link rel="canonical" href="${escapeHtml(options.canonica
 <meta name="twitter:creator" content="@Mielenosoitukset" />
 <meta name="twitter:image:alt" content="${options.locale === 'en' ? 'Demonstration image' : 'Mielenosoituksen kuva'}" />
 ${options.jsonLd ? `<script type="application/ld+json">${serialize(options.jsonLd)}</script>` : ''}
-<link rel="preload" href="/static/css/style.css?v=20261015-heading-1" as="style" onload="this.onload=null;this.rel='stylesheet'">
-<noscript><link rel="stylesheet" href="/static/css/style.css?v=20261015-heading-1"></noscript>
-<link rel="preload" href="/static/fa/css/all.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
-<noscript><link rel="stylesheet" href="/static/fa/css/all.css"></noscript>
-<link rel="preload" href="https://cdn2.mielenosoitukset.fi/vendor/bootstrap/5.3.0/bootstrap.min.css" as="style" crossorigin onload="this.onload=null;this.rel='stylesheet'">
-<noscript><link rel="stylesheet" href="https://cdn2.mielenosoitukset.fi/vendor/bootstrap/5.3.0/bootstrap.min.css" crossorigin></noscript>
-<link rel="stylesheet" href="/static/css/home.css?v=20261112-quick-picks">
-<link rel="stylesheet" href="/static/css/product-tokens.css?v=20261110-pride-contrast-1">
-<link rel="stylesheet" href="/static/css/user-workspace.css?v=20261129-user-workspace-13">
-<link rel="stylesheet" href="/static/css/public-header.css?v=20261129-header-large-2">
-<link rel="stylesheet" href="/static/css/flash.css?v=20261121-plain-info-1">
-<link rel="stylesheet" href="/static/css/public_hero.css?v=20261015-hero-width-1">
+<link rel="stylesheet" href="/static/css/public-base.css?v=d72b2e6af8">
+<link rel="stylesheet" href="/static/css/public-fonts.css?v=665ee46844">
+<link rel="stylesheet" href="/static/fa-subset/fa-subset.css?v=6.7.1-subset-1">
+<link rel="stylesheet" href="/static/css/public-shell.css?v=1526cb87d5">
 ${options.extraHead ?? ''}
 ${options.siteAnalyticsEnabled ? `<script src="https://cdn2.mielenosoitukset.fi/vendor/web-vitals/6.2.2/web-vitals.iife.js" integrity="sha256-Hl6bmva41xz+9QjlqGnFO0zyu8ytjJtaxmTDTpP2FRo=" defer crossorigin="anonymous"></script>
 <script src="/static/js/site_analytics.js" defer></script>` : ''}
@@ -283,6 +284,34 @@ function unavailableDocument(locale: AppLocale = 'fi') {
     + `<body><main id="main-content"><h1>${en ? 'The service is not available right now' : 'Palvelu ei ole juuri nyt käytettävissä'}</h1>`
     + `<p>${en ? 'Please try again in a moment.' : 'Yritä hetken kuluttua uudelleen.'}</p>`
     + `<p><a href="/status">${en ? 'See the service status' : 'Katso palvelun tila'}</a></p></main></body></html>`;
+}
+
+/** Resolves to null when the read takes longer than the page should wait for an optional part. */
+function within<T>(read: Promise<T | null>, milliseconds: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), milliseconds); });
+  return Promise.race([read, late]).finally(() => clearTimeout(timer));
+}
+
+/** Starts the optional linked-events read alongside the event read when the event id is already known. */
+function earlyRelated(identifier: string, config: ReturnType<typeof appConfig>, readBase: string) {
+  if (!/^[a-f\d]{24}$/i.test(identifier)) return null;
+  const id = identifier.toLowerCase();
+  return { id, rows: loadRelated(id, config, readBase) };
+}
+
+/** Adds what the server needs to render the detail body; without a usable event the browser renders it. */
+async function withServerEvent(loaded: Extract<Awaited<ReturnType<typeof loadDetailPage>>, { status: 'ready' }>,
+  config: ReturnType<typeof appConfig>, readBase: string, input: RenderInput,
+  early: ReturnType<typeof earlyRelated> = null): Promise<DetailBootstrap> {
+  if (!loaded.event) return loaded.bootstrap;
+  // An identifier can be an alias of another event: use the early read only when it is this event's.
+  const related = await (early?.id === loaded.event._id ? early.rows : loadRelated(loaded.event._id, config, readBase));
+  // The page shows description_html when it has it, so the raw description would only
+  // double the inline bootstrap. The server render and the bootstrap use this same object.
+  const event = typeof loaded.event.description_html === 'string' ? { ...loaded.event, description: '' } : loaded.event;
+  return { ...loaded.bootstrap, event, ...(related ? { related } : {}), renderedAt: Date.now(),
+    href: `${config.origin}${input.path}${input.search ?? ''}` };
 }
 
 export async function renderPage(input: RenderInput, assets: RenderAssets): Promise<RenderResult> {
@@ -312,6 +341,14 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     }
   }
   const readBase = input.apiReadBase ?? input.apiBase;
+  // A page built from an API answer that may predate the latest change (sent
+  // with no-store) gets no-store as well, so the edge never keeps it. Local to
+  // this render: renders interleave.
+  let outdatedRead = false;
+  const used = <T,>(read: ApiRead<T> | null): T | null => {
+    if (read?.outdated) outdatedRead = true;
+    return read?.data ?? null;
+  };
   if (route.name === 'today' && route.value && !findCity(route.value)) {
     return { status: 404, html: notFoundDocument(), headers: { 'X-Robots-Tag': 'noindex, follow' } };
   }
@@ -353,6 +390,11 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     path: input.path, locales: session.locales,
   });
   const text = catalog(config.locale);
+  // The plain view of the current month opens on today: read today's events alongside the month summary.
+  const calendarToday = route.name === 'calendar' && !input.search && helsinkiDay().slice(0, 7) === dateForDay(route, 1).slice(0, 7)
+    ? helsinkiDay() : null;
+  const calendarTodayRead = calendarToday && route.name === 'calendar'
+    ? loadListingPage(readBase, dayEventsQuery(route, calendarToday, 1, config.locale)) : null;
   // Like Flask's before_app_request: an account with a required step sees only that step and sign-out.
   if (session.authenticated && (session.forced?.password || session.forced?.identity)
     && route.name !== 'forced-password' && route.name !== 'forced-identity' && (route.name as string) !== 'logout') {
@@ -811,7 +853,8 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
   }
 
   if (route.name === 'detail') {
-    const loaded = await loadDetailHead(route.identifier, config, readBase);
+    const related = earlyRelated(route.identifier, config, readBase);
+    const loaded = await loadDetailPage(route.identifier, config, readBase);
     if (loaded.status === 'unavailable') {
       // Never answer a down backend with a page that looks fine to a crawler.
       return { status: 503, html: unavailableDocument(config.locale), headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } };
@@ -836,7 +879,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     }
     const messages = detailMessages(config.locale);
     meta = loaded.meta;
-    detail = loaded.bootstrap;
+    detail = await withServerEvent(loaded, config, readBase, input, related);
     jsonLd = loaded.jsonLd;
     extraHead = (assets.detail ?? '') + `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
     if (loaded.noindex) headers['X-Robots-Tag'] = 'noindex, follow';
@@ -885,7 +928,8 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       // chooser's empty state, and must stay out of the index.
       return { status: 404, html: notFoundDocument(config.locale), headers: { 'X-Robots-Tag': 'noindex, follow' } };
     }
-    const event = await loadDetailHead(selected.id, config, readBase);
+    const related = earlyRelated(selected.id, config, readBase);
+    const event = await loadDetailPage(selected.id, config, readBase);
     if (event.status === 'unavailable') {
       return { status: 503, html: unavailableDocument(config.locale), headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } };
     }
@@ -900,9 +944,10 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       canonical,
       robots: loaded.indexable ? 'index, follow' : 'noindex, follow',
     };
-    detail = { ...event.bootstrap, canonicalUrl: canonical };
+    detail = { ...await withServerEvent(event, config, readBase, input, related), canonicalUrl: canonical };
     series = seriesNavigation(config, { ...loaded, occurrences }, selected.id, messages.series);
-    jsonLd = event.jsonLd;
+    // The occurrence lives on this page: its own path would only redirect here.
+    jsonLd = { ...event.jsonLd, url: `${config.origin}${seriesPath(config, route.parent, selected.slug ?? selected.id)}` };
     extraHead = (assets.detail ?? '') + `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
     if (!loaded.indexable) headers['X-Robots-Tag'] = 'noindex, follow';
     noscript = `<noscript><article class="public-detail container-main-content">`
@@ -912,12 +957,27 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       + `</article></noscript>`;
   }
 
+  if ((route.name === 'detail' || route.name === 'series') && detail?.event) {
+    // The essential facts are in the first response; the browser hydrates them.
+    try {
+      // The detail screen is a route chunk: load it first, or the render emits the Suspense fallback.
+      await preloadRouteScreen(route);
+      appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path} detail={detail} series={series} />);
+      noscript = `<noscript><p class="container-main-content">${config.locale === 'en' ? 'This page works best with JavaScript enabled.' : 'Sivu toimii parhaiten, kun JavaScript on käytössä.'}</p></noscript>`;
+    } catch (error) {
+      // A render bug must not take the page down: the browser renders the body as before.
+      console.error('Detail server render failed', error);
+      const { event: _event, related: _related, renderedAt: _renderedAt, href: _href, ...plain } = detail;
+      detail = plain;
+      appMarkup = '';
+    }
+  }
   if (route.name === 'home') {
-    home = await loadHomeBatch(readBase, config.locale);
+    home = used(await loadHomeBatch(readBase, config.locale));
     extraHead = (assets.home ?? '') + PAGE_TRANSITION_STYLESHEET;
   }
   if (calendarRoute) {
-    const data = await calendarRead;
+    const data = used(await calendarRead);
     const search = new URLSearchParams(input.search ?? '');
     const pageValue = search.get('page') ?? '1';
     if (!/^\d{1,4}$/.test(pageValue) || Number(pageValue) < 1 || Number(pageValue) > 5001) {
@@ -930,10 +990,13 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     // still reads only the small summary before its first paint.
     const selectedDate = dateForDay(calendar, calendar.day);
     if (data && route.month && search.has('day')) {
-      const query = new URLSearchParams({ date_start: selectedDate,
-        date_end: selectedDate, in_past: 'true', lang: config.locale, page: String(calendar.page), per_page: '20' });
-      if (route.city) query.set('city', findCity(route.city)!.name);
-      calendar.events = await loadListingPage(readBase, query.toString());
+      calendar.events = used(await loadListingPage(readBase, dayEventsQuery(route, selectedDate, calendar.page, config.locale)));
+    } else if (data && route.month && (data.days.find(row => row.date === selectedDate)?.count ?? 0) > 0) {
+      // Optional for the plain month view: a slow or failed read leaves the day to the browser, and the page still answers 200.
+      const events = await within(calendarToday === selectedDate && calendarTodayRead
+        ? calendarTodayRead
+        : loadListingPage(readBase, dayEventsQuery(route, selectedDate, calendar.page, config.locale)), 250);
+      if (events) calendar.events = used(events);
     }
     const label = route.month ? (config.locale === 'en' ? monthLabel(route, 'en') : monthName(route)) : String(route.year);
     const calendarPlaceLabel = config.locale === 'en' ? (route.city ? placePhrase(findCity(route.city), route.city, 'en') : 'in Finland') : calendarPlace(route);
@@ -949,9 +1012,20 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     extraHead = ((route.month ? assets.calendar : assets.calendarYear) ?? '') + `<link rel="stylesheet" href="${DETAIL_STYLESHEET}">`;
     noscript = `<noscript>${renderToStaticMarkup(<CalendarFallback calendar={calendar} config={config} />)}</noscript>`;
     if (!data || calendar.events === null) { status = 503; headers['Retry-After'] = '30'; headers['X-Robots-Tag'] = 'noindex, follow'; }
+    // The browser hydrates on the same test (client.tsx, App.tsx): a month with data and no failed day read.
+    else if (route.name === 'calendar') {
+      // The month and the selected day render on the server, so a day link's fragment scroll lands on the final layout.
+      // Card links resolve against the public origin; the render is synchronous, so setting it here cannot leak between requests.
+      (globalThis as { __MOSO_ORIGIN__?: string }).__MOSO_ORIGIN__ = config.origin;
+      appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path}
+        serverPage={<CalendarScreen calendar={calendar} config={config} session={session} />} />);
+      // The rendered month, its day links and the agenda work without JavaScript, so the
+      // fallback copy would only repeat them.
+      noscript = '';
+    }
   }
   if (route.name === 'cities') {
-    cities = await citiesRead;
+    cities = used(await citiesRead);
     const filters = new URLSearchParams(input.search ?? '');
     meta = citiesMeta(config, cities, Boolean(filters.get('q') || filters.get('today')));
     const items = cityItems(config, cities);
@@ -972,7 +1046,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
   if (route.name === 'today') {
     const todayRoute = { name: 'listing', scope: route.value ? 'city-today' : 'today', value: route.value } as const;
     const query = listingQuery(todayRoute, input.search ?? '', config.locale);
-    listing = { query: input.search ?? '', page: await loadListingPage(readBase, query) };
+    listing = { query: input.search ?? '', page: used(await loadListingPage(readBase, query)) };
     meta = todayMeta(config, route.value);
     const items = todayItems(config, listing.page);
     jsonLd = discoveryStructuredData(meta, items);
@@ -986,16 +1060,26 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       }).join('')
       + `</ul><a href="/demonstrations">${config.locale === 'en' ? 'All demonstrations' : 'Kaikki mielenosoitukset'}</a></article></noscript>`;
     if (!listing.page) { status = 503; meta.robots = 'noindex, follow'; headers['Retry-After'] = '30'; headers['X-Robots-Tag'] = 'noindex, follow'; }
+    else {
+      // Today's events render on the server like the listing pages, so they paint before the bundle runs.
+      // Card links resolve against the public origin; the render is synchronous, so setting it here cannot leak between requests.
+      (globalThis as { __MOSO_ORIGIN__?: string }).__MOSO_ORIGIN__ = config.origin;
+      appMarkup = renderToString(<App config={config} session={session} route={route} path={input.path}
+        serverPage={<TodayScreen city={route.value} listing={listing} config={config} session={session} />} />);
+      // The events are already in the HTML, so the no-JavaScript list would repeat them.
+      noscript = `<noscript><p class="container-main-content">${config.locale === 'en' ? 'Search and filters need JavaScript.' : 'Haku ja suodattimet toimivat JavaScriptillä.'} `
+        + `<a href="/calendar/">${config.locale === 'en' ? 'Calendar' : 'Kalenteri'}</a></p></noscript>`;
+    }
   }
   if (route.name === 'listing') {
     const props = listingProps(route, config, session);
     const query = listingQuery(route, input.search ?? '', config.locale);
     const recruitingCity = route.scope === 'city' ? findCity(route.value!)?.key : undefined;
-    const [page, cityAdminStatus] = await Promise.all([
+    const [pageRead, cityAdminStatus] = await Promise.all([
       loadListingPage(readBase, query),
       recruitingCity ? loadCityAdminStatus(readBase, recruitingCity) : Promise.resolve(undefined),
     ]);
-    listing = { query: input.search ?? '', page, ...(cityAdminStatus ? { cityAdminStatus } : {}) };
+    listing = { query: input.search ?? '', page: used(pageRead), ...(cityAdminStatus ? { cityAdminStatus } : {}) };
     meta = { title: `${props.title} | Mielenosoitukset.fi`, description: props.title,
       canonical: `${config.origin}${input.path}`, robots: 'index, follow' };
     extraHead = '<link rel="stylesheet" href="/static/vendor/flatpickr/4.6.13/flatpickr.min.css">'
@@ -1011,7 +1095,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     const query = listingQuery(prideRoute, input.search ?? '', config.locale);
     const prideCopy = prideCopyFor(config.locale);
     const prideText = prideTextFor(config.locale);
-    listing = { query: input.search ?? '', page: await loadListingPage(readBase, query) };
+    listing = { query: input.search ?? '', page: used(await loadListingPage(readBase, query)) };
     meta = { title: `${prideCopy.title} | Mielenosoitukset.fi`, description: prideCopy.lead,
       canonical: `${config.origin}${config.urls.pride}`, robots: input.search ? 'noindex, follow' : 'index, follow' };
     extraHead = '<link rel="stylesheet" href="/static/vendor/flatpickr/4.6.13/flatpickr.min.css">'
@@ -1062,7 +1146,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
     }
     const profile = loaded.profile;
     const query = listingQuery({ name: 'listing', scope: 'organization', value: route.id }, input.search ?? '', config.locale);
-    organization = { profile, listing: { query: input.search ?? '', page: await loadListingPage(readBase, query) } };
+    organization = { profile, listing: { query: input.search ?? '', page: used(await loadListingPage(readBase, query)) } };
     meta = { title: `${profile.name} - ${config.locale === 'en' ? 'Details' : 'Tiedot'} | Mielenosoitukset.fi`,
       description: profile.description.slice(0, 200) || (config.locale === 'en' ? `${profile.name}: organization details and demonstrations.` : `${profile.name}: organisaation tiedot ja mielenosoitukset.`),
       canonical: `${config.origin}/organization/${profile._id}`, robots: 'index, follow',
@@ -1112,5 +1196,9 @@ ${noscript}
 ${assets.scripts}
 </body>
 </html>`;
-  return { status, html, headers };
+  if (outdatedRead) headers['Cache-Control'] = 'no-store';
+  const edge = edgeCandidate({ route, status, headers, session, sessionCookie: Boolean(sessionCookie),
+    privateRead: contactForm, doNotTrack: Boolean(input.doNotTrack), search: input.search,
+    headOnly: Boolean(input.headOnly), detailId: detail?.id });
+  return { status, html, headers, ...(edge ? { edge } : {}) };
 }

@@ -64,6 +64,18 @@ if (container) {
       void import('./ListingScreen').then(({ default: ListingScreen }) => {
         hydrateRoot(container, <Root {...props} serverPage={<ListingScreen route={route} config={props.config} session={props.session} listing={listing} />} />);
       }).catch(error => console.error('Could not start the listing page', error));
+    } else if (route?.name === 'today' && props.listing?.page) {
+      // The server rendered today's events; hydrate the same tree.
+      const listing = props.listing;
+      void import('./TodayScreen').then(({ default: TodayScreen }) => {
+        hydrateRoot(container, <Root {...props} serverPage={<TodayScreen city={route.value} listing={listing} config={props.config} session={props.session} />} />);
+      }).catch(error => console.error('Could not start the today page', error));
+    } else if (route?.name === 'calendar' && props.calendar?.data && props.calendar.events !== null) {
+      // The server rendered the month and the selected day (a failed day read is a 503 it does not render); hydrate the same tree.
+      const calendar = props.calendar;
+      void import('./CalendarScreen').then(({ default: CalendarScreen }) => {
+        hydrateRoot(container, <Root {...props} serverPage={<CalendarScreen calendar={calendar} config={props.config} session={props.session} />} />);
+      }).catch(error => console.error('Could not start the calendar', error));
     } else if (route?.name === 'cities' && props.cities && !window.location.search) {
       // The server rendered the unfiltered directory; a filtered URL falls through to a client render.
       const cities = props.cities;
@@ -198,6 +210,10 @@ if (container) {
       void import('./CampaignScreen').then(({ default: CampaignScreen }) => {
         hydrateRoot(container, <Root {...props} serverPage={<CampaignScreen config={props.config} today={props.today ?? ''} data={props.fundraising} />} />);
       }).catch(error => console.error('Could not start campaign page forms', error));
+    } else if ((route?.name === 'detail' || route?.name === 'series') && props.detail?.event) {
+      // The server rendered the event: load the detail chunk, then hydrate the same tree.
+      void preloadRouteScreen(route).then(() => hydrateRoot(container, <Root {...props} />))
+        .catch(error => console.error('Could not start the page', error));
     } else if (route) {
       // Browser-rendered routes: load the route's screen first (its chunk is preloaded in the head),
       // so the first render paints the page instead of a loading placeholder.

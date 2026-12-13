@@ -18760,3 +18760,11 @@ msgstr "The link was not found."
 #: mielenosoitukset_fi/admin/admin_demo_bp.py
 msgid "Liitos poistettu."
 msgstr "Link removed."
+
+#: mielenosoitukset_fi/templates/submit_react.html
+msgid "Kuvaustekstin kenttä ei latautunut, mutta kirjoittamasi tiedot palautuvat, kun lataat sivun uudelleen. Jos olit valinnut kuvan, valitse se uudestaan."
+msgstr "The description field did not load, but what you have typed comes back when you reload the page. If you had chosen an image, choose it again."
+
+#: mielenosoitukset_fi/templates/submit_react.html
+msgid "Lataa sivu uudelleen"
+msgstr "Reload the page"

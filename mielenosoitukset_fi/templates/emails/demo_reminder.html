@@ -24,6 +24,7 @@ Email template for demonstration reminder.
     <p>{% trans trimmed %}Tämä on muistutus: mielenosoitus järjestetään tänään.{% endtrans %}</p>
     {% endif %}
     <p>{% trans trimmed %}Lisätiedot ja mahdolliset muutokset löydät osoitteesta:{% endtrans %}<br>
-    <a href="https://mielenosoitukset.fi/demonstration/{{ demo_id }}">https://mielenosoitukset.fi/demonstration/{{ demo_id }}</a></p>
+    {% set demo_link = "https://mielenosoitukset.fi" ~ (demo_path or "/demonstration/" ~ demo_id) %}
+    <a href="{{ demo_link }}">{{ demo_link }}</a></p>
 </body>
 </html>
