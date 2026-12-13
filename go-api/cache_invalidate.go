@@ -18,6 +18,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"time"
@@ -36,11 +37,11 @@ type namespaceClearer interface {
 }
 
 // listInvalidator is implemented by the detail store: the in-process lists
-// (home, listing, cities, calendar, series) are marked stale too, so a page
+// (home, listing, cities, calendar, series) are marked changed too, so a page
 // that lists the changed demonstration is rebuilt without waiting for its
-// cache lifetime.
+// cache lifetime. after runs once the coalesced reload has finished.
 type listInvalidator interface {
-	listsChanged()
+	listsChanged(after func())
 }
 
 // validCacheToken compares a loopback cache route's token in constant time.
@@ -83,8 +84,21 @@ func cacheInvalidateHandler(next http.Handler, token string, detail cacheInvalid
 			return
 		}
 		detail.Invalidate(id)
+		// The lists are marked changed before Redis is cleared, so a copy read
+		// from them after the clear is not stored again. Redis is cleared once
+		// more after the reload, for a copy stored before the run's mark (a read
+		// just before the mark, or during a burst whose later calls do not mark).
 		if lists, ok := detail.(listInvalidator); ok {
-			lists.listsChanged()
+			lists.listsChanged(func() {
+				if clearer != nil {
+					ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+					defer cancel()
+					if err := clearer.clear(ctx); err != nil {
+						// Such copies then stay until their Redis lifetime ends (5 minutes).
+						log.Print("Cache invalidate: shared cache clear after the list reload failed")
+					}
+				}
+			})
 		}
 		cleared := false
 		if clearer != nil {

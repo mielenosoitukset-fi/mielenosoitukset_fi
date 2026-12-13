@@ -15,7 +15,7 @@
   --color-shadow: var(--product-shadow);
   --border-radius: .75rem;
   display: grid; grid-template-columns: 14rem minmax(0, 1fr); gap: 1.5rem 2rem;
-  color: var(--product-text); font-family: Roboto, sans-serif; line-height: 1.6;
+  color: var(--product-text); font-family: Roboto, 'Inter Fallback', sans-serif; line-height: 1.6;
 }
 .submit-page *, .submit-page *::before, .submit-page *::after { box-sizing: border-box; }
 .submit-intro { grid-column: 1 / -1; padding: 1.5rem 2rem; border: 1px solid var(--product-border); border-inline-start: 4px solid var(--product-accent); border-radius: .75rem; background: var(--product-primary-soft); }

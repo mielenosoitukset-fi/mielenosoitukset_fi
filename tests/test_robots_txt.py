@@ -42,7 +42,7 @@ def test_robots_txt_keeps_existing_directives_and_single_sitemap(app):
     for line in lines:
         assert line == SITEMAP_LINE or any(
             line.lower().startswith(prefix)
-            for prefix in ("user-agent:", "disallow:", "allow:")
+            for prefix in ("user-agent:", "disallow:", "allow:", "crawl-delay:")
         )
 
     parsed = urlparse(sitemap_lines[0].split(":", 1)[1].strip())
@@ -89,3 +89,30 @@ def test_calendar_far_years_are_noindex_and_nearby_years_are_not(app):
 
     for y in (year - 1, year, year + 1):
         assert "X-Robots-Tag" not in client.get(f"/calendar/{y}/").headers
+
+
+def test_robots_txt_shapbot_group_has_crawl_delay_and_private_disallows(app):
+    body = _production_robots(app)
+    groups = [g for g in body.split("\n\n") if "User-agent:" in g]
+    shap = next(g for g in groups if "User-agent: ShapBot" in g)
+    lines = [line.strip() for line in shap.splitlines() if line.strip()]
+
+    assert "Crawl-delay: 5" in lines
+    for rule in (
+        "Disallow: /admin/",
+        "Disallow: /ohjeet/k/",
+        "Disallow: /users/auth/login/",
+        "Disallow: /users/auth/register/",
+        "Disallow: /users/auth/forgot/",
+    ):
+        assert rule in lines
+    # Named group overrides "*": it must be its own group, not shared with AI bots.
+    assert "User-agent: GPTBot" not in shap
+    # Public demonstration pages stay crawlable.
+    assert not any(
+        line in ("Disallow: /", "Disallow: /demonstration/", "Disallow: /demonstrations/")
+        for line in lines
+    )
+    # "*" group is unchanged and has no crawl delay.
+    everyone = next(g for g in groups if "User-agent: *" in g)
+    assert "Crawl-delay" not in everyone

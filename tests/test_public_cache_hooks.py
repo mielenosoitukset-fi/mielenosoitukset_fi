@@ -145,7 +145,7 @@ def test_merge_invalidates_the_hidden_duplicate_too(app, db, seeded_data, invali
     assert str(primary_doc["_id"]) in invalidated
 
 
-def test_series_break_cancel_bumps_the_public_version(db, monkeypatch):
+def test_series_break_cancel_bumps_the_public_version(db, monkeypatch, invalidated):
     from mielenosoitukset_fi.scripts import repeat_v2
 
     monkeypatch.setattr(repeat_v2, "demonstrations_collection", db.demonstrations)
@@ -156,6 +156,22 @@ def test_series_break_cancel_bumps_the_public_version(db, monkeypatch):
     child = db.demonstrations.find_one({"_id": child_id})
     assert child["cancelled"] is True
     assert child["updated_at"] == child["cancelled_at"]
+    # The cached page is dropped after the write, not only left to the change watch.
+    assert invalidated == [str(child_id)]
+    assert invalidated.seen[str(child_id)]["cancelled"] is True
+
+
+def test_a_decision_whose_precondition_fails_does_not_invalidate(app, db, invalidated):
+    """only_if is checked in the same transition; when it fails nothing is decided."""
+    demo_id = _pending(db)
+    with app.app_context():
+        result = decisions.apply_demo_decision(db, demo_id, "approved", actor=_actor(), source="test",
+                                               email_sender=_Sender(), notify_submitter=False,
+                                               only_if={"moderation_decision": {"$exists": False},
+                                                        "title": "not this title"})
+    assert result.changed is False and result.decision_id == ""
+    assert invalidated == []
+    assert db.demonstrations.find_one({"_id": demo_id}).get("approved") is not True
 
 
 def test_a_reconciled_decision_still_invalidates(app, db, invalidated):

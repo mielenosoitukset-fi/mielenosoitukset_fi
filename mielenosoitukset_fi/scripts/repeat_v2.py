@@ -49,7 +49,7 @@ from config import Config
 from mielenosoitukset_fi.utils.classes import Case, Demonstration, RecurringDemonstration
 from mielenosoitukset_fi.utils.classes.Demonstration import has_mixed_decisions
 from traceback import format_exc
-from mielenosoitukset_fi.utils import VERSION
+from mielenosoitukset_fi.utils import VERSION, public_cache
 from mielenosoitukset_fi.utils.classes.RepeatSchedule import RepeatSchedule
 from mielenosoitukset_fi.utils.demo_slugs import recurring_child_slug
 from mielenosoitukset_fi.utils.time_utils import utcnow
@@ -176,6 +176,9 @@ def mark_break_children_cancelled(parent_demo: dict) -> int:
             logger.info("DRY RUN: would cancel child demo %s for recurring break", child["_id"])
         else:
             demonstrations_collection.update_one({"_id": child["_id"]}, {"$set": update_doc})
+            # updated_at lets the Go API's change watch see the cancellation, but its
+            # detail refresh can skip a change; drop the cached page now as well.
+            public_cache.invalidate_public_demo(child["_id"])
             logger.info("Cancelled child demo %s for recurring break", child["_id"])
         cancelled_count += 1
     return cancelled_count

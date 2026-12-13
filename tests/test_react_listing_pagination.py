@@ -29,11 +29,16 @@ pytestmark = pytest.mark.skipif(
 
 TOTAL, SIZE = 7, 3
 REQUESTED: list[int] = []
+ORGANIZATION_ID = "0123456789abcdef01234567"
+
+
+PIXEL = ("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8"
+         "AAAAASUVORK5CYII=")
 
 
 def _event(index):
     return {"_id": f"{index:024x}", "title": f"Tapahtuma {index}", "date": "2099-01-01", "start_time": "12:00",
-            "city": "Helsinki", "tags": [], "detail_url": f"/demonstration/{index:024x}"}
+            "city": "Helsinki", "tags": [], "detail_url": f"/demonstration/{index:024x}", "preview_image": PIXEL}
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -50,6 +55,9 @@ class _Handler(BaseHTTPRequestHandler):
             body = {"page": page, "per_page": SIZE, "total": TOTAL, "total_pages": pages, "results": rows,
                     "result_start": (page - 1) * SIZE + 1 if rows else 0,
                     "result_end": (page - 1) * SIZE + len(rows) if rows else 0}
+        elif url.path == f"/api/organizations/{ORGANIZATION_ID}":
+            body = {"_id": ORGANIZATION_ID, "name": "Järjestö", "description": "", "email": "", "website": "",
+                    "logo": "", "verified": False, "social_media_links": {}}
         elif url.path == "/session":
             body = {"authenticated": False, "locale": "fi", "locales": [{"code": "fi", "name": "Suomi"}]}
         elif url.path == "/api/public-status":
@@ -125,3 +133,53 @@ def test_a_page_beyond_the_last_shows_the_last_page_not_an_empty_state(listing_h
     assert browser_page.locator("#load-more-btn").is_hidden()
     assert 9 in REQUESTED and REQUESTED[-1] == 3
     assert "page=3" in browser_page.url
+
+
+def _image_attributes(page):
+    return page.eval_on_selector_all(
+        ".demo-card-image img", "nodes => nodes.map(n => [n.getAttribute('loading'), n.getAttribute('fetchpriority')])")
+
+
+def _server_images(base, path):
+    """The server-rendered attributes of each card picture in the results grid, lower-cased."""
+    with urllib.request.urlopen(f"{base}{path}", timeout=5) as response:
+        html = response.read().decode()
+    start = html.index('id="demos-grid"')
+    # HTML attribute names are case-insensitive; React writes fetchPriority.
+    return [chunk.split(">", 1)[0].lower() for chunk in html[start:].split('<div class="demo-card-image"><img ')[1:]]
+
+
+def test_only_the_first_card_image_loads_eagerly_at_high_priority(listing_host, browser_page):
+    """VELOCITY lcp-tail: the first card's picture is the listing's LCP; a lazy image waits for layout."""
+    images = _server_images(listing_host, f"/demonstrations?per_page={SIZE}")
+    assert len(images) == SIZE
+    assert 'loading="eager"' in images[0] and 'fetchpriority="high"' in images[0]
+    assert all('loading="lazy"' in image and "fetchpriority" not in image for image in images[1:])
+
+    browser_page.add_init_script("Object.defineProperty(navigator,'connection',{value:{saveData:true}})")
+    browser_page.goto(f"{listing_host}/demonstrations?per_page={SIZE}")
+    browser_page.wait_for_selector(".demo-card")
+    browser_page.click("#load-more-btn")
+    browser_page.wait_for_function("document.querySelectorAll('.demo-card').length === 6")
+    # Hydration keeps the server attributes; appended pages never compete with the first picture.
+    assert _image_attributes(browser_page) == [["eager", "high"]] + [["lazy", None]] * 5
+
+
+def _rendered_images(page, base, path):
+    page.goto(f"{base}{path}")
+    page.wait_for_selector(".demo-card-image img")
+    return _image_attributes(page)
+
+
+def test_the_today_page_also_loads_its_first_card_image_early(listing_host, browser_page):
+    """Today renders its list in the browser, with the first card on the first screen like the listing."""
+    images = _rendered_images(browser_page, listing_host, "/mielenosoitukset-tanaan")
+    assert images[0] == ["eager", "high"] and images[1:] and all(image == ["lazy", None] for image in images[1:])
+
+
+@pytest.mark.parametrize("path", ["/pride-nakyvaksi", f"/organization/{ORGANIZATION_ID}"])
+def test_pages_with_content_above_the_listing_keep_every_card_image_lazy(listing_host, browser_page, path):
+    """The Pride and organization pages put a map or a profile above their list, so the first card
+    is below the first screen on a phone; an early picture there would compete with the page's own LCP."""
+    images = _rendered_images(browser_page, listing_host, path)
+    assert images and all(image == ["lazy", None] for image in images)
