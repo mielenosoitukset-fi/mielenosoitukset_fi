@@ -146,9 +146,13 @@ def _page_views_endpoint(page_type, resource_id):
 @admin_site_analytics_bp.route("/")
 @login_required
 @admin_required
-@permission_required("VIEW_ANALYTICS")
+@global_permission_required("VIEW_ANALYTICS")
 def site_overview():
-    """Site-wide analytics dashboard built from aggregate counters."""
+    """Site-wide analytics dashboard built from aggregate counters.
+
+    Needs a global VIEW_ANALYTICS grant: an organization membership's
+    analytics right covers only that organization's demonstrations.
+    """
     days = _parse_range()
     try:
         overview = get_overview(days=days)
