@@ -5,8 +5,8 @@
     "src": "../node_modules/flatpickr/dist/esm/index.js",
     "isDynamicEntry": true
   },
-  "_DemonstrationCard-BNTMhF2F.js": {
-    "file": "assets/DemonstrationCard-BNTMhF2F.js",
+  "_DemonstrationCard-DsJOQCx4.js": {
+    "file": "assets/DemonstrationCard-DsJOQCx4.js",
     "name": "DemonstrationCard",
     "imports": [
       "_mount-island-Bd8CA551.js",
@@ -64,7 +64,7 @@
     ]
   },
   "src/components/detail/DetailMap.tsx": {
-    "file": "assets/DetailMap-uKjRRwbO.js",
+    "file": "assets/DetailMap-CDj67CJ8.js",
     "name": "DetailMap",
     "src": "src/components/detail/DetailMap.tsx",
     "isDynamicEntry": true,
@@ -103,7 +103,7 @@
     ]
   },
   "src/entries/detail.tsx": {
-    "file": "assets/detail-ByJafWLb.js",
+    "file": "assets/detail-BQwheEJu.js",
     "name": "detail",
     "src": "src/entries/detail.tsx",
     "isEntry": true,
@@ -128,40 +128,40 @@
     ]
   },
   "src/entries/home.tsx": {
-    "file": "assets/home-Ccga9yky.js",
+    "file": "assets/home-CwTKGQcN.js",
     "name": "home",
     "src": "src/entries/home.tsx",
     "isEntry": true,
     "imports": [
       "_mount-island-Bd8CA551.js",
-      "_DemonstrationCard-BNTMhF2F.js"
+      "_DemonstrationCard-DsJOQCx4.js"
     ],
     "css": [
       "assets/public-detail-D5Y99e23.css"
     ]
   },
   "src/entries/listing.tsx": {
-    "file": "assets/listing-CZvgJf94.js",
+    "file": "assets/listing-CM6exiw6.js",
     "name": "listing",
     "src": "src/entries/listing.tsx",
     "isEntry": true,
     "imports": [
       "_mount-island-Bd8CA551.js",
-      "_DemonstrationCard-BNTMhF2F.js"
+      "_DemonstrationCard-DsJOQCx4.js"
     ],
     "css": [
       "assets/public-detail-D5Y99e23.css"
     ]
   },
   "src/entries/pride.tsx": {
-    "file": "assets/pride-pnHohC8C.js",
+    "file": "assets/pride-BAHpt15q.js",
     "name": "pride",
     "src": "src/entries/pride.tsx",
     "isEntry": true,
     "imports": [
       "_mount-island-Bd8CA551.js",
       "_format-date-BGbrwSvF.js",
-      "_DemonstrationCard-BNTMhF2F.js"
+      "_DemonstrationCard-DsJOQCx4.js"
     ]
   },
   "src/entries/submit-react.tsx": {
