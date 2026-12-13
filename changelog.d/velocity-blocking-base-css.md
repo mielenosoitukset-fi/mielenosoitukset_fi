@@ -1,0 +1,1 @@
+- Public pages load one small first-party base stylesheet (about 12 KB compressed) before they first draw, with the Bootstrap rules the pages use bundled in, instead of fetching the full Bootstrap stylesheet from the CDN after the page has started to draw. Pages no longer restyle when that stylesheet arrives.

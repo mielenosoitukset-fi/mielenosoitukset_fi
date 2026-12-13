@@ -121,21 +121,23 @@ func (c *listingCache) staleAfterFailure(key string) (listingResult, bool) {
 	return listingResult{}, false
 }
 
-func (c *listingCache) put(key string, query listingQuery, data []byte) {
+// put stores a loaded list with the generation its load started in, so a
+// change that landed during the load leaves the entry stale.
+func (c *listingCache) put(key string, query listingQuery, data []byte, gen uint64) {
 	// Large pages can be returned but cannot evict the whole useful working set.
 	if len(key)+len(data) > 256<<10 {
 		return
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if old := c.items[key]; old != nil {
-		c.remove(old)
-	}
+	// A reload keeps the entry's read count, so a list visitors read stays in the
+	// set that the timer and invalidations reload.
 	hits := 0
 	if old := c.items[key]; old != nil {
 		hits = old.Value.(*listingEntry).hits
+		c.remove(old)
 	}
-	c.items[key] = c.order.PushFront(&listingEntry{key: key, query: query, data: data, loaded: c.now(), gen: c.gen, hits: hits})
+	c.items[key] = c.order.PushFront(&listingEntry{key: key, query: query, data: data, loaded: c.now(), gen: gen, hits: hits})
 	c.bytes += len(key) + len(data)
 	for len(c.items) > listingMaxItems || c.bytes > listingMaxBytes {
 		c.remove(c.order.Back())
@@ -158,6 +160,9 @@ func (c *listingCache) load(key string, query listingQuery) <-chan singleflight.
 			}
 			return nil, errors.New("listing queue full")
 		}
+		c.mu.Lock()
+		gen := c.gen
+		c.mu.Unlock()
 		loadCtx, cancel := context.WithTimeout(c.base, 3*time.Second)
 		defer cancel()
 		select {
@@ -181,8 +186,11 @@ func (c *listingCache) load(key string, query listingQuery) <-chan singleflight.
 			return nil, err
 		}
 		data = append(data, '\n')
-		c.put(key, query, data)
-		return listingResult{data: data}, nil
+		c.put(key, query, data, gen)
+		c.mu.Lock()
+		stale := gen != c.gen
+		c.mu.Unlock()
+		return listingResult{data: data, stale: stale}, nil
 	})
 }
 
@@ -225,7 +233,16 @@ func (c *listingCache) get(ctx context.Context, query listingQuery) ([]byte, boo
 // warm reloads the most-read lists that are not fresh. It runs every
 // listingWarmInterval, and at once after a demonstration changes, so popular
 // pages (all demonstrations, today, the big cities) never wait for the database.
-func (c *listingCache) warm() {
+func (c *listingCache) warm() { c.reloadHot(true) }
+
+// reloadChanged reloads the most-read lists after an invalidation without aging
+// the read counts (see reloadHot).
+func (c *listingCache) reloadChanged() { c.reloadHot(false) }
+
+// reloadHot reloads the most-read lists that are not fresh. With age, read
+// counts are halved, so a list nobody reads any more stops being reloaded; only
+// the timer ages them, so invalidation bursts do not.
+func (c *listingCache) reloadHot(age bool) {
 	type hot struct {
 		key   string
 		query listingQuery
@@ -240,9 +257,10 @@ func (c *listingCache) warm() {
 			due = append(due, hot{entry.key, entry.query, entry.hits})
 		}
 	}
-	// Reads count for a few rounds only, so a list nobody reads any more stops being reloaded.
-	for _, element := range c.items {
-		element.Value.(*listingEntry).hits /= 2
+	if age {
+		for _, element := range c.items {
+			element.Value.(*listingEntry).hits /= 2
+		}
 	}
 	c.mu.Unlock()
 	sort.Slice(due, func(i, j int) bool { return due[i].hits > due[j].hits })
