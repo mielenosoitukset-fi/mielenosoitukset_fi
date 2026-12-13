@@ -73,6 +73,14 @@ jobs:
           bash deploy/bootstrap_python_trust.sh python
           python -m pip install -r requirements-dev.txt
 
+      - name: Build the React public host for browser tests
+        # The React host browser tests start frontend/server.mjs on this build
+        # and skip themselves without frontend/dist. Any shard may run them.
+        if: inputs.browser
+        run: |
+          npm ci
+          npm run app:build
+
       - name: Compile translation catalogs
         run: python scripts/compile_translations.py
 
@@ -211,6 +219,10 @@ jobs:
           TEST_S3_ENDPOINT: http://127.0.0.1:4566
           SHARD: ${{ matrix.shard }}
           SHARDS: "3"
+          # Browser shards list each skipped test's reason, so a shard whose
+          # browser cannot start is visible in the log. PYTEST_ADDOPTS keeps the
+          # pytest command itself unchanged (tests/test_ci_runtime_contract.py).
+          PYTEST_ADDOPTS: ${{ inputs.browser && '-rs' || '' }}
         # Override pytest.ini's quiet flag so stalled runs retain each test ID.
         # Keep every test and the 30-minute job limit. Bound each test including
         # fixture setup/teardown; thread mode also exits on an uninterruptible

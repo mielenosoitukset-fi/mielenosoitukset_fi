@@ -25,6 +25,8 @@ export type DetailMessages = {
 /** A demonstration an admin linked as practically the same event. */
 export type RelatedDemo = {
   id: string; title: string; slug?: string; date?: string; start_time?: string; city?: string; cancelled?: boolean;
+  /** The series page for an occurrence of a public series; otherwise absent. */
+  detail_url?: string;
 };
 export type Occurrence = {
   id: string; url: string; date: string; start_time?: string | null; end_time?: string | null;

@@ -23,14 +23,24 @@ const (
 var homeLangs = [3]string{"fi", "en", "sv"}
 
 type homeJSONStore interface {
-	FindHomeJSON(ctx context.Context, lang string) ([]byte, error)
+	FindHomeJSON(ctx context.Context, lang string) ([]byte, bool, error)
 }
 
 type homeValue struct {
 	data       []byte // final JSON, newline-terminated
 	hardExpiry int64  // unix nanos
 	day        string // Helsinki day of the upcoming-event selection
+	gen        uint64 // the cache generation when the load started
 }
+
+// homeLoaded is one load's result and the generation it started in.
+type homeLoaded struct {
+	data []byte
+	gen  uint64
+}
+
+// homeReloadAttempts bounds the reloads after a change arrives mid-load.
+const homeReloadAttempts = 3
 
 type homeSlot struct {
 	cur          atomic.Pointer[homeValue]
@@ -44,6 +54,9 @@ type homeCache struct {
 	base   context.Context
 	group  singleflight.Group
 	slots  [3]homeSlot
+	// gen rises when a demonstration changes: a copy loaded from an older
+	// generation is still served, but reported as changed and reloaded.
+	gen atomic.Uint64
 }
 
 func newHomeCache(source homeStore, base context.Context) *homeCache {
@@ -63,25 +76,34 @@ func homeSlotIndex(lang string) int {
 // Get returns the JSON for lang. At most three DB loads (one per language) can
 // ever be in flight, however much traffic arrives.
 func (h *homeCache) Get(ctx context.Context, lang string) ([]byte, error) {
+	data, _, err := h.GetState(ctx, lang)
+	return data, err
+}
+
+// GetState is Get plus whether the copy predates the latest change. A changed
+// copy must not be stored in a shared cache: a reload is already running.
+func (h *homeCache) GetState(ctx context.Context, lang string) ([]byte, bool, error) {
 	idx := homeSlotIndex(lang)
 	slot := &h.slots[idx]
 	now := time.Now().UnixNano()
 
 	if v := slot.cur.Load(); v != nil && now < v.hardExpiry && v.day == localDay(time.Now()) {
-		if now >= slot.refreshAfter.Load() {
+		changed := v.gen != h.gen.Load()
+		if changed || now >= slot.refreshAfter.Load() {
 			h.refreshAsync(idx)
 		}
-		return v.data, nil
+		return v.data, changed, nil
 	}
 
 	select {
 	case r := <-h.load(idx):
 		if r.Err != nil {
-			return nil, r.Err
+			return nil, false, r.Err
 		}
-		return r.Val.([]byte), nil
+		loaded := r.Val.(homeLoaded)
+		return loaded.data, loaded.gen != h.gen.Load(), nil
 	case <-ctx.Done():
-		return nil, ctx.Err() // only this caller gives up; the load still fills the cache
+		return nil, false, ctx.Err() // only this caller gives up; the load still fills the cache
 	}
 }
 
@@ -89,6 +111,9 @@ func (h *homeCache) load(idx int) <-chan singleflight.Result {
 	lang := homeLangs[idx] // canonical value only: arbitrary input never reaches the source
 	slot := &h.slots[idx]
 	return h.group.DoChan(lang, func() (any, error) {
+		// The generation is read before the database, so a change that lands
+		// while this load runs leaves the result marked as changed.
+		gen := h.gen.Load()
 		day := localDay(time.Now())
 		ctx, cancel := context.WithTimeout(h.base, homeLoadTimeout)
 		defer cancel()
@@ -102,11 +127,31 @@ func (h *homeCache) load(idx int) <-chan singleflight.Result {
 		}
 		data = append(data, '\n')
 		now := time.Now()
-		slot.cur.Store(&homeValue{data: data, hardExpiry: now.Add(homeHardTTL).UnixNano(), day: day})
-		slot.refreshAfter.Store(now.Add(jitter(homeSoftTTL)).UnixNano())
+		slot.cur.Store(&homeValue{data: data, hardExpiry: now.Add(homeHardTTL).UnixNano(), day: day, gen: gen})
+		if gen == h.gen.Load() {
+			slot.refreshAfter.Store(now.Add(jitter(homeSoftTTL)).UnixNano())
+		} else {
+			slot.refreshAfter.Store(0)
+		}
 		slot.failures.Store(0)
-		return data, nil
+		return homeLoaded{data: data, gen: gen}, nil
 	})
+}
+
+// reloadSlot loads one language until the copy is from the current generation,
+// so a load that was already running when a change arrived does not end the
+// refresh. It gives up after homeReloadAttempts or on an error.
+func (h *homeCache) reloadSlot(idx int) error {
+	for range homeReloadAttempts {
+		r := <-h.load(idx)
+		if r.Err != nil {
+			return r.Err
+		}
+		if r.Val.(homeLoaded).gen == h.gen.Load() {
+			return nil
+		}
+	}
+	return nil
 }
 
 // refreshAsync refreshes one language in the background. On failure it backs
@@ -118,7 +163,7 @@ func (h *homeCache) refreshAsync(idx int) {
 	}
 	go func() {
 		defer slot.refreshing.Store(false)
-		if r := <-h.load(idx); r.Err != nil {
+		if err := h.reloadSlot(idx); err != nil {
 			n := min(slot.failures.Add(1), 5)
 			delay := min(5*time.Second<<n, 2*time.Minute)
 			slot.refreshAfter.Store(time.Now().Add(delay).UnixNano())
@@ -126,12 +171,31 @@ func (h *homeCache) refreshAsync(idx int) {
 	}()
 }
 
-// markStale makes every language reload at once; the old copy is served meanwhile.
-func (h *homeCache) markStale() {
+// markChanged marks every language changed without loading anything: the copies
+// are still served, but reported as changed until a reload replaces them.
+func (h *homeCache) markChanged() {
+	h.gen.Add(1)
 	for idx := range h.slots {
 		h.slots[idx].refreshAfter.Store(0)
+	}
+}
+
+// markStale makes every language reload at once; the old copy is served meanwhile.
+func (h *homeCache) markStale() {
+	h.markChanged()
+	for idx := range h.slots {
 		if h.slots[idx].cur.Load() != nil {
 			h.refreshAsync(idx)
+		}
+	}
+}
+
+// reload replaces every loaded language with a copy from the current
+// generation and returns when done (or after homeReloadAttempts each).
+func (h *homeCache) reload() {
+	for idx := range h.slots {
+		if h.slots[idx].cur.Load() != nil {
+			_ = h.reloadSlot(idx)
 		}
 	}
 }
@@ -147,9 +211,10 @@ func (h *homeCache) Warm(ctx context.Context) {
 }
 
 // FindHomeJSON makes cachedDetailStore satisfy homeJSONStore.
-func (s *cachedDetailStore) FindHomeJSON(ctx context.Context, lang string) ([]byte, error) {
+// changed is true when the copy predates the latest change (see GetState).
+func (s *cachedDetailStore) FindHomeJSON(ctx context.Context, lang string) ([]byte, bool, error) {
 	if s.home == nil {
-		return nil, errors.New("home store unavailable")
+		return nil, false, errors.New("home store unavailable")
 	}
-	return s.home.Get(ctx, lang)
+	return s.home.GetState(ctx, lang)
 }

@@ -1,0 +1,77 @@
+{
+  "_comment": "Lab conditions for scripts/perf/bench.mjs, as docs/performance/velocity/benchmark-protocol.md states them. Changing this file needs a decision-log.md entry (definitions guard).",
+  "profiles": {
+    "mobile": {
+      "cpu_slowdown": 4,
+      "latency_ms": 150,
+      "download_bits_per_s": 1600000,
+      "upload_bits_per_s": 750000,
+      "viewport": { "width": 390, "height": 844 },
+      "device_scale_factor": 3,
+      "is_mobile": true,
+      "has_touch": true,
+      "user_agent": "Mozilla/5.0 (Linux; Android 11; moto g power (2022)) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36 moso-velocity-bench/1"
+    },
+    "desktop": {
+      "cpu_slowdown": 1,
+      "latency_ms": 40,
+      "download_bits_per_s": 10000000,
+      "upload_bits_per_s": 10000000,
+      "viewport": { "width": 1440, "height": 900 },
+      "device_scale_factor": 1,
+      "is_mobile": false,
+      "has_touch": false,
+      "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36 moso-velocity-bench/1"
+    }
+  },
+  "throttling_note": "Chrome DevTools Protocol request-level emulation (Network.emulateNetworkConditions, Emulation.setCPUThrottlingRate). Latency is added per request on top of the real path from the test machine; it is not packet-level RTT, so TCP/TLS round trips are under-represented compared with a real 150 ms link. Chromium 145 delivers response headers before the emulated delay (checked: a 100-byte page has responseStart 1 ms, responseEnd 157 ms at 150 ms latency), so lab TTFB is the real network path plus server time and excludes emulated latency; the latency shows in FCP and LCP. The desktop upload rate is not in the protocol; 10 Mbit/s is assumed. Local fixture targets are served through a gzip level 6 proxy, as production compresses.",
+  "runs": 15,
+  "warmup_runs": 1,
+  "warmup_note": "The first run of every cell is measured and left out of all statistics: it pays for DNS, TLS session setup and server-side caches that later runs do not.",
+  "min_n_for_ci": 15,
+  "min_n_note": "No confidence interval below this n per arm, and none when the arms' n differ. An A/A simulation found intervals excluding zero in 34 % of cases at n=2 and 5.7 % at n=10.",
+  "max_consecutive_invalid": 3,
+  "max_navigations": 2000,
+  "max_navigations_note": "A run that would make more page loads than this is refused, so a typo cannot turn a lab run into load.",
+  "cache_states": ["cold", "warm"],
+  "cache_note": "cold = first navigation in a fresh browser context; warm = a second navigation to the same URL in the same context right after.",
+  "observation": {
+    "after_load_quiet_ms": 3000,
+    "network_idle_timeout_ms": 15000,
+    "max_ms": 45000,
+    "tbt_window": "From FCP to the end of observation: load event, then network idle (500 ms without requests, at most network_idle_timeout_ms), then after_load_quiet_ms. Lighthouse ends the window at TTI instead; values are comparable only within this harness."
+  },
+  "min_navigation_interval_ms": 1000,
+  "blocked_urls": ["*/api/analytics/*", "*static.cloudflareinsights.com/*", "*/cdn-cgi/rum*"],
+  "blocked_urls_note": "Pageview, event, track_view and Web Vitals beacons and the Cloudflare Web Analytics beacon (injected at the edge) are blocked so lab runs never enter production statistics. The Cloudflare beacon also fails TLS on the lab network (ERR_SSL_PROTOCOL_ERROR), so blocking keeps machines comparable; real visitors load it after the page. Blocked with Network.setBlockedURLs, which keeps the HTTP cache on (Playwright routing would disable it).",
+  "first_party_domains": ["mielenosoitukset.fi"],
+  "live_site": {
+    "domains": ["mielenosoitukset.fi"],
+    "stop_ttfb_ms": 3000,
+    "cool_off_ms": 60000,
+    "reserve_margin": 2,
+    "note": "A run that loads any of these domains follows the VELOCITY production testing protocol (lib/live-guard.mjs): the coordinator's gate file gives the request budget, the night window and the ledger. Requests to these domains are counted from the browser's own network events over a rolling minute; before each load the harness waits until the most requests that load needed before (the whole budget for a page not seen yet), plus reserve_margin, fit. After taking the lock for the first chunk, or after queueing behind another job for it, the run holds the lock for cool_off_ms before its first request, so another lane's requests leave the window. Fixture-stack runs never contact these domains: the stack's proxy rewrites links to the site's subdomains to a local mirror of hash-checked files (lib/mirror.mjs), the browser cannot resolve the domains, and the browser fails any request still made to them (recorded as site_blocked)."
+  },
+  "bootstrap": { "resamples": 10000, "seed": 20261211 },
+  "route_sets": {
+    "production": {
+      "_note": "Public events picked on 2026-12-11 from the public API. No cancelled event was listed that day; re-pick ids when these age out.",
+      "/": [{ "path": "/", "label": "home" }],
+      "/demonstration/:id": [
+        { "path": "/demonstration/6b1854831ccdfcdd7f4db00e", "label": "long-text-uploaded-image" },
+        { "path": "/demonstration/6aff25b2d9f34d98618aca3e", "label": "uploaded-image" },
+        { "path": "/demonstration/6b1a86161ccdfcdd7f4e7db7", "label": "generated-image-only" },
+        { "path": "/demonstration/tulitauko-nyt-95", "label": "recurring-slug-301" }
+      ],
+      "/demonstrations": [{ "path": "/demonstrations", "label": "all" }],
+      "/city/:city": [{ "path": "/city/helsinki", "label": "helsinki" }],
+      "/calendar/*": [{ "path": "/calendar/", "label": "current-month" }],
+      "/mielenosoitukset-tanaan": [{ "path": "/mielenosoitukset-tanaan", "label": "today" }],
+      "/organization/:id": [{ "path": "/organization/687defb28df1a326cb5f7b33", "label": "organization" }],
+      "/tag/:tag": [{ "path": "/tag/palestiina", "label": "palestiina" }],
+      "/submit": [{ "path": "/submit", "label": "form" }],
+      "/cities": [{ "path": "/cities", "label": "directory" }]
+    },
+    "fixture": "budgets.config.json#routes"
+  }
+}
