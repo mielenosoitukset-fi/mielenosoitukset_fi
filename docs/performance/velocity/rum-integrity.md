@@ -140,6 +140,45 @@ trusting a client-supplied string. Limitation: a tab opened before a deploy
 and hidden after it is attributed to the new release. The first time each
 release reports a sample (`release_seen`) is the deployment annotation.
 
+### TTFB sub-parts from the navigation entry, not the attribution build
+
+Chosen (option B, approved by the VELOCITY lead on 11 December 2026): the
+page computes the five TTFB parts itself from the navigation timing entry
+that the standard web-vitals build already passes with TTFB, using the
+attribution build's formulas. Loading the attribution build instead would
+need a new file on cdn2 and a change to the page head, which belongs to the
+critical-path lane.
+
+- **Same formulas as the library.** Times relative to `activationStart`, each
+  clamped at zero; waiting ends at `workerStart || fetchStart`; request runs
+  from `connectEnd` to the TTFB value. Tests pin the result for fixture
+  entries (normal, service worker, prerender during and after the response,
+  inconsistent timings).
+- **One difference.** The library can return a negative part when a browser
+  reports timings out of order; the page clamps every part at zero, so the
+  parts can then add up to more than the TTFB value (the library's always
+  add up to it exactly).
+- **bfcache restores** report TTFB 0 with no navigation entry of their own and
+  send no parts. Before this change that value was lost: web-vitals
+  reports it from a capture-phase `pageshow` listener, which ran before the
+  page's own non-capture listener started the new visit, so the value went
+  into the discarded previous visit. The page's listener is now a capture
+  listener registered before the web-vitals callbacks.
+- **Restores are counted, not stored as TTFB samples** (asked by the
+  VELOCITY lead on 11 December 2026: telemetry must not look like a speed
+  gain). Stored as samples, every restore would add a TTFB of 0 (the
+  library's definition, also used by CrUX), and the TTFB percentiles would
+  drop at the release without any page getting faster. Removing them when
+  reading is not exact: the hour marginals behind the rolling 24-hour window
+  are not split by navigation type. So the server counts a restore's TTFB in
+  `quality.bfcache_restore` on the TTFB document and adds nothing to
+  `count`, `sum`, the histogram or any marginal. TTFB therefore has no break
+  at the release, `ttfb_per_pageview` keeps meaning page loads (a restore
+  never reaches the server as a pageview), and no population marker is
+  needed. For a CrUX-style TTFB, add the counted restores as 0 ms samples.
+  LCP, CLS and INP restore samples were already recorded before this change
+  and keep their meaning.
+
 ### Rolling 24 hours from hour marginals
 
 Chosen: `by.hour.<HH>` lets the report build a true rolling 24-hour window
@@ -180,6 +219,78 @@ top bound": a percentile loop that stops at the last boundary and returns it
 clips overflow silently. The report section of the export already handles
 this; `scripts/perf/field_report.py` needs the same treatment and must use
 `by.def.v2` for CLS and INP.
+
+### Automated browsers: exclude on strong signals, count everything
+
+Chosen: field population 2 keeps samples out when the browser announces
+automation (`navigator.webdriver`, a HeadlessChrome client-hint brand, or the
+same brand in `Sec-CH-UA`) or the user agent carries our own lab marker
+(`moso-velocity-lab`, `VelocityLab`, `velocity-critpath`), and counts each
+signal per page family and device. User agents that name themselves a bot,
+crawler, spider or headless browser (`HeadlessChrome/…`, `ShapBot/0.1.0`)
+were already dropped before any counter by the device classification; that
+is unchanged, so such beacons never reached the histograms and are not
+counted either.
+On 11 December 2026 the VELOCITY lead decided, under the maintainer's rules,
+to filter in RUM only and to block nothing: robots.txt and Cloudflare stay
+unchanged.
+
+- **Not a user-agent rule.** The crawler behind the desktop anomaly sends
+  `Chrome/145.0.0.0` on `X11; Linux x86_64`, which real Linux users share.
+- **Weak signals are counted only.** User-agent and client-hint mismatches also
+  come from real people: user-agent switchers, Android Chrome's "Desktop
+  site" mode (Linux user agent, Android hints) and older in-app WebViews.
+- **Unverified reach.** The crawler already strips "Headless" from its user
+  agent and may hide the other signals as well. Beacon bodies and client
+  hints are not logged, so this cannot be checked before release. Success
+  check after release: for the same window, compare `quality.automated` on
+  the TTFB documents (one beacon per visit) of tag and organization desktop
+  with the crawler share of the same pages' requests in the access logs, and
+  mark Cloudflare challenge periods, which keep most crawlers out of both. If
+  the automated share stays near zero while the logs still
+  show the crawler, the filter does not reach it and the anomaly stays open.
+  Read `automation_nd` on the same documents too: a crawler that overrides
+  its user agent through automation tools usually leaves empty brands and
+  trips only `nd`, and that count decides whether `nd` should become strong.
+- **No before/after claim across the population marker.** The field report
+  flags windows that start before the first population-2 day
+  (`crosses_population_marker`): desktop percentiles on crawled families will
+  move when crawler samples leave, which is not a speed gain.
+- **Known limits of the counters.** Only a visit's first beacon of a metric
+  is counted, so a visit whose first beacon was lost is not counted, and a
+  first beacon delivered twice is counted twice (rare: `sendBeacon` does not
+  retry). `nd` now also fires when client hints exist but carry no brands.
+- **No definition bump.** CLS/INP readers select `by.def.v2`; bumping the
+  measurement definition would silently drop new samples from them. The
+  population has its own counter (`pop.v2`; `pop.v1` in observe-only mode)
+  and dated marker; the export names the population new samples join.
+- **Revert.** `WEB_VITALS_EXCLUDE_AUTOMATED: false` in `config.yaml`
+  (observe-only, counters keep running; a quoted `"false"` works too), or
+  `git revert -m 1 <merge commit of the pull request>` on `main`.
+
+### LCP sub-parts computed in the page, classes instead of URLs
+
+Chosen: the page computes the four LCP sub-parts with the attribution
+build's formulas from the standard build's LCP entry, the navigation entry
+and the LCP resource's timing entry, as for TTFB, so no second library is
+loaded. The resource is classified, never named: `lh` (host class) and `lc`
+(cache state) are bounded enums stored as LCP marginals. The cache state
+uses the transferred bytes: none with a body is a cache hit, fewer than the
+body a revalidation (a 304 carries headers only). A rule based on
+`encodedBodySize < decodedBodySize` was considered and rejected: it means
+the body was compressed, and says nothing about a cache. Images, most LCP
+resources, are rarely compressed, so the rule would miss almost every cache
+hit, and it would mark a compressed SVG fetched over the network as cached.
+Cross-origin resources without `Timing-Allow-Origin` hide their sizes and
+request start (`opaque`); cdn2 sends the header since 11 December 2026 12:39:15 UTC, but
+browser-cached copies from before then stay `opaque` until they expire, so
+expect the cdn2 `opaque` share to fall over the first weeks; compare cdn2
+cache states only once it has.
+
+Limits: the resource timing buffer holds 250 entries by default; on a page
+that fills it the LCP resource is `missing` and its load delay and duration
+count as render delay. The attribution build keeps its own buffer and would
+find it; the `missing` share shows whether that matters.
 
 ## Coverage and known blind spots
 
@@ -230,4 +341,57 @@ every user agent containing "bot", so none of them reached the histograms.
 
 ### Desktop slower than mobile on /tag, /organization and /calendar
 
-Pending: see the shared VELOCITY notes until this section is filled in.
+Checked on 11 December 2026 with read-only Apache logs (27 Nov – 10 Dec) and
+MongoDB aggregates. Only counts were printed; no addresses, identifiers or full
+URLs were kept.
+
+**Verdict: the slow desktop medians on these three page families come from one
+automated crawler, not from real desktop visitors.** It is the rendering stage
+of the ExaSearchBot crawler. It uses an ordinary desktop Chrome user agent
+(`Chrome/145.0.0.0` on `X11; Linux x86_64`) with no "bot" or "headless" in it,
+so Flask files it as desktop.
+
+- It sends 93 % of desktop vitals visits on tag pages, 81 % on organization
+  pages and 67 % on the calendar, and nothing in the mobile bucket.
+- 1,463 of its 1,464 beacons follow an `ExaSearchBot/1.0` fetch of the same
+  page from the same network 4–7 seconds earlier. Its traffic comes from one
+  network block, runs around the clock and never interacts with the page
+  (INP per TTFB sample 0.07 on tag desktop, against about 0.5 for people).
+- It is not ours: none of it comes from the operator, home or CI addresses.
+- On days when the crawler is light, desktop TTFB p50 on these families is
+  250 ms and LCP p50 1,000 ms, close to mobile (100 ms and 850 ms).
+- Signed-in users (about 0 % of these beacons) and Cloudflare caching (the
+  HTML is `no-store` and `DYNAMIC`, origin p50 about 10 ms on every device) are
+  ruled out.
+
+Until the crawler is kept out, read desktop medians on tag, organization and
+calendar pages as crawler numbers. Keeping it out (robots.txt, a Cloudflare
+rule, or a filter in analytics) changes crawler policy or the measured
+population, so it is the maintainer's decision.
+
+### Coverage: vitals samples per pageview
+
+TTFB samples per server-counted pageview, 14 days (27 Nov – 10 Dec):
+
+| Page family | Desktop | Mobile |
+|---|---|---|
+| Front page | 0.86 | 0.85 |
+| Demonstration list | 1.07 | 1.00 |
+| City | 1.10 | 1.40 |
+| Tag | 0.36 | 1.07 |
+| Organization | 0.52 | 0.98 |
+| Calendar | no pageviews | no pageviews |
+
+- Ratios near 1 mean little survivorship loss on those families. Ratios above
+  1 come from pageviews that are not counted (city calendars, `DNT`), not from
+  extra samples.
+- Tag and organization desktop are low because of the crawler above.
+- The calendar has recorded no pageviews since 4 November:
+  `_public_app_listing_path` does not accept `/calendar`, `/city/<x>/calendar`
+  or the React information pages, so their beacons are dropped. This is a
+  separate bug.
+- Demonstration detail views are stored in the older `analytics` collection
+  without a device, so their ratio cannot be computed per device.
+- Apache shows the page HTML fetched far more often than the JavaScript
+  pageview beacon is sent (tag desktop: 869 page loads, 274 beacons), so both
+  pageviews and vitals miss clients that never run JavaScript.

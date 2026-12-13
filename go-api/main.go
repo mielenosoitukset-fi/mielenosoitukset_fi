@@ -264,6 +264,10 @@ func main() {
 			}
 		})
 	}
+	// Edge-cached public HTML (off unless EDGE_PURGE_ENABLED=on): any watched
+	// change empties every cached event page.
+	purger := newEdgePurger(edgePurgeConfigFromEnv())
+	changeHooks = append(changeHooks, func() { purger.purgeTags("html-events") })
 	if err := cache.StartChangeWatch(changeHooks...); err != nil {
 		log.Print("Cache watch disabled: ", err)
 	}
@@ -298,7 +302,7 @@ func main() {
 	handler = fundraisingDetails(handler, os.Getenv("FUNDRAISING_DETAILS_FILE"), reminder)
 	handler = campaignPublication(handler, readCampaignPublication(client.Database(database)))
 	handler = cancellationLinkHandler(handler, readCancellationLink(client.Database(database)))
-	handler = publicAvailability(handler, readPublicLockdown(client.Database(database)))
+	handler = publicAvailability(handler, readPublicLockdown(client.Database(database)), purger.purgeEverything)
 	if submissionConfig.Origin != "" {
 		indexContext, cancelIndexCheck := context.WithTimeout(context.Background(), 3*time.Second)
 		indexError := checkSubmissionIndexes(indexContext, client.Database(database))
@@ -310,7 +314,10 @@ func main() {
 		defer stopRecovery()
 		go runSubmissionRecovery(withAuditJob(recoveryContext, "submission-recovery"), client.Database(database))
 	}
-	handler = cacheInvalidateHandler(handler, cacheInvalidateTokenFromEnv(), cache, shared)
+	handler = cacheInvalidateHandler(handler, cacheInvalidateTokenFromEnv(), cache, shared, func(id bson.ObjectID) {
+		purger.purgeTags("html-demo-"+id.Hex(), "html-events")
+	})
+	handler = edgePurgeTriggerHandler(handler, cacheInvalidateTokenFromEnv(), purger)
 	handler = auditRequestHandler(handler)
 	handler = serverTimingHandler(handler)
 	server := &http.Server{Addr: env("API_ADDR", "127.0.0.1:8080"), Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024}
