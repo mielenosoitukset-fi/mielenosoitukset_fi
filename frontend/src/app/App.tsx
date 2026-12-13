@@ -6,11 +6,8 @@ import type { ProfileInitial } from './profile-route';
 import type { CardProps } from '../components/listings/DemonstrationCard';
 import { SiteHeader } from '../components/header/SiteHeader';
 import { FundraisingBar } from '../components/fundraising/FundraisingBar';
-import { DetailScreen } from '../components/detail/DetailScreen';
-import { HomePage } from '../pages/HomePage';
 import type { HomeData } from '../pages/HomePage';
 import type { AppConfig } from './config';
-import { detailEndpoint, detailMessages, detailUrls } from './detail';
 import type { DetailBootstrap, DetailSeries } from './detail-route';
 import { SiteFooter } from './Footer';
 import { useSession } from './useSession';
@@ -26,6 +23,7 @@ import type { OrganizationBootstrap } from './organization';
 import type { CitiesData } from './cities';
 import type { SubmitBootstrap } from './submit';
 import type { CalendarBootstrap } from './calendar';
+import { routeScreen } from './route-screen';
 
 const ListingScreen = lazy(() => import('./ListingScreen'));
 const OrganizationScreen = lazy(() => import('./OrganizationScreen'));
@@ -36,6 +34,17 @@ const CalendarScreen = lazy(() => import('./CalendarScreen'));
 const YearCalendarScreen = lazy(() => import('./YearCalendarScreen'));
 const GodScreen = lazy(() => import('./GodScreen'));
 const PrideScreen = lazy(() => import('./PrideScreen'));
+// The front page and event pages render in the browser: their screens are
+// preloaded before the first render (see `preloadRouteScreen`), not suspended.
+const HomePage = routeScreen(() => import('../pages/HomePage').then(module => module.HomePage));
+const DetailRoute = routeScreen(() => import('./DetailRoute').then(module => module.default));
+
+/** Loads the chunk of a route whose screen the shell renders itself, so the first render does not suspend. */
+export function preloadRouteScreen(route: AppRoute): Promise<unknown> {
+  if (route.name === 'home') return HomePage.preload();
+  if (route.name === 'detail' || route.name === 'series') return DetailRoute.preload();
+  return Promise.resolve();
+}
 
 export type AppProps = {
   config: AppConfig;
@@ -96,7 +105,7 @@ export function App({ config, session, route, path, detail, series, home, listin
     <a href="#main-content" className="skip-link">{text.header.skip}</a>
     {route.name !== 'fundraising' && session.fundraisingBar.enabled
       && <FundraisingBar bar={session.fundraisingBar} fundraisingUrl={config.urls.fundraising} text={text.fundraisingBar} />}
-    <SiteHeader {...headerProps(config, shell, text, path)} skipLink={false} hydrating={route.name === 'listing' || route.name === 'cities' || (route.name === 'calendar' && Boolean(calendar?.data) && calendar?.events !== null) || route.name === 'api-docs' || route.name === 'status' || route.name === 'information' || route.name === 'campaign' || route.name === 'fundraising' || route.name === 'contact' || route.name === 'follow' || route.name === 'city-admin' || route.name === 'organization-fill' || route.name === 'suggest-change' || route.name === 'cancel-link' || route.name === 'volunteer-confirm' || route.name === 'email-confirm' || route.name === 'org-invite' || route.name === 'developer' || route.name === 'profile' || route.name === 'account-settings' || route.name === 'password-reset-request' || route.name === 'login' || route.name === 'notifications' || route.name === 'register' || route.name === 'password-reset' || route.name === 'case-answer' || route.name === 'logout' || route.name === 'register-next-steps' || route.name === 'forced-password' || route.name === 'forced-identity'} />
+    <SiteHeader {...headerProps(config, shell, text, path)} skipLink={false} hydrating={route.name === 'listing' || route.name === 'cities' || (route.name === 'today' && Boolean(listing?.page)) || (route.name === 'calendar' && Boolean(calendar?.data) && calendar?.events !== null) || route.name === 'api-docs' || route.name === 'status' || route.name === 'information' || route.name === 'campaign' || route.name === 'fundraising' || route.name === 'contact' || route.name === 'follow' || route.name === 'city-admin' || route.name === 'organization-fill' || route.name === 'suggest-change' || route.name === 'cancel-link' || route.name === 'volunteer-confirm' || route.name === 'email-confirm' || route.name === 'org-invite' || route.name === 'developer' || route.name === 'profile' || route.name === 'account-settings' || route.name === 'password-reset-request' || route.name === 'login' || route.name === 'notifications' || route.name === 'register' || route.name === 'password-reset' || route.name === 'case-answer' || route.name === 'logout' || route.name === 'register-next-steps' || route.name === 'forced-password' || route.name === 'forced-identity'} />
     <main className={`container-main-content ${route.name === 'submit' ? 'submit-workspace' : route.name === 'detail' || route.name === 'series' ? 'public-detail-main' : 'public-layout-wide'}`} id="main-content" tabIndex={-1}>
       {serverPage}
       {route.name === 'god-auth' && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>{config.locale === 'en' ? 'Loading sign-in…' : 'Ladataan kirjautumista…'}</p>}><GodScreen /></Suspense>}
@@ -112,7 +121,7 @@ export function App({ config, session, route, path, detail, series, home, listin
       {route.name === 'cities' && !serverPage && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>{config.locale === 'en' ? 'Loading cities…' : 'Ladataan kaupunkeja…'}</p>}>
         <CitiesPage initialData={cities ?? null} endpoint={`${config.apiBase}/cities`} locale={config.locale} />
       </Suspense>}
-      {route.name === 'today' && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>{config.locale === 'en' ? 'Loading demonstrations…' : 'Ladataan mielenosoituksia…'}</p>}>
+      {route.name === 'today' && !serverPage && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>{config.locale === 'en' ? 'Loading demonstrations…' : 'Ladataan mielenosoituksia…'}</p>}>
         <TodayScreen city={route.value} listing={listing} config={config} session={session} />
       </Suspense>}
       {route.name === 'organization' && organization && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>{config.locale === 'en' ? 'Loading organization…' : 'Ladataan organisaatiota…'}</p>}>
@@ -124,7 +133,7 @@ export function App({ config, session, route, path, detail, series, home, listin
       {route.name === 'listing' && !serverPage && <Suspense fallback={<p role="status" style={ROUTE_PLACEHOLDER}>{config.locale === 'en' ? 'Loading demonstrations…' : 'Ladataan mielenosoituksia…'}</p>}>
         <ListingScreen key={path} route={route} config={config} session={session} listing={listing} />
       </Suspense>}
-      {route.name === 'home' && <HomePage
+      {route.name === 'home' && <Suspense fallback={<div style={ROUTE_PLACEHOLDER} />}><HomePage
         endpoint={config.homeApi}
         locale={config.locale}
         initialData={home ?? null}
@@ -135,24 +144,10 @@ export function App({ config, session, route, path, detail, series, home, listin
         }}
         text={text.home}
         quick={{ todayUrl: config.urls.today, text: text.homeQuick }}
-      />}
-      {(route.name === 'detail' || route.name === 'series') && (detail
-        ? <DetailScreen
-            base={{
-              endpoint: detailEndpoint(config), locale: config.locale,
-              authenticated: session.authenticated,
-              urls: detailUrls(config), messages: detailMessages(config.locale),
-              series,
-            }}
-            id={detail.id}
-            canonicalUrl={detail.canonicalUrl}
-          />
-        : <section className="detail-error" role="alert">
-            <h1>{detailMessages(config.locale).error}</h1>
-            <p><a className="detail-button detail-button--primary" href={config.urls.demonstrations}>
-              {detailMessages(config.locale).allEvents}
-            </a></p>
-          </section>)}
+      /></Suspense>}
+      {(route.name === 'detail' || route.name === 'series') && <Suspense fallback={<div style={ROUTE_PLACEHOLDER} />}>
+        <DetailRoute config={config} session={session} detail={detail} series={series} />
+      </Suspense>}
     </main>
     <SiteFooter config={config} session={shell} text={text} hideLogout={route.name === 'logout'} />
   </LocaleContext.Provider>;

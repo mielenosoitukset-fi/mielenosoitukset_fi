@@ -18,6 +18,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"time"
@@ -35,7 +36,22 @@ type namespaceClearer interface {
 	clear(context.Context) error
 }
 
-func cacheInvalidateHandler(next http.Handler, token string, detail cacheInvalidator, shared responseCache) http.Handler {
+// listInvalidator is implemented by the detail store: the in-process lists
+// (home, listing, cities, calendar, series) are marked changed too, so a page
+// that lists the changed demonstration is rebuilt without waiting for its
+// cache lifetime. after runs once the coalesced reload has finished.
+type listInvalidator interface {
+	listsChanged(after func())
+}
+
+// validCacheToken compares a loopback cache route's token in constant time.
+func validCacheToken(got, want string) bool {
+	return want != "" && subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
+}
+
+// onInvalidate hooks run after the local caches dropped the demonstration
+// (the edge purge, when it is on).
+func cacheInvalidateHandler(next http.Handler, token string, detail cacheInvalidator, shared responseCache, onInvalidate ...func(bson.ObjectID)) http.Handler {
 	clearer, _ := shared.(namespaceClearer)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != cacheInvalidatePath {
@@ -51,7 +67,7 @@ func cacheInvalidateHandler(next http.Handler, token string, detail cacheInvalid
 			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 			return
 		}
-		if subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Cache-Token")), []byte(token)) != 1 {
+		if !validCacheToken(r.Header.Get("X-Cache-Token"), token) {
 			writeError(w, http.StatusForbidden, "forbidden")
 			return
 		}
@@ -68,11 +84,30 @@ func cacheInvalidateHandler(next http.Handler, token string, detail cacheInvalid
 			return
 		}
 		detail.Invalidate(id)
+		// The lists are marked changed before Redis is cleared, so a copy read
+		// from them after the clear is not stored again. Redis is cleared once
+		// more after the reload, for a copy stored before the run's mark (a read
+		// just before the mark, or during a burst whose later calls do not mark).
+		if lists, ok := detail.(listInvalidator); ok {
+			lists.listsChanged(func() {
+				if clearer != nil {
+					ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+					defer cancel()
+					if err := clearer.clear(ctx); err != nil {
+						// Such copies then stay until their Redis lifetime ends (5 minutes).
+						log.Print("Cache invalidate: shared cache clear after the list reload failed")
+					}
+				}
+			})
+		}
 		cleared := false
 		if clearer != nil {
 			ctx, cancel := context.WithTimeout(r.Context(), 500*time.Millisecond)
 			cleared = clearer.clear(ctx) == nil
 			cancel()
+		}
+		for _, hook := range onInvalidate {
+			hook(id)
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		writeJSON(w, http.StatusOK, map[string]any{"status": "success", "detail_dropped": true, "redis_cleared": cleared})

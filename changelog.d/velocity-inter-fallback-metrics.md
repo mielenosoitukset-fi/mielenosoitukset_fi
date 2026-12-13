@@ -1,0 +1,1 @@
+- While the Inter font is still loading, public pages show text in a stand-in font sized to match it, so text and forms barely move when Inter arrives.
