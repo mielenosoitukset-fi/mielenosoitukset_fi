@@ -14,11 +14,11 @@ jobs:
   render:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Combine change notes and history
         run: python3 scripts/render_changelog.py > "$RUNNER_TEMP/CHANGELOG.md"
       - name: Upload combined changelog
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: changelog-${{ github.sha }}
           path: ${{ runner.temp }}/CHANGELOG.md
