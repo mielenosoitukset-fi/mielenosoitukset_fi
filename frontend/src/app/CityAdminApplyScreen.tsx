@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { SessionSummary } from './session';
 import { cityCatalog, findCity } from './cities';
-import { applyCopy } from './i18n';
-import type { ApplyCopy } from './i18n';
+import { applyCopy } from './city-admin-apply-copy';
+import type { ApplyCopy } from './city-admin-apply-copy';
 import type { AppLocale } from './config';
 import { answerMessage } from './server-messages';
 import {

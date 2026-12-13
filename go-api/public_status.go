@@ -61,10 +61,12 @@ var clock = time.Now
 
 // The gate is outside response caches, including Redis. One coalesced Mongo
 // read per second per process bounds activation latency without a read per hit.
-func publicAvailability(next http.Handler, read func(context.Context) (bool, error)) http.Handler {
+// onClose hooks run once each time the gate turns from open to closed (the
+// edge purge empties every cached copy, which never reaches this gate).
+func publicAvailability(next http.Handler, read func(context.Context) (bool, error), onClose ...func()) http.Handler {
 	var mu sync.Mutex
 	var checked, lastOpen, lastLog time.Time
-	var locked, answered, everLocked bool
+	var locked, answered, everLocked, wasClosed bool
 	var readErr error
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// The campaign page stays readable during a lockdown (it is what the
@@ -104,7 +106,14 @@ func publicAvailability(next http.Handler, read func(context.Context) (bool, err
 				unavailable = clock().Sub(lastOpen) > availabilityGrace
 			}
 		}
+		closing := unavailable && !wasClosed
+		wasClosed = unavailable
 		mu.Unlock()
+		if closing {
+			for _, hook := range onClose {
+				go hook()
+			}
+		}
 		if r.URL.Path == "/api/public-status" {
 			w.Header().Set("Cache-Control", "no-store")
 			writeJSON(w, http.StatusOK, map[string]bool{"available": !unavailable})

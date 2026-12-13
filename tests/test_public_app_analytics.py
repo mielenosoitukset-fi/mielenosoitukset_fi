@@ -119,3 +119,63 @@ def test_search_beacon_is_restricted_to_migrated_listings(client, app, db, path)
     client.post("/api/analytics/event", json={"event": "demo_search", "resource_id": "rauha"},
                 headers=_headers(Referer="http://localhost" + path))
     assert db.site_analytics.count_documents({"event": "demo_search"}) == 0
+
+
+@pytest.mark.parametrize("path,page_type,resource_id", [
+    ("/calendar", "calendar", None),
+    ("/calendar/2026", "calendar", None),
+    ("/calendar/2026/12", "calendar", None),
+    ("/calendar/2026/12/", "calendar", None),
+    ("/city/Helsinki/calendar", "city", "Helsinki"),
+    ("/city/Helsinki/calendar/2026/12", "city", "Helsinki"),
+    ("/info", "page", "/info"),
+    ("/ohjeet/", "page", "/ohjeet"),
+    ("/privacy", "page", "/privacy"),
+    ("/terms", "page", "/terms"),
+    ("/upcoming/translations/", "page", "/upcoming/translations"),
+    ("/ker%C3%A4ys", "page", "/keräys"),
+    ("/contact", "page", "/contact"),
+    ("/api-docs/", "page", "/api-docs"),
+    ("/kaupunkiadmin", "page", "/kaupunkiadmin"),
+    ("/kampanja/", "campaign", None),
+    ("/pride-nakyvaksi", "campaign", "pride-nakyvaksi"),
+])
+def test_react_calendar_and_information_pages_record_their_pageview(client, app, db, path, page_type, resource_id):
+    """Regression: React-rendered calendars and information pages lost every
+    pageview after the migration because the beacon accepted only listings."""
+    app.config.update(SITE_ANALYTICS_ENABLED=True, SITE_ANALYTICS_VISITORS_ENABLED=True)
+    _clear(db)
+    response = client.post("/api/analytics/pageview", json={},
+                           headers=_headers(Referer="http://localhost" + path))
+    assert response.status_code in {200, 204}
+    rows = list(db.site_analytics.find({"page_type": {"$exists": True}}))
+    assert len(rows) == 1
+    assert rows[0]["page_type"] == page_type
+    assert rows[0].get("resource_id") == resource_id
+    assert rows[0]["count"] == 1
+
+
+@pytest.mark.parametrize("path", [
+    "/calendar/abc",
+    "/calendar/2026/12/extra",
+    "/calendar/20261",
+    "/city/Helsinki/calendar/2026/123",
+    "/organization/66fa58601102367d5d52887f/fill",
+    "/suggest_change/66fa58601102367d5d52887f",
+    "/kampanja/confirm/secret-token",
+    "/report",
+])
+def test_pageview_beacon_still_rejects_pages_the_react_host_does_not_count(client, app, db, path):
+    app.config["SITE_ANALYTICS_ENABLED"] = True
+    _clear(db)
+    client.post("/api/analytics/pageview", json={}, headers=_headers(Referer="http://localhost" + path))
+    assert db.site_analytics.count_documents({"page_type": {"$exists": True}}) == 0
+
+
+@pytest.mark.parametrize("path", ["/calendar", "/info"])
+def test_search_beacon_is_not_widened_to_calendar_or_information_pages(client, app, db, path):
+    app.config["SITE_ANALYTICS_ENABLED"] = True
+    _clear(db)
+    client.post("/api/analytics/event", json={"event": "demo_search", "resource_id": "rauha"},
+                headers=_headers(Referer="http://localhost" + path))
+    assert db.site_analytics.count_documents({"event": "demo_search"}) == 0

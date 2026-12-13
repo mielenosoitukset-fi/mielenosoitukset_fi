@@ -98,6 +98,37 @@ It composes the document and reads the bounded Flask session summary. Public
 home data and event metadata come from the Go API through bounded caches;
 production uses `PUBLIC_API_LOCAL=http://127.0.0.1:8091/api` for those reads.
 
+### Client bundle and route chunks
+
+The client entry (`client.tsx`) carries React, the shell (header, footer,
+session) and the shared catalog only. Each page's screen is its own chunk:
+
+- The server resolves the route and sends it in the bootstrap (`route`); the
+  client does not import `routes.tsx`, so route copy, metadata and the city
+  catalog stay out of the entry.
+- `server.mjs` adds `modulepreload` links for the route chunk (`routeAssets`)
+  and `render.tsx` puts them in that route's head, so the chunk downloads in
+  parallel with the entry.
+- Server-rendered routes `import()` their screen before `hydrateRoot`.
+  Browser-rendered routes whose screen the shell renders itself (home, detail,
+  series) use `routeScreen` (`route-screen.tsx`): the client awaits
+  `preloadRouteScreen(route)` before `createRoot`, so the first render paints
+  the page, not a loading placeholder. A screen added this way needs both the
+  preload and the `routeAssets` entry.
+- Optional heavy code loads on use: the listing date picker (flatpickr) is
+  fetched when the filters open and builds its calendars when a visitor first
+  points at or focuses a date field, so typing a search does no calendar work.
+  It opens the calendar if the date field still has focus.
+
+`node scripts/perf/bundle_budget.mjs` (run in CI by `.github/workflows/bundle-budget.yml` after the app client build)
+sums the entry and route chunk closure from the build manifest, using the
+route keys from `server.mjs`, and fails when an essential page exceeds
+100 KiB gzip or a page listed as still over the budget grows past its
+recorded ceiling. `--all` also lists the other routes; `--json <file>` writes
+the numbers for the benchmark harness. The ceilings are measured with the Node
+major in `.nvmrc`, as CI runs it: another major bundles another zlib, and the
+same files can compress a few hundred bytes differently.
+
 ### Information pages
 
 The Apache include routes GET/HEAD `/info`, `/ohjeet` and `/ohjeet/`,
@@ -411,6 +442,13 @@ origin loader. The shared API tier permits five minutes, capped at midnight;
 these layers can add freshness delay. Only public counts and the generated
 city catalog reach the document. See [the contract](go-cities-api.md).
 
+The today pages are server-rendered like the listing pages: when the batch
+loaded, the host renders `TodayScreen` with `renderToString` and the client
+imports the screen's chunk and hydrates it, so the day's cards are in the first
+response. Their no-JavaScript list is then replaced by a one-line notice, since
+the cards themselves are in the HTML. A failed batch keeps the 503 with the
+browser-rendered retry.
+
 Navigation between pages uses normal links and browser document loads, including
 Back/Forward. React owns in-page search and filter history. The initial document
 contains canonical/title/description and collection structured data, with
@@ -642,6 +680,10 @@ PUBLIC_API_BASE=https://api.mielenosoitukset.fi/api \
 PUBLIC_API_LOCAL=http://127.0.0.1:8080/api \
 APP_PORT=8090 npm run app:start
 ```
+
+`PUBLIC_API_BASE` is required: the host refuses to start without it, so a local
+or test host never falls back to the production API. Point it at a fixture API
+for local checks and labs.
 
 `PUBLIC_API_LOCAL` is the address the host uses for its own server-side reads; the
 browser keeps `PUBLIC_API_BASE`. Pointing the server at the API on loopback avoids

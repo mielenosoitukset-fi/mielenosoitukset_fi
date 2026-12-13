@@ -1,5 +1,5 @@
 import catalogJSON from '../../../go-api/city_catalog.json?raw';
-import { ttlCache } from './server-cache';
+import { noRead, sentNoStore, ttlCache, type ApiRead } from './server-cache';
 import type { AppLocale } from './config';
 
 type CatalogCity = { key: string; name: string; phrase: string; default_enabled: boolean };
@@ -51,24 +51,27 @@ export function readCities(value: unknown): CitiesData | null {
 }
 
 const directory = ttlCache<CitiesData>(60_000, 4);
-const pending = new Map<string, Promise<CitiesData | null>>();
+const pending = new Map<string, Promise<ApiRead<CitiesData>>>();
 
-export async function loadCities(readBase: string): Promise<CitiesData | null> {
+/** Today's city directory; `outdated` when the API answered with `no-store` (see ApiRead). */
+export async function loadCities(readBase: string): Promise<ApiRead<CitiesData>> {
   const key = `${readBase}\n${helsinkiDay()}`;
   const cached = directory.get(key);
-  if (cached) return cached;
+  if (cached) return { data: cached, outdated: false };
   if (pending.has(key)) return pending.get(key)!;
-  if (pending.size >= 4) return null;
-  const promise = (async () => {
+  if (pending.size >= 4) return noRead();
+  const promise = (async (): Promise<ApiRead<CitiesData>> => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 1500);
     try {
       const response = await fetch(`${readBase}/cities`, { signal: controller.signal, credentials: 'omit', headers: { Accept: 'application/json' } });
-      if (!response.ok) return null;
+      if (!response.ok) return noRead();
       const result = readCities(await response.json());
-      if (result && !/no-store/i.test(response.headers.get('Cache-Control') ?? '')) directory.set(key, result);
-      return result;
-    } catch { return null; }
+      if (!result) return noRead();
+      const outdated = sentNoStore(response);
+      if (!outdated) directory.set(key, result);
+      return { data: result, outdated };
+    } catch { return noRead(); }
     finally { clearTimeout(timer); }
   })().finally(() => pending.delete(key));
   pending.set(key, promise);

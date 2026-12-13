@@ -50,7 +50,10 @@ def test_go_api_connects_only_in_main_with_the_audit_monitor():
             offenders.append(str(path.relative_to(ROOT)))
     assert not offenders, "Only go-api/main.go may connect to MongoDB: " + ", ".join(offenders)
     main = (go_dir / "main.go").read_text(encoding="utf-8")
-    assert "SetMonitor(audit.monitor())" in main, "go-api/main.go must attach the audit monitor"
+    # The audit monitor may share the client with other monitors (combineMonitors forwards
+    # every event to each of them, tested in go-api/server_timing_test.go), but it must be there.
+    assert ("SetMonitor(audit.monitor())" in main
+            or "SetMonitor(combineMonitors(audit.monitor()," in main), "go-api/main.go must attach the audit monitor"
 
 
 def test_database_manager_uses_the_audit_factory():
