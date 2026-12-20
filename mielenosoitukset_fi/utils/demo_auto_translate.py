@@ -124,9 +124,9 @@ def translate_with_claude(source: Dict[str, Any], source_language: str, target_l
     from mielenosoitukset_fi.utils.content_formatting import sanitize_stored_html
 
     if client is None:
-        import anthropic
+        from mielenosoitukset_fi.utils.anthropic_client import build_client
 
-        client = anthropic.Anthropic(api_key=_setting("ANTHROPIC_API_KEY", ""), timeout=120.0, max_retries=2)
+        client = build_client(_setting, timeout=120.0)
     model = _setting("DEMO_AUTO_TRANSLATE_MODEL", "claude-sonnet-5-5")
     payload = json.dumps(
         {
@@ -270,6 +270,22 @@ def _record_failure(db, collection_name: str, doc: Dict[str, Any], language: str
     )
 
 
+def reset_workspace_failures(db) -> int:
+    """Clear failures caused by a missing workspace id once it is configured."""
+    if not str(_setting("ANTHROPIC_WORKSPACE_ID", "") or "").strip():
+        return 0
+    reset = 0
+    for collection_name in ("recu_demos", "demonstrations"):
+        for language in LANGUAGE_NAMES:
+            key = f"auto_translation.{language}"
+            result = getattr(db, collection_name).update_many(
+                {f"{key}.status": "failed", f"{key}.last_error": {"$regex": "workspace"}},
+                {"$unset": {key: ""}},
+            )
+            reset += result.modified_count
+    return reset
+
+
 def run_once(db, *, now: Optional[datetime] = None, client=None) -> Dict[str, int]:
     counts = {"translated": 0, "failed": 0, "skipped": 0, "capped": 0}
     now = now or datetime.utcnow()
@@ -318,4 +334,10 @@ def main() -> Dict[str, int]:
         return {"disabled": 1}
     from mielenosoitukset_fi.database_manager import DatabaseManager
 
-    return run_once(DatabaseManager().get_instance().get_db())
+    db = DatabaseManager().get_instance().get_db()
+    reset_workspace_failures(db)
+    counts = run_once(db)
+    if counts.get("failed") and not counts.get("translated"):
+        # Make the job run show as an error instead of a silent success.
+        raise RuntimeError(f"demo auto translation failed for every demonstration tried: {counts}")
+    return counts
