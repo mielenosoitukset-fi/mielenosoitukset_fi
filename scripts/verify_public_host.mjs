@@ -845,12 +845,19 @@ try {
     // Edge caching: a response is marked cacheable only when every condition
     // holds, over every route kind x cookie x DNT x method x lockdown x flag.
     const cacheable = ['/', '/demonstrations', '/city/helsinki', '/tag/rauha', '/demonstration/may-day-2026',
-      '/mielenosoitukset-tanaan', '/cities', '/info', '/privacy', `/organization/${organizationId}`, '/calendar/2028/2/'];
+      '/mielenosoitukset-tanaan', '/cities', '/info', '/privacy', `/organization/${organizationId}`, '/calendar/2028/2/',
+      `/demonstration/${seriesParent}/children`];
     const never = ['/submit', '/contact', '/users/auth/login', '/users/auth/register', '/upcoming/translations/',
-      `/demonstration/${seriesParent}/children`, '/status', '/auth/god', '/demonstration/nonpublic',
+      '/status', '/auth/god', '/demonstration/nonpublic',
       '/demonstration/broken', '/kampanja/', '/developer', '/not-migrated'];
     const queries = [['/demonstrations', '?utm_source=x&fbclid=y', true], ['/demonstrations', '?page=2', false],
-      ['/demonstration/may-day-2026', '?preview=1', false], ['/', '?lang=en', false]];
+      ['/demonstration/may-day-2026', '?preview=1', false], ['/', '?lang=en', false],
+      // A series page chooses its occurrence with ?occurrence= alone; other pages never accept it.
+      [`/demonstration/${seriesParent}/children`, '?occurrence=occurrence-a', true],
+      [`/demonstration/${seriesParent}/children`, '?occurrence=occurrence-a&utm_source=x', true],
+      [`/demonstration/${seriesParent}/children`, '?occurrence=occurrence-a&page=2', false],
+      [`/demonstration/${seriesParent}/children`, '?occurrence=occurrence-a&occurrence=occurrence-b', false],
+      ['/demonstrations', '?occurrence=occurrence-a', false]];
     let marked = 0;
     const cases = [...cacheable.map(path => [path, '', true]), ...never.map(path => [path, '', false]), ...queries];
     for (const [path, search, eligible] of cases) {
@@ -888,6 +895,11 @@ try {
     const detailTags = edgeHeaders({ enabled: true, method: 'GET', candidate: (await detailPage({ path: '/demonstration/may-day-2026' })).edge,
       status: 200, sessionCookie: false, doNotTrack: false, publicUnavailable: false, responseHeaders: {}, ttlSetting: '300' });
     assert.equal(detailTags['Cache-Tag'], `html,html-events,html-demo-${detailId}`, 'A detail page is tagged by its canonical id');
+    // A series page is purged with every list (html-events) and by its selected occurrence.
+    const seriesTags = edgeHeaders({ enabled: true, method: 'GET',
+      candidate: (await detailPage({ path: `/demonstration/${seriesParent}/children`, search: '?occurrence=occurrence-a' })).edge,
+      status: 200, sessionCookie: false, doNotTrack: false, publicUnavailable: false, responseHeaders: {}, ttlSetting: '300' });
+    assert.equal(seriesTags['Cache-Tag'], `html,html-events,html-demo-${childUpcoming}`, 'A series page is tagged by its selected occurrence');
     const { edgeTtl } = await import(pathToFileURL(`${root}/frontend/dist/server/render.js`)).then(module => ({ edgeTtl: module.edgeTtl }));
     if (edgeTtl) {
       assert.equal(edgeTtl('300', new Date('2026-12-11T21:59:30Z')), 30, 'Edge lifetime stops at Helsinki midnight');

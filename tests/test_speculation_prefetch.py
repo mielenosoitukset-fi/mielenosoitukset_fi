@@ -90,6 +90,7 @@ const hrefs = JSON.parse(process.argv[2]);
 function matches(where, href) {
   if (where.and) return where.and.every(part => matches(part, href));
   if (where.not) return !matches(where.not, href);
+  if (where.or) return where.or.some(part => matches(part, href));
   if (where.href_matches) {
     const list = Array.isArray(where.href_matches) ? where.href_matches : [where.href_matches];
     return list.some(init => new URLPattern({ ...init, baseURL: base }).test(new URL(href, base).href));
@@ -103,7 +104,7 @@ console.log(JSON.stringify(Object.fromEntries(hrefs.map(href => [href, matches(w
 
 
 def test_rules_prefetch_only_edge_cacheable_links(tmp_path):
-    """Evaluated as the browser does: series pages and links with a query are never fetched ahead."""
+    """Evaluated as the browser does: only links the host marks edge-cacheable are fetched ahead."""
     import shutil
     import subprocess
 
@@ -124,8 +125,10 @@ def test_rules_prefetch_only_edge_cacheable_links(tmp_path):
         "/demonstrations": True,
         "/demonstration/6b23f842588cfd162be421dd": True,
         "/city/helsinki": True,
-        "/demonstration/66fa58601102367d5d52887f/children?occurrence=tulitauko-nyt-87": False,
-        "/demonstration/66fa58601102367d5d52887f/children": False,
+        "/demonstration/66fa58601102367d5d52887f/children?occurrence=tulitauko-nyt-87": True,
+        "/demonstration/66fa58601102367d5d52887f/children": True,
+        "/demonstration/66fa58601102367d5d52887f/children?occurrence=a&page=2": False,
+        "/demonstration/66fa58601102367d5d52887f/children?page=2": False,
         "/demonstrations?page=2": False,
         "/?utm_source=x": False,
         "/users/auth/login": False,
