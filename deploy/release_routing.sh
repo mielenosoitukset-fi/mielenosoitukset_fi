@@ -11,8 +11,25 @@ include=/etc/apache2/mielenosoitukset-react-ssr.conf
 vhost=/etc/apache2/sites-enabled/mielenosoitukset-le-ssl.conf
 reviewed="$repo_dir/deploy/apache/react-ssr-routing.conf"
 backup_root=/root/apache-backups
+probe_tmp=/run
+# The helper always lives next to this script.
+known_good="$(dirname "$0")/apache_known_good.sh"
 probe_host=mielenosoitukset.fi
 host_http=http://127.0.0.1:8090
+# TEST-ONLY: the test harness sets ROUTING_TEST_MODE=1 to move these paths so the script can
+# run unprivileged. Production never sets it, and without it these variables are ignored.
+if [[ ${ROUTING_TEST_MODE:-} == 1 ]]; then
+  include=${APACHE_ROUTING_INCLUDE:-$include}
+  vhost=${APACHE_ROUTING_VHOST:-$vhost}
+  backup_root=${ROUTING_BACKUP_ROOT:-$backup_root}
+  probe_tmp=${ROUTING_PROBE_TMPDIR:-$probe_tmp}
+fi
+# Read-only: print the resolved paths and stop, before anything is checked or written.
+if [[ ${ROUTING_PRINT_PATHS:-} == 1 ]]; then
+  printf 'include=%s\nvhost=%s\nbackup_root=%s\nprobe_tmp=%s\nknown_good=%s\n' \
+    "$include" "$vhost" "$backup_root" "$probe_tmp" "$known_good"
+  exit 0
+fi
 # Keep this list in sync with the RewriteRules in react-ssr-routing.conf: a path
 # is probed here only when the reviewed include is expected to route it.
 routed_paths=(/ /cities /mielenosoitukset-tanaan /submit /calendar/ /calendar/2028/ /city/helsinki/calendar/)
@@ -65,6 +82,9 @@ fi
 
 if cmp -s "$reviewed" "$include"; then
   log "routing include already matches ${expected_sha}"
+  # No record is written here: nothing was configtested or reloaded in this run, so the
+  # files on disk may differ from what the running Apache loaded. A missing or stale record
+  # makes the consumer refuse, which is the safe side.
   exit 0
 fi
 
@@ -216,6 +236,11 @@ trap 'status=$?; if [[ $status -ne 0 ]]; then restore; fi; exit $status' EXIT
 
 install -m 0644 "$reviewed" "$include"
 apache2ctl configtest
+# Fingerprint the config that configtest just accepted, before the reload and the probes.
+config_fp=$("$known_good" hash) || {
+  config_fp=
+  log "warning: could not fingerprint the Apache config; it will not be recorded"
+}
 systemctl reload apache2
 
 # The vhost restricts the origin to Cloudflare peer addresses, so a loopback TLS
@@ -225,7 +250,7 @@ systemctl reload apache2
 # routing failure and does roll back.
 probe_origin() {
   local path=$1 body
-  body=$(mktemp /run/moso-routing-probe.XXXXXX)
+  body=$(mktemp "$probe_tmp/moso-routing-probe.XXXXXX")
   if ! curl --fail --silent --show-error --max-time 10 \
       --output "$body" "${host_http}${path}"; then
     rm -f -- "$body"
@@ -243,7 +268,7 @@ probe_origin() {
 
 probe_public() {
   local path=$1 body status
-  body=$(mktemp /run/moso-routing-probe.XXXXXX)
+  body=$(mktemp "$probe_tmp/moso-routing-probe.XXXXXX")
   status=$(curl --silent --show-error --max-time 20 \
     --dump-header "${body}.headers" --output "$body" --write-out '%{http_code}' \
     "https://${probe_host}${path}" 2>/dev/null) || true
@@ -267,10 +292,27 @@ probe_public() {
   return 0
 }
 
-for path in "${routed_paths[@]}"; do
-  retry 3 2 probe_origin "$path"
-  retry 3 2 probe_public "$path"
-done
+probe_all() {
+  local path
+  for path in "${routed_paths[@]}"; do
+    retry 3 2 probe_origin "$path" || return 1
+    retry 3 2 probe_public "$path" || return 1
+  done
+}
+
+# Record fingerprint $2 as known good for commit $1, only ever called after every probe passed.
+record_known_good() {
+  if [[ -z $2 ]]; then
+    log "warning: no config fingerprint to record; known-good record not updated"
+  elif ! "$known_good" write "$1" "$2"; then
+    log "warning: could not record the known-good Apache config fingerprint"
+  fi
+}
+
+probe_all
 
 trap - EXIT
 log "routing include is active; previous version saved at ${backup}"
+# Every probe passed: record the fingerprint taken after configtest, before the reload, as known
+# good, so a later graceful reload can confirm the config on disk is the one verified.
+record_known_good "$expected_sha" "$config_fp"
