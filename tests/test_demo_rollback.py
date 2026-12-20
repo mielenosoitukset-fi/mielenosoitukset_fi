@@ -783,11 +783,9 @@ def test_rollback_explanation_uses_compiled_locale(app, admin_client, seeded_dat
         assert "Godkännande, status som inställt, synlighet" in response.get_data(as_text=True)
 
 
-def test_repeat_runs_do_not_reinsert_logged_actions(monkeypatch):
+def test_repeat_runs_do_not_reinsert_logged_actions(db, monkeypatch):
     """A second run in the same process must not re-insert old log entries."""
-    import mongomock
-
-    mdb = mongomock.MongoClient().db
+    mdb = db
     monkeypatch.setattr(repeat_v2, "runtime_log_collection", mdb.runtime_log)
     monkeypatch.setattr(repeat_v2, "runtimes_collection", mdb.runtimes)
     monkeypatch.setattr(repeat_v2, "DRY_RUN", False)
