@@ -81,3 +81,58 @@ def test_rendered_page_carries_valid_rules():
     assert list(rules) == ["prefetch"]
     patterns = rules["prefetch"][0]["where"]["and"][0]["href_matches"]
     assert {pattern["pathname"] for pattern in patterns} == set(_prefetch_paths())
+
+
+EVALUATOR = r"""
+const rules = JSON.parse(process.argv[1]);
+const base = 'https://mielenosoitukset.fi/demonstrations';
+const hrefs = JSON.parse(process.argv[2]);
+function matches(where, href) {
+  if (where.and) return where.and.every(part => matches(part, href));
+  if (where.not) return !matches(where.not, href);
+  if (where.href_matches) {
+    const list = Array.isArray(where.href_matches) ? where.href_matches : [where.href_matches];
+    return list.some(init => new URLPattern({ ...init, baseURL: base }).test(new URL(href, base).href));
+  }
+  if (where.selector_matches) return false;  // plain links in this check carry no such attributes
+  throw new Error('unknown predicate ' + JSON.stringify(where));
+}
+const where = rules.prefetch[0].where;
+console.log(JSON.stringify(Object.fromEntries(hrefs.map(href => [href, matches(where, href)]))));
+"""
+
+
+def test_rules_prefetch_only_edge_cacheable_links(tmp_path):
+    """Evaluated as the browser does: series pages and links with a query are never fetched ahead."""
+    import shutil
+    import subprocess
+
+    import pytest
+
+    if not shutil.which("node"):
+        pytest.skip("Node is needed to evaluate URL patterns.")
+    source = re.search(r"export const SPECULATION_RULES = JSON\.stringify\((\{.*?\})\);", RENDER, re.S).group(1)
+    paths = json.dumps(_prefetch_paths())
+    script = tmp_path / "rules.mjs"
+    script.write_text(
+        f"const PREFETCH_PATHS = {paths};\n"
+        f"process.stdout.write(JSON.stringify({source}));\n"
+    )
+    rules = subprocess.run(["node", str(script)], capture_output=True, text=True, check=True).stdout
+    expected = {
+        "/": True,
+        "/demonstrations": True,
+        "/demonstration/6b23f842588cfd162be421dd": True,
+        "/city/helsinki": True,
+        "/demonstration/66fa58601102367d5d52887f/children?occurrence=tulitauko-nyt-87": False,
+        "/demonstration/66fa58601102367d5d52887f/children": False,
+        "/demonstrations?page=2": False,
+        "/?utm_source=x": False,
+        "/users/auth/login": False,
+        "/set_language/en?next=%2F": False,
+        "/admin/dashboard": False,
+        "/submit": False,
+    }
+    result = subprocess.run(["node", "-e", EVALUATOR, rules, json.dumps(list(expected))],
+                            capture_output=True, text=True, check=True)
+    assert json.loads(result.stdout) == expected

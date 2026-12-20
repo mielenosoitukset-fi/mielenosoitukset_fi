@@ -1,0 +1,1 @@
+- Date-stamped stylesheets now revalidate in the background instead of blocking every page, and links to recurring-series pages are no longer fetched ahead, since those pages cannot be served from the edge cache.

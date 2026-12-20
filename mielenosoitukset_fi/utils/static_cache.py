@@ -5,6 +5,7 @@ re-checks each stylesheet, font and script with the server before the page can d
 
 - A file whose ``?v=`` stamp equals the first ten hex characters of the SHA-256 of the
   file actually served (the stamp the build scripts write) is kept for a year.
+  Other stamps, such as hand-written dates (``?v=20261113-1``), get the short policy below.
   A stamp that does not match the served bytes (for example during a deploy, when new
   HTML may reach a server that still has the old file) keeps ``no-cache``, so an old
   file can never be pinned under a new stamp.
@@ -17,10 +18,12 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import threading
 
 IMMUTABLE = "public, max-age=31536000, immutable"
 SHORT = "public, max-age=600, stale-while-revalidate=86400"
+HASH_STAMP = re.compile(r"[0-9a-f]{10}")
 
 _stamps: dict[str, tuple[float, int, str]] = {}
 _lock = threading.Lock()
@@ -53,7 +56,7 @@ def cache_control_for(static_folder: str, filename: str, version: str | None) ->
         return None
     if filename.replace("\\", "/").startswith("frontend/assets/"):
         return IMMUTABLE
-    if version:
+    if version and HASH_STAMP.fullmatch(version):
         return IMMUTABLE if version == _stamp(path) else None
     return SHORT
 
