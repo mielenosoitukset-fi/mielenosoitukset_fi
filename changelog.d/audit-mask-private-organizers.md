@@ -1,0 +1,1 @@
+- Admin: new entries in the change log (`audit_events`) hide private organizers (name, e-mail, link) from now on. Existing rows are unchanged.

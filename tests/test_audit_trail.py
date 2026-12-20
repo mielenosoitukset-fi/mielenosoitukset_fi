@@ -210,3 +210,25 @@ def test_redaction_matches_the_go_api_vectors():
         secret = vector["mode"] == "change" and vector["collection"] in audit_trail.SECRET_COLLECTIONS
         got = redact(vector["input"], secret_collection=secret, filter_mode=vector["mode"] == "filter")
         assert got == vector["expected"], vector["name"]
+
+
+def test_private_organizers_are_masked_in_new_events():
+    demo_id = ObjectId()
+    organizers = [
+        {"name": "Julkinen yhdistys", "organization_id": "o1", "is_private": False},
+        {"name": "Salainen Henkilö", "email": "x@example.org", "organization_id": "o2", "is_private": True},
+    ]
+    body = describe_command(
+        "update",
+        {"update": "demonstrations", "updates": [{"q": {"_id": demo_id},
+                                                  "u": {"$set": {"organizers": organizers, "title": "T"}}}]},
+    )
+    text = str(body)
+    assert "Salainen" not in text and "x@example.org" not in text
+    kept = body["change"][0]["$set"]
+    assert kept["organizers"][0]["name"] == "Julkinen yhdistys"
+    assert kept["organizers"][1]["name"] == "[henkilötieto]"
+    assert kept["organizers"][1]["organization_id"] == "o2" and kept["organizers"][1]["is_private"] is True
+    assert kept["title"] == "T"
+    insert = describe_command("insert", {"insert": "demonstrations", "documents": [{"_id": demo_id, "organizers": organizers}]})
+    assert "Salainen" not in str(insert)
