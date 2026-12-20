@@ -14,7 +14,7 @@ import { detailPath } from './detail';
 import { loadDetailHead, loadDetailPage, loadRelated, loadSeries, selectOccurrence, seriesNavigation, seriesPath } from './detail-route';
 import type { DetailBootstrap, DetailSeries } from './detail-route';
 import { catalog } from './i18n';
-import { noRead, sentNoStore, ttlCache, type ApiRead } from './server-cache';
+import { cacheGeneration, noRead, pendingReads, sentNoStore, settleRead, ttlCache, type ApiRead } from './server-cache';
 import { listingProps, listingQuery, loadCityAdminStatus, loadListingPage } from './listing';
 import type { ListingBootstrap } from './listing';
 import { loadOrganization } from './organization';
@@ -181,14 +181,15 @@ function loadHomeBatch(readBase: string, locale: string): Promise<ApiRead<HomeDa
   // Visitors arriving while the batch is being read share that one read, as the listings do.
   const running = homeBatchPending.get(key);
   if (running) return running;
-  const promise = readHomeBatch(readBase, locale, key).finally(() => { homeBatchPending.delete(key); });
+  const promise: Promise<ApiRead<HomeData>> = readHomeBatch(readBase, locale, key, cacheGeneration())
+    .finally(() => { settleRead(homeBatchPending, key, promise); });
   homeBatchPending.set(key, promise);
   return promise;
 }
 
-const homeBatchPending = new Map<string, Promise<ApiRead<HomeData>>>();
+const homeBatchPending = pendingReads<Promise<ApiRead<HomeData>>>();
 
-async function readHomeBatch(readBase: string, locale: string, key: string): Promise<ApiRead<HomeData>> {
+async function readHomeBatch(readBase: string, locale: string, key: string, since: number): Promise<ApiRead<HomeData>> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), HOME_TIMEOUT_MS);
   try {
@@ -199,7 +200,7 @@ async function readHomeBatch(readBase: string, locale: string, key: string): Pro
     const data = await response.json();
     if (!validHomeData(data)) return noRead();
     const outdated = sentNoStore(response);
-    if (!outdated) homeBatches.set(key, data);
+    if (!outdated) homeBatches.set(key, data, since);
     return { data, outdated };
   } catch {
     // The page still works: the browser retries its own request after hydration.

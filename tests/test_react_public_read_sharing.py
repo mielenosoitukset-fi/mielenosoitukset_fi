@@ -159,3 +159,22 @@ def test_a_no_store_coverage_answer_is_used_once_not_kept(host):
     _get(host, "/city/helsinki")
     _get(host, "/city/helsinki")
     assert _hits("admin-status") == 2
+
+
+def test_a_read_started_before_a_cache_clear_is_neither_joined_nor_kept(host):
+    # A change (for example a cancellation) clears the caches while a home read is
+    # still running. A visitor arriving after the clear must start a fresh read,
+    # and the older answer must not be stored for later visitors.
+    STATE["delay"] = 0.6
+    with ThreadPoolExecutor(2) as pool:
+        early = pool.submit(_get, host, "/")
+        time.sleep(0.2)
+        _clear(host)
+        late = pool.submit(_get, host, "/")
+        assert early.result() == 200 and late.result() == 200
+    assert _hits("home") == 2
+    STATE["delay"] = 0.0
+    _get(host, "/")
+    # The read that began after the clear is kept; the earlier one was not stored
+    # over it, so a third visitor is served from the cache.
+    assert _hits("home") == 2

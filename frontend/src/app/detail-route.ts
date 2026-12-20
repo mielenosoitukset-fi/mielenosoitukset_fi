@@ -1,7 +1,7 @@
 import type { AppConfig } from './config';
 import { detailPath } from './detail';
 import type { RouteMeta } from './routes';
-import { ttlCache } from './server-cache';
+import { cacheGeneration, ttlCache } from './server-cache';
 import { uploadedImage } from '../lib/event-image';
 import { parseDetail } from '../components/detail/useDemonstration';
 import { parseRelated } from '../components/detail/useRelatedDemos';
@@ -280,8 +280,9 @@ export async function loadDetailHead(
   const key = headKey(identifier, config, apiBase);
   const cached = heads.get(key);
   if (cached) return cached;
+  const since = cacheGeneration();
   const loaded = await loadDetail(identifier, config, apiBase);
-  if (loaded.status === 'ready') heads.set(key, loaded);
+  if (loaded.status === 'ready') heads.set(key, loaded, since);
   return loaded;
 }
 
@@ -304,8 +305,9 @@ export async function loadDetailPage(
   apiBase: string = config.apiBase,
 ): Promise<DetailLoad> {
   const key = headKey(identifier, config, apiBase);
+  const since = cacheGeneration();
   const loaded = await loadDetail(identifier, config, apiBase);
-  if (loaded.status === 'ready') heads.set(key, loaded);
+  if (loaded.status === 'ready') heads.set(key, loaded, since);
   if (loaded.status !== 'unavailable') return loaded;
   const cached = heads.get(key);
   return cached ? { ...cached, event: null } : loaded;
@@ -426,6 +428,7 @@ export async function loadSeries(
   const key = `${apiBase}\n${config.locale}\n${parent}`;
   const cached = seriesCache.get(key);
   if (cached) return cached;
+  const since = cacheGeneration();
   const url = `${apiBase}/series/${encodeURIComponent(parent)}?lang=${encodeURIComponent(config.locale)}`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), HEAD_TIMEOUT_MS);
@@ -449,7 +452,7 @@ export async function loadSeries(
       indexable: occurrences.some((occurrence) => !occurrence.cancelled && occurrence.date !== null
         && occurrence.date >= windowStart && occurrence.date <= windowEnd),
     };
-    seriesCache.set(key, loaded);
+    seriesCache.set(key, loaded, since);
     return loaded;
   } catch {
     return { status: 'unavailable' };

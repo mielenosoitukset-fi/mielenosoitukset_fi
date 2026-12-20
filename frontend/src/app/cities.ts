@@ -1,5 +1,5 @@
 import catalogJSON from '../../../go-api/city_catalog.json?raw';
-import { noRead, sentNoStore, ttlCache, type ApiRead } from './server-cache';
+import { cacheGeneration, noRead, pendingReads, sentNoStore, settleRead, ttlCache, type ApiRead } from './server-cache';
 import type { AppLocale } from './config';
 
 type CatalogCity = { key: string; name: string; phrase: string; default_enabled: boolean };
@@ -51,7 +51,7 @@ export function readCities(value: unknown): CitiesData | null {
 }
 
 const directory = ttlCache<CitiesData>(60_000, 4);
-const pending = new Map<string, Promise<ApiRead<CitiesData>>>();
+const pending = pendingReads<Promise<ApiRead<CitiesData>>>();
 
 /** Today's city directory; `outdated` when the API answered with `no-store` (see ApiRead). */
 export async function loadCities(readBase: string): Promise<ApiRead<CitiesData>> {
@@ -60,7 +60,8 @@ export async function loadCities(readBase: string): Promise<ApiRead<CitiesData>>
   if (cached) return { data: cached, outdated: false };
   if (pending.has(key)) return pending.get(key)!;
   if (pending.size >= 4) return noRead();
-  const promise = (async (): Promise<ApiRead<CitiesData>> => {
+  const since = cacheGeneration();
+  const promise: Promise<ApiRead<CitiesData>> = (async (): Promise<ApiRead<CitiesData>> => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 1500);
     try {
@@ -69,11 +70,11 @@ export async function loadCities(readBase: string): Promise<ApiRead<CitiesData>>
       const result = readCities(await response.json());
       if (!result) return noRead();
       const outdated = sentNoStore(response);
-      if (!outdated) directory.set(key, result);
+      if (!outdated) directory.set(key, result, since);
       return { data: result, outdated };
     } catch { return noRead(); }
     finally { clearTimeout(timer); }
-  })().finally(() => pending.delete(key));
+  })().finally(() => settleRead(pending, key, promise));
   pending.set(key, promise);
   return promise;
 }
