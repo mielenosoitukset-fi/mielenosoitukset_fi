@@ -146,6 +146,10 @@ written to `background_job_changes` (`utils/job_changes.py`), which has no TTL:
 - The before-read and the write are not atomic: a write by another process in
   between is attributed to the job.
 
+Only Python jobs are captured: Go background loops (`withAuditJob`) keep their
+`audit_events` rows but write nothing to `background_job_changes`, so their runs
+show no detail.
+
 The command bodies (`change`, `filter`) get the same personal-data scrub, at every
 nesting level. Storage grows with job activity and nothing prunes it; watch
 `background_job_changes` size. The field values are shown only to admins with

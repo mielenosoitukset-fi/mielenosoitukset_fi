@@ -1,0 +1,1 @@
+- Admin: the background job change log now also hides numeric secrets (PIN, one-time codes) and credential-collection numbers. The docs say plainly that only Python jobs are recorded in the detailed log; Go loops are not.

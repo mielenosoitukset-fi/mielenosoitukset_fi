@@ -262,3 +262,55 @@ def test_numbers_and_dates_under_personal_keys_are_hidden_and_long_lists_capped(
     assert fields["birth_date"]["before"] == job_changes.PERSONAL
     assert fields["age"] == {"field": "age", "before": 33, "after": 34}
     assert len(fields["tags"]["before"]) == job_changes.MAX_LIST + 1
+
+
+def test_numeric_secrets_are_redacted_in_the_kept_log():
+    doc_id = ObjectId()
+    store = _Store({"users": [{"_id": doc_id, "otp": 123456, "login_count": 3}],
+                    "magic_links": [{"_id": "m", "pin": 4242, "used": False}]})
+    listener = AuditCommandListener(sink=store)
+
+    def mutate():
+        store.docs["users"][0].update(otp=654321, login_count=4)
+
+    with audit_scope("job", "x", run_id="r15"):
+        _run(listener, store, "update",
+             {"update": "users", "updates": [{"q": {"_id": doc_id}, "u": {"$set": {"login_count": 4}}}]},
+             {"ok": 1, "n": 1, "nModified": 1}, mutate)
+    fields = {f["field"]: f for f in store.changes[0]["docs"][0]["fields"]}
+    assert fields["otp"] == {"field": "otp", "before": REDACTED, "after": REDACTED}
+    assert fields["login_count"] == {"field": "login_count", "before": 3, "after": 4}
+    assert "123456" not in str(store.changes)
+
+
+def test_kill_switch_skips_the_reads_but_keeps_the_audit_event(monkeypatch):
+    monkeypatch.setenv("JOB_CHANGE_CAPTURE_DISABLED", "1")
+    doc_id = ObjectId()
+    store = _Store({"things": [{"_id": doc_id, "v": 0}]})
+    listener = AuditCommandListener(sink=store)
+    with audit_scope("job", "x", run_id="r16"):
+        _run(listener, store, "update",
+             {"update": "things", "updates": [{"q": {"_id": doc_id}, "u": {"$set": {"v": 1}}}]},
+             {"ok": 1, "n": 1, "nModified": 1})
+    assert len(store.events) == 1
+    assert store.changes[0]["docs"] == []
+
+
+def test_record_is_cut_to_fit_the_size_cap(monkeypatch):
+    monkeypatch.setattr(job_changes, "MAX_DOCS_BYTES", 500)
+    docs = [{"id": i, "kind": "update", "fields": [{"field": "status", "after": "x" * 30}] * 5} for i in range(20)]
+    kept, truncated = job_changes._fit_size(docs, False)
+    assert truncated is True and 0 < len(kept) < len(docs)
+
+
+def test_raw_before_images_never_reach_audit_events_on_failure():
+    doc_id = ObjectId()
+    store = _Store({"users": [{"_id": doc_id, "email": "secret@example.org"}]})
+    listener = AuditCommandListener(sink=store)
+    ev = SimpleNamespace(command_name="update", database_name="db", request_id=7, connection_id=("h", 1),
+                         command={"update": "users", "updates": [{"q": {"_id": doc_id}, "u": {"$set": {"x": 1}}}]})
+    with audit_scope("job", "x", run_id="r17"):
+        listener.started(ev)
+        listener.failed(SimpleNamespace(command_name="update", failure={"code": 11000}, request_id=7,
+                                        connection_id=("h", 1), duration_micros=1))
+    assert store.events and "_before" not in store.events[0] and "secret@example.org" not in str(store.events)

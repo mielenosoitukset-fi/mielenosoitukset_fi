@@ -47,6 +47,7 @@ from mielenosoitukset_fi.utils.audit_trail import (
     SECRET_COLLECTIONS,
     MAX_LIST,
     REDACTED,
+    _SECRET_KEY,
     redact,
 )
 
@@ -109,7 +110,12 @@ def _value(field: str, value: Any, collection: str) -> Any:
     last = field.rsplit(".", 1)[-1]
     pattern = _CONTACT_KEY if collection in _PUBLIC_COLLECTIONS else _PERSONAL_KEY
     if isinstance(value, (int, float, datetime)):
-        # Numbers and dates under personal keys (a phone number, a birth date).
+        # Numbers and dates under personal keys (a phone number, a birth date);
+        # numeric secrets (a PIN, an OTP) and anything in a credential collection.
+        if collection in SECRET_COLLECTIONS and not _SAFE_TEXT_KEY.search(field):
+            return REDACTED
+        if _SECRET_KEY.search(field) and not _SAFE_TEXT_KEY.search(field):
+            return REDACTED
         return PERSONAL if pattern.search(last) else value
     if isinstance(value, (dict, list, tuple)):
         return scrub_tree(value, field, collection)
