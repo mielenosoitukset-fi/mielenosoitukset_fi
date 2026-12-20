@@ -15,6 +15,10 @@ updates:
     groups:
       pip-minor-and-patch:
         update-types: ["minor", "patch"]
+    ignore:
+      # Go port parity fixture matches Markdown 3.8.x emphasis output.
+      - dependency-name: "Markdown"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
   # Go API modules. Minor and patch updates come as one weekly PR.
   - package-ecosystem: gomod
     directory: /go-api

@@ -1,1 +1,0 @@
-import{a as e,c as t}from"./mount-island-Bd8CA551.js";var n=t(e(),1),r=(0,n.createContext)(`fi`),i=()=>(0,n.useContext)(r);function a(e,t,n){return e===`en`?n:t}export{i as n,a as t};

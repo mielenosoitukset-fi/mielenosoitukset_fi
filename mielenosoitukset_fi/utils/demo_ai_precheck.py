@@ -348,9 +348,9 @@ def release_call(db, now: datetime) -> None:
 def ask_claude(payload: Dict[str, Any], *, client=None, kind: str = "new_demo") -> Dict[str, Any]:
     """Return ``{verdict, confidence, flags, summary_fi, usage_usd}`` or raise."""
     if client is None:
-        import anthropic
+        from mielenosoitukset_fi.utils.anthropic_client import build_client
 
-        client = anthropic.Anthropic(api_key=_setting("ANTHROPIC_API_KEY", ""), timeout=90.0, max_retries=2)
+        client = build_client(_setting, timeout=90.0)
     response = client.messages.create(
         model=model_name(),
         max_tokens=1200,

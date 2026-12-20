@@ -2,7 +2,7 @@ import { cityCatalog, findCity, placePhrase } from './cities';
 import type { ListingMessages, ListingProps, Page } from '../components/listings/types';
 import type { AppConfig, AppLocale } from './config';
 import type { SessionSummary } from './session';
-import { noRead, sentNoStore, ttlCache, type ApiRead } from './server-cache';
+import { cacheGeneration, noRead, pendingReads, sentNoStore, settleRead, ttlCache, type ApiRead } from './server-cache';
 import { listingQuery as parseQuery } from '../components/listings/query';
 
 export type ListingRoute = { name: 'listing'; scope: 'all' | 'city' | 'tag' | 'organization' | 'today' | 'city-today'; value?: string };
@@ -125,25 +125,46 @@ export function validListingPage(value: unknown): value is Page {
 }
 
 const pages = ttlCache<Page>(30_000, 64);
-const pending = new Map<string, Promise<ApiRead<Page>>>();
+const pending = pendingReads<Promise<ApiRead<Page>>>();
 
 /** Successful public batches only; private header state never enters this cache. */
 /** Whether a city still needs city admins. Only the coverage band is public. */
-export async function loadCityAdminStatus(readBase: string, cityKey: string): Promise<CityAdminStatus | undefined> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 800);
-  try {
-    const response = await fetch(`${readBase}/cities/${encodeURIComponent(cityKey)}/admin-status`, {
-      signal: controller.signal, credentials: 'omit', headers: { Accept: 'application/json' },
-    });
-    if (!response.ok) return undefined;
-    const status = (await response.json() as { status?: unknown }).status;
-    return status === 'none' || status === 'single' || status === 'team' || status === 'national' ? status : undefined;
-  } catch {
-    return undefined;
-  } finally {
-    clearTimeout(timer);
-  }
+// The coverage band (none, single, team, national) is public and says nothing
+// about a single demonstration, so a short in-process copy is safe. Only answers
+// read successfully are kept, one read serves concurrent visitors, and the Go
+// API's cache clear empties it with the others.
+const CITY_ADMIN_STATUS_TTL_MS = 60_000;
+const cityAdminStatuses = ttlCache<CityAdminStatus>(CITY_ADMIN_STATUS_TTL_MS, 64);
+const cityAdminStatusPending = pendingReads<Promise<CityAdminStatus | undefined>>();
+
+export function loadCityAdminStatus(readBase: string, cityKey: string): Promise<CityAdminStatus | undefined> {
+  const key = `${readBase}\n${cityKey}`;
+  const cached = cityAdminStatuses.get(key);
+  if (cached) return Promise.resolve(cached);
+  const running = cityAdminStatusPending.get(key);
+  if (running) return running;
+  const since = cacheGeneration();
+  const promise: Promise<CityAdminStatus | undefined> = (async (): Promise<CityAdminStatus | undefined> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 800);
+    try {
+      const response = await fetch(`${readBase}/cities/${encodeURIComponent(cityKey)}/admin-status`, {
+        signal: controller.signal, credentials: 'omit', headers: { Accept: 'application/json' },
+      });
+      if (!response.ok) return undefined;
+      const status = (await response.json() as { status?: unknown }).status;
+      if (status !== 'none' && status !== 'single' && status !== 'team' && status !== 'national') return undefined;
+      // An answer the API marked no-store may predate the latest change: used once, never kept.
+      if (!sentNoStore(response)) cityAdminStatuses.set(key, status, since);
+      return status;
+    } catch {
+      return undefined;
+    } finally {
+      clearTimeout(timer);
+    }
+  })().finally(() => { settleRead(cityAdminStatusPending, key, promise); });
+  cityAdminStatusPending.set(key, promise);
+  return promise;
 }
 
 /** One listing page; `outdated` when the API answered with `no-store` (see ApiRead). */
@@ -156,7 +177,8 @@ export async function loadListingPage(readBase: string, query: string): Promise<
   if (pending.has(key)) return pending.get(key)!;
   // Do not grow an unbounded queue of arbitrary search combinations.
   if (pending.size >= 16) return noRead();
-  const promise = (async (): Promise<ApiRead<Page>> => {
+  const since = cacheGeneration();
+  const promise: Promise<ApiRead<Page>> = (async (): Promise<ApiRead<Page>> => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 1200);
     try {
@@ -167,11 +189,11 @@ export async function loadListingPage(readBase: string, query: string): Promise<
       const data: unknown = await response.json();
       if (!validListingPage(data)) return noRead();
       const outdated = sentNoStore(response);
-      if (!outdated) pages.set(key, data);
+      if (!outdated) pages.set(key, data, since);
       return { data, outdated };
     } catch { return noRead(); }
     finally { clearTimeout(timer); }
-  })().finally(() => pending.delete(key));
+  })().finally(() => settleRead(pending, key, promise));
   pending.set(key, promise);
   return promise;
 }
