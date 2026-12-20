@@ -209,6 +209,11 @@ def _get_runtime_id():
 
 
 RUNTIME_ID = _get_runtime_id()
+# The module is imported once by the long-lived scheduler process, so every
+# run after the first must start with its own runtime id and an empty action
+# list. Otherwise old log entries (already given an _id by insert_many) are
+# inserted again and fail with E11000 duplicate key.
+_runtime_id_used = False
 
 
 def calculate_next_dates(start_date: Union[datetime, date], schedule: RepeatSchedule, _created_until: Optional[Union[datetime, date]] = None):
@@ -648,12 +653,20 @@ def process_runtime_actions():
         for action in runtime_actions:
             action["runtime_id"] = RUNTIME_ID
 
+    try:
+        _flush_runtime_actions()
+    finally:
+        runtime_actions.clear()
+
+
+def _flush_runtime_actions():
     if DRY_RUN:
         logger.info(f"DRY RUN: runtime actions (would be logged): {runtime_actions}")
         logger.info(f"DRY RUN: would update runtimes[{RUNTIME_ID}] status to completed with end_time={datetime.now()}")
     else:
         if runtime_actions:
-            runtime_log_collection.insert_many(runtime_actions)
+            # Insert copies: insert_many adds _id to the dicts it is given.
+            runtime_log_collection.insert_many([dict(a) for a in runtime_actions])
         runtimes_collection.update_one({"_id": RUNTIME_ID},{"$set":{"end_time":datetime.now(),"status":"completed"}})
 
 
@@ -678,8 +691,12 @@ def main(dry_run: bool = False, only_calculate: bool = False) -> None:
     -------
     None
     """
-    global DRY_RUN
+    global DRY_RUN, RUNTIME_ID, _runtime_id_used
     DRY_RUN = bool(dry_run)
+    runtime_actions.clear()
+    if _runtime_id_used:
+        RUNTIME_ID = _get_runtime_id()
+    _runtime_id_used = True
 
     logger.info(f"Starting demonstration processing. DRY_RUN={DRY_RUN}, ONLY_CALCULATE={only_calculate}")
     handle_repeating_demonstrations(only_calculate=only_calculate)

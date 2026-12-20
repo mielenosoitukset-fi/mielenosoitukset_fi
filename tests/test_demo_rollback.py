@@ -781,3 +781,22 @@ def test_rollback_explanation_uses_compiled_locale(app, admin_client, seeded_dat
     assert expected in response.get_data(as_text=True)
     if locale == "sv":
         assert "Godkännande, status som inställt, synlighet" in response.get_data(as_text=True)
+
+
+def test_repeat_runs_do_not_reinsert_logged_actions(monkeypatch):
+    """A second run in the same process must not re-insert old log entries."""
+    import mongomock
+
+    mdb = mongomock.MongoClient().db
+    monkeypatch.setattr(repeat_v2, "runtime_log_collection", mdb.runtime_log)
+    monkeypatch.setattr(repeat_v2, "runtimes_collection", mdb.runtimes)
+    monkeypatch.setattr(repeat_v2, "DRY_RUN", False)
+    monkeypatch.setattr(repeat_v2, "runtime_actions", [])
+    monkeypatch.setattr(repeat_v2, "handle_repeating_demonstrations", lambda only_calculate=False: None)
+    monkeypatch.setattr(repeat_v2, "merge_duplicates", lambda: 0)
+    monkeypatch.setattr(repeat_v2, "_get_runtime_id", lambda: mdb.runtimes.insert_one({}).inserted_id)
+    for _ in range(2):
+        repeat_v2.runtime_actions.append({"action": "frozen_skip", "timestamp": None})
+        repeat_v2.main()
+    assert mdb.runtime_log.count_documents({}) == 2
+    assert repeat_v2.runtime_actions == []
