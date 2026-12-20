@@ -1,0 +1,152 @@
+"""Background job runs record what they changed, in full, without secrets."""
+
+from datetime import datetime, timezone
+from types import SimpleNamespace
+
+from bson import ObjectId
+
+from mielenosoitukset_fi.utils import job_changes
+from mielenosoitukset_fi.utils.audit_trail import REDACTED, AuditCommandListener, audit_scope
+
+
+class _Store:
+    """In-memory sink: documents by collection, plus what was written."""
+
+    def __init__(self, docs=None):
+        self.docs = docs or {}
+        self.events = []
+        self.changes = []
+
+    def write(self, db_name, event):
+        self.events.append(event)
+
+    def write_job_change(self, db_name, change):
+        self.changes.append(change)
+
+    def read_docs(self, db_name, collection, flt, limit):
+        rows = list(self.docs.get(collection, []))
+        ids = flt.get("_id")
+        if isinstance(ids, dict):
+            rows = [r for r in rows if r["_id"] in ids["$in"]]
+        elif ids is not None:
+            rows = [r for r in rows if r["_id"] == ids]
+        elif flt:
+            rows = [r for r in rows if all(r.get(k) == v for k, v in flt.items())]
+        return [dict(r) for r in rows[:limit]]
+
+
+def _run(listener, store, name, command, reply, mutate=None):
+    ev = SimpleNamespace(command_name=name, command=command, database_name="db", request_id=1,
+                         connection_id=("h", 1))
+    listener.started(ev)
+    if mutate:
+        mutate()
+    listener.succeeded(SimpleNamespace(command_name=name, reply=reply, request_id=1,
+                                       connection_id=("h", 1), duration_micros=1))
+
+
+def test_update_records_before_and_after_for_every_changed_field():
+    doc_id = ObjectId()
+    store = _Store({"demonstrations": [{"_id": doc_id, "title": "A", "hide": False, "city": "Espoo"}]})
+    listener = AuditCommandListener(sink=store)
+
+    def mutate():
+        store.docs["demonstrations"][0].update(hide=True, updated_at=datetime.now(timezone.utc))
+
+    with audit_scope("job", "hide_past", run_id="r1", triggered_by="scheduler"):
+        _run(listener, store, "update",
+             {"update": "demonstrations", "updates": [{"q": {"_id": doc_id}, "u": {"$set": {"hide": True}}}]},
+             {"ok": 1, "n": 1, "nModified": 1}, mutate)
+    (change,) = store.changes
+    assert change["job_key"] == "hide_past" and change["run_id"] == "r1"
+    assert change["collection"] == "demonstrations" and change["op"] == "update"
+    (doc,) = change["docs"]
+    assert doc["id"] == doc_id and doc["kind"] == "update"
+    # Only the field that really changed; the timestamp bookkeeping is left out.
+    assert doc["fields"] == [{"field": "hide", "before": False, "after": True}]
+    assert "_before" not in store.events[0] and "job_only" not in store.events[0]
+
+
+def test_personal_secret_and_network_values_never_reach_the_kept_log():
+    doc_id = ObjectId()
+    store = _Store({"users": [{"_id": doc_id, "email": "a@example.org", "displayname": "x",
+                               "password_hash": "$2b$12$abc", "note": "write to b@example.org",
+                               "last_ip": "10.0.0.1", "role": "user"}]})
+    listener = AuditCommandListener(sink=store)
+
+    def mutate():
+        store.docs["users"][0].update(email="", displayname="", password_hash="", note="b@example.org",
+                                      last_ip="", role="deleted")
+
+    with audit_scope("job", "purge_inactive_accounts", run_id="r2"):
+        _run(listener, store, "update",
+             {"update": "users", "updates": [{"q": {"_id": doc_id}, "u": {"$set": {"role": "deleted"}}}]},
+             {"ok": 1, "n": 1, "nModified": 1}, mutate)
+    text = str(store.changes)
+    for leak in ("a@example.org", "b@example.org", "$2b$12$abc", "10.0.0.1"):
+        assert leak not in text
+    fields = {f["field"]: f for f in store.changes[0]["docs"][0]["fields"]}
+    assert fields["email"]["before"] == job_changes.PERSONAL
+    assert fields["password_hash"]["before"] == REDACTED
+    assert fields["note"]["before"] == "write to [henkilötieto]"
+    assert fields["role"] == {"field": "role", "before": "user", "after": "deleted"}
+
+
+def test_insert_and_delete_list_the_document():
+    store = _Store()
+    listener = AuditCommandListener(sink=store)
+    new_id = ObjectId()
+    store.docs["cases"] = [{"_id": new_id, "status": "open", "kind": "demo"}]
+    with audit_scope("job", "deliver_case_notices", run_id="r3"):
+        _run(listener, store, "insert", {"insert": "cases", "documents": [{"_id": new_id, "status": "open"}]},
+             {"ok": 1, "n": 1})
+    (change,) = store.changes
+    assert change["op"] == "insert" and change["docs"][0]["kind"] == "create"
+    assert {"field": "status", "after": "open"} in change["docs"][0]["fields"]
+
+    store2 = _Store({"cases": [{"_id": new_id, "status": "closed"}]})
+    listener2 = AuditCommandListener(sink=store2)
+    with audit_scope("job", "auto_close_cases", run_id="r4"):
+        _run(listener2, store2, "delete", {"delete": "cases", "deletes": [{"q": {"_id": new_id}, "limit": 1}]},
+             {"ok": 1, "n": 1})
+    doc = store2.changes[0]["docs"][0]
+    assert doc["kind"] == "delete" and doc["fields"] == [{"field": "status", "before": "closed"}]
+
+
+def test_inserts_into_append_only_logs_are_recorded_for_jobs_only():
+    store = _Store()
+    listener = AuditCommandListener(sink=store)
+    cmd = {"insert": "admin_logs", "documents": [{"_id": ObjectId(), "event": "x"}]}
+    _run(listener, store, "insert", cmd, {"ok": 1, "n": 1})
+    assert store.events == [] and store.changes == []
+    with audit_scope("job", "repeat_main", run_id="r5"):
+        _run(listener, store, "insert", cmd, {"ok": 1, "n": 1})
+    assert store.events == []  # not duplicated into audit_events
+    assert store.changes and store.changes[0]["collection"] == "admin_logs"
+
+
+def test_job_bookkeeping_and_non_job_writes_are_not_job_changes():
+    store = _Store()
+    listener = AuditCommandListener(sink=store)
+    with audit_scope("job", "x", run_id="r6"):
+        _run(listener, store, "insert", {"insert": "background_job_runs", "documents": [{"_id": 1}]},
+             {"ok": 1, "n": 1})
+    _run(listener, store, "insert", {"insert": "cases", "documents": [{"_id": 1}]}, {"ok": 1, "n": 1})
+    assert store.changes == []
+
+
+def test_large_updates_keep_the_first_documents_and_say_so():
+    rows = [{"_id": i, "v": 0} for i in range(job_changes.DOC_CAP + 20)]
+    store = _Store({"things": rows})
+    listener = AuditCommandListener(sink=store)
+
+    def mutate():
+        for r in store.docs["things"]:
+            r["v"] = 1
+
+    with audit_scope("job", "x", run_id="r7"):
+        _run(listener, store, "update",
+             {"update": "things", "updates": [{"q": {"v": 0}, "u": {"$set": {"v": 1}}, "multi": True}]},
+             {"ok": 1, "n": len(rows), "nModified": len(rows)}, mutate)
+    change = store.changes[0]
+    assert len(change["docs"]) == job_changes.DOC_CAP and change["docs_truncated"] is True

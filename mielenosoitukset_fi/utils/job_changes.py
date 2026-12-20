@@ -1,0 +1,242 @@
+"""Full change record of background job runs (``background_job_changes``).
+
+``audit_events`` holds the command a job sent (the update operators) and ages
+out after ``AUDIT_RETENTION_DAYS``. Olivia (20 December 2026) wants the detailed
+log of every background job to show what the job actually changed, for every
+job and every collection, and to keep it in full. So each write made inside a
+job run (``audit_scope("job", ...)``) is also recorded here, with the stored
+documents read before and after the write:
+
+* ``docs``: one entry per touched document with the fields that really changed
+  (old and new value). Created documents list their fields, deleted documents
+  the fields they had.
+* no TTL index: these records are kept for good, like the other security logs.
+
+What is never stored: values under secret-looking keys, password hashes,
+network identifiers (all handled by ``audit_trail.redact``) and personal
+details. A field that holds an e-mail address, phone number, name or street
+address, or a string shaped like an e-mail address or phone number, is shown as
+``[henkilötieto]``: the log says the field changed, not what it held. That keeps
+the retention jobs honest: a job that wipes personal data cannot leave a copy of
+it in a log that never expires.
+
+Reading the documents needs two extra queries per write, only inside job runs.
+A write that touches more than ``DOC_CAP`` documents is recorded with the first
+``DOC_CAP`` and ``docs_truncated`` set; the command itself stays in full in
+``change``.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import datetime
+from typing import Any, Dict, Iterable, List, Optional
+
+from bson import ObjectId
+
+from mielenosoitukset_fi.utils.audit_trail import (
+    AUDIT_COLLECTION,
+    MAX_LIST,
+    REDACTED,
+    redact,
+)
+
+JOB_CHANGES_COLLECTION = "background_job_changes"
+DOC_CAP = 100
+PERSONAL = "[henkilötieto]"
+
+# Collections a job run writes about itself; not changes made by the job.
+JOB_BOOKKEEPING = frozenset(
+    {AUDIT_COLLECTION, JOB_CHANGES_COLLECTION, "background_job_runs", "background_jobs",
+     "background_job_leader"}
+)
+# Bookkeeping fields every save touches.
+_NOISE_FIELDS = {"_id", "updated_at", "last_modified", "modified_at"}
+
+_PERSONAL_KEY = re.compile(
+    r"(e_?mail|sahkoposti|phone|puhelin|tel$|(^|_)(first|last|full|real|display)_?name|"
+    r"^name$|username|address|osoite|street|postal|zip|birth|syntym|contact|reporter|"
+    r"recipient|sender)",
+    re.IGNORECASE,
+)
+_PERSONAL_VALUE = re.compile(
+    r"^[^@\s]+@[^@\s]+\.[^@\s]+$|^\+?\d[\d\s\-]{7,}$"
+)
+# Public listings carry venue addresses and organiser names on purpose; only
+# direct contact details are hidden there.
+_PUBLIC_COLLECTIONS = frozenset({"demonstrations", "organizations"})
+_CONTACT_KEY = re.compile(r"(e_?mail|sahkoposti|phone|puhelin|tel$)", re.IGNORECASE)
+
+
+def _flat(value: Any, prefix: str = "", out: Optional[Dict[str, Any]] = None, depth: int = 0) -> Dict[str, Any]:
+    """Nested dicts to dotted paths; lists and scalars stay whole."""
+    out = {} if out is None else out
+    if isinstance(value, dict) and value and depth < 6:
+        for key, item in value.items():
+            _flat(item, f"{prefix}.{key}" if prefix else str(key), out, depth + 1)
+    elif prefix:
+        out[prefix] = value
+    return out
+
+
+def _value(field: str, value: Any, collection: str) -> Any:
+    """One stored value, safe for a log that never expires."""
+    if value is None or isinstance(value, (bool, int, float, datetime, ObjectId)):
+        return value
+    last = field.rsplit(".", 1)[-1]
+    pattern = _CONTACT_KEY if collection in _PUBLIC_COLLECTIONS else _PERSONAL_KEY
+    if pattern.search(last):
+        return PERSONAL
+    scrubbed = redact(value, key=field)
+    return _personal_values(scrubbed)
+
+
+_EMAIL_IN_TEXT = re.compile(r"[^@\s<>\"']+@[^@\s<>\"']+\.[^@\s<>\"']+")
+
+
+def _personal_values(value: Any) -> Any:
+    if isinstance(value, str):
+        if _PERSONAL_VALUE.match(value.strip()):
+            return PERSONAL
+        return _EMAIL_IN_TEXT.sub(PERSONAL, value)
+    if isinstance(value, list):
+        return [_personal_values(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _personal_values(v) for k, v in value.items()}
+    return value
+
+
+def doc_entry(before: Optional[Dict[str, Any]], after: Optional[Dict[str, Any]], collection: str) -> Optional[Dict[str, Any]]:
+    """Fields that differ between two stored versions, or None when nothing real changed."""
+    doc_id = (after or before or {}).get("_id")
+    if doc_id is None:
+        return None
+    flat_before = _flat(before) if before else {}
+    flat_after = _flat(after) if after else {}
+    fields: List[Dict[str, Any]] = []
+    for field in sorted(set(flat_before) | set(flat_after)):
+        if field in _NOISE_FIELDS or field.rsplit(".", 1)[-1] in _NOISE_FIELDS:
+            continue
+        old, new = flat_before.get(field), flat_after.get(field)
+        if before and after and old == new:
+            continue
+        entry: Dict[str, Any] = {"field": field}
+        if before is not None and field in flat_before:
+            entry["before"] = _value(field, old, collection)
+        if after is not None and field in flat_after:
+            entry["after"] = _value(field, new, collection)
+        fields.append(entry)
+    if before and after and not fields:
+        return None  # only bookkeeping timestamps moved
+    kind = "create" if before is None else ("delete" if after is None else "update")
+    return {"id": doc_id, "kind": kind, "fields": fields[:MAX_LIST * 2]}
+
+
+# --------------------------------------------------------------------------- #
+# Reading the documents around a write
+# --------------------------------------------------------------------------- #
+def _filters(command_name: str, command: Dict[str, Any]) -> List[Dict[str, Any]]:
+    if command_name == "update":
+        return [u.get("q") or {} for u in (command.get("updates") or [])[:20]]
+    if command_name == "delete":
+        return [d.get("q") or {} for d in (command.get("deletes") or [])[:20]]
+    if command_name in ("findAndModify", "findandmodify"):
+        return [command.get("query") or {}]
+    return []
+
+
+def capture_before(sink: Any, db_name: str, collection: str, command_name: str,
+                   command: Dict[str, Any]) -> Dict[str, Any]:
+    """Documents a write is about to change, read before it runs."""
+    reader = getattr(sink, "read_docs", None)
+    docs: Dict[Any, Dict[str, Any]] = {}
+    truncated = False
+    if reader is None:
+        return {"docs": docs, "truncated": False, "known": False}
+    known = True
+    for flt in _filters(command_name, command):
+        found = reader(db_name, collection, flt, DOC_CAP + 1)
+        if found is None:
+            known = False
+            continue
+        for doc in found:
+            if len(docs) >= DOC_CAP:
+                truncated = True
+                break
+            docs[doc["_id"]] = doc
+    return {"docs": docs, "truncated": truncated, "known": known}
+
+
+def build_change(entry: Dict[str, Any], before: Dict[str, Any], sink: Any, db_name: str) -> Optional[Dict[str, Any]]:
+    """The ``background_job_changes`` document for one finished write, or None."""
+    collection = entry.get("collection")
+    op = entry.get("op")
+    via = entry.get("via") or {}
+    outcome = entry.get("outcome") or {}
+    if via.get("kind") != "job" or not collection or collection in JOB_BOOKKEEPING:
+        return None
+    if str(op).startswith("ddl:") or op == "aggregate_out":
+        docs: List[Dict[str, Any]] = []
+        truncated = False
+        known = True
+    else:
+        before_docs = (before or {}).get("docs") or {}
+        truncated = bool((before or {}).get("truncated"))
+        known = bool((before or {}).get("known", True))
+        after_docs: Dict[Any, Dict[str, Any]] = {}
+        if op == "insert":
+            ids = list(entry.get("doc_ids") or [])
+            known = True
+        else:
+            ids = list(before_docs) + [i for i in (outcome.get("upserted") or []) if i not in before_docs]
+            if outcome.get("doc_id") is not None and outcome["doc_id"] not in ids:
+                ids.append(outcome["doc_id"])
+        fetch = getattr(sink, "read_docs", None)
+        if op != "delete" and ids and fetch is not None:
+            found = fetch(db_name, collection, {"_id": {"$in": ids[:DOC_CAP]}}, DOC_CAP)
+            after_docs = {d["_id"]: d for d in (found or [])}
+        docs = []
+        for doc_id in ids[:DOC_CAP]:
+            old = before_docs.get(doc_id)
+            new = after_docs.get(doc_id)
+            if op == "delete":
+                new = None
+            if old is None and new is None:
+                continue
+            item = doc_entry(old, new, collection)
+            if item:
+                docs.append(item)
+    run_id = via.get("run_id")
+    change = {
+        "v": 1,
+        "at": entry.get("at"),
+        "job_key": via.get("name"),
+        "run_id": str(run_id) if run_id else None,
+        "triggered_by": via.get("triggered_by"),
+        "collection": collection,
+        "op": op,
+        "doc_ids": entry.get("doc_ids") or [],
+        "docs": docs,
+        "docs_truncated": truncated,
+        "docs_known": known,
+        "count": entry.get("count"),
+        "outcome": outcome,
+        "change": entry.get("change"),
+        "filter": entry.get("filter"),
+        "host": via.get("host"),
+        "pid": via.get("pid"),
+    }
+    return change
+
+
+def summarize(db, job_key: str, run_ids: Iterable[str]) -> Dict[str, Dict[str, int]]:
+    """run_id -> {"events": n, "docs": n} for the run list."""
+    ids = [str(r) for r in run_ids if r]
+    if not ids:
+        return {}
+    rows = db[JOB_CHANGES_COLLECTION].aggregate([
+        {"$match": {"job_key": job_key, "run_id": {"$in": ids}}},
+        {"$group": {"_id": "$run_id", "events": {"$sum": 1},
+                    "docs": {"$sum": {"$size": {"$ifNull": ["$docs", []]}}}}},
+    ])
+    return {r["_id"]: {"events": r["events"], "docs": r["docs"]} for r in rows}

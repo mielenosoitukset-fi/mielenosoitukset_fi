@@ -111,3 +111,52 @@ def test_background_job_detail_keeps_selected_run_visible_off_page(
     assert response.status_code == 200
     html = response.get_data(as_text=True)
     assert '<option value="run-1" selected>' in html
+
+
+def test_background_job_detail_lists_every_recorded_change_with_before_and_after(
+    app, admin_client, db
+):
+    now = utcnow()
+    app.extensions["job_manager"] = _JobManagerStub(
+        [{"id": "run-1", "started_at": now, "status": "success"}]
+    )
+    db.background_job_changes.delete_many({"job_key": "example_job"})
+    db.background_job_changes.insert_many(
+        [
+            {
+                "at": now,
+                "job_key": "example_job",
+                "run_id": "run-1",
+                "collection": "cases",
+                "op": "update",
+                "doc_ids": ["c1"],
+                "docs": [
+                    {"id": "c1", "kind": "update",
+                     "fields": [{"field": "status", "before": "open", "after": "closed"}]}
+                ],
+                "outcome": {"ok": True, "n": 1},
+            },
+            {
+                "at": now,
+                "job_key": "example_job",
+                "run_id": "run-2",
+                "collection": "tickets",
+                "op": "delete",
+                "doc_ids": ["t1"],
+                "docs": [{"id": "t1", "kind": "delete", "fields": [{"field": "title", "before": "Muu"}]}],
+                "outcome": {"ok": True, "n": 1},
+            },
+        ]
+    )
+
+    html = admin_client.get("/admin/background-jobs/example_job").get_data(as_text=True)
+    assert "Kaikki työn tekemät muutokset" in html
+    assert "<code>cases</code>" in html and "<code>tickets</code>" in html
+    assert "open" in html and "closed" in html
+    assert "1 kirjausta, 1 asiakirjaa" in html
+
+    filtered = admin_client.get(
+        "/admin/background-jobs/example_job?run_id=run-1&collection=cases"
+    ).get_data(as_text=True)
+    assert "<code>cases</code>" in filtered
+    assert "<code>tickets</code></span>" not in filtered

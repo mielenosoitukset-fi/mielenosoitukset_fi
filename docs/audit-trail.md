@@ -109,6 +109,33 @@ Jobs should still name themselves with `audit_scope("job", name)` (the
 background job manager does it for every registered job), and Go background
 loops with `withAuditJob(ctx, name)`.
 
+## Background job runs: full change record
+
+`audit_events` keeps the command (the operators applied) and expires after the
+retention period. For background jobs Olivia asked for the detailed log to show
+what each run actually changed, for every job, and to keep it in full
+(20 December 2026). So every write made inside `audit_scope("job", ...)` is also
+written to `background_job_changes` (`utils/job_changes.py`), which has no TTL:
+
+- `job_key`, `run_id`, `at`, `collection`, `op`, `doc_ids`, the redacted
+  `filter`/`change`, `outcome`;
+- `docs`: per touched document the fields that really changed with their old and
+  new value (created documents list their fields, deleted documents the fields
+  they had). Bookkeeping timestamps are left out. The documents are read before
+  and after the write, only inside job runs; at most 100 per write
+  (`docs_truncated` when more).
+- Inserts into the append-only logs (`admin_logs` and the like) are recorded here
+  too, but not duplicated into `audit_events`. High-volume counters in
+  `SKIPPED_COLLECTIONS` stay unrecorded.
+- Redaction is `audit_trail.redact` plus personal details: fields holding an
+  e-mail address, phone number, name or street address, and strings shaped like
+  them, appear as `[henkilötieto]` (public listings keep venue and organiser
+  names, only contact details are hidden). A retention job that wipes personal
+  data therefore cannot leave a copy in a log that never expires.
+
+Shown at `/admin/background-jobs/<job>`: "Kaikki työn tekemät muutokset", filtered by
+run and collection. Runs from before this change have no such records.
+
 ## What it cannot see
 
 Writes made outside this code base: `mongosh` or Compass on the server, a

@@ -78,9 +78,14 @@ APPEND_ONLY_LOGS = frozenset(
         "board_audit_logs",
         "demo_edit_history",
         "background_job_runs",
+        "background_job_changes",  # full change record of job runs, never expires
         "token_usage_logs",
     }
 )
+
+# Job runs also record their own inserts into append-only logs (in
+# background_job_changes only), except the job bookkeeping itself.
+_JOB_BOOKKEEPING_LOGS = frozenset({"background_job_runs", "background_job_changes"})
 
 # Credential stores: only keys, ids, timestamps and flags are kept.
 SECRET_COLLECTIONS = frozenset(
@@ -356,8 +361,14 @@ def _filter_ids(flt: Any) -> list:
     return []
 
 
-def describe_command(command_name: str, command: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    """Return the audit body for a write command, or None for reads/skips."""
+def describe_command(command_name: str, command: Dict[str, Any], *,
+                     include_logs: bool = False) -> Optional[Dict[str, Any]]:
+    """Return the audit body for a write command, or None for reads/skips.
+
+    ``include_logs``: inside a background job run, inserts into append-only logs
+    are described too (marked ``job_only``; they go to the job change record,
+    not to audit_events).
+    """
     name = command_name
     if name == "aggregate":
         stages = command.get("pipeline") or []
@@ -386,10 +397,14 @@ def describe_command(command_name: str, command: Dict[str, Any]) -> Optional[Dic
     secret = collection in SECRET_COLLECTIONS
 
     if name == "insert":
+        job_only = False
         if collection in APPEND_ONLY_LOGS:
-            return None
+            if not include_logs or collection in _JOB_BOOKKEEPING_LOGS:
+                return None
+            job_only = True
         docs = command.get("documents") or []
         return {
+            **({"job_only": True} if job_only else {}),
             "op": "insert",
             "collection": collection,
             "doc_ids": _doc_ids(docs),
@@ -526,8 +541,29 @@ class _Sink:
             collection.create_index([("collection", 1), ("doc_ids", 1), ("at", -1)],
                                     name="audit_by_document")
             collection.create_index([("actor.user_id", 1), ("at", -1)], name="audit_by_actor")
+            # Job run changes are kept for good: indexes, but no TTL.
+            changes = collection.database["background_job_changes"]
+            changes.create_index([("job_key", 1), ("run_id", 1), ("at", -1)], name="job_changes_by_run")
+            changes.create_index([("collection", 1), ("doc_ids", 1), ("at", -1)], name="job_changes_by_document")
         except Exception:
             logger.warning("Could not ensure audit_events indexes", exc_info=True)
+
+    def read_docs(self, db_name: str, collection: str, flt: Dict[str, Any], limit: int):
+        """Stored documents matching ``flt`` (job runs read around each write); None on failure."""
+        try:
+            cursor = self._get_client()[db_name][collection].find(flt).limit(limit)
+            return list(cursor)
+        except Exception:
+            logger.warning("Job change capture could not read %s", collection, exc_info=True)
+            return None
+
+    def write_job_change(self, db_name: str, change: Dict[str, Any]) -> None:
+        try:
+            database = self._get_client()[db_name]
+            self._ensure_indexes(database[AUDIT_COLLECTION], db_name)
+            database["background_job_changes"].insert_one(change)
+        except Exception:
+            logger.error("JOB_CHANGE_FALLBACK %s", json.dumps(change, default=str)[:8000])
 
     def write(self, db_name: str, event: Dict[str, Any]) -> None:
         try:
@@ -553,7 +589,9 @@ class AuditCommandListener(monitoring.CommandListener):
         try:
             if getattr(_local, "busy", False):
                 return
-            body = describe_command(event.command_name, event.command)
+            scope = _scope.get()
+            in_job = bool(scope) and scope.get("kind") == "job"
+            body = describe_command(event.command_name, event.command, include_logs=in_job)
             if body is None:
                 return
             entry = {
@@ -564,6 +602,12 @@ class AuditCommandListener(monitoring.CommandListener):
                 **body,
                 **_context(),
             }
+            if in_job and not body.get("op", "").startswith("ddl:"):
+                from mielenosoitukset_fi.utils import job_changes
+
+                entry["_before"] = job_changes.capture_before(
+                    self._sink, event.database_name, body["collection"], event.command_name, event.command
+                )
             with self._lock:
                 self._pending[(event.request_id, event.connection_id)] = entry
         except Exception:  # pragma: no cover - never break the write
@@ -578,9 +622,20 @@ class AuditCommandListener(monitoring.CommandListener):
         entry["duration_ms"] = round(getattr(event, "duration_micros", 0) / 1000, 2)
         if _changed_nothing(entry["op"], outcome):
             return
+        before = entry.pop("_before", None)
+        job_only = entry.pop("job_only", False)
         _local.busy = True
         try:
-            self._sink.write(entry["db"], entry)
+            if not job_only:
+                self._sink.write(entry["db"], entry)
+            if (entry.get("via") or {}).get("kind") == "job" and hasattr(self._sink, "write_job_change"):
+                from mielenosoitukset_fi.utils import job_changes
+
+                change = job_changes.build_change(entry, before or {}, self._sink, entry["db"])
+                if change:
+                    self._sink.write_job_change(entry["db"], change)
+        except Exception:  # pragma: no cover - never break the write
+            logger.exception("Job change capture failed for %s", entry.get("collection"))
         finally:
             _local.busy = False
 
