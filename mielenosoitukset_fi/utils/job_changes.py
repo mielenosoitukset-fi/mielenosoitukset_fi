@@ -69,7 +69,7 @@ _PERSONAL_KEY = re.compile(
     re.IGNORECASE,
 )
 _PERSONAL_VALUE = re.compile(
-    r"^[^@\s]+@[^@\s]+\.[^@\s]+$|^\+?\d[\d\s\-]{7,}$"
+    r"^[^@\s]+@[^@\s]+\.[^@\s]+$|^(\+\d|0)[\d\s\-]{7,}$"  # phone-shaped: leading + or 0, not ids or epoch times
 )
 # Public listings carry venue addresses and organiser names on purpose; only
 # direct contact details are hidden there.
@@ -100,6 +100,12 @@ _SAFE_TEXT_KEY = re.compile(
     re.IGNORECASE,
 )
 SHORT_TEXT = 40
+_NUMERIC_SECRET_KEY = re.compile(
+    r"(pass|pwd|hash|secret|token|cookie|session|otp|totp|(^|_)pin($|_)|recovery|(^|_)codes?($|_)|"
+    r"api_?key|private|signature|nonce|challenge|seal|credential)",
+    re.IGNORECASE,
+)
+_COUNTER_KEY = re.compile(r"(count|tries|attempts|uses|version|ttl|max|limit|age)", re.IGNORECASE)
 
 
 def _value(field: str, value: Any, collection: str) -> Any:
@@ -108,8 +114,15 @@ def _value(field: str, value: Any, collection: str) -> Any:
         return value
     last = field.rsplit(".", 1)[-1]
     pattern = _CONTACT_KEY if collection in _PUBLIC_COLLECTIONS else _PERSONAL_KEY
-    if isinstance(value, (int, float, datetime)):
-        # Numbers and dates under personal keys (a phone number, a birth date).
+    if isinstance(value, datetime):
+        return PERSONAL if pattern.search(last) else value  # timestamps are kept (a birth date is not)
+    if isinstance(value, (int, float)):
+        # Numeric secrets (a PIN, an OTP, a numeric token) and the numbers of credential collections;
+        # counters stay visible. Phone numbers and similar under personal keys.
+        if _NUMERIC_SECRET_KEY.search(last):
+            return REDACTED
+        if collection in SECRET_COLLECTIONS and not _COUNTER_KEY.search(last):
+            return REDACTED
         return PERSONAL if pattern.search(last) else value
     if isinstance(value, (dict, list, tuple)):
         return scrub_tree(value, field, collection)
@@ -152,10 +165,14 @@ def scrub_tree(value: Any, key: str, collection: str) -> Any:
     keeps nothing the document view would hide.
     """
     if isinstance(value, dict):
+        private = value.get("is_private") is True
         out = {}
         for k, v in value.items():
             k = str(k)
             child = key if k.startswith("$") else (f"{key}.{k}" if key else k)
+            if private and isinstance(v, str) and not _SAFE_TEXT_KEY.search(k):
+                out[k] = PERSONAL  # a private organizer: name, e-mail, link, all hidden
+                continue
             out[k] = scrub_tree(v, child, collection)
         return out
     if isinstance(value, (list, tuple)):
@@ -188,6 +205,11 @@ def doc_entry(before: Optional[Dict[str, Any]], after: Optional[Dict[str, Any]],
         fields.append(entry)
     if before and after and not fields:
         return None  # only bookkeeping timestamps moved
+    if (before or {}).get("is_private") is True or (after or {}).get("is_private") is True:
+        for entry in fields:
+            for side in ("before", "after"):
+                if isinstance(entry.get(side), str) and not _SAFE_TEXT_KEY.search(entry["field"]):
+                    entry[side] = PERSONAL
     kind = "create" if before is None else ("delete" if after is None else "update")
     return {"id": doc_id, "kind": kind, "fields": fields[:MAX_LIST * 2]}
 
@@ -296,6 +318,8 @@ def build_change(entry: Dict[str, Any], before: Dict[str, Any], sink: Any, db_na
             item = doc_entry(old, new, collection)
             if item:
                 docs.append(item)
+    if op == "update" and not docs and known and not truncated and outcome.get("ok", True):
+        return None  # the write only moved bookkeeping fields (updated_at): no change to record
     docs, truncated = _fit_size(docs, truncated)
     run_id = via.get("run_id")
     change = {
