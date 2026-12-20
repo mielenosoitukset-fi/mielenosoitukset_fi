@@ -31,8 +31,11 @@ const EDGE_ROUTES: Record<AppRoute['name'], EdgeFamily | null> = {
   organization: 'events',
   detail: 'detail',
   information: 'info',
-  // Series pages carry ?occurrence= and their parents are not watched for changes.
-  series: null,
+  // A series page shows one occurrence (a demonstration) and the series' other
+  // occurrences, all watched like any demonstration. The parent's moderation
+  // flags in recu_demos are part of the Go API's change fingerprint, so hiding,
+  // rejecting or unapproving a series also purges html-events.
+  series: 'detail',
   pride: null,
   status: null,
   submit: null,
@@ -76,11 +79,21 @@ export function edgeFamily(route: AppRoute): EdgeFamily | null {
 /** Query parameters that never change the page; anything else is not cacheable. */
 const TRACKING_PARAMETER = /^(utm_[a-z_]+|fbclid|gclid|msclkid)$/;
 
-export function onlyTrackingQuery(search: string | undefined): boolean {
+export function onlyTrackingQuery(search: string | undefined, allowed: ReadonlySet<string> = NO_PARAMETERS): boolean {
   const query = new URLSearchParams(search ?? '');
-  for (const key of query.keys()) if (!TRACKING_PARAMETER.test(key)) return false;
+  const seen = new Set<string>();
+  for (const key of query.keys()) {
+    if (TRACKING_PARAMETER.test(key)) continue;
+    // One value per allowed parameter: a repeated key could select another occurrence.
+    if (!allowed.has(key) || seen.has(key)) return false;
+    seen.add(key);
+  }
   return true;
 }
+
+const NO_PARAMETERS: ReadonlySet<string> = new Set();
+/** A series page chooses its occurrence with ?occurrence=; nothing else changes it. */
+const SERIES_PARAMETERS: ReadonlySet<string> = new Set(['occurrence']);
 
 /** Response headers an eligible page may carry; anything else makes it ineligible. */
 const ALLOWED_HEADERS = new Set(['x-robots-tag']);
@@ -109,7 +122,7 @@ export function edgeCandidate(facts: EdgeFacts): EdgeCandidate | undefined {
   if (!family || facts.status !== 200 || facts.headOnly) return undefined;
   if (facts.sessionCookie || facts.privateRead || facts.doNotTrack) return undefined;
   if (facts.session.authenticated || facts.session.unverified) return undefined;
-  if (!onlyTrackingQuery(facts.search)) return undefined;
+  if (!onlyTrackingQuery(facts.search, facts.route.name === 'series' ? SERIES_PARAMETERS : NO_PARAMETERS)) return undefined;
   for (const name of Object.keys(facts.headers)) if (!ALLOWED_HEADERS.has(name.toLowerCase())) return undefined;
   const tags = ['html'];
   if (family === 'info') tags.push('html-info');

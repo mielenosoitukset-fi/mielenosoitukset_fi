@@ -14,6 +14,8 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -35,8 +37,9 @@ type changeSource interface {
 	DemonstrationFingerprint(ctx context.Context) (string, error)
 }
 
-// DemonstrationFingerprint is two cheap reads: the collection's document count
-// (metadata only) and the newest version value (one document).
+// DemonstrationFingerprint is the collection's document count (metadata only),
+// the newest version value (one document) and the moderation flags of the
+// series parents (a small projection of recu_demos).
 func (s mongoStore) DemonstrationFingerprint(ctx context.Context) (string, error) {
 	count, err := s.collection.EstimatedDocumentCount(ctx)
 	if err != nil {
@@ -49,7 +52,37 @@ func (s mongoStore) DemonstrationFingerprint(ctx context.Context) (string, error
 	if err != nil && !errors.Is(err, mongo.ErrNoDocuments) {
 		return "", err
 	}
-	return fmt.Sprintf("%d:%d", count, versionNumber(newest[versionField])), nil
+	// A failed series read must not stop the demonstration part from being
+	// watched: it reads as "unavailable", so the next good read counts as a
+	// change and purges once.
+	series, err := s.seriesModerationFingerprint(ctx)
+	if err != nil {
+		series = "unavailable"
+	}
+	return fmt.Sprintf("%d:%d:%s", count, versionNumber(newest[versionField]), series), nil
+}
+
+// seriesModerationFingerprint digests the moderation flags of every series
+// parent in recu_demos (approved, hide, rejected), which decide whether a
+// series page is public at all. Writers of recu_demos do not keep a version
+// field, so the flags themselves are read: a series hidden, rejected or
+// unapproved by any writer then changes the fingerprint, and the watch purges
+// html-events, which every edge-cached series page carries.
+func (s mongoStore) seriesModerationFingerprint(ctx context.Context) (string, error) {
+	cursor, err := s.collection.Database().Collection("recu_demos").Find(ctx, bson.M{},
+		options.Find().SetProjection(bson.M{"approved": 1, "hide": 1, "rejected": 1}).SetSort(bson.D{{Key: "_id", Value: 1}}))
+	if err != nil {
+		return "", err
+	}
+	defer cursor.Close(ctx)
+	digest := sha256.New()
+	for cursor.Next(ctx) {
+		digest.Write(cursor.Current)
+	}
+	if err := cursor.Err(); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(digest.Sum(nil))[:16], nil
 }
 
 // StartChangeWatch returns at once. onChange hooks run after each detected

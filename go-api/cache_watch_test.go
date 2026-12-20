@@ -208,4 +208,29 @@ func TestMongoFingerprintChangesOnInsertEditAndDelete(t *testing.T) {
 	if read() == edited {
 		t.Fatal("a delete did not change the fingerprint")
 	}
+	deleted := read()
+	parents := db.Collection("recu_demos")
+	parent := bson.NewObjectID()
+	if _, err := parents.InsertOne(ctx, bson.M{"_id": parent, "title": "Series", "approved": true}); err != nil {
+		t.Fatal(err)
+	}
+	approved := read()
+	if approved == deleted {
+		t.Fatal("a new series parent did not change the fingerprint")
+	}
+	if _, err := parents.UpdateOne(ctx, bson.M{"_id": parent}, bson.M{"$set": bson.M{"title": "Renamed"}}); err != nil {
+		t.Fatal(err)
+	}
+	if read() != approved {
+		t.Fatal("a series edit that leaves moderation alone changed the fingerprint")
+	}
+	for _, change := range []bson.M{{"hide": true}, {"hide": false, "rejected": true}, {"rejected": false, "approved": false}} {
+		before := read()
+		if _, err := parents.UpdateOne(ctx, bson.M{"_id": parent}, bson.M{"$set": change}); err != nil {
+			t.Fatal(err)
+		}
+		if read() == before {
+			t.Fatalf("series moderation change %v did not change the fingerprint", change)
+		}
+	}
 }

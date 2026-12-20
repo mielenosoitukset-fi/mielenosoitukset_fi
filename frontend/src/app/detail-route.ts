@@ -1,7 +1,7 @@
 import type { AppConfig } from './config';
 import { detailPath } from './detail';
 import type { RouteMeta } from './routes';
-import { cacheGeneration, ttlCache } from './server-cache';
+import { cacheGeneration, sentNoStore, ttlCache } from './server-cache';
 import { uploadedImage } from '../lib/event-image';
 import { parseDetail } from '../components/detail/useDemonstration';
 import { parseRelated } from '../components/detail/useRelatedDemos';
@@ -66,7 +66,9 @@ export type SeriesOccurrence = {
 };
 
 export type SeriesLoad =
-  | { status: 'ready'; parent: string; occurrences: SeriesOccurrence[]; indexable: boolean }
+  /** `outdated`: the API answered with no-store (it may predate the latest change), so the
+   * answer is not kept and the page built from it is not edge-cached. */
+  | { status: 'ready'; parent: string; occurrences: SeriesOccurrence[]; indexable: boolean; outdated?: boolean }
   | { status: 'not-found' }
   | { status: 'unavailable' };
 
@@ -445,14 +447,16 @@ export async function loadSeries(
       .filter((entry): entry is SeriesOccurrence => entry !== null);
     const windowStart = isoDay(-365);
     const windowEnd = isoDay(NOINDEX_HORIZON_DAYS);
+    const outdated = sentNoStore(response);
     const loaded = {
       status: 'ready' as const,
       parent,
       occurrences,
+      outdated,
       indexable: occurrences.some((occurrence) => !occurrence.cancelled && occurrence.date !== null
         && occurrence.date >= windowStart && occurrence.date <= windowEnd),
     };
-    seriesCache.set(key, loaded, since);
+    if (!outdated) seriesCache.set(key, loaded, since);
     return loaded;
   } catch {
     return { status: 'unavailable' };

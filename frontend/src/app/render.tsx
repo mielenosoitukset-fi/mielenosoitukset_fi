@@ -226,11 +226,12 @@ export const SPECULATION_RULES = JSON.stringify({
   prefetch: [{
     where: { and: [
       { href_matches: PREFETCH_PATHS.map(pathname => ({ pathname })) },
-      // Series pages are never edge-cached, and Cloudflare refuses a prefetch it cannot serve
-      // from its cache, so fetching them ahead is a wasted request. Links with a query are skipped
-      // for the same reason: the host never marks them cacheable.
-      { not: { href_matches: { pathname: '/demonstration/*/children' } } },
-      { not: { href_matches: { pathname: '*', search: '(.+)' } } },
+      // Cloudflare refuses a prefetch it cannot serve from its cache, so only links the host
+      // marks cacheable are fetched ahead: no query, except a series page choosing its occurrence.
+      { or: [
+        { not: { href_matches: { pathname: '*', search: '(.+)' } } },
+        { href_matches: { pathname: '/demonstration/*/children', search: 'occurrence=([^&]+)' } },
+      ] },
       { not: { selector_matches: '[rel~="nofollow"], [data-no-prefetch], [download], [target="_blank"]' } },
     ] },
     eagerness: 'moderate',
@@ -932,6 +933,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
 
   if (route.name === 'series') {
     const loaded = await loadSeries(route.parent, config, readBase);
+    if (loaded.status === 'ready' && loaded.outdated) outdatedRead = true;
     if (loaded.status === 'unavailable') {
       return { status: 503, html: unavailableDocument(config.locale), headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } };
     }
