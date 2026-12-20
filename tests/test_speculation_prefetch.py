@@ -136,6 +136,9 @@ def test_rules_prefetch_only_edge_cacheable_links(tmp_path):
         "/admin/dashboard": False,
         "/submit": False,
     }
+    probe = subprocess.run(["node", "-e", "process.exit(typeof URLPattern === 'function' ? 0 : 3)"])
+    if probe.returncode == 3:
+        pytest.skip("This Node has no URLPattern (Node 23.8 or newer has it).")
     result = subprocess.run(["node", "-e", EVALUATOR, rules, json.dumps(list(expected))],
                             capture_output=True, text=True, check=True)
     assert json.loads(result.stdout) == expected
