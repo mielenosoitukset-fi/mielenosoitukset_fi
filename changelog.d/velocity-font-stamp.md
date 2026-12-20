@@ -1,0 +1,1 @@
+- The site's Inter font files are now kept by the browser for a year instead of being rechecked every few minutes.

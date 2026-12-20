@@ -41,7 +41,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CSS = ROOT / "mielenosoitukset_fi" / "static" / "css"
 FONT_DIR = "/static/fonts/inter"
-FONT_VERSION = "v21"
+FONT_FILES = ROOT / "mielenosoitukset_fi" / "static" / "fonts" / "inter"
+
+
+def font_stamp(subset: str) -> str:
+    """Content stamp of one font file, so the server can keep it for a year (static_cache.py)."""
+    return hashlib.sha256((FONT_FILES / f"inter-{subset}.woff2").read_bytes()).hexdigest()[:10]
+
+
 # Google Fonts css2 for Inter 300-800 (Chrome), 2026-12-11: subset -> unicode-range.
 # Each subset is one variable file; Google declares one face per weight.
 INTER_SUBSETS = {
@@ -92,7 +99,7 @@ def fonts_css() -> str:
             for weight in WEIGHTS:
                 lines.append(
                     f"@font-face{{font-family:'{family}';font-style:normal;font-weight:{weight};font-display:swap;"
-                    f"src:url({FONT_DIR}/inter-{subset}.woff2?{FONT_VERSION}) format('woff2');"
+                    f"src:url({FONT_DIR}/inter-{subset}.woff2?v={font_stamp(subset)}) format('woff2');"
                     f"unicode-range:{unicode_range}}}")
     lines.append("/* Metric-matched fallback used while Inter loads, so the swap barely moves text. Limited to the")
     lines.append("   characters Inter has, so the others (arrows, for example) keep the next family in the stack. */")
