@@ -1,4 +1,4 @@
-import { noRead, sentNoStore, ttlCache, type ApiRead } from './server-cache';
+import { cacheGeneration, noRead, pendingReads, sentNoStore, settleRead, ttlCache, type ApiRead } from './server-cache';
 import { findCity, helsinkiDay } from './cities';
 import type { Page } from '../components/listings/types';
 
@@ -55,7 +55,7 @@ export function selectedDay(month: CalendarMonth, data: CalendarData | null, sea
 }
 
 const months = ttlCache<CalendarData>(60_000, 64);
-const pending = new Map<string, Promise<ApiRead<CalendarData>>>();
+const pending = pendingReads<Promise<ApiRead<CalendarData>>>();
 /** One calendar period; `outdated` when the API answered with `no-store` (see ApiRead). */
 export async function loadCalendar(base: string, month: CalendarMonth): Promise<ApiRead<CalendarData>> {
   const key = `${base}/calendar/${month.year}${month.month ? `/${month.month}` : ''}${month.city ? `?city=${encodeURIComponent(month.city)}` : ''}`;
@@ -63,7 +63,8 @@ export async function loadCalendar(base: string, month: CalendarMonth): Promise<
   if (cached) return { data: cached, outdated: false };
   if (pending.has(key)) return pending.get(key)!;
   if (pending.size >= 8) return noRead();
-  const request = (async (): Promise<ApiRead<CalendarData>> => {
+  const since = cacheGeneration();
+  const request: Promise<ApiRead<CalendarData>> = (async (): Promise<ApiRead<CalendarData>> => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 1500);
     try {
@@ -72,11 +73,11 @@ export async function loadCalendar(base: string, month: CalendarMonth): Promise<
       const data = readCalendar(await response.json(), month);
       if (!data) return noRead();
       const outdated = sentNoStore(response);
-      if (!outdated) months.set(key, data);
+      if (!outdated) months.set(key, data, since);
       return { data, outdated };
     } catch { return noRead(); }
     finally { clearTimeout(timer); }
-  })().finally(() => pending.delete(key));
+  })().finally(() => settleRead(pending, key, request));
   pending.set(key, request);
   return request;
 }
