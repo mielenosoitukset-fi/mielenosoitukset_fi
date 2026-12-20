@@ -7,10 +7,12 @@ set -euo pipefail
 
 expected_sha=${1:?full commit SHA required}
 repo_dir=${PRODUCTION_REPO_DIR:-/var/www/mielenosoitukset_fi}
-include=/etc/apache2/mielenosoitukset-react-ssr.conf
-vhost=/etc/apache2/sites-enabled/mielenosoitukset-le-ssl.conf
+include=${APACHE_ROUTING_INCLUDE:-/etc/apache2/mielenosoitukset-react-ssr.conf}
+vhost=${APACHE_ROUTING_VHOST:-/etc/apache2/sites-enabled/mielenosoitukset-le-ssl.conf}
 reviewed="$repo_dir/deploy/apache/react-ssr-routing.conf"
-backup_root=/root/apache-backups
+backup_root=${ROUTING_BACKUP_ROOT:-/root/apache-backups}
+probe_tmp=${ROUTING_PROBE_TMPDIR:-/run}
+known_good=${APACHE_KNOWN_GOOD_SCRIPT:-$repo_dir/deploy/apache_known_good.sh}
 probe_host=mielenosoitukset.fi
 host_http=http://127.0.0.1:8090
 # Keep this list in sync with the RewriteRules in react-ssr-routing.conf: a path
@@ -63,8 +65,82 @@ if [[ -n $proxy_line && $include_line -ge $proxy_line ]]; then
   exit 1
 fi
 
+# The vhost restricts the origin to Cloudflare peer addresses, so a loopback TLS
+# request always answers 403. Verify the app host directly, then verify the
+# public URL; a Cloudflare challenge is reported instead of rolling back a
+# correct include, but a public page without the app host's markup is a real
+# routing failure and does roll back.
+probe_origin() {
+  local path=$1 body
+  body=$(mktemp "$probe_tmp/moso-routing-probe.XXXXXX")
+  if ! curl --fail --silent --show-error --max-time 10 \
+      --output "$body" "${host_http}${path}"; then
+    rm -f -- "$body"
+    log "the app host did not answer ${path}"
+    return 1
+  fi
+  if ! grep -q -- "$host_marker" "$body"; then
+    rm -f -- "$body"
+    log "the app host answered ${path} without its own assets"
+    return 1
+  fi
+  rm -f -- "$body"
+  return 0
+}
+
+probe_public() {
+  local path=$1 body status
+  body=$(mktemp "$probe_tmp/moso-routing-probe.XXXXXX")
+  status=$(curl --silent --show-error --max-time 20 \
+    --dump-header "${body}.headers" --output "$body" --write-out '%{http_code}' \
+    "https://${probe_host}${path}" 2>/dev/null) || true
+  [[ $status =~ ^[0-9]{3}$ ]] || status=000
+  if [[ $status == 000 ]]; then
+    rm -f -- "$body" "${body}.headers"
+    log "warning: the public page ${path} was unreachable; routing is verified on the app host only"
+    return 0
+  fi
+  if [[ $status == 403 ]] && grep -qi 'cf-mitigated: *challenge' "${body}.headers"; then
+    rm -f -- "$body" "${body}.headers"
+    log "warning: Cloudflare challenged the public probe for ${path}; routing is verified on the app host only"
+    return 0
+  fi
+  if [[ $status != 200 ]] || ! grep -q -- "$host_marker" "$body"; then
+    rm -f -- "$body" "${body}.headers"
+    log "the public page ${path} answered ${status} without the app host markup"
+    return 1
+  fi
+  rm -f -- "$body" "${body}.headers"
+  return 0
+}
+
+probe_all() {
+  local path
+  for path in "${routed_paths[@]}"; do
+    retry 3 2 probe_origin "$path" || return 1
+    retry 3 2 probe_public "$path" || return 1
+  done
+}
+
+# Record fingerprint $2 as known good for commit $1, only ever called after every probe passed.
+record_known_good() {
+  if [[ -z $2 ]]; then
+    log "warning: no config fingerprint to record; known-good record not updated"
+  elif ! "$known_good" write "$1" "$2"; then
+    log "warning: could not record the known-good Apache config fingerprint"
+  fi
+}
+
 if cmp -s "$reviewed" "$include"; then
   log "routing include already matches ${expected_sha}"
+  # Nothing to change, but refresh the known-good record once the pages answer.
+  # Fingerprint first, so the record describes the config that was probed.
+  config_fp=$("$known_good" hash) || config_fp=
+  if probe_all; then
+    record_known_good "$expected_sha" "$config_fp"
+  else
+    log "warning: the routed pages failed their probes; known-good record not updated"
+  fi
   exit 0
 fi
 
@@ -217,64 +293,16 @@ trap 'status=$?; if [[ $status -ne 0 ]]; then restore; fi; exit $status' EXIT
 install -m 0644 "$reviewed" "$include"
 apache2ctl configtest
 systemctl reload apache2
-
-# The vhost restricts the origin to Cloudflare peer addresses, so a loopback TLS
-# request always answers 403. Verify the app host directly, then verify the
-# public URL; a Cloudflare challenge is reported instead of rolling back a
-# correct include, but a public page without the app host's markup is a real
-# routing failure and does roll back.
-probe_origin() {
-  local path=$1 body
-  body=$(mktemp /run/moso-routing-probe.XXXXXX)
-  if ! curl --fail --silent --show-error --max-time 10 \
-      --output "$body" "${host_http}${path}"; then
-    rm -f -- "$body"
-    log "the app host did not answer ${path}"
-    return 1
-  fi
-  if ! grep -q -- "$host_marker" "$body"; then
-    rm -f -- "$body"
-    log "the app host answered ${path} without its own assets"
-    return 1
-  fi
-  rm -f -- "$body"
-  return 0
+# Fingerprint the config that is now live, before the probes: this is the config they verify.
+config_fp=$("$known_good" hash) || {
+  config_fp=
+  log "warning: could not fingerprint the Apache config; it will not be recorded"
 }
 
-probe_public() {
-  local path=$1 body status
-  body=$(mktemp /run/moso-routing-probe.XXXXXX)
-  status=$(curl --silent --show-error --max-time 20 \
-    --dump-header "${body}.headers" --output "$body" --write-out '%{http_code}' \
-    "https://${probe_host}${path}" 2>/dev/null) || true
-  [[ $status =~ ^[0-9]{3}$ ]] || status=000
-  if [[ $status == 000 ]]; then
-    rm -f -- "$body" "${body}.headers"
-    log "warning: the public page ${path} was unreachable; routing is verified on the app host only"
-    return 0
-  fi
-  if [[ $status == 403 ]] && grep -qi 'cf-mitigated: *challenge' "${body}.headers"; then
-    rm -f -- "$body" "${body}.headers"
-    log "warning: Cloudflare challenged the public probe for ${path}; routing is verified on the app host only"
-    return 0
-  fi
-  if [[ $status != 200 ]] || ! grep -q -- "$host_marker" "$body"; then
-    rm -f -- "$body" "${body}.headers"
-    log "the public page ${path} answered ${status} without the app host markup"
-    return 1
-  fi
-  rm -f -- "$body" "${body}.headers"
-  return 0
-}
-
-for path in "${routed_paths[@]}"; do
-  retry 3 2 probe_origin "$path"
-  retry 3 2 probe_public "$path"
-done
+probe_all
 
 trap - EXIT
 log "routing include is active; previous version saved at ${backup}"
-# Every check passed: record this config as known good, so a later graceful
-# reload can confirm the config on disk is the one this release verified.
-"$repo_dir/deploy/apache_known_good.sh" write "$expected_sha" ||
-  log "warning: could not record the known-good Apache config fingerprint"
+# Every probe passed: record the fingerprint taken right after the reload as known
+# good, so a later graceful reload can confirm the config on disk is the one verified.
+record_known_good "$expected_sha" "$config_fp"

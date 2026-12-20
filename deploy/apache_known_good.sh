@@ -1,41 +1,98 @@
 #!/usr/bin/env bash
 # Record or check a fingerprint of the active Apache configuration.
 #
-#   apache_known_good.sh hash             print the fingerprint of the active config
-#   apache_known_good.sh write <sha>      record it as known good for commit <sha> (root)
-#   apache_known_good.sh check            exit 0 only if the active config matches the record
+#   apache_known_good.sh hash                    print the fingerprint of the active config
+#   apache_known_good.sh write <sha> [<fp>]      record a fingerprint as known good for commit <sha> (root);
+#                                                <fp> is a fingerprint taken earlier, default: take it now
+#   apache_known_good.sh check                   exit 0 only if the active config matches the record
 #
 # The fingerprint is the sha256 of the sorted "sha256  path" list of every file under the
 # Apache config directory, following symlinks, so a changed, added, removed, enabled or
 # disabled file changes it. A config-syntax test only checks syntax; this tells a later
 # operator that the config on disk is the one a release verified.
 #
+# Any failure while fingerprinting (missing or unreadable directory, a file that cannot be
+# read or vanishes mid-run, a symlink loop, no files at all) is an error: nothing is
+# printed, recorded or accepted.
+#
 # The record is written only after a release's health checks pass (release_routing.sh).
-# Format: one line "<fingerprint> <UTC time> <commit sha>".
+# Format: one line "<fingerprint> <UTC time> <commit sha>". Its directory must be owned by
+# root and not writable by group or others, otherwise the record is neither written nor trusted.
+#
+# Test overrides (environment): APACHE_CONF_DIR, APACHE_KNOWN_GOOD_FILE, and
+# APACHE_KNOWN_GOOD_OWNER_UID (the uid that must own the record directory, default 0).
 set -euo pipefail
 
 conf_dir=${APACHE_CONF_DIR:-/etc/apache2}
 record=${APACHE_KNOWN_GOOD_FILE:-/var/lib/mielenosoitukset/apache-known-good}
+owner_uid=${APACHE_KNOWN_GOOD_OWNER_UID:-0}
 
+die() { echo "apache_known_good.sh: $*" >&2; exit 1; }
+
+# Every step is checked by hand: this runs inside $(...) on a path where errexit is off.
 fingerprint() {
-  (cd "$conf_dir" && find -L . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) | sha256sum | cut -d' ' -f1
+  local work
+  [[ -d $conf_dir && -r $conf_dir && -x $conf_dir ]] || { echo "apache_known_good.sh: cannot read $conf_dir" >&2; return 1; }
+  work=$(mktemp -d) || return 1
+  if ! _fingerprint_into "$work"; then
+    rm -rf -- "$work"
+    return 1
+  fi
+  rm -rf -- "$work"
+}
+
+_fingerprint_into() {
+  local work=$1
+  (cd "$conf_dir" && find -L . -type f -print0 > "$work/files") || { echo "apache_known_good.sh: listing $conf_dir failed" >&2; return 1; }
+  LC_ALL=C sort -z "$work/files" > "$work/sorted" || return 1
+  [[ -s $work/sorted ]] || { echo "apache_known_good.sh: no files under $conf_dir" >&2; return 1; }
+  (cd "$conf_dir" && xargs -0 sha256sum < "$work/sorted" > "$work/sums") || { echo "apache_known_good.sh: hashing files under $conf_dir failed" >&2; return 1; }
+  [[ -s $work/sums ]] || return 1
+  sha256sum < "$work/sums" | cut -d' ' -f1
+}
+
+# The record directory must be a real directory owned by root and closed to group/others.
+safe_record_dir() {
+  local dir=$1 owner mode
+  [[ -d $dir && ! -L $dir ]] || return 1
+  read -r owner mode < <(stat -c '%u %a' "$dir" 2>/dev/null || stat -f '%u %Lp' "$dir") || return 1
+  [[ $owner == "$owner_uid" ]] || return 1
+  [[ $mode =~ ^[0-7]+$ ]] || return 1
+  (( (8#$mode & 8#022) == 0 ))
 }
 
 case "${1:-}" in
-  hash) fingerprint ;;
+  hash)
+    fp=$(fingerprint) || exit 1
+    printf '%s\n' "$fp"
+    ;;
   write)
     sha=${2:?commit sha required}
     [[ $sha =~ ^[0-9a-f]{40}$ ]] || { echo "apache_known_good.sh: expected a full 40-character commit SHA" >&2; exit 2; }
-    install -d -m 0755 "$(dirname "$record")"
-    tmp=$(mktemp "${record}.XXXXXX")
-    printf '%s %s %s\n' "$(fingerprint)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$sha" > "$tmp"
-    chmod 0644 "$tmp"
-    mv -f "$tmp" "$record"
+    if [[ -n ${3:-} ]]; then
+      fp=$3
+      [[ $fp =~ ^[0-9a-f]{64}$ ]] || { echo "apache_known_good.sh: expected a 64-character hex fingerprint" >&2; exit 2; }
+    else
+      fp=$(fingerprint) || exit 1
+    fi
+    dir=$(dirname "$record")
+    # Create only when missing; an existing directory is never adjusted, only verified.
+    [[ -d $dir ]] || install -d -m 0755 "$dir" || die "cannot create $dir"
+    safe_record_dir "$dir" || die "$dir must be a directory owned by uid $owner_uid and not writable by group or others"
+    tmp=$(mktemp "${record}.XXXXXX") || die "cannot create a temporary record"
+    now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    if ! { printf '%s %s %s\n' "$fp" "$now" "$sha" > "$tmp" && chmod 0644 "$tmp" && mv -f "$tmp" "$record"; }; then
+      rm -f -- "$tmp"
+      die "cannot write $record"
+    fi
     ;;
   check)
-    [[ -f $record ]] || { echo "apache_known_good.sh: no known-good record" >&2; exit 1; }
-    want=$(cut -d' ' -f1 "$record")
-    [[ $want == "$(fingerprint)" ]] || { echo "apache_known_good.sh: the active config differs from the known-good record" >&2; exit 1; }
+    safe_record_dir "$(dirname "$record")" || die "the record directory is missing or not trusted"
+    [[ -f $record && ! -L $record ]] || die "no known-good record"
+    want=$(cut -d' ' -f1 "$record") || die "cannot read the record"
+    [[ $want =~ ^[0-9a-f]{64}$ ]] || die "the known-good record is malformed"
+    have=$(fingerprint) || exit 1
+    [[ $want == "$have" ]] || die "the active config differs from the known-good record"
     ;;
-  *) echo "usage: apache_known_good.sh hash | write <sha> | check" >&2; exit 2 ;;
+  *) echo "usage: apache_known_good.sh hash | write <sha> [<fingerprint>] | check" >&2; exit 2 ;;
 esac
