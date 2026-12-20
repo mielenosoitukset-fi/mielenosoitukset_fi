@@ -33,6 +33,7 @@ const (
 	auditSchemaVersion  = 1
 	auditDefaultDays    = 730
 	auditRedacted       = "[redacted]"
+	auditPrivateMask    = "[henkilötieto]"
 	auditMaxString      = 300
 	auditMaxList        = 50
 	auditMaxDepth       = 8
@@ -125,8 +126,12 @@ func auditRedact(value any, mode auditRedactMode, key string, depth int) any {
 	}
 	idKey := last != "" && auditIDKey.MatchString(last)
 	secretKey := key != "" && auditSecretKey.MatchString(key) && !idKey
-	redactField := func(k string, v any) (string, any) {
+	redactField := func(k string, v any, private bool) (string, any) {
 		var child string
+		if text, isString := v.(string); private && isString && !auditIDKey.MatchString(k) && text != auditRedacted {
+			// A private organizer (is_private: true): name, e-mail and link are hidden.
+			return k, auditPrivateMask
+		}
 		switch {
 		case k == "$or" || k == "$and" || k == "$nor":
 			child = ""
@@ -145,22 +150,30 @@ func auditRedact(value any, mode auditRedactMode, key string, depth int) any {
 	switch v := value.(type) {
 	case bson.D:
 		out := bson.D{}
+		private := false
 		for _, e := range v {
-			k, r := redactField(e.Key, e.Value)
+			if e.Key == "is_private" && e.Value == true {
+				private = true
+			}
+		}
+		for _, e := range v {
+			k, r := redactField(e.Key, e.Value, private)
 			out = append(out, bson.E{Key: k, Value: r})
 		}
 		return out
 	case bson.M:
 		out := bson.M{}
+		private := v["is_private"] == true
 		for k, item := range v {
-			k, r := redactField(k, item)
+			k, r := redactField(k, item, private)
 			out[k] = r
 		}
 		return out
 	case map[string]any:
 		out := map[string]any{}
+		private := v["is_private"] == true
 		for k, item := range v {
-			k, r := redactField(k, item)
+			k, r := redactField(k, item, private)
 			out[k] = r
 		}
 		return out
