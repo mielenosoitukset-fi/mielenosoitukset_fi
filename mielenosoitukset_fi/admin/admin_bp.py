@@ -1463,18 +1463,28 @@ def background_job_detail(job_key):
     change_collection = (request.args.get("collection") or "").strip()
     if change_collection:
         job_changes_query["collection"] = change_collection
-    job_changes_total = mongo[job_changes_store.JOB_CHANGES_COLLECTION].count_documents(job_changes_query)
-    job_changes = list(
-        mongo[job_changes_store.JOB_CHANGES_COLLECTION]
-        .find(job_changes_query)
-        .sort([("at", -1), ("_id", -1)])
-        .limit(changes_limit)
+    # Field values before and after can hold anything a job touches, so only
+    # admins who may manage jobs read them; viewers see the per-run counts.
+    can_read_changes = current_user.has_permission("MANAGE_BACKGROUND_JOBS")
+    job_changes_total = (
+        mongo[job_changes_store.JOB_CHANGES_COLLECTION].count_documents(job_changes_query)
+        if can_read_changes
+        else 0
     )
-    job_change_collections = sorted(
-        mongo[job_changes_store.JOB_CHANGES_COLLECTION].distinct(
-            "collection", {k: v for k, v in job_changes_query.items() if k != "collection"}
+    job_changes = []
+    job_change_collections = []
+    if can_read_changes:
+        job_changes = list(
+            mongo[job_changes_store.JOB_CHANGES_COLLECTION]
+            .find(job_changes_query)
+            .sort([("at", -1), ("_id", -1)])
+            .limit(changes_limit)
         )
-    )
+        job_change_collections = sorted(
+            mongo[job_changes_store.JOB_CHANGES_COLLECTION].distinct(
+                "collection", {k: v for k, v in job_changes_query.items() if k != "collection"}
+            )
+        )
     run_change_counts = job_changes_store.summarize(
         mongo, job_key, [run.get("id") for run in runs] + ([selected_run_id] if selected_run_id else [])
     )
@@ -1490,6 +1500,7 @@ def background_job_detail(job_key):
     )
     return render_template(
         f"{_ADMIN_TEMPLATE_FOLDER}background_job_detail.html",
+        can_read_changes=can_read_changes,
         job_changes=job_changes,
         job_changes_total=job_changes_total,
         changes_limit=changes_limit,

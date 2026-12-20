@@ -551,7 +551,7 @@ class _Sink:
     def read_docs(self, db_name: str, collection: str, flt: Dict[str, Any], limit: int):
         """Stored documents matching ``flt`` (job runs read around each write); None on failure."""
         try:
-            cursor = self._get_client()[db_name][collection].find(flt).limit(limit)
+            cursor = self._get_client()[db_name][collection].find(flt, max_time_ms=1500).limit(limit)
             return list(cursor)
         except Exception:
             logger.warning("Job change capture could not read %s", collection, exc_info=True)

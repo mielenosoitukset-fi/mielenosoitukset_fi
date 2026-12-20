@@ -150,3 +150,32 @@ def test_large_updates_keep_the_first_documents_and_say_so():
              {"ok": 1, "n": len(rows), "nModified": len(rows)}, mutate)
     change = store.changes[0]
     assert len(change["docs"]) == job_changes.DOC_CAP and change["docs_truncated"] is True
+
+
+def test_command_bodies_and_nested_lists_are_scrubbed_too():
+    doc_id = ObjectId()
+    store = _Store({"cases": [{"_id": doc_id, "status": "open"}]})
+    listener = AuditCommandListener(sink=store)
+    cmd = {"update": "cases", "updates": [{
+        "q": {"_id": doc_id},
+        "u": {"$set": {"reporter_email": "r@example.org", "status": "closed",
+                       "participants": [{"name": "Matti Meikäläinen", "phone": "040 123 4567"}],
+                       "note": "soita 040 123 4567 tai +358 40 123 4567"}}}]}
+    with audit_scope("job", "auto_close_cases", run_id="r8"):
+        _run(listener, store, "update", cmd, {"ok": 1, "n": 1, "nModified": 1})
+    text = str(store.changes)
+    for leak in ("r@example.org", "Matti", "040 123 4567", "+358 40 123 4567"):
+        assert leak not in text, leak
+    setop = store.changes[0]["change"][0]["$set"]
+    assert setop["status"] == "closed" and setop["reporter_email"] == job_changes.PERSONAL
+
+
+def test_insert_command_body_hides_contact_details_and_keeps_dates():
+    store = _Store()
+    listener = AuditCommandListener(sink=store)
+    doc = {"_id": ObjectId(), "email": "a@example.org", "name": "Liisa", "note": "2026-12-20 12:00 klo"}
+    with audit_scope("job", "x", run_id="r9"):
+        _run(listener, store, "insert", {"insert": "tickets", "documents": [doc]}, {"ok": 1, "n": 1})
+    body = store.changes[0]["change"][0]
+    assert body["email"] == job_changes.PERSONAL and body["name"] == job_changes.PERSONAL
+    assert body["note"] == "2026-12-20 12:00 klo"

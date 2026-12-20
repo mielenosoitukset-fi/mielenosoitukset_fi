@@ -160,3 +160,27 @@ def test_background_job_detail_lists_every_recorded_change_with_before_and_after
     ).get_data(as_text=True)
     assert "<code>cases</code>" in filtered
     assert "<code>tickets</code></span>" not in filtered
+
+
+def test_background_job_detail_change_limit_and_object_id_links(app, admin_client, db):
+    from bson import ObjectId
+
+    app.extensions["job_manager"] = _JobManagerStub([])
+    db.background_job_changes.delete_many({"job_key": "example_job"})
+    demo_id = ObjectId()
+    db.background_job_changes.insert_one(
+        {
+            "at": utcnow(),
+            "job_key": "example_job",
+            "run_id": "run-9",
+            "collection": "demonstrations",
+            "op": "update",
+            "doc_ids": [demo_id],
+            "docs": [{"id": demo_id, "kind": "update", "fields": [{"field": "hide", "before": False, "after": True}]}],
+            "outcome": {"ok": True, "n": 1},
+        }
+    )
+    for value in ("5000", "-3", "abc"):
+        response = admin_client.get(f"/admin/background-jobs/example_job?changes={value}")
+        assert response.status_code == 200
+    assert f"/admin/demo/{demo_id}" in response.get_data(as_text=True) or str(demo_id) in response.get_data(as_text=True)

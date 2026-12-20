@@ -65,7 +65,10 @@ _PERSONAL_VALUE = re.compile(
 # Public listings carry venue addresses and organiser names on purpose; only
 # direct contact details are hidden there.
 _PUBLIC_COLLECTIONS = frozenset({"demonstrations", "organizations"})
-_CONTACT_KEY = re.compile(r"(e_?mail|sahkoposti|phone|puhelin|tel$)", re.IGNORECASE)
+_CONTACT_KEY = re.compile(
+    r"(e_?mail|sahkoposti|phone|puhelin|tel$|submitter|reporter|reported_by|author_name|creator_name|sender)",
+    re.IGNORECASE,
+)
 
 
 def _flat(value: Any, prefix: str = "", out: Optional[Dict[str, Any]] = None, depth: int = 0) -> Dict[str, Any]:
@@ -94,16 +97,38 @@ def _value(field: str, value: Any, collection: str) -> Any:
 _EMAIL_IN_TEXT = re.compile(r"[^@\s<>\"']+@[^@\s<>\"']+\.[^@\s<>\"']+")
 
 
+_PHONE_IN_TEXT = re.compile(r"(?<![\w.+-])(?:\+\d{1,3}|0)[\s-]?\d{1,3}(?:[\s-]?\d{2,4}){2,3}(?![\w-])")
+
+
 def _personal_values(value: Any) -> Any:
     if isinstance(value, str):
         if _PERSONAL_VALUE.match(value.strip()):
             return PERSONAL
-        return _EMAIL_IN_TEXT.sub(PERSONAL, value)
+        return _PHONE_IN_TEXT.sub(PERSONAL, _EMAIL_IN_TEXT.sub(PERSONAL, value))
     if isinstance(value, list):
         return [_personal_values(v) for v in value]
     if isinstance(value, dict):
         return {k: _personal_values(v) for k, v in value.items()}
     return value
+
+
+def scrub_tree(value: Any, key: str, collection: str) -> Any:
+    """Apply the personal-data rules to a nested structure (commands, filters, lists).
+
+    Keys are checked at every level, also inside lists of records and under
+    update operators (``$set`` passes its parent key on), so the command body
+    keeps nothing the document view would hide.
+    """
+    if isinstance(value, dict):
+        out = {}
+        for k, v in value.items():
+            k = str(k)
+            child = key if k.startswith("$") else (f"{key}.{k}" if key else k)
+            out[k] = scrub_tree(v, child, collection)
+        return out
+    if isinstance(value, (list, tuple)):
+        return [scrub_tree(v, key, collection) for v in value]
+    return _value(key, value, collection) if key else _personal_values(value)
 
 
 def doc_entry(before: Optional[Dict[str, Any]], after: Optional[Dict[str, Any]], collection: str) -> Optional[Dict[str, Any]]:
@@ -137,9 +162,9 @@ def doc_entry(before: Optional[Dict[str, Any]], after: Optional[Dict[str, Any]],
 # --------------------------------------------------------------------------- #
 def _filters(command_name: str, command: Dict[str, Any]) -> List[Dict[str, Any]]:
     if command_name == "update":
-        return [u.get("q") or {} for u in (command.get("updates") or [])[:20]]
+        return [u.get("q") or {} for u in (command.get("updates") or [])[:5]]
     if command_name == "delete":
-        return [d.get("q") or {} for d in (command.get("deletes") or [])[:20]]
+        return [d.get("q") or {} for d in (command.get("deletes") or [])[:5]]
     if command_name in ("findAndModify", "findandmodify"):
         return [command.get("query") or {}]
     return []
@@ -221,8 +246,8 @@ def build_change(entry: Dict[str, Any], before: Dict[str, Any], sink: Any, db_na
         "docs_known": known,
         "count": entry.get("count"),
         "outcome": outcome,
-        "change": entry.get("change"),
-        "filter": entry.get("filter"),
+        "change": scrub_tree(entry.get("change"), "", collection),
+        "filter": scrub_tree(entry.get("filter"), "", collection),
         "host": via.get("host"),
         "pid": via.get("pid"),
     }

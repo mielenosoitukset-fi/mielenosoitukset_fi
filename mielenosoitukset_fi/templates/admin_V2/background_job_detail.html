@@ -184,7 +184,13 @@
     </header>
 
     <div class="history-body">
-      {% if job_changes %}
+      {% if not can_read_changes %}
+        <div class="admin-empty-state">
+          <i class="admin-empty-state__icon fa-solid fa-lock" aria-hidden="true"></i>
+          <strong class="admin-empty-state__title">{{ _('Tarkat muutokset vaativat työnhallinnan oikeuden') }}</strong>
+          <p>{{ _('Kirjausten kenttäarvot näkee vain ylläpitäjä, jolla on oikeus hallita taustatöitä. Ajokohtaiset määrät näkyvät ajoluettelossa.') }}</p>
+        </div>
+      {% elif job_changes %}
         <div class="admin-stack">
           {% for ev in job_changes %}
             {% set op_label = {'insert': _('Luotu'), 'update': _('Muokattu'), 'delete': _('Poistettu')}.get(ev.op, ev.op) %}

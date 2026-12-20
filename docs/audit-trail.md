@@ -133,6 +133,12 @@ written to `background_job_changes` (`utils/job_changes.py`), which has no TTL:
   names, only contact details are hidden). A retention job that wipes personal
   data therefore cannot leave a copy in a log that never expires.
 
+The command bodies (`change`, `filter`) get the same personal-data scrub, at every
+nesting level. Storage grows with job activity and nothing prunes it; watch
+`background_job_changes` size. The field values are shown only to admins with
+`MANAGE_BACKGROUND_JOBS`; viewers see per-run counts. Reads around each write
+use `maxTimeMS` 1500 and happen only inside job runs.
+
 Shown at `/admin/background-jobs/<job>`: "Kaikki työn tekemät muutokset", filtered by
 run and collection. Runs from before this change have no such records.
 
