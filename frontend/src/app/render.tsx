@@ -210,6 +210,28 @@ async function readHomeBatch(readBase: string, locale: string, key: string, sinc
   }
 }
 
+// VELOCITY: let the browser fetch a public page when the visitor shows intent to open it
+// (hover or press on desktop, viewport heuristics on phones), so the click opens it without a
+// server round trip. Prefetch only, never prerender: no script runs for pages the visitor never
+// opens. Only the anonymous public pages in deploy/cloudflare/public-html-cache-rule.json are
+// listed; everything else (sign-in, admin, language switch, cancel links, APIs) is never fetched
+// ahead. Server-side analytics and logout already ignore requests marked Sec-Purpose: prefetch.
+export const PREFETCH_PATHS = [
+  '/', '/demonstrations', '/cities', '/mielenosoitukset-tanaan', '/mielenosoitukset-tanaan/*',
+  '/city/*', '/tag/*', '/demonstration/*', '/organization/*', '/calendar/*',
+  '/info', '/ohjeet', '/privacy', '/terms',
+] as const;
+
+export const SPECULATION_RULES = JSON.stringify({
+  prefetch: [{
+    where: { and: [
+      { href_matches: PREFETCH_PATHS.map(pathname => ({ pathname })) },
+      { not: { selector_matches: '[rel~="nofollow"], [data-no-prefetch], [download], [target="_blank"]' } },
+    ] },
+    eagerness: 'moderate',
+  }],
+});
+
 function headMarkup(options: {
   title: string; description: string; robots: string; canonical: string | null;
   url: string; origin: string; locale: string; assets: string;
@@ -272,6 +294,7 @@ ${options.jsonLd ? `<script type="application/ld+json">${serialize(options.jsonL
 <link rel="stylesheet" href="/static/fa-subset/fa-subset.css?v=a757eecc32">
 <link rel="stylesheet" href="/static/css/public-shell.css?v=1526cb87d5">
 ${options.extraHead ?? ''}
+<script type="speculationrules">${SPECULATION_RULES}</script>
 ${options.siteAnalyticsEnabled ? `<script src="https://cdn2.mielenosoitukset.fi/vendor/web-vitals/6.2.2/web-vitals.iife.js" integrity="sha256-Hl6bmva41xz+9QjlqGnFO0zyu8ytjJtaxmTDTpP2FRo=" defer crossorigin="anonymous"></script>
 <script src="/static/js/site_analytics.js" defer></script>` : ''}
 ${options.assets}`;
