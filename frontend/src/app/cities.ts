@@ -1,11 +1,11 @@
-import catalogJSON from '../../../go-api/city_catalog.json?raw';
+import catalogJSON from '../../../go-api/city_catalog.json';
 import { cacheGeneration, noRead, pendingReads, sentNoStore, settleRead, ttlCache, type ApiRead } from './server-cache';
 import type { AppLocale } from './config';
 
 type CatalogCity = { key: string; name: string; phrase: string; default_enabled: boolean };
 export type CitySummary = { key: string; name: string; phrase: string; demo_count: number; today_count: number; upcoming_count: number };
 export type CitiesData = { day: string; cities: CitySummary[] };
-export const cityCatalog: CatalogCity[] = JSON.parse(catalogJSON);
+export const cityCatalog: CatalogCity[] = catalogJSON;
 const byKey = new Map(cityCatalog.map(city => [city.key, city]));
 
 export const cityKey = (value: string) => value.trim().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')

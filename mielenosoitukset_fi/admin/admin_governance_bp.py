@@ -130,7 +130,7 @@ def clearances():
 @admin_governance_bp.route("/audit")
 @login_required
 @admin_required
-@permission_required("VIEW_CLEARANCE_AUDIT")
+@global_permission_required("VIEW_CLEARANCE_AUDIT")
 def audit_log():
     all_events = audit_rows()
     total_count = len(all_events)

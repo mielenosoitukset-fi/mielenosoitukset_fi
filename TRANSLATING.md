@@ -114,7 +114,7 @@ When no human translator has picked up an upcoming approved demonstration after
 `DEMO_AUTO_TRANSLATE_GRACE_HOURS` (default 24), the `auto_translate_demos` job
 translates it with Claude. The text is published with a visible machine
 translation note and also queued as a pending proposal (`machine: true`) in
-Käännöstyöjono. Approving or replacing the proposal removes the note. It needs
-`DEMO_AUTO_TRANSLATE_ENABLED: true` and `ANTHROPIC_API_KEY` in the server config
-and does nothing without them. See `example.config.yaml` for the other settings
+Käännöstyöjono. Approving or replacing the proposal removes the note. It is on by default and needs
+`ANTHROPIC_API_KEY` in the server config; set `DEMO_AUTO_TRANSLATE_ENABLED: false`
+to stop it. It does nothing without the key. See `example.config.yaml` for the other settings
 and `mielenosoitukset_fi/utils/demo_auto_translate.py` for the rules.

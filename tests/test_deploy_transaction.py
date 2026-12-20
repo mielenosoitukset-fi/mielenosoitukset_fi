@@ -237,8 +237,9 @@ def test_repeat_verified_sha_has_no_reload_or_dependency_effects(deployment):
 
 def test_stale_requested_target_fails_before_effects(deployment):
     result = deployment.run(deployment.baseline)
-    assert result.returncode != 0
+    assert result.returncode == 3
     assert "stale deployment" in result.stderr
+    assert f"deploy_skipped=stale {deployment.baseline}" in result.stderr
     assert deployment.read_events() == []
     assert not deployment.receipt.exists()
 

@@ -59,6 +59,7 @@ from mielenosoitukset_fi.utils.content_formatting import html_to_markdown, markd
 from mielenosoitukset_fi.utils.geocode import geocode_address as geocode_address_lookup
 from mielenosoitukset_fi.utils.wrappers import (
     admin_required,
+    global_permission_required,
     has_demo_approval_permission,
     has_demo_permission,
     permission_required,
@@ -5786,7 +5787,7 @@ def get_submitter_info(demo_id):
 @admin_demo_bp.route("/submission_errors", methods=["GET"])
 @login_required
 @admin_required
-@permission_required("VIEW_LOGS")
+@global_permission_required("VIEW_LOGS")
 def submission_errors_dashboard():
     args = request.args
     filters = []

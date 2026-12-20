@@ -40,6 +40,7 @@ from mielenosoitukset_fi.database_manager import DatabaseManager
 from mielenosoitukset_fi.utils.logger import logger
 from mielenosoitukset_fi.utils.wrappers import (
     admin_required,
+    global_permission_required,
     has_admin_access,
     permission_required,
 )
@@ -1341,7 +1342,7 @@ def pseudonym_lookup():
 @admin_bp.route("/background-jobs")
 @login_required
 @admin_required
-@permission_required("VIEW_BACKGROUND_JOBS")
+@global_permission_required("VIEW_BACKGROUND_JOBS")
 def background_jobs():
     """Dashboard for observing and controlling background jobs."""
     job_manager = _get_job_manager_or_abort()
@@ -1398,7 +1399,7 @@ def background_jobs():
 @admin_bp.route("/background-jobs/<job_key>")
 @login_required
 @admin_required
-@permission_required("VIEW_BACKGROUND_JOBS")
+@global_permission_required("VIEW_BACKGROUND_JOBS")
 def background_job_detail(job_key):
     job_manager = _get_job_manager_or_abort()
     try:
@@ -1474,7 +1475,7 @@ def background_job_detail(job_key):
 @admin_bp.route("/background-jobs/<job_key>/run", methods=["POST"])
 @login_required
 @admin_required
-@permission_required("MANAGE_BACKGROUND_JOBS")
+@global_permission_required("MANAGE_BACKGROUND_JOBS")
 def run_background_job(job_key):
     """Trigger a background job to run immediately."""
     job_manager = _get_job_manager_or_abort()
@@ -1505,7 +1506,7 @@ def run_background_job(job_key):
 @admin_bp.route("/background-jobs/<job_key>/toggle", methods=["POST"])
 @login_required
 @admin_required
-@permission_required("MANAGE_BACKGROUND_JOBS")
+@global_permission_required("MANAGE_BACKGROUND_JOBS")
 def toggle_background_job(job_key):
     """Enable or disable a background job."""
     job_manager = _get_job_manager_or_abort()
@@ -1522,7 +1523,7 @@ def toggle_background_job(job_key):
 @admin_bp.route("/background-jobs/<job_key>/schedule", methods=["POST"])
 @login_required
 @admin_required
-@permission_required("MANAGE_BACKGROUND_JOBS")
+@global_permission_required("MANAGE_BACKGROUND_JOBS")
 def update_background_job_schedule(job_key):
     """Update the interval schedule for a job."""
     job_manager = _get_job_manager_or_abort()
@@ -2084,11 +2085,8 @@ def _matomo_config():
 @admin_bp.route("/api/stats/matomo-live")
 @login_required
 @admin_required
-@permission_required("VIEW_ANALYTICS")
+@global_permission_required("VIEW_ANALYTICS")
 def stats_matomo_live():
-    _, has_global_scope = _analytics_demo_scope(current_user)
-    if not has_global_scope:
-        abort(403)
     cfg = _matomo_config()
     if not cfg:
         return jsonify({"enabled": False, "reason": "missing_config"})
@@ -2351,7 +2349,7 @@ def manual_page(page):
 @admin_bp.route("/logs")
 @login_required
 @admin_required
-@permission_required("VIEW_LOGS")
+@global_permission_required("VIEW_LOGS")
 def logs():
     user_cursor = (
         mongo.users.find({}, {"displayname": 1, "username": 1})
@@ -2411,7 +2409,7 @@ def logs():
 @admin_bp.route("/api/logs")
 @login_required
 @admin_required
-@permission_required("VIEW_LOGS")
+@global_permission_required("VIEW_LOGS")
 def api_logs():
     """API endpoint to fetch admin logs with pagination.
 
@@ -2593,7 +2591,7 @@ from datetime import datetime, timedelta, timezone
 @admin_bp.route("/api/demos/nousussa")
 @login_required
 @admin_required
-@permission_required("VIEW_ANALYTICS")
+@global_permission_required("VIEW_ANALYTICS")
 def api_demos_nousussa():
     """
     List demos that are 'nousussa' (rising) — sorted by views in the last 24 hours.
@@ -2658,11 +2656,8 @@ def api_demos_nousussa():
 @admin_bp.route("/analytics/overall_24h")
 @login_required
 @admin_required
-@permission_required("VIEW_ANALYTICS")
+@global_permission_required("VIEW_ANALYTICS")
 def analytics_overall_24h():
-    _, has_global_scope = _analytics_demo_scope(current_user)
-    if not has_global_scope:
-        abort(403)
     now = datetime.now(HELSINKI_TZ).replace(second=0, microsecond=0)
     yesterday = now - timedelta(days=1)
 
@@ -2744,11 +2739,8 @@ def analytics_overall_24h():
 @admin_bp.route("/api/analytics/overall_24h")
 @login_required
 @admin_required
-@permission_required("VIEW_ANALYTICS")
+@global_permission_required("VIEW_ANALYTICS")
 def analytics_overall_24h_api():
-    _, has_global_scope = _analytics_demo_scope(current_user)
-    if not has_global_scope:
-        abort(403)
     now_hel = datetime.now(HELSINKI_TZ).replace(second=0, microsecond=0)
     yesterday_hel = now_hel - timedelta(days=1)
 

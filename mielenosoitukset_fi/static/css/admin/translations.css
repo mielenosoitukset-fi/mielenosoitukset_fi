@@ -99,6 +99,13 @@
   min-width: 0;
 }
 
+/* The pair grid stretches both columns to the taller source text. Pack the
+   target column's rows at the top so the extra height does not get shared out
+   between the toolbar buttons, textarea and preview. */
+.translation-pair-column.admin-field {
+  align-content: start;
+}
+
 .translation-pair-source {
   background: var(--admin-workspace-surface-muted);
 }
@@ -127,6 +134,17 @@
 .translation-source-field--description,
 .translation-preview {
   min-height: 15rem;
+}
+
+/* Long descriptions scroll inside the source box so the two columns stay
+   about the same height. */
+.translation-source-field--description {
+  max-height: 34rem;
+  overflow-y: auto;
+}
+
+.translation-pair-target #translated_description {
+  min-height: 20rem;
 }
 
 .translation-step {
@@ -197,6 +215,7 @@
 .markdown-toolbar {
   display: flex;
   gap: .5rem;
+  align-items: flex-start;
   flex-wrap: wrap;
   margin-bottom: .75rem;
 }
