@@ -139,6 +139,9 @@ written to `background_job_changes` (`utils/job_changes.py`), which has no TTL:
   collections keep only ids, timestamps and flags. Created and deleted
   documents follow the same rules. A record is cut to documents that fit in
   2 MB (`docs_truncated`).
+- An update that only moves bookkeeping fields (`updated_at`) leaves no record here (the command stays in `audit_events`); a real change shows its fields.
+- Any object with `is_private: true` (a private organizer) has every string except codes and ids replaced by `[henkilötieto]`, in the diff, the stored command and the filter.
+- Phone-shaped strings (leading `+` or `0`) are hidden; long digit strings that are ids or epoch times are kept.
 - Deletes list only documents that are gone after the write; a failed write
   lists no documents.
 - `JOB_CHANGE_CAPTURE_DISABLED=1` stops the extra reads around job writes (the

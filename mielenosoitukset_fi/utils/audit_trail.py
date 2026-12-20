@@ -608,6 +608,8 @@ class AuditCommandListener(monitoring.CommandListener):
                 entry["_before"] = job_changes.capture_before(
                     self._sink, event.database_name, body["collection"], event.command_name, event.command
                 )
+            elif in_job:
+                entry["_before"] = {"docs": {}, "truncated": False, "known": False}
             with self._lock:
                 self._pending[(event.request_id, event.connection_id)] = entry
         except Exception:  # pragma: no cover - never break the write

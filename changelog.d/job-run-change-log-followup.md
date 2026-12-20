@@ -1,1 +1,2 @@
 - Admin: the background job change log now also hides numeric secrets (PIN, one-time codes) and credential-collection numbers. The docs say plainly that only Python jobs are recorded in the detailed log; Go loops are not.
+- Admin: runs that only touch `updated_at` (for example the organizer update job saving unchanged data) no longer fill the detailed job log with empty rows. Private organizers are hidden everywhere in that log.
