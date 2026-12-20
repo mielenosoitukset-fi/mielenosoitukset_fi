@@ -107,6 +107,7 @@ from mielenosoitukset_fi.utils.cache import (
     skip_cache_public_only,
 )
 from mielenosoitukset_fi.utils import VERSION
+from mielenosoitukset_fi.utils import public_cache as _public_cache
 from mielenosoitukset_fi.utils.logger import logger
 from mielenosoitukset_fi.utils.demo_localization import (
     demo_has_tag,
@@ -3946,6 +3947,7 @@ def init_routes(app):
                 },
             )
             if result.matched_count:
+                _public_cache.invalidate_public_demo(demo._id)
                 demo.latitude, demo.longitude = coordinates
                 demo.last_modified = modified_at
             else:

@@ -7,6 +7,7 @@ from io import BytesIO
 
 from flask import current_app
 
+from mielenosoitukset_fi.utils import public_cache
 from mielenosoitukset_fi.utils.time_utils import utcnow
 from mielenosoitukset_fi.utils.cities import normalize_city_key
 from mielenosoitukset_fi.utils.city_assignment import active_city_admins_for_city, assign_demo_to_city
@@ -42,6 +43,7 @@ def _prepare_media(db, record, demo):
             {"$set": {"img": photo, "cover_picture": photo, "gallery_images": [photo],
                       "cover_source": "user", "last_modified": utcnow()}},
         )
+        public_cache.invalidate_public_demo(demo["_id"])
 
 
 def _prepare_messages(db, record, demo, submitter):

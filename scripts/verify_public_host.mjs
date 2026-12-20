@@ -891,7 +891,9 @@ try {
     const { edgeTtl } = await import(pathToFileURL(`${root}/frontend/dist/server/render.js`)).then(module => ({ edgeTtl: module.edgeTtl }));
     if (edgeTtl) {
       assert.equal(edgeTtl('300', new Date('2026-12-11T21:59:30Z')), 30, 'Edge lifetime stops at Helsinki midnight');
-      assert.equal(edgeTtl('99999', new Date('2026-12-11T10:00:00Z')), 600);
+      assert.equal(edgeTtl('99999', new Date('2026-12-11T10:00:00Z')), 60, 'The edge lifetime is capped at 60 s');
+      assert.equal(edgeTtl('600', new Date('2026-12-11T10:00:00Z')), 60, 'EDGE_HTML_TTL cannot raise the backstop');
+      assert.equal(edgeTtl('30', new Date('2026-12-11T10:00:00Z')), 30);
       assert.equal(edgeTtl('nonsense', new Date('2026-12-11T10:00:00Z')), 60);
       assert.equal(edgeTtl('120', new Date('2026-07-01T20:59:00Z')), 60, 'Summer time midnight');
     }

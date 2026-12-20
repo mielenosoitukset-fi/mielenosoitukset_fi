@@ -12,6 +12,7 @@ import re
 from bson import ObjectId
 from mielenosoitukset_fi.utils.audit_trail import mongo_client
 from unidecode import unidecode
+from mielenosoitukset_fi.utils.time_utils import utcnow
 
 def slugify(text):
     text = unidecode(text or "")
@@ -50,7 +51,7 @@ def main():
             updates["slug"] = slug
             used_slugs.add(slug)
         if updates:
-            demos.update_one({"_id": demo["_id"]}, {"$set": updates})
+            demos.update_one({"_id": demo["_id"]}, {"$set": {**updates, "updated_at": utcnow()}})
             print(f"Updated demo {_id_str(demo)}: {updates}")
 
 def _id_str(demo):

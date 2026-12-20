@@ -310,6 +310,7 @@ def remove_invalid_child_demonstrations(parent_demo: dict, valid_dates: list[dat
                     "_id": demo["_id"], PENDING_ROLLBACK_HISTORY: {"$exists": False},
                 })
                 if result.deleted_count:
+                    public_cache.invalidate_public_demo(demo["_id"])
                     runtime_actions.append(action)
                     logger.info(f"Deleted invalid child demo {demo['_id']}")
 
@@ -496,7 +497,8 @@ def process_demo(demo: dict, only_calculate: bool = False):
                                     logger.info(f"DRY RUN: would update child {child['_id']} date from {child_date} to {corrected} ({msg})")
                                     runtime_actions.append({"action":"fix","document":child,"reason":f"would change date to {corrected}","timestamp":datetime.now(),"executed_by":"system"})
                                 else:
-                                    demonstrations_collection.update_one({"_id": child["_id"]}, {"$set": {"date": corrected.strftime("%Y-%m-%d")}})
+                                    demonstrations_collection.update_one({"_id": child["_id"]}, {"$set": {"date": corrected.strftime("%Y-%m-%d"), "updated_at": utcnow()}})
+                                    public_cache.invalidate_public_demo(child["_id"])
                                     runtime_actions.append({"action":"fix","document":child,"reason":f"changed date to {corrected}","timestamp":datetime.now(),"executed_by":"system"})
                                     logger.info(f"Updated child {child['_id']} date from {child_date} to {corrected}")
                             else:
@@ -524,7 +526,8 @@ def process_demo(demo: dict, only_calculate: bool = False):
                                     logger.info(f"DRY RUN: would update child {child['_id']} date from {child_date} to {corrected} ({msg})")
                                     runtime_actions.append({"action":"fix","document":child,"reason":f"would change date to {corrected}","timestamp":datetime.now(),"executed_by":"system"})
                                 else:
-                                    demonstrations_collection.update_one({"_id": child["_id"]}, {"$set": {"date": corrected.strftime("%Y-%m-%d")}})
+                                    demonstrations_collection.update_one({"_id": child["_id"]}, {"$set": {"date": corrected.strftime("%Y-%m-%d"), "updated_at": utcnow()}})
+                                    public_cache.invalidate_public_demo(child["_id"])
                                     runtime_actions.append({"action":"fix","document":child,"reason":f"changed date to {corrected}","timestamp":datetime.now(),"executed_by":"system"})
                                     logger.info(f"Updated child {child['_id']} date from {child_date} to {corrected}")
                             except ValueError:

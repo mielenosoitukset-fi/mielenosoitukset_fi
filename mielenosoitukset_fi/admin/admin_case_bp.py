@@ -18,7 +18,7 @@ from mielenosoitukset_fi.utils.database import DEMO_FILTER, stringify_object_ids
 from mielenosoitukset_fi.utils.flashing import flash_message
 from mielenosoitukset_fi.utils.variables import CITY_LIST
 from mielenosoitukset_fi.utils.cities import normalize_city_key
-from mielenosoitukset_fi.utils import case_reasons, moderation_rules
+from mielenosoitukset_fi.utils import case_reasons, moderation_rules, public_cache
 from mielenosoitukset_fi.utils.wrappers import admin_required, permission_required, has_demo_approval_permission
 from .utils import mongo, log_admin_action_V2, AdminActParser, _ADMIN_TEMPLATE_FOLDER
 from mielenosoitukset_fi.utils.demo_cancellation import cancel_demo
@@ -1429,8 +1429,9 @@ def update_demo(case_id):
 
     mongo.demonstrations.update_one(
         {"_id": ObjectId(case.demo_id)},
-        {"$set": {"name": name, "date": date, "description": description}}
+        {"$set": {"name": name, "date": date, "description": description, "updated_at": utcnow()}}
     )
+    public_cache.invalidate_public_demo(case.demo_id)
 
     log_admin_action_V2(f"{current_user.username} päivitti demoa: {demo['_id']}", case_id)
     flash_message(_("Demo päivitetty!"), "success")

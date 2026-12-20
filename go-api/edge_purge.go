@@ -21,6 +21,14 @@ package main
 // Purges are coalesced, broad tag purges are spaced, failures retry with
 // backoff, and every purge is repeated once after the host's own caches have
 // expired, so a refill raced with the first purge cannot outlive the bound.
+//
+// Urgent purges (an explicit change reported by Flask: cancel, restore, edit,
+// move, publish, unpublish, takedown, merge; and a lockdown) skip the debounce
+// and the broad spacing and go out within edgeUrgentDebounce. Every request,
+// urgent or not, spends a token from a local budget kept below Cloudflare's
+// purge limit (per account, shared by every zone on the same plan). With the
+// budget spent, work waits for the next token instead of being refused. A 429
+// answer is not retried at once: the batch is queued again after Retry-After.
 
 import (
 	"bytes"
@@ -34,9 +42,12 @@ import (
 	"net/url"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 const (
@@ -47,6 +58,17 @@ const (
 	edgeRepurgeAfter    = 65 * time.Second
 	edgePurgeTagsPerAPI = 30
 	edgePurgeTimeout    = 10 * time.Second
+	edgeUrgentDebounce  = 200 * time.Millisecond
+	// Local purge budget: a burst of edgeBudgetBurst requests, then one per
+	// edgeBudgetRefill, below the plan's purge limit so a purge from another
+	// zone of the account still has room.
+	edgeBudgetBurst  = 10
+	edgeBudgetRefill = 15 * time.Second
+	// Wait after a 429 without a usable Retry-After.
+	edgeRateLimitedWait = time.Minute
+	// More changed detail pages than this at once are purged through their
+	// shared tag html-events (every detail page carries it) in one request.
+	edgeDetailTagLimit = edgePurgeTagsPerAPI
 )
 
 var edgePurgeRetries = []time.Duration{time.Second, 4 * time.Second, 15 * time.Second}
@@ -98,7 +120,7 @@ func edgePurgeConfigFromEnv() edgePurgeConfig {
 type edgePurgeBatch struct {
 	tags   map[string]bool
 	files  map[string]bool
-	repeat bool
+	urgent bool
 }
 
 type edgePurger struct {
@@ -108,10 +130,14 @@ type edgePurger struct {
 	now    func() time.Time
 	sleep  func(time.Duration)
 
-	mu         sync.Mutex
-	pending    edgePurgeBatch
-	repeats    edgePurgeBatch
-	scheduled  bool
+	mu      sync.Mutex
+	pending edgePurgeBatch
+	repeats edgePurgeBatch
+	// deadline is when the earliest scheduled flush runs (zero: none). A timer
+	// whose time is not the deadline has been superseded and does nothing.
+	deadline   time.Time
+	tokens     float64 // may go below zero: requests already sent on credit
+	refilledAt time.Time
 	lastBroad  time.Time
 	lastOK     time.Time
 	failures   int
@@ -135,6 +161,7 @@ func newEdgePurger(cfg edgePurgeConfig) *edgePurger {
 		after:  func(d time.Duration, f func()) { time.AfterFunc(d, f) },
 		now:    time.Now,
 		sleep:  time.Sleep,
+		tokens: edgeBudgetBurst,
 	}
 }
 
@@ -156,13 +183,38 @@ func (p *edgePurger) purgeTags(tags ...string) {
 	p.enqueue(edgePurgeBatch{tags: setOf(tags)}, false)
 }
 
+// purgeUrgent purges without the debounce or the broad spacing, for explicit
+// changes a visitor must not see late, a cancellation above all.
+func (p *edgePurger) purgeUrgent(tags ...string) {
+	if p == nil {
+		return
+	}
+	p.enqueue(edgePurgeBatch{tags: setOf(tags), urgent: true}, false)
+}
+
+// purgeDemonstrations purges every list and the detail pages of the given
+// demonstrations. Past edgeDetailTagLimit ids it purges html-events alone,
+// which every detail page also carries, so one request still covers them all.
+func (p *edgePurger) purgeDemonstrations(ids []bson.ObjectID) {
+	if p == nil {
+		return
+	}
+	tags := []string{"html-events"}
+	if len(ids) <= edgeDetailTagLimit {
+		for _, id := range ids {
+			tags = append(tags, "html-demo-"+id.Hex())
+		}
+	}
+	p.purgeTags(tags...)
+}
+
 // purgeLockdown empties every marked page (tag html) and the front page by
-// URL. It never purges the whole zone.
+// URL, urgently. It never purges the whole zone.
 func (p *edgePurger) purgeLockdown() {
 	if p == nil {
 		return
 	}
-	p.enqueue(edgePurgeBatch{tags: setOf([]string{"html"}), files: setOf(p.cfg.FrontURLs)}, false)
+	p.enqueue(edgePurgeBatch{tags: setOf([]string{"html"}), files: setOf(p.cfg.FrontURLs), urgent: true}, false)
 }
 
 func setOf(values []string) map[string]bool {
@@ -187,6 +239,7 @@ func (b edgePurgeBatch) broad() bool {
 }
 
 func mergeBatch(into *edgePurgeBatch, from edgePurgeBatch) {
+	into.urgent = into.urgent || from.urgent
 	if into.tags == nil {
 		into.tags = map[string]bool{}
 	}
@@ -208,31 +261,110 @@ func (p *edgePurger) enqueue(batch edgePurgeBatch, repeat bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if repeat {
+		batch.urgent = false
 		mergeBatch(&p.repeats, batch)
 	} else {
 		mergeBatch(&p.pending, batch)
 	}
-	if p.scheduled {
+	debounce := edgePurgeDebounce
+	if p.pending.urgent {
+		debounce = edgeUrgentDebounce
+	}
+	p.scheduleLocked(max(debounce, p.holdLocked()))
+}
+
+func (p *edgePurger) queuedLocked() edgePurgeBatch {
+	queued := edgePurgeBatch{}
+	mergeBatch(&queued, p.pending)
+	mergeBatch(&queued, p.repeats)
+	return queued
+}
+
+// holdLocked is how long queued work must still wait apart from its debounce:
+// for a budget token, and for the broad spacing unless it is urgent.
+func (p *edgePurger) holdLocked() time.Duration {
+	wait := p.budgetWaitLocked()
+	queued := p.queuedLocked()
+	if !queued.urgent && queued.broad() && !p.lastBroad.IsZero() {
+		wait = max(wait, p.lastBroad.Add(edgeBroadPurgeSpacing).Sub(p.now()))
+	}
+	return wait
+}
+
+// scheduleLocked makes sure a flush runs within delay. An earlier flush
+// already scheduled is kept; a later one is superseded by this one.
+func (p *edgePurger) scheduleLocked(delay time.Duration) {
+	at := p.now().Add(delay)
+	if !p.deadline.IsZero() && !at.Before(p.deadline) {
 		return
 	}
-	p.scheduled = true
-	delay := edgePurgeDebounce
-	if batch.broad() && !p.lastBroad.IsZero() {
-		if wait := p.lastBroad.Add(edgeBroadPurgeSpacing).Sub(p.now()); wait > delay {
-			delay = wait
+	p.deadline = at
+	p.after(delay, func() { p.flushAt(at) })
+}
+
+// refillLocked adds the tokens earned since the last refill, up to the burst.
+func (p *edgePurger) refillLocked() {
+	now := p.now()
+	if p.refilledAt.IsZero() || now.Before(p.refilledAt) {
+		if p.refilledAt.IsZero() {
+			p.refilledAt = now
 		}
+		return
 	}
-	p.after(delay, p.flush)
+	p.tokens = min(float64(edgeBudgetBurst), p.tokens+float64(now.Sub(p.refilledAt))/float64(edgeBudgetRefill))
+	p.refilledAt = now
+}
+
+// budgetWaitLocked is how long until one token is available.
+func (p *edgePurger) budgetWaitLocked() time.Duration {
+	p.refillLocked()
+	if p.tokens >= 1 {
+		return 0
+	}
+	wait := time.Duration((1 - p.tokens) * float64(edgeBudgetRefill))
+	if p.now().Before(p.refilledAt) { // a 429 pushed the refill into the future
+		wait += p.refilledAt.Sub(p.now())
+	}
+	return wait
+}
+
+// spend takes one token per request. The balance may go below zero
+// (a batch is never split): later work then waits longer.
+func (p *edgePurger) spend() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.refillLocked()
+	p.tokens--
+}
+
+// flushAt runs the flush scheduled for at, unless an earlier one replaced it.
+func (p *edgePurger) flushAt(at time.Time) {
+	p.mu.Lock()
+	if !p.deadline.Equal(at) {
+		p.mu.Unlock()
+		return
+	}
+	p.deadline = time.Time{}
+	p.mu.Unlock()
+	p.flush()
 }
 
 // flush sends what has accumulated: fresh changes first clear the host's own
-// caches, then purge, then schedule one repeat.
+// caches, then purge, then schedule one repeat. Work that may not go yet (no
+// budget token, or the broad spacing) is scheduled again instead.
 func (p *edgePurger) flush() {
 	p.inProgress.Lock()
 	defer p.inProgress.Unlock()
 	p.mu.Lock()
+	if hold := p.holdLocked(); hold > 0 {
+		if !p.queuedLocked().empty() {
+			p.scheduleLocked(hold)
+		}
+		p.mu.Unlock()
+		return
+	}
 	fresh, repeat := p.pending, p.repeats
-	p.pending, p.repeats, p.scheduled = edgePurgeBatch{}, edgePurgeBatch{}, false
+	p.pending, p.repeats = edgePurgeBatch{}, edgePurgeBatch{}
 	batch := edgePurgeBatch{}
 	mergeBatch(&batch, fresh)
 	mergeBatch(&batch, repeat)
@@ -245,21 +377,50 @@ func (p *edgePurger) flush() {
 	}
 	p.clearHost()
 	err := p.sendWithRetry(batch)
+	var limited *edgeRateLimited
 	p.mu.Lock()
-	if err == nil {
+	switch {
+	case err == nil:
 		p.lastOK, p.failures = p.now(), 0
-	} else {
+	case errors.As(err, &limited):
+		// Nothing more goes out until Cloudflare's wait is over: the next
+		// token is earned when it ends (at least one refill from now).
+		p.tokens = 0
+		p.refilledAt = p.now().Add(limited.wait - edgeBudgetRefill)
+		p.failures++
+	default:
 		p.failures++
 	}
 	failures := p.failures
 	p.mu.Unlock()
-	if err != nil {
+	switch {
+	case limited != nil:
+		// Queued again (as a repeat, so it does not start another repeat
+		// chain); the edge lifetime still bounds staleness meanwhile.
+		slog.Warn("edge purge rate limited; queued again", "wait", limited.wait.String(), "consecutive_failures", failures)
+		p.enqueue(batch, true)
+	case err != nil:
 		// The page lifetimes still bound staleness; see the design document.
 		slog.Error("edge purge failed; edge copies expire with their lifetime", "consecutive_failures", failures, "tags", len(batch.tags), "files", len(batch.files))
 	}
 	if !fresh.empty() {
 		p.after(edgeRepurgeAfter, func() { p.enqueue(fresh, true) })
 	}
+}
+
+// edgeRateLimited is a 429 from Cloudflare: wait before sending anything.
+type edgeRateLimited struct{ wait time.Duration }
+
+func (e *edgeRateLimited) Error() string { return "purge rate limited" }
+
+// retryAfter reads a Retry-After header in seconds; anything else gives the
+// default wait. The wait is kept between 1 s and 10 minutes.
+func retryAfter(value string) time.Duration {
+	seconds, err := strconv.Atoi(strings.TrimSpace(value))
+	if err != nil || seconds < 1 {
+		return edgeRateLimitedWait
+	}
+	return min(time.Duration(seconds)*time.Second, 10*time.Minute)
 }
 
 func (p *edgePurger) clearHost() {
@@ -287,8 +448,9 @@ func (p *edgePurger) clearHost() {
 func (p *edgePurger) sendWithRetry(batch edgePurgeBatch) error {
 	err := p.send(batch)
 	for _, wait := range edgePurgeRetries {
-		if err == nil {
-			return nil
+		var limited *edgeRateLimited
+		if err == nil || errors.As(err, &limited) {
+			return err // a 429 is never retried at once
 		}
 		p.sleep(wait)
 		err = p.send(batch)
@@ -329,6 +491,7 @@ func (p *edgePurger) send(batch edgePurgeBatch) error {
 		}
 		request.Header.Set("Authorization", "Bearer "+p.cfg.Token)
 		request.Header.Set("Content-Type", "application/json")
+		p.spend()
 		response, err := p.client.Do(request)
 		if err != nil {
 			cancel()
@@ -340,6 +503,9 @@ func (p *edgePurger) send(batch edgePurgeBatch) error {
 		decodeErr := json.NewDecoder(io.LimitReader(response.Body, 64*1024)).Decode(&result)
 		response.Body.Close()
 		cancel()
+		if response.StatusCode == http.StatusTooManyRequests {
+			return &edgeRateLimited{wait: retryAfter(response.Header.Get("Retry-After"))}
+		}
 		if response.StatusCode != http.StatusOK || decodeErr != nil || !result.Success {
 			return fmt.Errorf("purge refused with status %d", response.StatusCode)
 		}

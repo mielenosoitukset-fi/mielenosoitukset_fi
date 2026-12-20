@@ -14,6 +14,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from bson import ObjectId
 
+from mielenosoitukset_fi.utils import public_cache
 from mielenosoitukset_fi.utils.react_detail import resolve_any
 
 MAX_RELATED = 10
@@ -71,6 +72,9 @@ def link(db, first_id, second_id):
         raise RelatedDemoError(f"Mielenosoitukseen voi liittää enintään {MAX_RELATED} toista mielenosoitusta.")
     db.demonstrations.update_one({"_id": first_id}, {"$addToSet": {FIELD: second_id}})
     db.demonstrations.update_one({"_id": second_id}, {"$addToSet": {FIELD: first_id}})
+    # The related-demonstrations block shows on both pages.
+    public_cache.invalidate_public_demo(first_id)
+    public_cache.invalidate_public_demo(second_id)
     return True
 
 
@@ -80,6 +84,8 @@ def unlink(db, first_id, second_id):
     changed = 0
     changed += db.demonstrations.update_one({"_id": first_id}, {"$pull": {FIELD: second_id}}).modified_count
     changed += db.demonstrations.update_one({"_id": second_id}, {"$pull": {FIELD: first_id}}).modified_count
+    public_cache.invalidate_public_demo(first_id)
+    public_cache.invalidate_public_demo(second_id)
     return bool(changed)
 
 
@@ -114,3 +120,5 @@ def repoint_after_merge(db, primary_id, secondary_ids) -> None:
         db.demonstrations.update_one({"_id": holder["_id"]}, {"$addToSet": {FIELD: primary}})
         db.demonstrations.update_one({"_id": primary}, {"$addToSet": {FIELD: holder["_id"]}})
     db.demonstrations.update_many({FIELD: {"$in": gone}}, {"$pull": {FIELD: {"$in": gone}}})
+    for affected in {primary, *(holder["_id"] for holder in holders)}:
+        public_cache.invalidate_public_demo(affected)

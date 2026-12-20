@@ -43,6 +43,7 @@ from mielenosoitukset_fi.utils.s3 import upload_image_fileobj
 from mielenosoitukset_fi.utils.recurrence import collect_recurrence_preview_dates
 from mielenosoitukset_fi.demonstrations.audit import log_demo_audit_entry, record_demo_change
 from .utils import mongo, _ADMIN_TEMPLATE_FOLDER
+from mielenosoitukset_fi.utils import public_cache
 
 admin_recu_demo_bp = Blueprint(
     "admin_recu_demo", __name__, url_prefix="/admin/recu_demo"
@@ -1064,6 +1065,7 @@ def bulk_update_children(demo_id):
             {"_id": child["_id"], "parent": parent_id},
             {"$set": deepcopy(update_fields)},
         )
+        public_cache.invalidate_public_demo(child["_id"])
         record_demo_change(
             child["_id"],
             child,

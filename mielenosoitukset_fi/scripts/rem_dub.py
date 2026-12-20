@@ -1,4 +1,5 @@
 import os, importlib, sys
+from mielenosoitukset_fi.utils.time_utils import utcnow
 
 # Get the parent directory
 parent_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -37,7 +38,7 @@ def hide_duplicates():
     # (demonstrations/decisions.py), so hiding leaves it as it is.
     if duplicates:
         demonstrations.update_many(
-            {"_id": {"$in": duplicates}}, {"$set": {"hide": True}}
+            {"_id": {"$in": duplicates}}, {"$set": {"hide": True, "updated_at": utcnow()}}
         )
         print(f"Hid {len(duplicates)} duplicate documents.")
     else:

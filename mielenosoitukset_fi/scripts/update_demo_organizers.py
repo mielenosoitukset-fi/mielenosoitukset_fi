@@ -6,6 +6,7 @@ import importlib
 import sys
 import os
 from .in_past import variables
+from mielenosoitukset_fi.utils.time_utils import utcnow
 
 DEMO_FILTER = variables.DEMO_FILTER
 
@@ -126,7 +127,7 @@ def update_demo_organizers(demo: Dict, force=False) -> None:
     # After processing, update the demonstration with the correct organization id
     demonstrations_collection.update_one(
         {"_id": demo["_id"]},
-        {"$set": {"organizers": [o.to_dict() for o in demonstration.organizers]}},
+        {"$set": {"organizers": [o.to_dict() for o in demonstration.organizers], "updated_at": utcnow()}},
     )
 
 
