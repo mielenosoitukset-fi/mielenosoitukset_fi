@@ -2,6 +2,14 @@
 
 Newest first. Decision, evidence, main alternative.
 
+- **2026-12-20: Organization route ceiling raised from 105.2 to 105.7 KiB.**
+  PR #1687 (image variants) was merged over the ceiling by maintainer
+  exception, KRH decision KRH/2026/PAT/000001. The plain JSON import of the
+  city catalog (no `?raw` + `JSON.parse`) saves about 0.1 KiB, which also
+  brings `/mielenosoitukset-tanaan` back under 100 KiB; the rest is the
+  exception. The ceiling only stops the known gap from growing; the 100 KiB
+  target is unchanged. Alternative: keep 105.2 and leave the check red,
+  rejected because it hides other pull requests' real regressions.
 - **2026-12-11: Fix CSS loading and size reservation before server-rendering
   more routes.** The home page is client-rendered yet has the best CLS. Server-rendering it while core CSS still loads asynchronously
   would paint unstyled content first and likely raise CLS. Alternative:

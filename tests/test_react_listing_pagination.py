@@ -135,6 +135,26 @@ def test_a_page_beyond_the_last_shows_the_last_page_not_an_empty_state(listing_h
     assert "page=3" in browser_page.url
 
 
+def test_a_deep_link_keeps_its_cards_where_the_server_html_put_them(listing_host, browser_page):
+    """A list opened on page N (a link, or back navigation) must not move its cards sideways
+    once the page hydrates: on a grid whose column count does not divide the page size, that
+    shift covered the whole screen."""
+    browser_page.set_viewport_size({"width": 1600, "height": 900})
+    browser_page.add_init_script("Object.defineProperty(navigator,'connection',{value:{saveData:true}})"
+                                 ";window.__shift=0;new PerformanceObserver(l=>{for(const e of l.getEntries())"
+                                 "window.__shift+=e.value}).observe({type:'layout-shift',buffered:true})")
+    browser_page.goto(f"{listing_host}/demonstrations?per_page={SIZE}&page=2")
+    browser_page.wait_for_selector(".demo-card")
+    browser_page.wait_for_function(
+        "Object.keys(document.querySelector('#demo-search')).some(k => k.startsWith('__reactProps'))")
+    assert browser_page.evaluate("getComputedStyle(document.getElementById('demos-grid')).gridTemplateColumns"
+                                 ".split(' ').length") == 5
+    first = browser_page.evaluate("document.querySelector('.demo-card').getBoundingClientRect().left"
+                                  " - document.getElementById('demos-grid').getBoundingClientRect().left")
+    assert first == 0
+    assert browser_page.evaluate("window.__shift") < 0.05
+
+
 def _image_attributes(page):
     return page.eval_on_selector_all(
         ".demo-card-image img", "nodes => nodes.map(n => [n.getAttribute('loading'), n.getAttribute('fetchpriority')])")

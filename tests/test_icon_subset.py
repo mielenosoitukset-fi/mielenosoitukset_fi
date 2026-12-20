@@ -48,3 +48,15 @@ def test_icon_font_is_not_preloaded():
     render = (ROOT / "frontend" / "src" / "app" / "render.tsx").read_text(encoding="utf-8")
     head = render[render.index("function headMarkup"):render.index("function notFoundDocument")]
     assert 'as="font"' not in head
+
+
+def test_subset_files_carry_content_stamps():
+    """fa-subset.css and its fonts change version when the build changes them, not by hand."""
+    builder = _builder()
+    css = (SUBSET / "fa-subset.css").read_text(encoding="utf-8")
+    for font in ("fa-solid-900", "fa-regular-400", "fa-brands-400"):
+        stamp = builder.stamp((SUBSET / f"{font}.woff2").read_bytes())
+        assert f'url("{font}.woff2?v={stamp}")' in css, f"{font} stamp is stale: run scripts/build_icon_subset.py"
+    render = (ROOT / "frontend" / "src" / "app" / "render.tsx").read_text(encoding="utf-8")
+    assert f'href="/static/fa-subset/fa-subset.css?v={builder.stamp(css.encode("utf-8"))}"' in render, (
+        "fa-subset.css stamp is stale: run scripts/build_icon_subset.py")

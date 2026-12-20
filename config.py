@@ -139,14 +139,14 @@ class Config:
             "DEEPL_API_URL",
             "https://api-free.deepl.com/v2/translate",
         )
-        # Claude machine translation of demonstrations nobody translated. Off by
-        # default and a no-op without the key (a credential: set in server config only).
-        cls.DEMO_AUTO_TRANSLATE_ENABLED = bool(config.get("DEMO_AUTO_TRANSLATE_ENABLED", False))
+        # Claude machine translation of demonstrations nobody translated. On by
+        # default (2026-12-20) and a no-op without the key (a credential: set in server config only).
+        cls.DEMO_AUTO_TRANSLATE_ENABLED = bool(config.get("DEMO_AUTO_TRANSLATE_ENABLED", True))
         cls.ANTHROPIC_API_KEY = config.get("ANTHROPIC_API_KEY", "")
         cls.DEMO_AUTO_TRANSLATE_MODEL = config.get("DEMO_AUTO_TRANSLATE_MODEL", "claude-sonnet-5-5")
         cls.DEMO_AUTO_TRANSLATE_LANGUAGES = config.get("DEMO_AUTO_TRANSLATE_LANGUAGES", ["en"])
         cls.DEMO_AUTO_TRANSLATE_GRACE_HOURS = config.get("DEMO_AUTO_TRANSLATE_GRACE_HOURS", 24)
-        cls.DEMO_AUTO_TRANSLATE_DAILY_LIMIT = config.get("DEMO_AUTO_TRANSLATE_DAILY_LIMIT", 30)
+        cls.DEMO_AUTO_TRANSLATE_DAILY_LIMIT = config.get("DEMO_AUTO_TRANSLATE_DAILY_LIMIT", 100)
         cls.DEMO_AUTO_TRANSLATE_BATCH = config.get("DEMO_AUTO_TRANSLATE_BATCH", 5)
         # AI precheck of new demonstrations (Claude). Notes on by default; no-op without the key.
         cls.DEMO_AI_PRECHECK_MODE = config.get("DEMO_AI_PRECHECK_MODE", "notes")

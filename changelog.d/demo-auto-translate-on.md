@@ -1,0 +1,1 @@
+- Machine translation of demonstrations into English is now on by default. Demonstrations that no human translator picked up within a day get an English text marked as a machine translation, and the draft stays in the translation queue (Käännöstyöjono) for a human to review or replace. The daily cap is 100 demonstrations.
