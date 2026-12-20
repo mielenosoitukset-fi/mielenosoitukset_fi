@@ -21,7 +21,11 @@ from flask_login import current_user, login_required
 from mielenosoitukset_fi.users.models import User
 from mielenosoitukset_fi.utils.flashing import flash_message
 from mielenosoitukset_fi.utils.validators import valid_email, normalize_email
-from mielenosoitukset_fi.utils.wrappers import admin_required, permission_required
+from mielenosoitukset_fi.utils.wrappers import (
+    admin_required,
+    global_permission_required,
+    permission_required,
+)
 from .utils import mongo, get_org_name as get_organization_name
 from mielenosoitukset_fi.utils.classes import Organization, MemberShip
 
@@ -754,7 +758,7 @@ def resolve_logo_value(current_logo: Optional[str] = None) -> tuple[Optional[str
 @admin_org_bp.route("/create", methods=["GET", "POST"])
 @login_required
 @admin_required
-@permission_required("CREATE_ORGANIZATION")
+@global_permission_required("CREATE_ORGANIZATION")
 def create_organization():
     """Create a new organization.
 
@@ -1434,7 +1438,7 @@ def get_pending_suggestions(org_id):
 @admin_org_bp.route("/api/new", methods=["POST"])
 @login_required
 @admin_required
-@permission_required("CREATE_ORGANIZATION")
+@global_permission_required("CREATE_ORGANIZATION")
 def create_organization_api():
     """Create a new organization using an API endpoint.
 

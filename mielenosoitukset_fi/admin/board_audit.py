@@ -3,7 +3,7 @@ from flask import Blueprint, jsonify, redirect, url_for
 from flask_login import login_required
 
 from mielenosoitukset_fi.utils.time_utils import utcnow
-from mielenosoitukset_fi.utils.wrappers import admin_required, permission_required
+from mielenosoitukset_fi.utils.wrappers import admin_required, global_permission_required
 
 from .utils import mongo
 
@@ -61,7 +61,7 @@ def audit_rows(limit=None):
 @audit_bp.route("/logs", methods=["GET"])
 @login_required
 @admin_required
-@permission_required("VIEW_CLEARANCE_AUDIT")
+@global_permission_required("VIEW_CLEARANCE_AUDIT")
 def get_logs():
     """Return all board compliance audit logs."""
     logs = audit_rows()
@@ -83,7 +83,7 @@ def get_logs():
 @audit_bp.route("/ui")
 @login_required
 @admin_required
-@permission_required("VIEW_CLEARANCE_AUDIT")
+@global_permission_required("VIEW_CLEARANCE_AUDIT")
 def audit_ui():
     """Redirect the legacy audit UI into the unified admin panel."""
     return redirect(url_for("admin_governance.audit_log"))
