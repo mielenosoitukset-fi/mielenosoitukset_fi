@@ -3,6 +3,8 @@
 The static guard (test_demo_write_purge_coverage.py) proves every writing file has a
 purge call; these tests prove the calls fire with the right id after the write.
 """
+from datetime import datetime
+
 import pytest
 from bson import ObjectId
 
@@ -94,6 +96,11 @@ def test_city_assignment_writes_purge(app, db, purged):
             db, demo_id, "helsinki", admins, template_name="t.html", subject="s", context={})
         assert purged.calls == [str(demo_id)]
         assert "city_assignment" in purged.seen[str(demo_id)]
+        # Move the deadline back so the touch really changes it (the assign and the
+        # touch can otherwise land on the same stored millisecond).
+        db.demonstrations.update_one(
+            {"_id": demo_id}, {"$set": {"city_assignment.assigned_at": datetime(2020, 1, 1),
+                                        "city_assignment.review_deadline_at": datetime(2020, 1, 2)}})
         assert city_assignment.touch_city_assignment(db, demo_id) is True
         assert city_assignment.mark_escalated(db, demo_id) is True
         assert city_assignment.clear_city_assignment(db, demo_id) is True
