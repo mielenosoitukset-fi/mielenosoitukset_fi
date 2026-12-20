@@ -235,7 +235,7 @@
               {% endif %}
               <details class="admin-disclosure">
                 <summary>{{ _('Näytä komento ja suodatin') }}</summary>
-                <pre class="admin-code-block">{{ ({'filter': ev.filter, 'change': ev.change, 'outcome': ev.outcome, 'doc_ids': ev.doc_ids|map('string')|list}) | tojson(indent=2) }}</pre>
+                <pre class="admin-code-block">{{ ({'filter': ev.get('filter'), 'change': ev.get('change'), 'outcome': ev.get('outcome'), 'doc_ids': (ev.get('doc_ids') or [])|map('string')|list}) | tojson(indent=2) }}</pre>
               </details>
             </article>
           {% endfor %}
