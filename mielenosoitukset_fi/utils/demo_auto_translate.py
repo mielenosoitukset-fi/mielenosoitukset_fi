@@ -266,20 +266,34 @@ def _record_failure(db, collection_name: str, doc: Dict[str, Any], language: str
     attempts = ((doc.get("auto_translation") or {}).get(language) or {}).get("attempts", 0) + 1
     getattr(db, collection_name).update_one(
         {"_id": doc["_id"]},
-        {"$set": {f"auto_translation.{language}": {"status": "failed", "attempts": attempts, "last_error": error[:300], "at": now}}},
+        {"$set": {f"auto_translation.{language}": {"status": "failed", "attempts": attempts, "last_error": error[:300], "at": now, "workspace": _workspace_id()}}},
     )
 
 
+def _workspace_id() -> str:
+    return str(_setting("ANTHROPIC_WORKSPACE_ID", "") or "").strip()
+
+
 def reset_workspace_failures(db) -> int:
-    """Clear failures caused by a missing workspace id once it is configured."""
-    if not str(_setting("ANTHROPIC_WORKSPACE_ID", "") or "").strip():
+    """Clear failures caused by a missing workspace header once an id is configured.
+
+    Only failures whose error names the ``anthropic-workspace-id`` header and that
+    were not made with the current id are cleared, so each failure is reset once.
+    """
+    workspace = _workspace_id()
+    if not workspace:
         return 0
     reset = 0
     for collection_name in ("recu_demos", "demonstrations"):
         for language in LANGUAGE_NAMES:
             key = f"auto_translation.{language}"
             result = getattr(db, collection_name).update_many(
-                {f"{key}.status": "failed", f"{key}.last_error": {"$regex": "workspace"}},
+                {
+                    f"{key}.status": "failed",
+                    f"{key}.last_error": {"$regex": "anthropic-workspace-id"},
+                    # Failures made with this same id stay failed, so a wrong id cannot loop.
+                    f"{key}.workspace": {"$ne": workspace},
+                },
                 {"$unset": {key: ""}},
             )
             reset += result.modified_count
