@@ -177,16 +177,19 @@ type cachedDetailStore struct {
 	base   context.Context
 	cancel context.CancelFunc
 
-	known        atomic.Pointer[map[bson.ObjectID]int64] // public IDs as of the last batch; nil until the first success
-	unknownLimit *rate.Limiter
-	home         *homeCache         // nil if the source has no FindHome
-	listing      *listingCache      // nil if the source has no FindListing
-	organization *organizationCache // nil if the source has no FindOrganization
-	cities       *citiesCache
-	calendar     *calendarCache
-	resolved     *resolveCache
-	resolveGroup singleflight.Group
-	series       *seriesCache // nil if the source has no FindSeries
+	known atomic.Pointer[map[bson.ObjectID]int64] // public IDs as of the last batch; nil until the first success
+	// detailsChanged, when set, gets the ids whose public version changed or
+	// that stopped being public between two batches (edge purge of details).
+	detailsChanged atomic.Pointer[func([]bson.ObjectID)]
+	unknownLimit   *rate.Limiter
+	home           *homeCache         // nil if the source has no FindHome
+	listing        *listingCache      // nil if the source has no FindListing
+	organization   *organizationCache // nil if the source has no FindOrganization
+	cities         *citiesCache
+	calendar       *calendarCache
+	resolved       *resolveCache
+	resolveGroup   singleflight.Group
+	series         *seriesCache // nil if the source has no FindSeries
 
 	lastBatchKick atomic.Int64 // unix nanos of the last change-triggered detail refresh
 	listsCoalesce coalescer    // invalidate-route list reloads, at most one per listsChangedDelay

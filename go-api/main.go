@@ -233,6 +233,13 @@ func main() {
 	// stop before the client closes.
 	cache := newCachedDetailStore(mongoStore{client.Database(database).Collection("demonstrations"), client})
 	defer cache.Close()
+	// Edge-cached public HTML (off unless EDGE_PURGE_ENABLED=on). Detail pages
+	// whose public version changed, or that stopped being public, are purged
+	// from the batch comparison, so writers that only bump updated_at are
+	// covered too.
+	purger := newEdgePurger(edgePurgeConfigFromEnv())
+	detailsChanged := func(ids []bson.ObjectID) { purger.purgeDemonstrations(ids) }
+	cache.detailsChanged.Store(&detailsChanged)
 	if err := cache.StartBatchRefresh(); err != nil {
 		log.Print("Batch refresh disabled: ", err)
 	}
@@ -264,9 +271,7 @@ func main() {
 			}
 		})
 	}
-	// Edge-cached public HTML (off unless EDGE_PURGE_ENABLED=on): any watched
-	// change empties every cached event page.
-	purger := newEdgePurger(edgePurgeConfigFromEnv())
+	// Any watched change empties every cached event page.
 	changeHooks = append(changeHooks, func() { purger.purgeTags("html-events") })
 	if err := cache.StartChangeWatch(changeHooks...); err != nil {
 		log.Print("Cache watch disabled: ", err)
@@ -314,9 +319,7 @@ func main() {
 		defer stopRecovery()
 		go runSubmissionRecovery(withAuditJob(recoveryContext, "submission-recovery"), client.Database(database))
 	}
-	handler = cacheInvalidateHandler(handler, cacheInvalidateTokenFromEnv(), cache, shared, func(id bson.ObjectID) {
-		purger.purgeTags("html-demo-"+id.Hex(), "html-events")
-	})
+	handler = cacheInvalidateHandler(handler, cacheInvalidateTokenFromEnv(), cache, shared, invalidatePurgeHook(purger))
 	handler = edgePurgeTriggerHandler(handler, cacheInvalidateTokenFromEnv(), purger)
 	handler = auditRequestHandler(handler)
 	handler = serverTimingHandler(handler)

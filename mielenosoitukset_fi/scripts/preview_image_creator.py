@@ -19,6 +19,7 @@ from mielenosoitukset_fi.utils.screenshot import create_screenshot
 from mielenosoitukset_fi.utils.s3 import upload_image_fileobj
 from config import Config
 from mielenosoitukset_fi.utils.logger import logger
+from mielenosoitukset_fi.utils.time_utils import utcnow
 
 from tqdm import tqdm  # for progress visualization
 
@@ -115,7 +116,7 @@ def run(force: bool = False, till: int = 0) -> None:
         # Update database record if upload succeeded
         if s3_url:
             try:
-                demos.update_one({"_id": demo_id}, {"$set": {"preview_image": s3_url}})
+                demos.update_one({"_id": demo_id}, {"$set": {"preview_image": s3_url, "updated_at": utcnow()}})
                 logger.info(f"Uploaded preview for demo {demo_id} -> {s3_url}")
             except Exception as e:
                 logger.error(f"Uploaded preview but failed to update DB for demo {demo_id}: {e}")

@@ -132,11 +132,17 @@ export function secondsToHelsinkiMidnight(now = new Date()): number {
 }
 
 export const EDGE_TTL_DEFAULT_SECONDS = 60;
-export const EDGE_TTL_MAX_SECONDS = 600;
+/**
+ * Hard cap, whatever EDGE_HTML_TTL says. It is the backstop if every purge
+ * fails: a cancelled or withdrawn demonstration can then stay on an edge copy
+ * for at most this long (plus the host's own 60 s cache). Raising it needs a
+ * maintainer decision (docs/decisions.md).
+ */
+export const EDGE_TTL_MAX_SECONDS = 60;
 
 /**
- * Edge lifetime for one response: the configured seconds (default 60, at most
- * 600), never past Helsinki midnight. Below 1 second nothing is cached.
+ * Edge lifetime for one response: the configured seconds (default and
+ * maximum 60), never past Helsinki midnight. Below 1 second nothing is cached.
  */
 export function edgeTtl(configured: string | undefined, now = new Date()): number {
   const parsed = Number.parseInt(configured ?? '', 10);

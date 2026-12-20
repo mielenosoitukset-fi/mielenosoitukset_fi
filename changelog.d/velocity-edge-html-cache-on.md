@@ -1,0 +1,1 @@
+- Public pages load faster: anonymous visitors now get public pages from Cloudflare's cache for up to 60 seconds. Any change to a demonstration clears its pages right away. Signed-in visitors are never served a cached page.
