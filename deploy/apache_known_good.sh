@@ -5,11 +5,19 @@
 #   apache_known_good.sh write <sha> [<fp>]      record a fingerprint as known good for commit <sha> (root);
 #                                                <fp> is a fingerprint taken earlier, default: take it now
 #   apache_known_good.sh check                   exit 0 only if the active config matches the record
+#   apache_known_good.sh paths                   print the resolved config dir, record path and owner uid
 #
-# The fingerprint is the sha256 of the sorted "sha256  path" list of every file under the
-# Apache config directory, following symlinks, so a changed, added, removed, enabled or
-# disabled file changes it. A config-syntax test only checks syntax; this tells a later
-# operator that the config on disk is the one a release verified.
+# The fingerprint is the sha256 of the output of
+#   (cd CONF_DIR && find -L . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum)
+# so it covers exactly the relative path and the content of every regular file under the Apache
+# config directory, reached through symlinks. A file added, removed, renamed or changed, or a
+# symlink to a regular file enabled (added) or disabled (removed), changes it; so does
+# retargeting a symlink to a file with different content or moving a link. It does NOT cover:
+# file permissions or ownership, empty directories, dangling symlinks and symlinks to
+# directories themselves (only the regular files reached through them count), a symlink's target
+# name when the content is identical, or anything outside the directory. A config-syntax test
+# only checks syntax; this tells a later operator that the file contents on disk are the ones a
+# release verified.
 #
 # Any failure while fingerprinting (missing or unreadable directory, a file that cannot be
 # read or vanishes mid-run, a symlink loop, no files at all) is an error: nothing is
@@ -63,14 +71,16 @@ _fingerprint_into() {
 }
 
 # One directory: owned by root (or the test uid in test mode) and closed to group/others.
-# Test mode also accepts sticky directories (such as /tmp) as parents.
+# Test mode also accepts any sticky directory (such as /tmp) as a parent, whoever owns it
+# (the record directory itself must still be owned by an accepted uid).
 trusted_dir() {
   local dir=$1 owner mode
-  read -r owner mode < <(stat -c '%u %a' "$dir" 2>/dev/null || stat -f '%u %Lp' "$dir") || return 1
-  [[ $owner == 0 || ( $test_mode == 1 && -n $test_uid && $owner == "$test_uid" ) ]] || return 1
+  read -r owner mode < <(stat -c '%u %a' "$dir" 2>/dev/null || stat -f '%u %p' "$dir") || return 1
+  (( ${#mode} <= 4 )) || mode=${mode: -4} # BSD prints the file type bits too; keep the permission bits with sticky
   [[ $mode =~ ^[0-7]+$ ]] || return 1
-  (( (8#$mode & 8#022) == 0 )) && return 0
-  [[ $test_mode == 1 ]] && (( (8#$mode & 8#1000) != 0 ))
+  if [[ $test_mode == 1 ]] && (( (8#$mode & 8#1000) != 0 )); then return 0; fi
+  [[ $owner == 0 || ( $test_mode == 1 && -n $test_uid && $owner == "$test_uid" ) ]] || return 1
+  (( (8#$mode & 8#022) == 0 ))
 }
 
 # The record directory must be a real directory, and it and every parent up to / must be trusted.
@@ -86,6 +96,7 @@ safe_record_dir() {
 }
 
 case "${1:-}" in
+  paths) printf 'conf_dir=%s\nrecord=%s\nowner_uid=%s\n' "$conf_dir" "$record" "0${test_uid:+ or $test_uid}" ;;
   hash)
     fp=$(fingerprint) || exit 1
     printf '%s\n' "$fp"
@@ -118,5 +129,5 @@ case "${1:-}" in
     have=$(fingerprint) || exit 1
     [[ $want == "$have" ]] || die "the active config differs from the known-good record"
     ;;
-  *) echo "usage: apache_known_good.sh hash | write <sha> [<fingerprint>] | check" >&2; exit 2 ;;
+  *) echo "usage: apache_known_good.sh hash | write <sha> [<fingerprint>] | check | paths" >&2; exit 2 ;;
 esac

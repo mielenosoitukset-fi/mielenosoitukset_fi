@@ -183,19 +183,34 @@ def test_missing_parents_are_created_and_checked(tmp_path):
     assert _run(tmp_path, "check", APACHE_KNOWN_GOOD_FILE=str(record)).returncode == 0
 
 
-@pytest.mark.skipif(os.getuid() == 0, reason="would touch the real production path as root")
-def test_overrides_are_ignored_without_the_test_switch(tmp_path):
-    conf = _conf(tmp_path)
+def _paths(tmp_path, switch):
     env = _env(tmp_path)
-    del env["APACHE_KNOWN_GOOD_TEST_MODE"]
-    result = subprocess.run(["bash", str(SCRIPT), "write", SHA], env=env, capture_output=True,
-                            text=True, timeout=30)
-    # the fixed production paths are used, so the override record is never written
-    assert not (tmp_path / "state/record").exists()
-    hashed = subprocess.run(["bash", str(SCRIPT), "hash"], env=env, capture_output=True,
-                            text=True, timeout=30)
-    assert hashed.stdout.strip() != _reference(conf)
-    assert result.returncode != 0
+    if not switch:
+        del env["APACHE_KNOWN_GOOD_TEST_MODE"]
+    out = subprocess.run(["bash", str(SCRIPT), "paths"], env=env, capture_output=True, text=True,
+                         timeout=30).stdout
+    return dict(line.split("=", 1) for line in out.splitlines())
+
+
+def test_overrides_are_ignored_without_the_test_switch(tmp_path):
+    # "paths" only prints; nothing real is ever read or written
+    fixed = _paths(tmp_path, switch=False)
+    assert fixed == {"conf_dir": "/etc/apache2",
+                     "record": "/var/lib/mielenosoitukset/apache-known-good", "owner_uid": "0"}
+    moved = _paths(tmp_path, switch=True)
+    assert moved["conf_dir"] == str(tmp_path / "conf")
+    assert moved["record"] == str(tmp_path / "state/record")
+
+
+def test_test_mode_accepts_a_sticky_parent_but_not_a_plain_writable_one(tmp_path):
+    _conf(tmp_path)
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    shared.chmod(0o1777)
+    record = shared / "sub/record"
+    assert _run(tmp_path, "write", SHA, APACHE_KNOWN_GOOD_FILE=str(record)).returncode == 0
+    shared.chmod(0o777)
+    assert _run(tmp_path, "check", APACHE_KNOWN_GOOD_FILE=str(record)).returncode == 1
 
 
 def test_malformed_record_fails_check(tmp_path):
@@ -321,28 +336,40 @@ def test_no_change_release_leaves_an_existing_record_alone(tmp_path):
     assert (state / "record").read_text().startswith("0" * 64)
 
 
+def _release_paths(env, switch):
+    env = dict(env, ROUTING_PRINT_PATHS="1")
+    if not switch:
+        del env["ROUTING_TEST_MODE"]
+    out = subprocess.run(["bash", str(Path(env["EVENTS"]).parent / "scripts/release_routing.sh"), SHA],
+                         env=env, capture_output=True, text=True, timeout=30).stdout
+    return dict(line.split("=", 1) for line in out.splitlines())
+
+
 def test_release_ignores_overrides_without_the_test_switch(tmp_path):
-    env, include = _release_env(tmp_path)
-    del env["ROUTING_TEST_MODE"]
-    evil = tmp_path / "evil.sh"
-    evil.write_text(f"#!/usr/bin/env bash\ntouch {tmp_path}/evil-ran\n")
-    evil.chmod(0o755)
-    env["APACHE_KNOWN_GOOD_SCRIPT"] = str(evil)
-    result = _release(env)
-    # the fixed production vhost does not exist here, so the run stops before changing anything
-    assert result.returncode != 0
-    assert include.read_text() == "# old\n"
-    assert not (tmp_path / "evil-ran").exists()
-    assert not (tmp_path / "state/record").exists()
-
-
-def test_release_uses_the_helper_next_to_itself(tmp_path):
+    # ROUTING_PRINT_PATHS only prints the resolved paths and exits: the real paths are never touched
     env, _ = _release_env(tmp_path)
-    evil = tmp_path / "evil.sh"
-    evil.write_text(f"#!/usr/bin/env bash\ntouch {tmp_path}/evil-ran\n")
-    evil.chmod(0o755)
-    env["APACHE_KNOWN_GOOD_SCRIPT"] = str(evil)
-    assert not (tmp_path / "repo/deploy/apache_known_good.sh").exists()
+    fixed = _release_paths(env, switch=False)
+    assert fixed["include"] == "/etc/apache2/mielenosoitukset-react-ssr.conf"
+    assert fixed["vhost"] == "/etc/apache2/sites-enabled/mielenosoitukset-le-ssl.conf"
+    assert fixed["backup_root"] == "/root/apache-backups"
+    assert fixed["probe_tmp"] == "/run"
+    moved = _release_paths(env, switch=True)
+    assert moved["include"] == env["APACHE_ROUTING_INCLUDE"]
+    assert moved["backup_root"] == env["ROUTING_BACKUP_ROOT"]
+
+
+def test_release_resolves_the_helper_next_to_itself(tmp_path):
+    env, _ = _release_env(tmp_path)
+    env["APACHE_KNOWN_GOOD_SCRIPT"] = "/nonexistent/helper"  # not read by anything
+    for switch in (False, True):
+        assert _release_paths(env, switch)["known_good"] == str(tmp_path / "scripts/apache_known_good.sh")
+
+
+def test_release_fingerprints_the_config_before_the_reload(tmp_path):
+    env, _ = _release_env(tmp_path)
+    conf = tmp_path / "conf"
+    before = _reference(conf)
+    systemctl = tmp_path / "bin/systemctl"
+    systemctl.write_text(systemctl.read_text() + f"echo changed-by-reload > {conf}/reloaded.conf\n")
     assert _release(env).returncode == 0
-    assert not (tmp_path / "evil-ran").exists()
-    assert (tmp_path / "state/record").exists()
+    assert (tmp_path / "state/record").read_text().split()[0] == before

@@ -24,6 +24,12 @@ if [[ ${ROUTING_TEST_MODE:-} == 1 ]]; then
   backup_root=${ROUTING_BACKUP_ROOT:-$backup_root}
   probe_tmp=${ROUTING_PROBE_TMPDIR:-$probe_tmp}
 fi
+# Read-only: print the resolved paths and stop, before anything is checked or written.
+if [[ ${ROUTING_PRINT_PATHS:-} == 1 ]]; then
+  printf 'include=%s\nvhost=%s\nbackup_root=%s\nprobe_tmp=%s\nknown_good=%s\n' \
+    "$include" "$vhost" "$backup_root" "$probe_tmp" "$known_good"
+  exit 0
+fi
 # Keep this list in sync with the RewriteRules in react-ssr-routing.conf: a path
 # is probed here only when the reviewed include is expected to route it.
 routed_paths=(/ /cities /mielenosoitukset-tanaan /submit /calendar/ /calendar/2028/ /city/helsinki/calendar/)
@@ -230,12 +236,12 @@ trap 'status=$?; if [[ $status -ne 0 ]]; then restore; fi; exit $status' EXIT
 
 install -m 0644 "$reviewed" "$include"
 apache2ctl configtest
-systemctl reload apache2
-# Fingerprint the config that is now live, before the probes: this is the config they verify.
+# Fingerprint the config that configtest just accepted, before the reload and the probes.
 config_fp=$("$known_good" hash) || {
   config_fp=
   log "warning: could not fingerprint the Apache config; it will not be recorded"
 }
+systemctl reload apache2
 
 # The vhost restricts the origin to Cloudflare peer addresses, so a loopback TLS
 # request always answers 403. Verify the app host directly, then verify the
