@@ -104,6 +104,15 @@
                   {{ job_status_badge(run.status, status_label) }}
                 </header>
                 <div class="history-message"><strong>{{ _('Viesti') }}:</strong> {{ run.message or _('Ei viestiä') }}</div>
+                <div class="history-message">
+                  <strong>{{ _('Muutokset') }}:</strong>
+                  {% if run.changes %}
+                    {{ _('%(events)s kirjausta, %(docs)s asiakirjaa', events=run.changes.events, docs=run.changes.docs) }}
+                    · <a href="{{ url_for('admin.background_job_detail', job_key=job.key, run_id=run.id, per_page=per_page, page=current_page) }}#jobWrittenTitle">{{ _('Näytä tarkat muutokset') }}</a>
+                  {% else %}
+                    {{ _('Ei kirjattuja muutoksia') }}
+                  {% endif %}
+                </div>
                 {% if run.metadata %}
                   <details class="admin-disclosure">
                     <summary>{{ _('Näytä metadata') }}</summary>
@@ -143,6 +152,114 @@
       ) }}
     </section>
   </div>
+
+  <section class="admin-data-view admin-job-detail__changes" aria-labelledby="jobWrittenTitle">
+    <header class="admin-data-view__header admin-result-summary">
+      <div>
+        <h2 class="history-title" id="jobWrittenTitle">
+          <i class="fa-solid fa-list-check" aria-hidden="true"></i>{{ _('Kaikki työn tekemät muutokset') }}
+        </h2>
+        <p>
+          {{ _('Näytetään %(shown)s / %(total)s kirjauksesta. Kirjaukset säilytetään kokonaan.', shown=job_changes|length, total=job_changes_total) }}
+          {{ _('Henkilötiedot näytetään muodossa [henkilötieto]; salaisuuksia ei tallenneta.') }}
+        </p>
+      </div>
+      <form method="get" class="admin-filter-bar admin-job-detail__change-filter">
+        <input type="hidden" name="per_page" value="{{ per_page }}">
+        <input type="hidden" name="page" value="{{ current_page }}">
+        {% if selected_run_id %}<input type="hidden" name="run_id" value="{{ selected_run_id }}">{% endif %}
+        <div class="admin-field">
+          <label for="jobCollectionFilter">{{ _('Rajaa kokoelmalla') }}</label>
+          <select id="jobCollectionFilter" name="collection" class="form-select">
+            <option value="">{{ _('Kaikki kokoelmat') }}</option>
+            {% for name in job_change_collections %}
+              <option value="{{ name }}" {% if change_collection == name %}selected{% endif %}>{{ name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button type="submit" class="btn btn-outline-primary">
+          <i class="fa-solid fa-filter" aria-hidden="true"></i>{{ _('Suodata') }}
+        </button>
+      </form>
+    </header>
+
+    <div class="history-body">
+      {% if not can_read_changes %}
+        <div class="admin-empty-state">
+          <i class="admin-empty-state__icon fa-solid fa-lock" aria-hidden="true"></i>
+          <strong class="admin-empty-state__title">{{ _('Tarkat muutokset vaativat työnhallinnan oikeuden') }}</strong>
+          <p>{{ _('Kirjausten kenttäarvot näkee vain ylläpitäjä, jolla on oikeus hallita taustatöitä. Ajokohtaiset määrät näkyvät ajoluettelossa.') }}</p>
+        </div>
+      {% elif job_changes %}
+        <div class="admin-stack">
+          {% for ev in job_changes %}
+            {% set op_label = {'insert': _('Luotu'), 'update': _('Muokattu'), 'delete': _('Poistettu')}.get(ev.op, ev.op) %}
+            <article class="history-item">
+              <header class="history-item-header">
+                <div>
+                  <h3 class="history-job-name">{{ ev.at|datetimeformat('%d.%m.%Y %H:%M:%S') }}</h3>
+                  <div class="history-meta">
+                    <span>{{ _('Kokoelma') }}: <code>{{ ev.collection }}</code></span>
+                    {% if ev.run_id %}<span>{{ _('Ajokerta') }}: <code>{{ ev.run_id }}</code></span>{% endif %}
+                    {% if ev.outcome and ev.outcome.n is not none %}<span>{{ _('Osui') }}: {{ ev.outcome.n }}</span>{% endif %}
+                  </div>
+                </div>
+                <span class="admin-status-badge admin-status-badge--{{ 'danger' if ev.outcome and ev.outcome.ok is sameas false else 'info' }}">{{ op_label }}{% if ev.outcome and ev.outcome.ok is sameas false %} · {{ _('epäonnistui') }}{% endif %}</span>
+              </header>
+              {% if ev.docs %}
+                {% for d in ev.docs %}
+                  <div class="history-message">
+                    <strong>
+                      {% if ev.collection == 'demonstrations' %}<a href="{{ url_for('admin_demo.edit_demo', demo_id=d.id) }}">{{ d.id }}</a>
+                      {% elif ev.collection == 'organizations' %}<a href="{{ url_for('admin_org.edit_organization', org_id=d.id) }}">{{ d.id }}</a>
+                      {% else %}<code>{{ d.id }}</code>{% endif %}
+                    </strong>
+                    · {{ {'create': _('luotu'), 'update': _('muokattu'), 'delete': _('poistettu')}.get(d.kind, d.kind) }}
+                  </div>
+                  {% if d.fields %}
+                    <div class="table-responsive">
+                      <table class="table table-sm admin-table">
+                        <thead><tr><th scope="col">{{ _('Kenttä') }}</th><th scope="col">{{ _('Ennen') }}</th><th scope="col">{{ _('Jälkeen') }}</th></tr></thead>
+                        <tbody>
+                          {% for f in d.fields %}
+                            <tr>
+                              <th scope="row"><code>{{ f.field }}</code></th>
+                              <td>{% if 'before' in f %}{{ f.before if f.before is string else (f.before|string) }}{% else %}—{% endif %}</td>
+                              <td>{% if 'after' in f %}{{ f.after if f.after is string else (f.after|string) }}{% else %}—{% endif %}</td>
+                            </tr>
+                          {% endfor %}
+                        </tbody>
+                      </table>
+                    </div>
+                  {% endif %}
+                {% endfor %}
+                {% if ev.docs_truncated %}
+                  <p class="admin-field__help">{{ _('Kirjaus kattoi enemmän asiakirjoja kuin tähän tallennetaan; koko komento on lisätiedoissa.') }}</p>
+                {% endif %}
+              {% elif ev.docs_known is sameas false %}
+                <p class="admin-field__help">{{ _('Asiakirjojen arvoja ei saatu luettua; komento on lisätiedoissa.') }}</p>
+              {% endif %}
+              <details class="admin-disclosure">
+                <summary>{{ _('Näytä komento ja suodatin') }}</summary>
+                <pre class="admin-code-block">{{ ({'filter': ev.get('filter'), 'change': ev.get('change'), 'outcome': ev.get('outcome'), 'doc_ids': (ev.get('doc_ids') or [])|map('string')|list}) | tojson(indent=2) }}</pre>
+              </details>
+            </article>
+          {% endfor %}
+        </div>
+        {% if job_changes_total > job_changes|length and changes_limit < 1000 %}
+          <p>
+            <a class="btn btn-outline-primary" href="{{ url_for('admin.background_job_detail', job_key=job.key, run_id=selected_run_id, collection=change_collection or none, per_page=per_page, page=current_page, changes=changes_limit + 50) }}#jobWrittenTitle">{{ _('Näytä 50 lisää') }}</a>
+          </p>
+        {% endif %}
+      {% else %}
+        <div class="admin-empty-state">
+          <i class="admin-empty-state__icon fa-solid fa-list-check" aria-hidden="true"></i>
+          <strong class="admin-empty-state__title">{{ _('Ei kirjattuja muutoksia') }}</strong>
+          <p>{{ _('Valitulla hakuehdolla ei löytynyt muutoksia. Tarkat muutokset kirjataan vasta tämän ominaisuuden käyttöönoton jälkeisistä ajoista.') }}</p>
+        </div>
+      {% endif %}
+    </div>
+  </section>
 
   <section class="admin-data-view admin-job-detail__changes" aria-labelledby="jobChangesTitle">
     <header class="admin-data-view__header admin-result-summary">

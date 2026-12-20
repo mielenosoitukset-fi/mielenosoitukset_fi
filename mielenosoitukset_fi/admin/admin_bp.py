@@ -3,6 +3,7 @@ import json
 import re
 import pytz
 from mielenosoitukset_fi.background_jobs.labels import localize as localize_job, localize_run
+from mielenosoitukset_fi.utils import job_changes as job_changes_store
 from collections import defaultdict
 from typing import Any, Dict
 from mielenosoitukset_fi.utils.time_utils import utcnow
@@ -1450,6 +1451,47 @@ def background_job_detail(job_key):
         .limit(100)
     )
 
+    # Everything the job wrote, with the stored values before and after
+    # (utils/job_changes.py). Kept in full, no expiry.
+    try:
+        changes_limit = min(max(int(request.args.get("changes", 50)), 50), 1000)
+    except ValueError:
+        changes_limit = 50
+    job_changes_query: Dict[str, Any] = {"job_key": job_key}
+    if selected_run_id:
+        job_changes_query["run_id"] = selected_run_id
+    change_collection = (request.args.get("collection") or "").strip()
+    if change_collection:
+        job_changes_query["collection"] = change_collection
+    # Field values before and after can hold anything a job touches, so only
+    # admins who may manage jobs read them; viewers see the per-run counts.
+    can_read_changes = current_user.has_permission("MANAGE_BACKGROUND_JOBS")
+    job_changes_total = 0
+    job_changes = []
+    job_change_collections = []
+    try:
+        if can_read_changes:
+            store = mongo[job_changes_store.JOB_CHANGES_COLLECTION]
+            job_changes_total = store.count_documents(job_changes_query)
+            job_changes = list(
+                store.find(job_changes_query)
+                .sort([("at", -1), ("_id", -1)])
+                .limit(changes_limit)
+            )
+            job_change_collections = sorted(
+                store.distinct(
+                    "collection", {k: v for k, v in job_changes_query.items() if k != "collection"}
+                )
+            )
+        run_change_counts = job_changes_store.summarize(
+            mongo, job_key, [run.get("id") for run in runs] + ([selected_run_id] if selected_run_id else [])
+        )
+    except Exception:
+        logger.exception("Could not load job change records for %s", job_key)
+        run_change_counts = {}
+    for run in runs:
+        run["changes"] = run_change_counts.get(run.get("id"))
+
     _log_admin_event(
         "background_job_detail_view",
         job_key=job_key,
@@ -1459,6 +1501,12 @@ def background_job_detail(job_key):
     )
     return render_template(
         f"{_ADMIN_TEMPLATE_FOLDER}background_job_detail.html",
+        can_read_changes=can_read_changes,
+        job_changes=job_changes,
+        job_changes_total=job_changes_total,
+        changes_limit=changes_limit,
+        job_change_collections=job_change_collections,
+        change_collection=change_collection,
         job=job,
         runs=runs,
         page=page,

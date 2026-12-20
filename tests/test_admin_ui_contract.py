@@ -1413,8 +1413,8 @@ def test_background_job_detail_uses_shared_code_and_disclosure_components():
 
     assert "<style" not in template
     assert "style=" not in template
-    assert template.count('class="admin-disclosure') == 3
-    assert template.count('class="admin-code-block') == 3
+    assert template.count('class="admin-disclosure') == 4
+    assert template.count('class="admin-code-block') == 4
     assert "metadata-block" not in template
     assert "admin_page_hero, admin_pagination" in template
     assert 'class="jobs-container admin-page"' in template

@@ -109,6 +109,52 @@ Jobs should still name themselves with `audit_scope("job", name)` (the
 background job manager does it for every registered job), and Go background
 loops with `withAuditJob(ctx, name)`.
 
+## Background job runs: full change record
+
+`audit_events` keeps the command (the operators applied) and expires after the
+retention period. For background jobs the detailed log shows
+what each run actually changed, for every job, and is kept in full. So every write made inside `audit_scope("job", ...)` is also
+written to `background_job_changes` (`utils/job_changes.py`), which has no TTL:
+
+- `job_key`, `run_id`, `at`, `collection`, `op`, `doc_ids`, the redacted
+  `filter`/`change`, `outcome`;
+- `docs`: per touched document the fields that really changed with their old and
+  new value (created documents list their fields, deleted documents the fields
+  they had). Bookkeeping timestamps are left out. The documents are read before
+  and after the write, only inside job runs; at most 100 per write
+  (`docs_truncated` when more).
+- Inserts into the append-only logs (`admin_logs` and the like) are recorded here
+  too, but not duplicated into `audit_events`. High-volume counters in
+  `SKIPPED_COLLECTIONS` stay unrecorded.
+- Redaction is `audit_trail.redact` plus personal details: fields holding an
+  e-mail address, phone number, name or street address, and strings shaped like
+  them, appear as `[henkilötieto]` (public listings keep venue and organiser
+  names, only contact details are hidden). A retention job that wipes personal
+  data therefore cannot leave a copy in a log that never expires.
+- Allowlist for values: ids, numbers, booleans and timestamps are kept (numbers
+  and dates under contact or birth keys are hidden). Outside public listings
+  (`demonstrations`, `organizations`) a string is kept only under a code or
+  state key (`status`, `type`, `kind`, `role`, ids and similar, at most 40
+  characters); any other string becomes `[teksti, N merkkiä]`. Credential
+  collections keep only ids, timestamps and flags. Created and deleted
+  documents follow the same rules. A record is cut to documents that fit in
+  2 MB (`docs_truncated`).
+- Deletes list only documents that are gone after the write; a failed write
+  lists no documents.
+- `JOB_CHANGE_CAPTURE_DISABLED=1` stops the extra reads around job writes (the
+  command is still recorded in `audit_events`).
+- The before-read and the write are not atomic: a write by another process in
+  between is attributed to the job.
+
+The command bodies (`change`, `filter`) get the same personal-data scrub, at every
+nesting level. Storage grows with job activity and nothing prunes it; watch
+`background_job_changes` size. The field values are shown only to admins with
+`MANAGE_BACKGROUND_JOBS`; viewers see per-run counts. Reads around each write
+use `maxTimeMS` 1500 and happen only inside job runs.
+
+Shown at `/admin/background-jobs/<job>`: "Kaikki työn tekemät muutokset", filtered by
+run and collection. Runs from before this change have no such records.
+
 ## What it cannot see
 
 Writes made outside this code base: `mongosh` or Compass on the server, a
