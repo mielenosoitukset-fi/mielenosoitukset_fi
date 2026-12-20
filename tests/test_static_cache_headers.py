@@ -83,3 +83,9 @@ def test_the_real_app_keeps_stamped_public_css_for_a_year(app):
     response = app.test_client().get(stamped[0])
     assert response.status_code == 200
     assert response.headers["Cache-Control"] == IMMUTABLE
+
+
+def test_hand_written_date_stamps_get_the_short_policy(client):
+    """A non-hash stamp such as ?v=20261113-1 cannot be checked, so it revalidates in the background."""
+    test_client, _ = client
+    assert test_client.get("/static/css/site.css?v=20261113-1").headers["Cache-Control"] == SHORT

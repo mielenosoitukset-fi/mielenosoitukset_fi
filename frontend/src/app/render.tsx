@@ -226,6 +226,11 @@ export const SPECULATION_RULES = JSON.stringify({
   prefetch: [{
     where: { and: [
       { href_matches: PREFETCH_PATHS.map(pathname => ({ pathname })) },
+      // Series pages are never edge-cached, and Cloudflare refuses a prefetch it cannot serve
+      // from its cache, so fetching them ahead is a wasted request. Links with a query are skipped
+      // for the same reason: the host never marks them cacheable.
+      { not: { href_matches: { pathname: '/demonstration/*/children' } } },
+      { not: { href_matches: { pathname: '*', search: '(.+)' } } },
       { not: { selector_matches: '[rel~="nofollow"], [data-no-prefetch], [download], [target="_blank"]' } },
     ] },
     eagerness: 'moderate',
