@@ -1,0 +1,1 @@
+- Pages draw sooner on repeat visits: the browser now keeps the site's stylesheets, fonts and scripts instead of checking each one with the server on every page.

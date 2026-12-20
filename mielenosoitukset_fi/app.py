@@ -398,6 +398,10 @@ def create_app(config_overrides=None) -> Flask:
             logger.exception("Site analytics recording failed")
         return response
 
+    from mielenosoitukset_fi.utils.static_cache import init_static_cache
+
+    init_static_cache(app)
+
     from mielenosoitukset_fi.utils import duty_shifts
 
     @app.after_request
