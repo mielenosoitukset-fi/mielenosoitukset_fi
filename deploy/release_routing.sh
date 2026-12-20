@@ -274,3 +274,7 @@ done
 
 trap - EXIT
 log "routing include is active; previous version saved at ${backup}"
+# Every check passed: record this config as known good, so a later graceful
+# reload can confirm the config on disk is the one this release verified.
+"$repo_dir/deploy/apache_known_good.sh" write "$expected_sha" ||
+  log "warning: could not record the known-good Apache config fingerprint"
