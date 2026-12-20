@@ -277,7 +277,33 @@ def shell_css() -> str:
     return with_fallback(header + "\n".join(part for part in parts if part) + "\n")
 
 
-OUTPUTS = {"public-fonts.css": fonts_css, "public-base.css": base_css, "public-shell.css": shell_css}
+def not_found_tokens() -> set[str]:
+    """Class and id names in the 404 document's markup (notFoundDocument in render.tsx)."""
+    render = RENDER.read_text(encoding="utf-8")
+    markup = render[render.index("function notFoundDocument"):]
+    markup = markup[:markup.index("\n}\n")]
+    names = set()
+    for attribute in re.findall(r'(?:class|id)="([^"$]*)"', markup):
+        names.update(attribute.split())
+    return names
+
+
+def error_css() -> str:
+    """style.css for the 404 page: no Bootstrap and no Google Fonts.
+
+    The 404 page never loaded Bootstrap, so public-base.css (which ends with
+    Bootstrap's reboot) would change its heading, spacing and link colours.
+    This keeps style.css and its local imports, purged to the 404 markup; the
+    fonts come from public-fonts.css.
+    """
+    header = ("/* Styles for the public 404 page; built by scripts/build_public_css.py, do not edit.\n"
+              "   style.css and its local imports, without Google Fonts, purged to the 404 markup. */\n")
+    style = purge(parse(strip_comments(style_bundle()))[0], not_found_tokens(), ())
+    return with_fallback(header + style + "\n")
+
+
+OUTPUTS = {"public-fonts.css": fonts_css, "public-base.css": base_css, "public-shell.css": shell_css,
+           "public-error.css": error_css}
 RENDER = ROOT / "frontend" / "src" / "app" / "render.tsx"
 
 
@@ -286,11 +312,15 @@ def stamp(css: str) -> str:
 
 
 def stamp_head(render: str, built: dict[str, str]) -> str:
-    """Point every head link to a public stylesheet at its current content."""
+    """Point every link to these stylesheets at their current content.
+
+    A file may be linked more than once (the 404 page, or a route that adds a
+    stylesheet in two branches); every link gets the same version.
+    """
     for name, css in built.items():
         pattern = re.compile(rf'(href="/static/css/{re.escape(name)})\?v=[^"]*"')
-        if len(pattern.findall(render)) != 1:
-            raise SystemExit(f"Expected one link to {name} in {RENDER}")
+        if not pattern.findall(render):
+            raise SystemExit(f"Expected a versioned link to {name} in {RENDER}")
         render = pattern.sub(rf'\g<1>?v={stamp(css)}"', render)
     return render
 
@@ -306,7 +336,9 @@ def main() -> int:
         if (updated := with_fallback(source)) != source:
             path.write_text(updated, encoding="utf-8")
             print(f"added the fallback to {name}")
-    RENDER.write_text(stamp_head(RENDER.read_text(encoding="utf-8"), built), encoding="utf-8")
+    # The route stylesheets are edited in place above, so their links need a new version too.
+    route = {name: (CSS / name).read_text(encoding="utf-8") for name in ROUTE_CSS}
+    RENDER.write_text(stamp_head(RENDER.read_text(encoding="utf-8"), {**built, **route}), encoding="utf-8")
     print(f"stamped {RENDER.relative_to(ROOT)}")
     return 0
 
