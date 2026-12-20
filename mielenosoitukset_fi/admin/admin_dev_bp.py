@@ -4,7 +4,7 @@ from flask_login import login_required, current_user
 from flask_babel import _
 from datetime import datetime
 
-from mielenosoitukset_fi.utils.wrappers import admin_required, permission_required
+from mielenosoitukset_fi.utils.wrappers import admin_required, global_permission_required
 from .pagination import build_admin_pagination, parse_admin_pagination
 from mielenosoitukset_fi.utils import developer_requests
 from .utils import mongo, _ADMIN_TEMPLATE_FOLDER
@@ -24,7 +24,7 @@ def _serialize_requested_at(value):
 @admin_dev_bp.route("/requests", methods=["GET"])
 @login_required
 @admin_required
-@permission_required("EDIT_USER")
+@global_permission_required("EDIT_USER")
 def list_requests():
     kind = (request.args.get("kind") or "access").strip().lower()
     if kind not in {"access", "scope"}:
@@ -137,7 +137,7 @@ def list_requests():
 @admin_dev_bp.route("/user/<user_id>/apps", methods=["GET"])
 @login_required
 @admin_required
-@permission_required("EDIT_USER")
+@global_permission_required("EDIT_USER")
 def user_apps(user_id):
     if not ObjectId.is_valid(user_id):
         abort(404)

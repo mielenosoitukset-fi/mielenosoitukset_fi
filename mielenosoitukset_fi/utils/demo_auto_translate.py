@@ -1,6 +1,6 @@
 """Machine-translate upcoming demonstrations nobody translated (Claude).
 
-Behind ``DEMO_AUTO_TRANSLATE_ENABLED`` (default off) and a no-op without
+Behind ``DEMO_AUTO_TRANSLATE_ENABLED`` (default on) and a no-op without
 ``ANTHROPIC_API_KEY``. A demonstration is picked up only when
 
 * it is approved, visible, not cancelled and not in the past,
@@ -80,7 +80,7 @@ def _setting(name: str, default: Any) -> Any:
 
 
 def is_enabled() -> bool:
-    return bool(_setting("DEMO_AUTO_TRANSLATE_ENABLED", False)) and bool(
+    return bool(_setting("DEMO_AUTO_TRANSLATE_ENABLED", True)) and bool(
         (_setting("ANTHROPIC_API_KEY", "") or "").strip()
     )
 
@@ -273,7 +273,7 @@ def _record_failure(db, collection_name: str, doc: Dict[str, Any], language: str
 def run_once(db, *, now: Optional[datetime] = None, client=None) -> Dict[str, int]:
     counts = {"translated": 0, "failed": 0, "skipped": 0, "capped": 0}
     now = now or datetime.utcnow()
-    daily_limit = _int_setting("DEMO_AUTO_TRANSLATE_DAILY_LIMIT", 30)
+    daily_limit = _int_setting("DEMO_AUTO_TRANSLATE_DAILY_LIMIT", 100)
     batch = _int_setting("DEMO_AUTO_TRANSLATE_BATCH", 5)
     grace = timedelta(hours=_int_setting("DEMO_AUTO_TRANSLATE_GRACE_HOURS", 24))
     budget = min(batch, max(daily_limit - _used_today(db, now), 0))

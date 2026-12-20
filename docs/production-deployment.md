@@ -417,24 +417,37 @@ ssh-ci.mielenosoitukset.fi ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAlVX+3AKN3rmTtfC
 on 65.109.65.236.
 
 **Server side:** the `deploy-ci` key's `authorized_keys` line is
-`restrict,command="/usr/local/sbin/moso-github-deploy"`. That file is the
-wrapper installed on moso-prod from `deploy/production_ssh_entrypoint.sh` (same
-contract as the lc-main install above: `deploy <sha>`, `deploy-routing <sha>`
-and, since 1 December 2026, `rollback <failed sha>`, which names the failed
-release, never a target).
+`restrict,command="/usr/local/sbin/moso-github-deploy"`. On moso-prod that is
+a chain of three root-owned files in `/usr/local/sbin`, not one copy of
+`deploy/production_ssh_entrypoint.sh`:
 
-Re-install the wrapper once on moso-prod after the rollback change merges, as
-root, keeping the old copy:
+1. `moso-github-deploy` runs as `deploy-ci`, checks the request against a regex and
+   calls `sudo -n moso-github-deploy-root` (the only sudoers entry).
+2. `moso-github-deploy-root` checks the same regex again, logs the request and
+   `exec`s the next file.
+3. `moso-production-ssh-entrypoint` is the installed copy of
+   `deploy/production_ssh_entrypoint.sh`.
+
+The contract is `deploy <sha>`, `deploy-routing <sha>` and, since 1 December 2026,
+`rollback <failed sha>`, which names the failed release, never a target. Both regexes
+must accept all three commands and the entrypoint copy must match the repository:
+copying the entrypoint over `moso-github-deploy` would skip the sudo hop and run
+the deploy as `deploy-ci`, which cannot work. When `deploy/production_ssh_entrypoint.sh`
+changes, re-install the third file as root, keeping the old copy:
 
 ```sh
-cp -p /usr/local/sbin/moso-github-deploy /usr/local/sbin/moso-github-deploy.pre-rollback
+cp -p /usr/local/sbin/moso-production-ssh-entrypoint /usr/local/sbin/moso-production-ssh-entrypoint.bak
 install -m 0755 /var/www/mielenosoitukset_fi/deploy/production_ssh_entrypoint.sh \
-  /usr/local/sbin/moso-github-deploy.tmp
-mv -f /usr/local/sbin/moso-github-deploy.tmp /usr/local/sbin/moso-github-deploy
+  /usr/local/sbin/moso-production-ssh-entrypoint.tmp
+mv -f /usr/local/sbin/moso-production-ssh-entrypoint.tmp /usr/local/sbin/moso-production-ssh-entrypoint
 ```
 
-Until then the old wrapper rejects `rollback` and a failed release only fails.
-Revert: copy `moso-github-deploy.pre-rollback` back.
+Until the regexes and the entrypoint copy are updated, the host rejects `rollback`
+and a failed release only fails. Revert: copy the `.bak` files back.
+
+Stale refusals (a newer `origin/main`) print `deploy_skipped=stale <sha>` and exit 3,
+from the entrypoint and from `production_deploy.sh`. The workflow treats exactly
+that, or the older refusal lines with exit 1, as a neutral skip.
 
 **MUST DO BEFORE SETTING ANY SECRET:** restrict the GitHub environment
 `production` to deployments from `main`, so no other branch can read the SSH key

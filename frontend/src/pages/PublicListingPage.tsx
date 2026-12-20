@@ -68,6 +68,10 @@ export function PublicListingPage(props: PublicListingProps) {
   // Only effects read this, and effects never run during server rendering.
   const scrollHost = useRef<HTMLElement | Window>((typeof window === 'undefined' ? undefined : window) as Window);
   const anchor = useRef<{ node: Element; top: number } | null>(null);
+  // Result number of the first card of the batch a list started with. The grid's first
+  // column is counted from it, so a list that opens on page N (a deep link, or back
+  // navigation) renders the same in the server HTML and after hydration.
+  const origin = useRef<number | null>(null);
   const latestSearch = useRef(props.onSearch);
   latestSearch.current = props.onSearch;
   pagesRef.current = pages; paramsRef.current = params; failureRef.current = failure;
@@ -97,6 +101,7 @@ export function PublicListingPage(props: PublicListingProps) {
     if (options.append && (loadingRef.current || !canExtend(Boolean(options.previous), Boolean(options.manual)))) return;
     if (!options.append) {
       generation.current++; request.current?.abort(); request.current = new AbortController();
+      origin.current = null;
       setPages([]); setParams(options.params); paramsRef.current = options.params;
     }
     const current = generation.current;
@@ -168,7 +173,9 @@ export function PublicListingPage(props: PublicListingProps) {
       element.style.removeProperty('--public-list-first-column');
       const columns = getComputedStyle(element).gridTemplateColumns.split(/\s+/).filter(Boolean).length || 1;
       const start = pagesRef.current[0]?.result_start || 1;
-      const next = (start - 1) % columns + 1;
+      if (origin.current === null && pagesRef.current.length) origin.current = start;
+      // Cards keep their column when a batch is added or dropped at the top.
+      const next = (((start - (origin.current ?? start)) % columns) + columns) % columns + 1;
       element.style.setProperty('--public-list-first-column', String(next));
       setColumn(next);
     };

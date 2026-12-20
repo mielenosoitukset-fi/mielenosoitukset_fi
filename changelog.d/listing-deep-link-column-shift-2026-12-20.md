@@ -1,0 +1,1 @@
+- Fixed the demonstrations list jumping sideways on wide screens (five, seven or eight columns) when it opens on a later page, for example after returning from an event page.

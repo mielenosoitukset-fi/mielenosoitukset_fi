@@ -1,0 +1,1 @@
+- Fixed the admin translation editor layout: the formatting buttons no longer stretch into tall pillars, the description box and preview keep a sensible size, and a long source description scrolls inside its own box.
