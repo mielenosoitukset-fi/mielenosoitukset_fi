@@ -9,3 +9,6 @@ SESSION_URL=http://mielenosoitukset.fi/api/session
 FLASK_SOCKET_PATH=/var/www/mielenosoitukset_fi/mielenosoitus.sock
 # Only these cookies make a page read the session from Flask (Flask's SESSION_COOKIE_NAME).
 SESSION_COOKIE_NAMES=session
+# Mark anonymous public pages for the edge cache (docs/performance/velocity/html-edge-cache.md).
+# Turn off by removing this line and deploying; copies expire within 60 s.
+EDGE_HTML_CACHE=on
