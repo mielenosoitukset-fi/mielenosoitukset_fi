@@ -211,6 +211,11 @@ def test_test_mode_accepts_a_sticky_parent_but_not_a_plain_writable_one(tmp_path
     assert _run(tmp_path, "write", SHA, APACHE_KNOWN_GOOD_FILE=str(record)).returncode == 0
     shared.chmod(0o777)
     assert _run(tmp_path, "check", APACHE_KNOWN_GOOD_FILE=str(record)).returncode == 1
+    # the record directory itself gets no sticky exemption
+    shared.chmod(0o755)
+    (shared / "sub").chmod(0o1777)
+    assert _run(tmp_path, "check", APACHE_KNOWN_GOOD_FILE=str(record)).returncode == 1
+    assert _run(tmp_path, "write", SHA, APACHE_KNOWN_GOOD_FILE=str(record)).returncode == 1
 
 
 def test_malformed_record_fails_check(tmp_path):
@@ -360,7 +365,6 @@ def test_release_ignores_overrides_without_the_test_switch(tmp_path):
 
 def test_release_resolves_the_helper_next_to_itself(tmp_path):
     env, _ = _release_env(tmp_path)
-    env["APACHE_KNOWN_GOOD_SCRIPT"] = "/nonexistent/helper"  # not read by anything
     for switch in (False, True):
         assert _release_paths(env, switch)["known_good"] == str(tmp_path / "scripts/apache_known_good.sh")
 

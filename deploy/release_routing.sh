@@ -313,6 +313,6 @@ probe_all
 
 trap - EXIT
 log "routing include is active; previous version saved at ${backup}"
-# Every probe passed: record the fingerprint taken right after the reload as known
+# Every probe passed: record the fingerprint taken after configtest, before the reload, as known
 # good, so a later graceful reload can confirm the config on disk is the one verified.
 record_known_good "$expected_sha" "$config_fp"

@@ -71,14 +71,14 @@ _fingerprint_into() {
 }
 
 # One directory: owned by root (or the test uid in test mode) and closed to group/others.
-# Test mode also accepts any sticky directory (such as /tmp) as a parent, whoever owns it
-# (the record directory itself must still be owned by an accepted uid).
+# Test mode also accepts any sticky directory (such as /tmp) as a parent, whoever owns it;
+# the record directory itself never gets that exemption.
 trusted_dir() {
-  local dir=$1 owner mode
+  local dir=$1 is_parent=${2:-} owner mode
   read -r owner mode < <(stat -c '%u %a' "$dir" 2>/dev/null || stat -f '%u %p' "$dir") || return 1
   (( ${#mode} <= 4 )) || mode=${mode: -4} # BSD prints the file type bits too; keep the permission bits with sticky
   [[ $mode =~ ^[0-7]+$ ]] || return 1
-  if [[ $test_mode == 1 ]] && (( (8#$mode & 8#1000) != 0 )); then return 0; fi
+  if [[ $test_mode == 1 && $is_parent == parent ]] && (( (8#$mode & 8#1000) != 0 )); then return 0; fi
   [[ $owner == 0 || ( $test_mode == 1 && -n $test_uid && $owner == "$test_uid" ) ]] || return 1
   (( (8#$mode & 8#022) == 0 ))
 }
@@ -88,10 +88,10 @@ safe_record_dir() {
   local dir=$1 real
   [[ -d $dir && ! -L $dir ]] || return 1
   real=$(cd "$dir" && pwd -P) || return 1
-  while :; do
-    trusted_dir "$real" || return 1
-    [[ $real == / ]] && return 0
+  trusted_dir "$real" || return 1
+  while [[ $real != / ]]; do
     real=$(dirname "$real")
+    trusted_dir "$real" parent || return 1
   done
 }
 
