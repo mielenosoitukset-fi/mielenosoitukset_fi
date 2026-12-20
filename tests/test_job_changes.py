@@ -108,7 +108,7 @@ def test_insert_and_delete_list_the_document():
     listener2 = AuditCommandListener(sink=store2)
     with audit_scope("job", "auto_close_cases", run_id="r4"):
         _run(listener2, store2, "delete", {"delete": "cases", "deletes": [{"q": {"_id": new_id}, "limit": 1}]},
-             {"ok": 1, "n": 1})
+             {"ok": 1, "n": 1}, lambda: store2.docs["cases"].clear())
     doc = store2.changes[0]["docs"][0]
     assert doc["kind"] == "delete" and doc["fields"] == [{"field": "status", "before": "closed"}]
 
@@ -192,9 +192,9 @@ def test_document_diff_scrubs_nested_lists_and_free_text_and_credential_collecti
     listener = AuditCommandListener(sink=store)
     with audit_scope("job", "purge_personal_logs", run_id="r10"):
         _run(listener, store, "delete", {"delete": "reports", "deletes": [{"q": {"_id": doc_id}, "limit": 1}]},
-             {"ok": 1, "n": 1})
+             {"ok": 1, "n": 1}, lambda: store.docs["reports"].clear())
         _run(listener, store, "delete", {"delete": "magic_links", "deletes": [{"q": {"_id": "l1"}, "limit": 1}]},
-             {"ok": 1, "n": 1})
+             {"ok": 1, "n": 1}, lambda: store.docs["magic_links"].clear())
     text = str(store.changes)
     for leak in ("Matti", "vapaa teksti", "abc123"):
         assert leak not in text, leak
@@ -215,3 +215,50 @@ def test_bulk_with_many_statements_says_it_is_incomplete():
              {"ok": 1, "n": 10, "nModified": 10})
     change = store.changes[0]
     assert change["docs_truncated"] is True and change["docs_known"] is False
+
+
+def test_delete_one_with_many_matches_records_only_the_document_that_went():
+    rows = [{"_id": i, "status": "expired"} for i in range(5)]
+    store = _Store({"things": rows})
+    listener = AuditCommandListener(sink=store)
+
+    def mutate():
+        del store.docs["things"][0]  # delete_one took the first match only
+
+    with audit_scope("job", "x", run_id="r12"):
+        _run(listener, store, "delete",
+             {"delete": "things", "deletes": [{"q": {"status": "expired"}, "limit": 1}]},
+             {"ok": 1, "n": 1}, mutate)
+    (change,) = store.changes
+    assert [d["id"] for d in change["docs"]] == [0]
+    assert change["docs_truncated"] is False
+
+
+def test_failed_write_attributes_no_documents():
+    store = _Store({"things": [{"_id": 1, "status": "a"}]})
+    listener = AuditCommandListener(sink=store)
+    with audit_scope("job", "x", run_id="r13"):
+        _run(listener, store, "delete", {"delete": "things", "deletes": [{"q": {"_id": 1}, "limit": 1}]},
+             {"ok": 1, "n": 0, "writeErrors": [{"code": 11000}]})
+    (change,) = store.changes
+    assert change["docs"] == [] and change["docs_known"] is False
+
+
+def test_numbers_and_dates_under_personal_keys_are_hidden_and_long_lists_capped():
+    doc_id = ObjectId()
+    store = _Store({"people": [{"_id": doc_id, "phone": 401234567, "birth_date": datetime(1990, 1, 1),
+                                "age": 33, "tags": list(range(200))}]})
+    listener = AuditCommandListener(sink=store)
+
+    def mutate():
+        store.docs["people"][0].update(phone=0, birth_date=None, age=34, tags=list(range(201)))
+
+    with audit_scope("job", "x", run_id="r14"):
+        _run(listener, store, "update",
+             {"update": "people", "updates": [{"q": {"_id": doc_id}, "u": {"$set": {"age": 34}}}]},
+             {"ok": 1, "n": 1, "nModified": 1}, mutate)
+    fields = {f["field"]: f for f in store.changes[0]["docs"][0]["fields"]}
+    assert fields["phone"]["before"] == job_changes.PERSONAL
+    assert fields["birth_date"]["before"] == job_changes.PERSONAL
+    assert fields["age"] == {"field": "age", "before": 33, "after": 34}
+    assert len(fields["tags"]["before"]) == job_changes.MAX_LIST + 1

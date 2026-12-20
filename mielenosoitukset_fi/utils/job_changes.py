@@ -96,14 +96,17 @@ SHORT_TEXT = 60
 
 def _value(field: str, value: Any, collection: str) -> Any:
     """One stored value, safe for a log that never expires (allowlist rules)."""
-    if value is None or isinstance(value, (bool, int, float, datetime, ObjectId)):
+    if value is None or isinstance(value, (bool, ObjectId)):
         return value
+    last = field.rsplit(".", 1)[-1]
+    pattern = _CONTACT_KEY if collection in _PUBLIC_COLLECTIONS else _PERSONAL_KEY
+    if isinstance(value, (int, float, datetime)):
+        # Numbers and dates under personal keys (a phone number, a birth date).
+        return PERSONAL if pattern.search(last) else value
     if isinstance(value, (dict, list, tuple)):
         return scrub_tree(value, field, collection)
     if collection in SECRET_COLLECTIONS:
         return redact(value, secret_collection=True, key=field)
-    last = field.rsplit(".", 1)[-1]
-    pattern = _CONTACT_KEY if collection in _PUBLIC_COLLECTIONS else _PERSONAL_KEY
     if pattern.search(last):
         return PERSONAL
     scrubbed = _personal_values(redact(value, key=field))
@@ -145,7 +148,10 @@ def scrub_tree(value: Any, key: str, collection: str) -> Any:
             out[k] = scrub_tree(v, child, collection)
         return out
     if isinstance(value, (list, tuple)):
-        return [scrub_tree(v, key, collection) for v in value]
+        items = [scrub_tree(v, key, collection) for v in list(value)[:MAX_LIST]]
+        if len(value) > MAX_LIST:
+            items.append(f"…[{len(value)} items]")
+        return items
     return _value(key, value, collection) if key else _personal_values(value)
 
 
@@ -181,13 +187,15 @@ def doc_entry(before: Optional[Dict[str, Any]], after: Optional[Dict[str, Any]],
 MAX_FILTERS = 5
 
 
-def _filters(command_name: str, command: Dict[str, Any]) -> List[Dict[str, Any]]:
+def _filters(command_name: str, command: Dict[str, Any]) -> List[tuple]:
+    """(filter, how many documents the statement can touch: 1 or many)."""
     if command_name == "update":
-        return [u.get("q") or {} for u in (command.get("updates") or [])]
+        return [(u.get("q") or {}, DOC_CAP + 1 if u.get("multi") else 1) for u in (command.get("updates") or [])]
     if command_name == "delete":
-        return [d.get("q") or {} for d in (command.get("deletes") or [])]
+        return [(d.get("q") or {}, DOC_CAP + 1 if d.get("limit", 1) == 0 else 1)
+                for d in (command.get("deletes") or [])]
     if command_name in ("findAndModify", "findandmodify"):
-        return [command.get("query") or {}]
+        return [(command.get("query") or {}, 1)]
     return []
 
 
@@ -204,8 +212,8 @@ def capture_before(sink: Any, db_name: str, collection: str, command_name: str,
     if len(filters) > MAX_FILTERS:
         truncated = True
         known = False  # the rest of a large bulk is not read
-    for flt in filters[:MAX_FILTERS]:
-        found = reader(db_name, collection, flt, DOC_CAP + 1)
+    for flt, limit in filters[:MAX_FILTERS]:
+        found = reader(db_name, collection, flt, limit)
         if found is None:
             known = False
             continue
@@ -242,15 +250,23 @@ def build_change(entry: Dict[str, Any], before: Dict[str, Any], sink: Any, db_na
             if outcome.get("doc_id") is not None and outcome["doc_id"] not in ids:
                 ids.append(outcome["doc_id"])
         fetch = getattr(sink, "read_docs", None)
-        if op != "delete" and ids and fetch is not None:
+        failed = not outcome.get("ok", True) or bool(outcome.get("errors"))
+        after_known = fetch is not None and bool(ids)
+        if after_known and not failed:
             found = fetch(db_name, collection, {"_id": {"$in": ids[:DOC_CAP]}}, DOC_CAP)
-            after_docs = {d["_id"]: d for d in (found or [])}
+            if found is None:
+                after_known = False
+            else:
+                after_docs = {d["_id"]: d for d in found}
+        if failed or (ids and not after_known):
+            known = False  # nothing reliable to attribute to this write
+            ids = []
         docs = []
         for doc_id in ids[:DOC_CAP]:
             old = before_docs.get(doc_id)
             new = after_docs.get(doc_id)
-            if op == "delete":
-                new = None
+            if op == "delete" and new is not None:
+                continue  # still there: the delete did not take this one
             if old is None and new is None:
                 continue
             item = doc_entry(old, new, collection)

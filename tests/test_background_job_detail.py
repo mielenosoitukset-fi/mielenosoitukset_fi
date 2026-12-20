@@ -183,7 +183,7 @@ def test_background_job_detail_change_limit_and_object_id_links(app, admin_clien
     for value in ("5000", "-3", "abc"):
         response = admin_client.get(f"/admin/background-jobs/example_job?changes={value}")
         assert response.status_code == 200
-    assert f"/admin/demo/{demo_id}" in response.get_data(as_text=True) or str(demo_id) in response.get_data(as_text=True)
+    assert f"/admin/demo/edit_demo/{demo_id}" in response.get_data(as_text=True)
 
 
 def test_background_job_detail_hides_field_values_from_viewers_without_manage_right(app, db, seeded_data):
