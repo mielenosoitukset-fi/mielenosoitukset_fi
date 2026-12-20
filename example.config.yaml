@@ -133,6 +133,7 @@ BABEL:
 # The key is a credential: put it only in the server config, never in the repository.
 # DEMO_AUTO_TRANSLATE_ENABLED: false   # on by default; false stops it
 # ANTHROPIC_API_KEY: ""
+# ANTHROPIC_WORKSPACE_ID: ""   # only if the key is not scoped to a workspace
 # DEMO_AUTO_TRANSLATE_MODEL: "claude-sonnet-5-5"
 # DEMO_AUTO_TRANSLATE_LANGUAGES: ["en"]
 # DEMO_AUTO_TRANSLATE_GRACE_HOURS: 24   # translators get this long first
