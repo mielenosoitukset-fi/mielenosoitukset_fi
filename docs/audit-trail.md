@@ -131,11 +131,18 @@ written to `background_job_changes` (`utils/job_changes.py`), which has no TTL:
   them, appear as `[henkilötieto]` (public listings keep venue and organiser
   names, only contact details are hidden). A retention job that wipes personal
   data therefore cannot leave a copy in a log that never expires.
-- Allowlist for values: ids, numbers, booleans, timestamps and short strings are
-  kept; long free text outside public listings (`demonstrations`,
-  `organizations`) becomes `[teksti, N merkkiä]`; credential collections keep
-  only ids, timestamps and flags. Created and deleted documents follow the same
-  rules.
+- Allowlist for values: ids, numbers, booleans and timestamps are kept (numbers
+  and dates under contact or birth keys are hidden). Outside public listings
+  (`demonstrations`, `organizations`) a string is kept only under a code or
+  state key (`status`, `type`, `kind`, `role`, ids and similar, at most 40
+  characters); any other string becomes `[teksti, N merkkiä]`. Credential
+  collections keep only ids, timestamps and flags. Created and deleted
+  documents follow the same rules. A record is cut to documents that fit in
+  2 MB (`docs_truncated`).
+- Deletes list only documents that are gone after the write; a failed write
+  lists no documents.
+- `JOB_CHANGE_CAPTURE_DISABLED=1` stops the extra reads around job writes (the
+  command is still recorded in `audit_events`).
 - The before-read and the write are not atomic: a write by another process in
   between is attributed to the job.
 

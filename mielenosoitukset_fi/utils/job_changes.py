@@ -91,7 +91,15 @@ def _flat(value: Any, prefix: str = "", out: Optional[Dict[str, Any]] = None, de
     return out
 
 
-SHORT_TEXT = 60
+# Outside public listings a string is kept only under a key that holds a code or
+# a state, never free text. Everything else is reduced to its length.
+_SAFE_TEXT_KEY = re.compile(
+    r"(^|\.|_)(status|state|type|kind|role|result|outcome|stage|phase|level|priority|category|"
+    r"action|event|source|channel|lang|language|locale|slug|key|job|mode|method|trigger|"
+    r"reason_code|city_key|cities)(s|_id|_key)?$|_ids?$|^_?id$",
+    re.IGNORECASE,
+)
+SHORT_TEXT = 40
 
 
 def _value(field: str, value: Any, collection: str) -> Any:
@@ -110,8 +118,11 @@ def _value(field: str, value: Any, collection: str) -> Any:
     if pattern.search(last):
         return PERSONAL
     scrubbed = _personal_values(redact(value, key=field))
-    if isinstance(scrubbed, str) and len(scrubbed) > SHORT_TEXT and collection not in _PUBLIC_COLLECTIONS:
-        return f"[teksti, {len(scrubbed)} merkkiä]"
+    if isinstance(scrubbed, str) and collection not in _PUBLIC_COLLECTIONS:
+        if scrubbed in (PERSONAL, REDACTED):
+            return scrubbed
+        if not (_SAFE_TEXT_KEY.search(field) and len(scrubbed) <= SHORT_TEXT):
+            return f"[teksti, {len(scrubbed)} merkkiä]"
     return scrubbed
 
 
@@ -225,6 +236,19 @@ def capture_before(sink: Any, db_name: str, collection: str, command_name: str,
     return {"docs": docs, "truncated": truncated, "known": known}
 
 
+MAX_DOCS_BYTES = 2_000_000  # far below MongoDB's 16 MB document limit
+
+
+def _fit_size(docs: List[Dict[str, Any]], truncated: bool):
+    """Drop trailing documents until the record is safe to insert."""
+    import json
+
+    while docs and len(json.dumps(docs, default=str)) > MAX_DOCS_BYTES:
+        docs = docs[: max(1, len(docs) // 2)] if len(docs) > 1 else []
+        truncated = True
+    return docs, truncated
+
+
 def build_change(entry: Dict[str, Any], before: Dict[str, Any], sink: Any, db_name: str) -> Optional[Dict[str, Any]]:
     """The ``background_job_changes`` document for one finished write, or None."""
     collection = entry.get("collection")
@@ -272,6 +296,7 @@ def build_change(entry: Dict[str, Any], before: Dict[str, Any], sink: Any, db_na
             item = doc_entry(old, new, collection)
             if item:
                 docs.append(item)
+    docs, truncated = _fit_size(docs, truncated)
     run_id = via.get("run_id")
     change = {
         "v": 1,

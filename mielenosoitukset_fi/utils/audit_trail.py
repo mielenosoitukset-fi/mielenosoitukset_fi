@@ -602,7 +602,7 @@ class AuditCommandListener(monitoring.CommandListener):
                 **body,
                 **_context(),
             }
-            if in_job and not body.get("op", "").startswith("ddl:"):
+            if in_job and not body.get("op", "").startswith("ddl:") and not job_capture_disabled():
                 from mielenosoitukset_fi.utils import job_changes
 
                 entry["_before"] = job_changes.capture_before(
@@ -651,6 +651,11 @@ class AuditCommandListener(monitoring.CommandListener):
             self._finish(event, {"ok": False, "error_code": int(failure.get("code", 0) or 0)})
         except Exception:  # pragma: no cover
             logger.exception("Audit listener failed to record failed %s", event.command_name)
+
+
+def job_capture_disabled() -> bool:
+    """Kill switch for the before/after reads of job runs (extra queries per write)."""
+    return os.environ.get("JOB_CHANGE_CAPTURE_DISABLED", "").strip().lower() in ("1", "true", "yes")
 
 
 def audit_disabled() -> bool:

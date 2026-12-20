@@ -88,7 +88,7 @@ def test_personal_secret_and_network_values_never_reach_the_kept_log():
     fields = {f["field"]: f for f in store.changes[0]["docs"][0]["fields"]}
     assert fields["email"]["before"] == job_changes.PERSONAL
     assert fields["password_hash"]["before"] == REDACTED
-    assert fields["note"]["before"] == "write to [henkilötieto]"
+    assert fields["note"]["before"].startswith("[teksti, ")
     assert fields["role"] == {"field": "role", "before": "user", "after": "deleted"}
 
 
@@ -178,7 +178,7 @@ def test_insert_command_body_hides_contact_details_and_keeps_dates():
         _run(listener, store, "insert", {"insert": "tickets", "documents": [doc]}, {"ok": 1, "n": 1})
     body = store.changes[0]["change"][0]
     assert body["email"] == job_changes.PERSONAL and body["name"] == job_changes.PERSONAL
-    assert body["note"] == "2026-12-20 12:00 klo"
+    assert body["note"] == "[teksti, 20 merkkiä]"  # free text is reduced to its length
 
 
 def test_document_diff_scrubs_nested_lists_and_free_text_and_credential_collections():
