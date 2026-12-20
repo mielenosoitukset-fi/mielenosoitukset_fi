@@ -933,6 +933,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
 
   if (route.name === 'series') {
     const loaded = await loadSeries(route.parent, config, readBase);
+    if (loaded.status === 'ready' && loaded.outdated) outdatedRead = true;
     if (loaded.status === 'unavailable') {
       return { status: 503, html: unavailableDocument(config.locale), headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } };
     }

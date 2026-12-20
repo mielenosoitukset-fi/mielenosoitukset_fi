@@ -1741,6 +1741,13 @@ const hostApi = createServer((req, res) => {
     '/api/cities': { day: helsinkiToday, cities: [] },
     '/api/calendar/2026/12': { year: 2026, month: 12, total: 0, days: [] },
   }[new URL(req.url, 'http://api.test').pathname];
+  // A series answer carries the same staleness signal as a list answer.
+  if (new URL(req.url, 'http://api.test').pathname === `/api/series/${seriesParent}`) {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': listNoStore ? 'no-cache, no-store' : 'public, max-age=60, s-maxage=300' });
+    res.end(JSON.stringify({ id: seriesParent, occurrences: seriesOccurrences }));
+    return;
+  }
   if (listAnswer) {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': listNoStore ? 'no-store' : 'public, max-age=60, s-maxage=300' });
@@ -1865,7 +1872,8 @@ try {
       assert.equal((await edgeGet('/status')).headers['cloudflare-cdn-cache-control'], undefined);
       // A page built from a list answer the API sent with no-store is never marked,
       // and neither is the next one while the host would otherwise reuse it.
-      for (const path of ['/', '/demonstrations', '/cities', '/calendar/2026/12/']) {
+      for (const path of ['/', '/demonstrations', '/cities', '/calendar/2026/12/',
+        `/demonstration/${seriesParent}/children?occurrence=occurrence-a`]) {
         assert.equal((await edgeGet('/internal/cache/clear', 'POST')).status, 200, 'Earlier requests may have cached a current answer');
         listNoStore = true;
         for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -1880,7 +1888,7 @@ try {
         assert.match(current.headers['cloudflare-cdn-cache-control'] ?? '', /^max-age=/, `${path} built from a current answer`);
       }
       console.log('PASS: with EDGE_HTML_CACHE=on the real server marks only anonymous GET pages, keeps no-store for browsers and Vary: Cookie');
-      console.log('PASS: pages built from a list answer the API sent with no-store are never edge marked or reused');
+      console.log('PASS: pages built from a list or series answer the API sent with no-store are never edge marked or reused');
     } finally {
       edgeChild.kill('SIGTERM');
     }

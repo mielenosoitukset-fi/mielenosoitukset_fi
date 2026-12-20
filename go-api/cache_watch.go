@@ -52,9 +52,12 @@ func (s mongoStore) DemonstrationFingerprint(ctx context.Context) (string, error
 	if err != nil && !errors.Is(err, mongo.ErrNoDocuments) {
 		return "", err
 	}
+	// A failed series read must not stop the demonstration part from being
+	// watched: it reads as "unavailable", so the next good read counts as a
+	// change and purges once.
 	series, err := s.seriesModerationFingerprint(ctx)
 	if err != nil {
-		return "", err
+		series = "unavailable"
 	}
 	return fmt.Sprintf("%d:%d:%s", count, versionNumber(newest[versionField]), series), nil
 }
