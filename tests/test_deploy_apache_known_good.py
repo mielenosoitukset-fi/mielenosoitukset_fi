@@ -1,8 +1,9 @@
 """The known-good Apache fingerprint: honest hashing, trusted record, written only after probes pass.
 
-The script runs unprivileged here: APACHE_CONF_DIR, APACHE_KNOWN_GOOD_FILE and
-APACHE_KNOWN_GOOD_OWNER_UID (the uid that must own the record directory; production
-default is 0) are test overrides.
+The scripts run unprivileged here through test-only switches: APACHE_KNOWN_GOOD_TEST_MODE=1 and
+ROUTING_TEST_MODE=1 make them honour APACHE_CONF_DIR, APACHE_KNOWN_GOOD_FILE,
+APACHE_KNOWN_GOOD_OWNER_UID (an extra accepted owner) and the routing path overrides. Production
+never sets the switches, and without them the overrides are ignored (tested below).
 """
 
 import hashlib
@@ -12,6 +13,8 @@ import stat
 import subprocess
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "deploy/apache_known_good.sh"
 RELEASE = ROOT / "deploy/release_routing.sh"
@@ -19,7 +22,7 @@ SHA = "a" * 40
 
 
 def _env(tmp_path, **extra):
-    env = dict(os.environ, APACHE_CONF_DIR=str(tmp_path / "conf"),
+    env = dict(os.environ, APACHE_KNOWN_GOOD_TEST_MODE="1", APACHE_CONF_DIR=str(tmp_path / "conf"),
                APACHE_KNOWN_GOOD_FILE=str(tmp_path / "state/record"),
                APACHE_KNOWN_GOOD_OWNER_UID=str(os.getuid()))
     env.update(extra)
@@ -99,9 +102,8 @@ def test_empty_conf_dir_is_refused(tmp_path):
     assert _run(tmp_path, "write", SHA).returncode == 1
 
 
+@pytest.mark.skipif(os.getuid() == 0, reason="root reads everything")
 def test_unreadable_file_or_directory_is_refused(tmp_path):
-    if os.getuid() == 0:
-        return
     conf = _conf(tmp_path)
     (conf / "sites/a.conf").chmod(0)
     try:
@@ -118,13 +120,13 @@ def test_unreadable_file_or_directory_is_refused(tmp_path):
         (conf / "sites").chmod(0o755)
 
 
-def test_symlink_loop_is_refused(tmp_path):
+def test_symlink_loop_is_refused_or_skipped_never_partial(tmp_path):
     conf = _conf(tmp_path)
     (conf / "loop").symlink_to("loop")
     (conf / "d1").symlink_to(conf / "d2")
     (conf / "d2").symlink_to(conf / "d1")
-    # a looping link is not a regular file, so it is skipped or errors; either way a
-    # partial hash is never printed alongside success
+    # looping links are not regular files: they are skipped or make find fail. Success
+    # must hash exactly the regular files; failure must print nothing.
     result = _run(tmp_path, "hash")
     if result.returncode == 0:
         assert result.stdout.strip() == _reference(conf)
@@ -157,6 +159,45 @@ def test_untrusted_record_directory_is_refused(tmp_path):
     assert _run(tmp_path, "write", SHA).returncode == 0
 
 
+def test_untrusted_parent_directory_is_refused(tmp_path):
+    _conf(tmp_path)
+    outer = tmp_path / "outer"
+    (outer / "inner").mkdir(parents=True)
+    record = outer / "inner/record"
+    for mode in (0o775, 0o757, 0o777):
+        outer.chmod(mode)
+        assert _run(tmp_path, "write", SHA, APACHE_KNOWN_GOOD_FILE=str(record)).returncode == 1
+        assert not record.exists()
+    outer.chmod(0o755)
+    assert _run(tmp_path, "write", SHA, APACHE_KNOWN_GOOD_FILE=str(record)).returncode == 0
+    outer.chmod(0o777)
+    assert _run(tmp_path, "check", APACHE_KNOWN_GOOD_FILE=str(record)).returncode == 1
+    outer.chmod(0o755)
+    assert _run(tmp_path, "check", APACHE_KNOWN_GOOD_FILE=str(record)).returncode == 0
+
+
+def test_missing_parents_are_created_and_checked(tmp_path):
+    _conf(tmp_path)
+    record = tmp_path / "a/b/record"
+    assert _run(tmp_path, "write", SHA, APACHE_KNOWN_GOOD_FILE=str(record)).returncode == 0
+    assert _run(tmp_path, "check", APACHE_KNOWN_GOOD_FILE=str(record)).returncode == 0
+
+
+def test_overrides_are_ignored_without_the_test_switch(tmp_path):
+    conf = _conf(tmp_path)
+    env = _env(tmp_path)
+    del env["APACHE_KNOWN_GOOD_TEST_MODE"]
+    result = subprocess.run(["bash", str(SCRIPT), "write", SHA], env=env, capture_output=True,
+                            text=True, timeout=30)
+    # the fixed production paths are used, so the override record is never written
+    assert not (tmp_path / "state/record").exists()
+    hashed = subprocess.run(["bash", str(SCRIPT), "hash"], env=env, capture_output=True,
+                            text=True, timeout=30)
+    assert hashed.stdout.strip() != _reference(conf)
+    if os.getuid() != 0:
+        assert result.returncode != 0
+
+
 def test_malformed_record_fails_check(tmp_path):
     _conf(tmp_path)
     assert _run(tmp_path, "write", SHA).returncode == 0
@@ -169,7 +210,11 @@ def test_malformed_record_fails_check(tmp_path):
 def _release_env(tmp_path, stale=True):
     repo = tmp_path / "repo"
     (repo / "deploy/apache").mkdir(parents=True)
-    shutil.copy(SCRIPT, repo / "deploy/apache_known_good.sh")
+    # the scripts live apart from the repo dir: the helper must be found next to the release script
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    shutil.copy(SCRIPT, scripts / "apache_known_good.sh")
+    shutil.copy(RELEASE, scripts / "release_routing.sh")
     (repo / "deploy/apache/react-ssr-routing.conf").write_text("# reviewed\n")
     include = tmp_path / "include.conf"
     include.write_text("# old\n" if stale else "# reviewed\n")
@@ -207,7 +252,7 @@ printf 200
 ''')
     (tmp_path / "conf").mkdir(exist_ok=True)
     (tmp_path / "conf/apache2.conf").write_text("conf\n")
-    env = _env(tmp_path, PRODUCTION_REPO_DIR=str(repo), APACHE_ROUTING_INCLUDE=str(include),
+    env = _env(tmp_path, ROUTING_TEST_MODE="1", PRODUCTION_REPO_DIR=str(repo), APACHE_ROUTING_INCLUDE=str(include),
                APACHE_ROUTING_VHOST=str(vhost), ROUTING_BACKUP_ROOT=str(tmp_path / "backups"),
                ROUTING_PROBE_TMPDIR=str(tmp_path), EVENTS=str(events),
                PATH=f"{bin_dir}:{os.environ['PATH']}")
@@ -215,7 +260,7 @@ printf 200
 
 
 def _release(env):
-    return subprocess.run(["bash", str(RELEASE), SHA], env=env, capture_output=True, text=True, timeout=60)
+    return subprocess.run(["bash", str(Path(env["EVENTS"]).parent / "scripts/release_routing.sh"), SHA], env=env, capture_output=True, text=True, timeout=60)
 
 
 def test_release_writes_the_record_after_all_probes_pass(tmp_path):
@@ -258,18 +303,46 @@ def test_unfingerprintable_config_does_not_fail_the_release_or_write(tmp_path):
     assert "warning" in result.stdout
 
 
-def test_no_change_release_refreshes_the_record_after_a_probe_passes(tmp_path):
+def test_no_change_release_writes_nothing(tmp_path):
     env, _ = _release_env(tmp_path, stale=False)
     result = _release(env)
     assert result.returncode == 0, result.stderr + result.stdout
-    assert (tmp_path / "state/record").read_text().split()[2] == SHA
-    assert "systemctl reload" not in (tmp_path / "events").read_text()
-
-
-def test_no_change_release_writes_nothing_when_probes_fail(tmp_path):
-    env, _ = _release_env(tmp_path, stale=False)
-    env["FAIL_PATH"] = "/cities"
-    result = _release(env)
-    assert result.returncode == 0
     assert not (tmp_path / "state/record").exists()
-    assert "not updated" in result.stdout
+    events = (tmp_path / "events").read_text()
+    assert "systemctl reload" not in events and "curl" not in events
+
+
+def test_no_change_release_leaves_an_existing_record_alone(tmp_path):
+    env, _ = _release_env(tmp_path, stale=False)
+    state = tmp_path / "state"
+    state.mkdir()
+    (state / "record").write_text(f"{'0' * 64} 2020-01-01T00:00:00Z {'b' * 40}\n")
+    assert _release(env).returncode == 0
+    assert (state / "record").read_text().startswith("0" * 64)
+
+
+def test_release_ignores_overrides_without_the_test_switch(tmp_path):
+    env, include = _release_env(tmp_path)
+    del env["ROUTING_TEST_MODE"]
+    evil = tmp_path / "evil.sh"
+    evil.write_text(f"#!/usr/bin/env bash\ntouch {tmp_path}/evil-ran\n")
+    evil.chmod(0o755)
+    env["APACHE_KNOWN_GOOD_SCRIPT"] = str(evil)
+    result = _release(env)
+    # the fixed production vhost does not exist here, so the run stops before changing anything
+    assert result.returncode != 0
+    assert include.read_text() == "# old\n"
+    assert not (tmp_path / "evil-ran").exists()
+    assert not (tmp_path / "state/record").exists()
+
+
+def test_release_uses_the_helper_next_to_itself(tmp_path):
+    env, _ = _release_env(tmp_path)
+    evil = tmp_path / "evil.sh"
+    evil.write_text(f"#!/usr/bin/env bash\ntouch {tmp_path}/evil-ran\n")
+    evil.chmod(0o755)
+    env["APACHE_KNOWN_GOOD_SCRIPT"] = str(evil)
+    assert not (tmp_path / "repo/deploy/apache_known_good.sh").exists()
+    assert _release(env).returncode == 0
+    assert not (tmp_path / "evil-ran").exists()
+    assert (tmp_path / "state/record").exists()

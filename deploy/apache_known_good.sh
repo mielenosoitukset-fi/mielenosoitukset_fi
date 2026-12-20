@@ -17,15 +17,26 @@
 #
 # The record is written only after a release's health checks pass (release_routing.sh).
 # Format: one line "<fingerprint> <UTC time> <commit sha>". Its directory must be owned by
-# root and not writable by group or others, otherwise the record is neither written nor trusted.
+# root and not writable by group or others, and so must every parent directory up to /,
+# otherwise the record is neither written nor trusted. Nothing in this repository calls
+# "check" yet; a separate consumer recomputes the fingerprint and compares it.
 #
-# Test overrides (environment): APACHE_CONF_DIR, APACHE_KNOWN_GOOD_FILE, and
-# APACHE_KNOWN_GOOD_OWNER_UID (the uid that must own the record directory, default 0).
+# TEST-ONLY: when APACHE_KNOWN_GOOD_TEST_MODE=1 (never set in production) the variables
+# APACHE_CONF_DIR, APACHE_KNOWN_GOOD_FILE and APACHE_KNOWN_GOOD_OWNER_UID (an extra uid
+# accepted as owner) are honoured, and sticky directories such as /tmp are accepted as
+# parents. Without the flag those variables are ignored and the paths and uid 0 are fixed.
 set -euo pipefail
 
-conf_dir=${APACHE_CONF_DIR:-/etc/apache2}
-record=${APACHE_KNOWN_GOOD_FILE:-/var/lib/mielenosoitukset/apache-known-good}
-owner_uid=${APACHE_KNOWN_GOOD_OWNER_UID:-0}
+conf_dir=/etc/apache2
+record=/var/lib/mielenosoitukset/apache-known-good
+test_uid=
+test_mode=0
+if [[ ${APACHE_KNOWN_GOOD_TEST_MODE:-} == 1 ]]; then
+  test_mode=1
+  conf_dir=${APACHE_CONF_DIR:-$conf_dir}
+  record=${APACHE_KNOWN_GOOD_FILE:-$record}
+  test_uid=${APACHE_KNOWN_GOOD_OWNER_UID:-}
+fi
 
 die() { echo "apache_known_good.sh: $*" >&2; exit 1; }
 
@@ -51,14 +62,27 @@ _fingerprint_into() {
   sha256sum < "$work/sums" | cut -d' ' -f1
 }
 
-# The record directory must be a real directory owned by root and closed to group/others.
-safe_record_dir() {
+# One directory: owned by root (or the test uid in test mode) and closed to group/others.
+# Test mode also accepts sticky directories (such as /tmp) as parents.
+trusted_dir() {
   local dir=$1 owner mode
-  [[ -d $dir && ! -L $dir ]] || return 1
   read -r owner mode < <(stat -c '%u %a' "$dir" 2>/dev/null || stat -f '%u %Lp' "$dir") || return 1
-  [[ $owner == "$owner_uid" ]] || return 1
+  [[ $owner == 0 || ( $test_mode == 1 && -n $test_uid && $owner == "$test_uid" ) ]] || return 1
   [[ $mode =~ ^[0-7]+$ ]] || return 1
-  (( (8#$mode & 8#022) == 0 ))
+  (( (8#$mode & 8#022) == 0 )) && return 0
+  [[ $test_mode == 1 ]] && (( (8#$mode & 8#1000) != 0 ))
+}
+
+# The record directory must be a real directory, and it and every parent up to / must be trusted.
+safe_record_dir() {
+  local dir=$1 real
+  [[ -d $dir && ! -L $dir ]] || return 1
+  real=$(cd "$dir" && pwd -P) || return 1
+  while :; do
+    trusted_dir "$real" || return 1
+    [[ $real == / ]] && return 0
+    real=$(dirname "$real")
+  done
 }
 
 case "${1:-}" in
@@ -78,7 +102,7 @@ case "${1:-}" in
     dir=$(dirname "$record")
     # Create only when missing; an existing directory is never adjusted, only verified.
     [[ -d $dir ]] || install -d -m 0755 "$dir" || die "cannot create $dir"
-    safe_record_dir "$dir" || die "$dir must be a directory owned by uid $owner_uid and not writable by group or others"
+    safe_record_dir "$dir" || die "$dir must be a directory and its parents must be owned by root and not writable by group or others"
     tmp=$(mktemp "${record}.XXXXXX") || die "cannot create a temporary record"
     now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
     if ! { printf '%s %s %s\n' "$fp" "$now" "$sha" > "$tmp" && chmod 0644 "$tmp" && mv -f "$tmp" "$record"; }; then
