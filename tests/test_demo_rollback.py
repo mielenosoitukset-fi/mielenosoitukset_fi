@@ -784,17 +784,29 @@ def test_rollback_explanation_uses_compiled_locale(app, admin_client, seeded_dat
 
 
 def test_repeat_runs_do_not_reinsert_logged_actions(db, monkeypatch):
-    """A second run in the same process must not re-insert old log entries."""
-    mdb = db
-    monkeypatch.setattr(repeat_v2, "runtime_log_collection", mdb.runtime_log)
-    monkeypatch.setattr(repeat_v2, "runtimes_collection", mdb.runtimes)
+    """A second run in the same process must log only its own actions."""
+    from mielenosoitukset_fi.scripts import repeat_v2
+
+    monkeypatch.setattr(repeat_v2, "runtime_log_collection", db.runtime_log)
+    monkeypatch.setattr(repeat_v2, "runtimes_collection", db.runtimes)
     monkeypatch.setattr(repeat_v2, "DRY_RUN", False)
     monkeypatch.setattr(repeat_v2, "runtime_actions", [])
-    monkeypatch.setattr(repeat_v2, "handle_repeating_demonstrations", lambda only_calculate=False: None)
+    monkeypatch.setattr(repeat_v2, "RUNTIME_ID", None)
+    monkeypatch.setattr(repeat_v2, "_runtime_id_used", False)
     monkeypatch.setattr(repeat_v2, "merge_duplicates", lambda: 0)
-    monkeypatch.setattr(repeat_v2, "_get_runtime_id", lambda: mdb.runtimes.insert_one({}).inserted_id)
-    for _ in range(2):
-        repeat_v2.runtime_actions.append({"action": "frozen_skip", "timestamp": None})
-        repeat_v2.main()
-    assert mdb.runtime_log.count_documents({}) == 2
+    monkeypatch.setattr(
+        repeat_v2, "_get_runtime_id", lambda: db.runtimes.insert_one({}).inserted_id
+    )
+
+    def fake_handle(only_calculate=False):
+        repeat_v2.runtime_actions.append(
+            {"action": "frozen_skip", "timestamp": None, "executed_by": "system"}
+        )
+
+    monkeypatch.setattr(repeat_v2, "handle_repeating_demonstrations", fake_handle)
+    repeat_v2.main()
+    repeat_v2.main()
+    logs = list(db.runtime_log.find({}))
+    assert len(logs) == 2
+    assert len({log["runtime_id"] for log in logs}) == 2
     assert repeat_v2.runtime_actions == []
