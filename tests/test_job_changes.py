@@ -264,23 +264,42 @@ def test_numbers_and_dates_under_personal_keys_are_hidden_and_long_lists_capped(
     assert len(fields["tags"]["before"]) == job_changes.MAX_LIST + 1
 
 
-def test_numeric_secrets_are_redacted_in_the_kept_log():
+def test_numeric_secrets_are_redacted_but_timestamps_and_counters_stay():
     doc_id = ObjectId()
-    store = _Store({"users": [{"_id": doc_id, "otp": 123456, "login_count": 3}],
-                    "magic_links": [{"_id": "m", "pin": 4242, "used": False}]})
+    expires = datetime(2026, 12, 31, tzinfo=timezone.utc)
+    store = _Store({
+        "users": [{"_id": doc_id, "otp": 123456, "pin": 4242, "api_key": 99887766, "login_count": 3}],
+        "magic_links": [{"_id": "m", "pin": 4242, "serial": 777, "tries": 1, "expires_at": expires,
+                         "used": False}],
+    })
     listener = AuditCommandListener(sink=store)
 
-    def mutate():
-        store.docs["users"][0].update(otp=654321, login_count=4)
+    def mutate_user():
+        store.docs["users"][0].update(otp=654321, pin=1111, api_key=11223344, login_count=4)
+
+    def mutate_link():
+        store.docs["magic_links"][0].update(pin=1, serial=778, tries=2, used=True,
+                                            expires_at=datetime(2027, 1, 1, tzinfo=timezone.utc))
 
     with audit_scope("job", "x", run_id="r15"):
         _run(listener, store, "update",
              {"update": "users", "updates": [{"q": {"_id": doc_id}, "u": {"$set": {"login_count": 4}}}]},
-             {"ok": 1, "n": 1, "nModified": 1}, mutate)
-    fields = {f["field"]: f for f in store.changes[0]["docs"][0]["fields"]}
-    assert fields["otp"] == {"field": "otp", "before": REDACTED, "after": REDACTED}
-    assert fields["login_count"] == {"field": "login_count", "before": 3, "after": 4}
-    assert "123456" not in str(store.changes)
+             {"ok": 1, "n": 1, "nModified": 1}, mutate_user)
+        _run(listener, store, "update",
+             {"update": "magic_links", "updates": [{"q": {"_id": "m"}, "u": {"$set": {"used": True}}}]},
+             {"ok": 1, "n": 1, "nModified": 1}, mutate_link)
+    users = {f["field"]: f for f in store.changes[0]["docs"][0]["fields"]}
+    for name in ("otp", "pin", "api_key"):
+        assert users[name] == {"field": name, "before": REDACTED, "after": REDACTED}
+    assert users["login_count"] == {"field": "login_count", "before": 3, "after": 4}
+    links = {f["field"]: f for f in store.changes[1]["docs"][0]["fields"]}
+    assert links["pin"]["before"] == REDACTED and links["serial"]["before"] == REDACTED
+    assert links["tries"] == {"field": "tries", "before": 1, "after": 2}
+    assert links["expires_at"]["before"] == expires  # timestamps stay in credential collections
+    assert links["used"] == {"field": "used", "before": False, "after": True}
+    text = str(store.changes)
+    for leak in ("123456", "4242", "99887766", "777"):
+        assert leak not in text, leak
 
 
 def test_kill_switch_skips_the_reads_but_keeps_the_audit_event(monkeypatch):

@@ -47,7 +47,6 @@ from mielenosoitukset_fi.utils.audit_trail import (
     SECRET_COLLECTIONS,
     MAX_LIST,
     REDACTED,
-    _SECRET_KEY,
     redact,
 )
 
@@ -101,6 +100,12 @@ _SAFE_TEXT_KEY = re.compile(
     re.IGNORECASE,
 )
 SHORT_TEXT = 40
+_NUMERIC_SECRET_KEY = re.compile(
+    r"(pass|pwd|hash|secret|token|cookie|session|otp|totp|(^|_)pin($|_)|recovery|(^|_)codes?($|_)|"
+    r"api_?key|private|signature|nonce|challenge|seal|credential)",
+    re.IGNORECASE,
+)
+_COUNTER_KEY = re.compile(r"(count|tries|attempts|uses|version|ttl|max|limit|age)", re.IGNORECASE)
 
 
 def _value(field: str, value: Any, collection: str) -> Any:
@@ -109,12 +114,14 @@ def _value(field: str, value: Any, collection: str) -> Any:
         return value
     last = field.rsplit(".", 1)[-1]
     pattern = _CONTACT_KEY if collection in _PUBLIC_COLLECTIONS else _PERSONAL_KEY
-    if isinstance(value, (int, float, datetime)):
-        # Numbers and dates under personal keys (a phone number, a birth date);
-        # numeric secrets (a PIN, an OTP) and anything in a credential collection.
-        if collection in SECRET_COLLECTIONS and not _SAFE_TEXT_KEY.search(field):
+    if isinstance(value, datetime):
+        return PERSONAL if pattern.search(last) else value  # timestamps are kept (a birth date is not)
+    if isinstance(value, (int, float)):
+        # Numeric secrets (a PIN, an OTP, a numeric token) and the numbers of credential collections;
+        # counters stay visible. Phone numbers and similar under personal keys.
+        if _NUMERIC_SECRET_KEY.search(last):
             return REDACTED
-        if _SECRET_KEY.search(field) and not _SAFE_TEXT_KEY.search(field):
+        if collection in SECRET_COLLECTIONS and not _COUNTER_KEY.search(last):
             return REDACTED
         return PERSONAL if pattern.search(last) else value
     if isinstance(value, (dict, list, tuple)):
