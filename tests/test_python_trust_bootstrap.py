@@ -56,4 +56,4 @@ def test_dependency_entrypoints_bootstrap_before_index_install():
     assert docker.index("COPY deploy/bootstrap_python_trust.sh") < docker.index("RUN bash deploy/bootstrap_python_trust.sh python")
     assert "&& python -m pip install --no-cache-dir -r requirements.txt" in docker
     assert "ca-certificates" in docker
-    assert "certifi==2026.10.19" in (ROOT / "requirements.txt").read_text().splitlines()
+    assert "certifi==2026.11.20" in (ROOT / "requirements.txt").read_text().splitlines()

@@ -14,7 +14,8 @@ flask-socketio==5.7.2
 itsdangerous==2.2.0
 Jinja2==3.1.6
 joserfc==1.8.0
-Markdown==3.11.4
+# Pinned: Markdown >=3.9 changes emphasis output; Go port fixture (go-api/testdata/suggestion_parity.json) matches 3.8.x.
+Markdown==3.8.2
 Pillow==13.0.0
 PyJWT==2.15.1
 pymongo==4.20.2
