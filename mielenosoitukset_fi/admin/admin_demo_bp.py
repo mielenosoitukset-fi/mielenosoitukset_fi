@@ -7,7 +7,7 @@ from werkzeug.exceptions import Forbidden
 from copy import deepcopy
 
 from mielenosoitukset_fi.utils.time_utils import utcnow
-from mielenosoitukset_fi.utils import related_demos
+from mielenosoitukset_fi.utils import related_demos, public_cache
 from datetime import date, datetime, timedelta, timezone
 from bson.objectid import ObjectId
 import logging
@@ -1236,7 +1236,8 @@ def suggestion_apply(suggestion_id):
 
     # Apply update
     try:
-        mongo.demonstrations.update_one({'_id': ObjectId(demo_id)}, {'$set': update})
+        mongo.demonstrations.update_one({'_id': ObjectId(demo_id)}, {'$set': {**update, 'updated_at': utcnow()}})
+        public_cache.invalidate_public_demo(demo_id)
         mongo.demo_suggestions.update_one({'_id': ObjectId(suggestion_id)}, {'$set': {'status': 'applied', 'applied_fields': sorted(already_applied | set(selected)), 'applied_by': str(getattr(current_user, '_id', 'unknown')), 'applied_at': utcnow()}})
         log_demo_audit_entry(
             demo_id,
@@ -2719,6 +2720,8 @@ def edit_demo_translations(demo_id):
                 }
             },
         )
+        if not is_recurring_source:
+            public_cache.invalidate_public_demo(demo_id)
         log_demo_audit_entry(
             demo_id,
             action="submit_translation_proposal",
@@ -2866,6 +2869,8 @@ def approve_demo_translation(demo_id, language):
             }
         },
     )
+    if not _is_recurring_source:
+        public_cache.invalidate_public_demo(demo_id)
     log_demo_audit_entry(
         demo_id,
         action="approve_translation_proposal",
@@ -2909,6 +2914,8 @@ def reject_demo_translation(demo_id, language):
             }
         },
     )
+    if not _is_recurring_source:
+        public_cache.invalidate_public_demo(demo_id)
     log_demo_audit_entry(
         demo_id,
         action="reject_translation_proposal",
@@ -3172,8 +3179,14 @@ def merge_demos():
             logger.warning("Merge backup phase pending (%s)", type(error).__name__)
             return False
 
+    def purge_merged_pages():
+        for merged_id in [primary_id, *secondary_ids]:
+            public_cache.invalidate_public_demo(merged_id)
+
     def recover_merge(phase, status):
         restored = restore_merge_conflict(mongo, original_primary, merged_doc, removed)
+        # The primary was replaced and sources may be gone or back: refresh all of them.
+        purge_merged_pages()
         # A timed-out delete may have committed without returning its pre-image.
         # Do not claim full recovery when any selected source is still missing.
         try:
@@ -3218,6 +3231,8 @@ def merge_demos():
         recover_merge("secondary_error", 503)
     if conflict:
         recover_merge("secondary_conflict", 409)
+    # Sources are gone and the primary holds the merged content.
+    purge_merged_pages()
     if not set_merge_phase(
         "sources_removed", deleted_count=len(removed),
         removed_ids=[str(document["_id"]) for document in removed],
@@ -4628,6 +4643,7 @@ def handle_demo_form(
                 abort(403)
             # Insert a new demonstration
             insert_result = mongo.demonstrations.insert_one(demonstration_data)
+            public_cache.invalidate_public_demo(insert_result.inserted_id)
             try:
                 demo_doc = demonstration_data.copy()
                 demo_doc["_id"] = insert_result.inserted_id
@@ -5250,7 +5266,9 @@ def delete_demo():
     except Exception:
         # The server may have applied the write before an acknowledgement was
         # lost. Retain the pre-write copy and leave the outcome explicitly unknown.
+        public_cache.invalidate_public_demo(demo_id)
         return fail_deletion(503)
+    public_cache.invalidate_public_demo(demo_id)
     if deleted is None:
         set_delete_phase("conflict", state="not_applied")
         return fail_deletion(409)

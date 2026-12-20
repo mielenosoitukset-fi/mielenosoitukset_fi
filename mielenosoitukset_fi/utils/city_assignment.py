@@ -33,6 +33,7 @@ from typing import Any, Dict, List, Optional
 from bson import ObjectId
 from flask import current_app, has_app_context
 
+from mielenosoitukset_fi.utils import public_cache
 from mielenosoitukset_fi.utils.scope_grants import live_grant_filter
 from mielenosoitukset_fi.utils.cities import normalize_city_key
 from mielenosoitukset_fi.utils.logger import logger
@@ -201,6 +202,7 @@ def assign_demo_to_city(
             }
         },
     )
+    public_cache.invalidate_public_demo(demo_oid)
     logger.info(
         "Demo %s assigned to %d city admin(s) for %s.",
         demo_oid,
@@ -248,6 +250,8 @@ def touch_city_assignment(db, demo_id) -> bool:
             "city_assignment.review_deadline_at": now + timedelta(hours=hours),
         }},
     )
+    if result.modified_count:
+        public_cache.invalidate_public_demo(demo_oid)
     return result.modified_count > 0
 
 
@@ -259,6 +263,8 @@ def clear_city_assignment(db, demo_id) -> bool:
     result = db.demonstrations.update_one(
         {"_id": demo_oid}, {"$unset": {CITY_ASSIGNMENT_FIELD: ""}}
     )
+    if result.modified_count:
+        public_cache.invalidate_public_demo(demo_oid)
     return result.modified_count > 0
 
 
@@ -322,4 +328,6 @@ def mark_escalated(db, demo_id, *, notified: bool = True) -> bool:
         },
         {"$set": payload},
     )
+    if result.modified_count:
+        public_cache.invalidate_public_demo(demo_oid)
     return result.modified_count > 0

@@ -152,6 +152,28 @@ func (s *cachedDetailStore) refreshBatch(ctx context.Context, bs batchSource) er
 		sh.mu.Unlock()
 	}
 
-	s.known.Store(&versions) // never mutated after this point
+	previous := s.known.Swap(&versions) // never mutated after this point
+	if hook := s.detailsChanged.Load(); hook != nil && previous != nil {
+		if changed := changedPublicIDs(*previous, versions); len(changed) > 0 {
+			(*hook)(changed)
+		}
+	}
 	return loadErr
+}
+
+// changedPublicIDs lists the demonstrations whose public page changed between
+// two batches: a new version, or no longer public (cancelled stays public, so
+// this is an unpublish, takedown or delete). New public ids are left out: no
+// edge copy of their page exists yet. A document without a version (0) on
+// both sides cannot be compared and is not reported, or every batch would
+// report it again.
+func changedPublicIDs(previous, current map[bson.ObjectID]int64) []bson.ObjectID {
+	var changed []bson.ObjectID
+	for id, before := range previous {
+		now, ok := current[id]
+		if !ok || now != before {
+			changed = append(changed, id)
+		}
+	}
+	return changed
 }

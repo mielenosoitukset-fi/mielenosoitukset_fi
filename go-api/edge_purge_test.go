@@ -21,6 +21,9 @@ type purgeRecorder struct {
 	mu     sync.Mutex
 	events []string
 	fail   int
+	// failStatus answers a failing request (default 500); retryAfter goes with it.
+	failStatus int
+	retryAfter string
 }
 
 func (r *purgeRecorder) add(event string) {
@@ -71,7 +74,16 @@ func newTestPurger(t *testing.T) *testPurger {
 			}
 			recorder.mu.Unlock()
 			if failing {
-				w.WriteHeader(http.StatusTooManyRequests)
+				recorder.mu.Lock()
+				status, retry := recorder.failStatus, recorder.retryAfter
+				recorder.mu.Unlock()
+				if status == 0 {
+					status = http.StatusInternalServerError
+				}
+				if retry != "" {
+					w.Header().Set("Retry-After", retry)
+				}
+				w.WriteHeader(status)
 				_, _ = w.Write([]byte(`{"success":false}`))
 				return
 			}

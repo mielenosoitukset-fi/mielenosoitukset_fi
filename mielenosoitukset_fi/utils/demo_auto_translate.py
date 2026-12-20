@@ -26,6 +26,7 @@ from copy import deepcopy
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 
+from mielenosoitukset_fi.utils import public_cache
 from mielenosoitukset_fi.utils.logger import logger
 
 SYSTEM_ACTOR = {
@@ -233,19 +234,23 @@ def _apply(db, collection_name: str, doc: Dict[str, Any], language: str, transla
     }
     meta = {"status": "done", "provider": "claude", "model": model, "at": now, "attempts": 1}
     old = {k: deepcopy(doc.get(k)) for k in ("translations", "translation_proposals", "auto_translation")}
+    changes = {
+        f"translations.{language}": published,
+        f"translation_proposals.{language}": proposal,
+        f"auto_translation.{language}": meta,
+        "default_language": doc.get("default_language") or "fi",
+    }
+    if collection_name == "demonstrations":
+        # The published text shows on the public page: version it for the Go cache watch.
+        changes["updated_at"] = now
     result = collection.update_one(
         {"_id": doc["_id"], f"translations.{language}": {"$exists": False}, f"translation_proposals.{language}": {"$exists": False}},
-        {
-            "$set": {
-                f"translations.{language}": published,
-                f"translation_proposals.{language}": proposal,
-                f"auto_translation.{language}": meta,
-                "default_language": doc.get("default_language") or "fi",
-            }
-        },
+        {"$set": changes},
     )
     if not result.modified_count:
         return  # a human got there first
+    if collection_name == "demonstrations":
+        public_cache.invalidate_public_demo(doc["_id"])
     new = deepcopy(old)
     new["translations"] = {**(old.get("translations") or {}), language: published}
     new["translation_proposals"] = {**(old.get("translation_proposals") or {}), language: proposal}
