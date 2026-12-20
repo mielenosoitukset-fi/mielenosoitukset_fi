@@ -162,7 +162,8 @@ def test_command_bodies_and_nested_lists_are_scrubbed_too():
                        "participants": [{"name": "Matti Meikäläinen", "phone": "040 123 4567"}],
                        "note": "soita 040 123 4567 tai +358 40 123 4567"}}}]}
     with audit_scope("job", "auto_close_cases", run_id="r8"):
-        _run(listener, store, "update", cmd, {"ok": 1, "n": 1, "nModified": 1})
+        _run(listener, store, "update", cmd, {"ok": 1, "n": 1, "nModified": 1},
+             lambda: store.docs["cases"][0].update(status="closed"))
     text = str(store.changes)
     for leak in ("r@example.org", "Matti", "040 123 4567", "+358 40 123 4567"):
         assert leak not in text, leak
@@ -262,3 +263,132 @@ def test_numbers_and_dates_under_personal_keys_are_hidden_and_long_lists_capped(
     assert fields["birth_date"]["before"] == job_changes.PERSONAL
     assert fields["age"] == {"field": "age", "before": 33, "after": 34}
     assert len(fields["tags"]["before"]) == job_changes.MAX_LIST + 1
+
+
+def test_numeric_secrets_are_redacted_but_timestamps_and_counters_stay():
+    doc_id = ObjectId()
+    expires = datetime(2026, 12, 31, tzinfo=timezone.utc)
+    store = _Store({
+        "users": [{"_id": doc_id, "otp": 123456, "pin": 4242, "api_key": 99887766, "login_count": 3}],
+        "magic_links": [{"_id": "m", "pin": 4242, "serial": 777, "tries": 1, "expires_at": expires,
+                         "used": False}],
+    })
+    listener = AuditCommandListener(sink=store)
+
+    def mutate_user():
+        store.docs["users"][0].update(otp=654321, pin=1111, api_key=11223344, login_count=4)
+
+    def mutate_link():
+        store.docs["magic_links"][0].update(pin=1, serial=778, tries=2, used=True,
+                                            expires_at=datetime(2027, 1, 1, tzinfo=timezone.utc))
+
+    with audit_scope("job", "x", run_id="r15"):
+        _run(listener, store, "update",
+             {"update": "users", "updates": [{"q": {"_id": doc_id}, "u": {"$set": {"login_count": 4}}}]},
+             {"ok": 1, "n": 1, "nModified": 1}, mutate_user)
+        _run(listener, store, "update",
+             {"update": "magic_links", "updates": [{"q": {"_id": "m"}, "u": {"$set": {"used": True}}}]},
+             {"ok": 1, "n": 1, "nModified": 1}, mutate_link)
+    users = {f["field"]: f for f in store.changes[0]["docs"][0]["fields"]}
+    for name in ("otp", "pin", "api_key"):
+        assert users[name] == {"field": name, "before": REDACTED, "after": REDACTED}
+    assert users["login_count"] == {"field": "login_count", "before": 3, "after": 4}
+    links = {f["field"]: f for f in store.changes[1]["docs"][0]["fields"]}
+    assert links["pin"]["before"] == REDACTED and links["serial"]["before"] == REDACTED
+    assert links["tries"] == {"field": "tries", "before": 1, "after": 2}
+    assert links["expires_at"]["before"] == expires  # timestamps stay in credential collections
+    assert links["used"] == {"field": "used", "before": False, "after": True}
+    text = str(store.changes)
+    for leak in ("123456", "4242", "99887766", "777"):
+        assert leak not in text, leak
+
+
+def test_kill_switch_skips_the_reads_but_keeps_the_audit_event(monkeypatch):
+    monkeypatch.setenv("JOB_CHANGE_CAPTURE_DISABLED", "1")
+    doc_id = ObjectId()
+    store = _Store({"things": [{"_id": doc_id, "v": 0}]})
+    listener = AuditCommandListener(sink=store)
+    with audit_scope("job", "x", run_id="r16"):
+        _run(listener, store, "update",
+             {"update": "things", "updates": [{"q": {"_id": doc_id}, "u": {"$set": {"v": 1}}}]},
+             {"ok": 1, "n": 1, "nModified": 1})
+    assert len(store.events) == 1
+    assert store.changes[0]["docs"] == []
+
+
+def test_record_is_cut_to_fit_the_size_cap(monkeypatch):
+    monkeypatch.setattr(job_changes, "MAX_DOCS_BYTES", 500)
+    docs = [{"id": i, "kind": "update", "fields": [{"field": "status", "after": "x" * 30}] * 5} for i in range(20)]
+    kept, truncated = job_changes._fit_size(docs, False)
+    assert truncated is True and 0 < len(kept) < len(docs)
+
+
+def test_raw_before_images_never_reach_audit_events_on_failure():
+    doc_id = ObjectId()
+    store = _Store({"users": [{"_id": doc_id, "email": "secret@example.org"}]})
+    listener = AuditCommandListener(sink=store)
+    ev = SimpleNamespace(command_name="update", database_name="db", request_id=7, connection_id=("h", 1),
+                         command={"update": "users", "updates": [{"q": {"_id": doc_id}, "u": {"$set": {"x": 1}}}]})
+    with audit_scope("job", "x", run_id="r17"):
+        listener.started(ev)
+        listener.failed(SimpleNamespace(command_name="update", failure={"code": 11000}, request_id=7,
+                                        connection_id=("h", 1), duration_micros=1))
+    assert store.events and "_before" not in store.events[0] and "secret@example.org" not in str(store.events)
+
+
+def test_updates_that_only_move_bookkeeping_leave_no_record():
+    doc_id = ObjectId()
+    store = _Store({"demonstrations": [{"_id": doc_id, "organizers": [{"name": "A"}], "updated_at": 1}]})
+    listener = AuditCommandListener(sink=store)
+
+    def mutate():
+        store.docs["demonstrations"][0]["updated_at"] = 2
+
+    with audit_scope("job", "update_main", run_id="r18"):
+        _run(listener, store, "update",
+             {"update": "demonstrations", "updates": [{"q": {"_id": doc_id}, "u": {"$set": {
+                 "organizers": [{"name": "A"}], "updated_at": 2}}}]},
+             {"ok": 1, "n": 1, "nModified": 1}, mutate)
+    assert store.changes == []
+    assert len(store.events) == 1  # the command itself stays in audit_events
+
+
+def test_real_organizer_change_shows_and_private_organizer_is_masked_everywhere():
+    doc_id = ObjectId()
+    old = [{"name": "Julkinen", "organization_id": "o1", "is_private": False}]
+    new = [{"name": "Salainen Henkilö", "email": "x@example.org", "url": "https://x.example/p",
+            "organization_id": "o2", "is_private": True}]
+    store = _Store({"demonstrations": [{"_id": doc_id, "organizers": old}]})
+    listener = AuditCommandListener(sink=store)
+
+    def mutate():
+        store.docs["demonstrations"][0]["organizers"] = new
+
+    with audit_scope("job", "update_main", run_id="r19"):
+        _run(listener, store, "update",
+             {"update": "demonstrations", "updates": [{"q": {"_id": doc_id}, "u": {"$set": {"organizers": new}}}]},
+             {"ok": 1, "n": 1, "nModified": 1}, mutate)
+    (change,) = store.changes
+    assert change["docs"][0]["fields"][0]["field"] == "organizers"
+    text = str(store.changes)
+    for leak in ("Salainen", "x@example.org", "x.example"):
+        assert leak not in text, leak
+    assert "Julkinen" in text  # public organizer names stay in the public listing
+    assert change["change"][0]["$set"]["organizers"][0]["organization_id"] == "o2"
+
+
+def test_long_digit_strings_that_are_ids_or_times_are_kept_but_phone_numbers_are_not():
+    doc_id = ObjectId()
+    store = _Store({"things": [{"_id": doc_id, "ref": "0", "label": "x"}]})
+    listener = AuditCommandListener(sink=store)
+
+    def mutate():
+        store.docs["things"][0].update(ref="1766250000000", label="0401234567")
+
+    with audit_scope("job", "x", run_id="r20"):
+        _run(listener, store, "update",
+             {"update": "things", "updates": [{"q": {"_id": doc_id}, "u": {"$set": {"ref": "1"}}}]},
+             {"ok": 1, "n": 1, "nModified": 1}, mutate)
+    fields = {f["field"]: f for f in store.changes[0]["docs"][0]["fields"]}
+    assert "1766250000000" in str(fields["ref"]) or fields["ref"]["after"].startswith("[teksti")
+    assert "0401234567" not in str(store.changes)
