@@ -112,9 +112,8 @@ loops with `withAuditJob(ctx, name)`.
 ## Background job runs: full change record
 
 `audit_events` keeps the command (the operators applied) and expires after the
-retention period. For background jobs Olivia asked for the detailed log to show
-what each run actually changed, for every job, and to keep it in full
-(20 December 2026). So every write made inside `audit_scope("job", ...)` is also
+retention period. For background jobs the detailed log shows
+what each run actually changed, for every job, and is kept in full. So every write made inside `audit_scope("job", ...)` is also
 written to `background_job_changes` (`utils/job_changes.py`), which has no TTL:
 
 - `job_key`, `run_id`, `at`, `collection`, `op`, `doc_ids`, the redacted
@@ -132,6 +131,13 @@ written to `background_job_changes` (`utils/job_changes.py`), which has no TTL:
   them, appear as `[henkilötieto]` (public listings keep venue and organiser
   names, only contact details are hidden). A retention job that wipes personal
   data therefore cannot leave a copy in a log that never expires.
+- Allowlist for values: ids, numbers, booleans, timestamps and short strings are
+  kept; long free text outside public listings (`demonstrations`,
+  `organizations`) becomes `[teksti, N merkkiä]`; credential collections keep
+  only ids, timestamps and flags. Created and deleted documents follow the same
+  rules.
+- The before-read and the write are not atomic: a write by another process in
+  between is attributed to the job.
 
 The command bodies (`change`, `filter`) get the same personal-data scrub, at every
 nesting level. Storage grows with job activity and nothing prunes it; watch

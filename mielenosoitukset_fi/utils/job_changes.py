@@ -1,9 +1,9 @@
 """Full change record of background job runs (``background_job_changes``).
 
 ``audit_events`` holds the command a job sent (the update operators) and ages
-out after ``AUDIT_RETENTION_DAYS``. Olivia (20 December 2026) wants the detailed
-log of every background job to show what the job actually changed, for every
-job and every collection, and to keep it in full. So each write made inside a
+out after ``AUDIT_RETENTION_DAYS``. The detailed log of every background job
+should show what the job actually changed, for every job and every collection,
+and be kept in full. So each write made inside a
 job run (``audit_scope("job", ...)``) is also recorded here, with the stored
 documents read before and after the write:
 
@@ -20,7 +20,15 @@ address, or a string shaped like an e-mail address or phone number, is shown as
 the retention jobs honest: a job that wipes personal data cannot leave a copy of
 it in a log that never expires.
 
-Reading the documents needs two extra queries per write, only inside job runs.
+Values are stored on an allowlist basis: ids, numbers, booleans, timestamps and
+short strings are kept (after the personal-data rules); long free text in
+collections other than public listings is replaced by its length, and the
+credential collections keep only ids, timestamps and flags. Deleted and created
+documents follow the same rules.
+
+The documents are read before the write and again after it, not atomically: a
+write by another process in between is attributed to the job. Reading needs two
+extra queries per write, only inside job runs.
 A write that touches more than ``DOC_CAP`` documents is recorded with the first
 ``DOC_CAP`` and ``docs_truncated`` set; the command itself stays in full in
 ``change``.
@@ -36,6 +44,7 @@ from bson import ObjectId
 
 from mielenosoitukset_fi.utils.audit_trail import (
     AUDIT_COLLECTION,
+    SECRET_COLLECTIONS,
     MAX_LIST,
     REDACTED,
     redact,
@@ -82,16 +91,25 @@ def _flat(value: Any, prefix: str = "", out: Optional[Dict[str, Any]] = None, de
     return out
 
 
+SHORT_TEXT = 60
+
+
 def _value(field: str, value: Any, collection: str) -> Any:
-    """One stored value, safe for a log that never expires."""
+    """One stored value, safe for a log that never expires (allowlist rules)."""
     if value is None or isinstance(value, (bool, int, float, datetime, ObjectId)):
         return value
+    if isinstance(value, (dict, list, tuple)):
+        return scrub_tree(value, field, collection)
+    if collection in SECRET_COLLECTIONS:
+        return redact(value, secret_collection=True, key=field)
     last = field.rsplit(".", 1)[-1]
     pattern = _CONTACT_KEY if collection in _PUBLIC_COLLECTIONS else _PERSONAL_KEY
     if pattern.search(last):
         return PERSONAL
-    scrubbed = redact(value, key=field)
-    return _personal_values(scrubbed)
+    scrubbed = _personal_values(redact(value, key=field))
+    if isinstance(scrubbed, str) and len(scrubbed) > SHORT_TEXT and collection not in _PUBLIC_COLLECTIONS:
+        return f"[teksti, {len(scrubbed)} merkkiä]"
+    return scrubbed
 
 
 _EMAIL_IN_TEXT = re.compile(r"[^@\s<>\"']+@[^@\s<>\"']+\.[^@\s<>\"']+")
@@ -160,11 +178,14 @@ def doc_entry(before: Optional[Dict[str, Any]], after: Optional[Dict[str, Any]],
 # --------------------------------------------------------------------------- #
 # Reading the documents around a write
 # --------------------------------------------------------------------------- #
+MAX_FILTERS = 5
+
+
 def _filters(command_name: str, command: Dict[str, Any]) -> List[Dict[str, Any]]:
     if command_name == "update":
-        return [u.get("q") or {} for u in (command.get("updates") or [])[:5]]
+        return [u.get("q") or {} for u in (command.get("updates") or [])]
     if command_name == "delete":
-        return [d.get("q") or {} for d in (command.get("deletes") or [])[:5]]
+        return [d.get("q") or {} for d in (command.get("deletes") or [])]
     if command_name in ("findAndModify", "findandmodify"):
         return [command.get("query") or {}]
     return []
@@ -179,7 +200,11 @@ def capture_before(sink: Any, db_name: str, collection: str, command_name: str,
     if reader is None:
         return {"docs": docs, "truncated": False, "known": False}
     known = True
-    for flt in _filters(command_name, command):
+    filters = _filters(command_name, command)
+    if len(filters) > MAX_FILTERS:
+        truncated = True
+        known = False  # the rest of a large bulk is not read
+    for flt in filters[:MAX_FILTERS]:
         found = reader(db_name, collection, flt, DOC_CAP + 1)
         if found is None:
             known = False

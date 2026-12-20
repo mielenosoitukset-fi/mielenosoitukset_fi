@@ -179,3 +179,39 @@ def test_insert_command_body_hides_contact_details_and_keeps_dates():
     body = store.changes[0]["change"][0]
     assert body["email"] == job_changes.PERSONAL and body["name"] == job_changes.PERSONAL
     assert body["note"] == "2026-12-20 12:00 klo"
+
+
+def test_document_diff_scrubs_nested_lists_and_free_text_and_credential_collections():
+    doc_id = ObjectId()
+    body = "Pitkä vapaa teksti, jossa voi olla mitä tahansa henkilön omia tietoja ja muuta."
+    store = _Store({
+        "reports": [{"_id": doc_id, "body": body, "status": "open",
+                     "participants": [{"name": "Matti", "city": "Turku"}]}],
+        "magic_links": [{"_id": "l1", "link": "https://x/t/abc123", "used": False, "user_id": doc_id}],
+    })
+    listener = AuditCommandListener(sink=store)
+    with audit_scope("job", "purge_personal_logs", run_id="r10"):
+        _run(listener, store, "delete", {"delete": "reports", "deletes": [{"q": {"_id": doc_id}, "limit": 1}]},
+             {"ok": 1, "n": 1})
+        _run(listener, store, "delete", {"delete": "magic_links", "deletes": [{"q": {"_id": "l1"}, "limit": 1}]},
+             {"ok": 1, "n": 1})
+    text = str(store.changes)
+    for leak in ("Matti", "vapaa teksti", "abc123"):
+        assert leak not in text, leak
+    fields = {f["field"]: f for f in store.changes[0]["docs"][0]["fields"]}
+    assert fields["body"]["before"].startswith("[teksti, ")
+    assert fields["status"]["before"] == "open"
+    link_fields = {f["field"]: f for f in store.changes[1]["docs"][0]["fields"]}
+    assert link_fields["link"]["before"] == REDACTED and link_fields["used"]["before"] is False
+
+
+def test_bulk_with_many_statements_says_it_is_incomplete():
+    docs = [{"_id": i, "v": 0} for i in range(10)]
+    store = _Store({"things": docs})
+    listener = AuditCommandListener(sink=store)
+    updates = [{"q": {"_id": i}, "u": {"$set": {"v": 1}}} for i in range(10)]
+    with audit_scope("job", "x", run_id="r11"):
+        _run(listener, store, "update", {"update": "things", "updates": updates},
+             {"ok": 1, "n": 10, "nModified": 10})
+    change = store.changes[0]
+    assert change["docs_truncated"] is True and change["docs_known"] is False

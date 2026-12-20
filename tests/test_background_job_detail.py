@@ -184,3 +184,28 @@ def test_background_job_detail_change_limit_and_object_id_links(app, admin_clien
         response = admin_client.get(f"/admin/background-jobs/example_job?changes={value}")
         assert response.status_code == 200
     assert f"/admin/demo/{demo_id}" in response.get_data(as_text=True) or str(demo_id) in response.get_data(as_text=True)
+
+
+def test_background_job_detail_hides_field_values_from_viewers_without_manage_right(app, db, seeded_data):
+    from bson import ObjectId
+
+    from tests.conftest import _client_for_user, _user_doc
+
+    app.extensions["job_manager"] = _JobManagerStub([])
+    db.background_job_changes.delete_many({"job_key": "example_job"})
+    db.background_job_changes.insert_one(
+        {
+            "at": utcnow(), "job_key": "example_job", "run_id": "run-1", "collection": "secretcoll",
+            "op": "update", "doc_ids": ["x"],
+            "docs": [{"id": "x", "kind": "update", "fields": [{"field": "f", "before": "hemmetti", "after": "b"}]}],
+            "outcome": {"ok": True, "n": 1},
+        }
+    )
+    viewer_id = ObjectId()
+    db.users.insert_one(_user_doc(
+        f"viewer-{str(viewer_id)[-6:]}", f"viewer-{str(viewer_id)[-6:]}@example.test",
+        "ViewerPass1!", _id=viewer_id, role="admin", global_permissions=["VIEW_BACKGROUND_JOBS"],
+    ))
+    html = _client_for_user(app, viewer_id).get("/admin/background-jobs/example_job").get_data(as_text=True)
+    assert "hemmetti" not in html and "secretcoll" not in html
+    assert "Tarkat muutokset vaativat" in html
