@@ -183,6 +183,7 @@ def test_missing_parents_are_created_and_checked(tmp_path):
     assert _run(tmp_path, "check", APACHE_KNOWN_GOOD_FILE=str(record)).returncode == 0
 
 
+@pytest.mark.skipif(os.getuid() == 0, reason="would touch the real production path as root")
 def test_overrides_are_ignored_without_the_test_switch(tmp_path):
     conf = _conf(tmp_path)
     env = _env(tmp_path)
@@ -194,8 +195,7 @@ def test_overrides_are_ignored_without_the_test_switch(tmp_path):
     hashed = subprocess.run(["bash", str(SCRIPT), "hash"], env=env, capture_output=True,
                             text=True, timeout=30)
     assert hashed.stdout.strip() != _reference(conf)
-    if os.getuid() != 0:
-        assert result.returncode != 0
+    assert result.returncode != 0
 
 
 def test_malformed_record_fails_check(tmp_path):
