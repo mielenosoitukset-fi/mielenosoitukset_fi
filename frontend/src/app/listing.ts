@@ -129,21 +129,41 @@ const pending = new Map<string, Promise<ApiRead<Page>>>();
 
 /** Successful public batches only; private header state never enters this cache. */
 /** Whether a city still needs city admins. Only the coverage band is public. */
-export async function loadCityAdminStatus(readBase: string, cityKey: string): Promise<CityAdminStatus | undefined> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 800);
-  try {
-    const response = await fetch(`${readBase}/cities/${encodeURIComponent(cityKey)}/admin-status`, {
-      signal: controller.signal, credentials: 'omit', headers: { Accept: 'application/json' },
-    });
-    if (!response.ok) return undefined;
-    const status = (await response.json() as { status?: unknown }).status;
-    return status === 'none' || status === 'single' || status === 'team' || status === 'national' ? status : undefined;
-  } catch {
-    return undefined;
-  } finally {
-    clearTimeout(timer);
-  }
+// The coverage band (none, single, team, national) is public and says nothing
+// about a single demonstration, so a short in-process copy is safe. Only answers
+// read successfully are kept, one read serves concurrent visitors, and the Go
+// API's cache clear empties it with the others.
+const CITY_ADMIN_STATUS_TTL_MS = 60_000;
+const cityAdminStatuses = ttlCache<CityAdminStatus>(CITY_ADMIN_STATUS_TTL_MS, 64);
+const cityAdminStatusPending = new Map<string, Promise<CityAdminStatus | undefined>>();
+
+export function loadCityAdminStatus(readBase: string, cityKey: string): Promise<CityAdminStatus | undefined> {
+  const key = `${readBase}\n${cityKey}`;
+  const cached = cityAdminStatuses.get(key);
+  if (cached) return Promise.resolve(cached);
+  const running = cityAdminStatusPending.get(key);
+  if (running) return running;
+  const promise = (async (): Promise<CityAdminStatus | undefined> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 800);
+    try {
+      const response = await fetch(`${readBase}/cities/${encodeURIComponent(cityKey)}/admin-status`, {
+        signal: controller.signal, credentials: 'omit', headers: { Accept: 'application/json' },
+      });
+      if (!response.ok) return undefined;
+      const status = (await response.json() as { status?: unknown }).status;
+      if (status !== 'none' && status !== 'single' && status !== 'team' && status !== 'national') return undefined;
+      // An answer the API marked no-store may predate the latest change: used once, never kept.
+      if (!sentNoStore(response)) cityAdminStatuses.set(key, status);
+      return status;
+    } catch {
+      return undefined;
+    } finally {
+      clearTimeout(timer);
+    }
+  })().finally(() => { cityAdminStatusPending.delete(key); });
+  cityAdminStatusPending.set(key, promise);
+  return promise;
 }
 
 /** One listing page; `outdated` when the API answered with `no-store` (see ApiRead). */

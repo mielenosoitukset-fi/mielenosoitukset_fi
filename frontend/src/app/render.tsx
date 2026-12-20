@@ -174,10 +174,21 @@ function validHomeData(value: unknown): value is HomeData {
 }
 
 /** The home batch; `outdated` when the API answered with `no-store` (see ApiRead). */
-async function loadHomeBatch(readBase: string, locale: string): Promise<ApiRead<HomeData>> {
+function loadHomeBatch(readBase: string, locale: string): Promise<ApiRead<HomeData>> {
   const key = `${readBase}\n${locale}`;
   const cached = homeBatches.get(key);
-  if (cached) return { data: cached, outdated: false };
+  if (cached) return Promise.resolve({ data: cached, outdated: false });
+  // Visitors arriving while the batch is being read share that one read, as the listings do.
+  const running = homeBatchPending.get(key);
+  if (running) return running;
+  const promise = readHomeBatch(readBase, locale, key).finally(() => { homeBatchPending.delete(key); });
+  homeBatchPending.set(key, promise);
+  return promise;
+}
+
+const homeBatchPending = new Map<string, Promise<ApiRead<HomeData>>>();
+
+async function readHomeBatch(readBase: string, locale: string, key: string): Promise<ApiRead<HomeData>> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), HOME_TIMEOUT_MS);
   try {

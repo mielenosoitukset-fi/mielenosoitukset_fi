@@ -5,7 +5,8 @@
  * and again by different visitors. Caching them in the process removes a remote
  * round trip from most page responses. Entries are bounded and expire, failures
  * are never stored, and nothing private is ever put here: only public event
- * metadata and the public home batch.
+ * metadata, the public home batch, listing pages and a city's public
+ * admin-coverage band.
  */
 
 type Entry<V> = { value: V; expiresAt: number };
