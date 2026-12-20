@@ -58,7 +58,9 @@ const (
 	edgeRepurgeAfter    = 65 * time.Second
 	edgePurgeTagsPerAPI = 30
 	edgePurgeTimeout    = 10 * time.Second
-	edgeUrgentDebounce  = 200 * time.Millisecond
+	// Just longer than listsChangedDelay, so the invalidate route's list
+	// reload has started before the purge lets the edge refill.
+	edgeUrgentDebounce = 1500 * time.Millisecond
 	// Local purge budget: a burst of edgeBudgetBurst requests, then one per
 	// edgeBudgetRefill, below the plan's purge limit so a purge from another
 	// zone of the account still has room.
@@ -206,6 +208,13 @@ func (p *edgePurger) purgeDemonstrations(ids []bson.ObjectID) {
 		}
 	}
 	p.purgeTags(tags...)
+}
+
+// invalidatePurgeHook is the invalidate route's purge: an explicit change
+// from Flask (cancel, restore, edit, move, publish, unpublish, take-down,
+// merge) purges the page and every list urgently.
+func invalidatePurgeHook(p *edgePurger) func(bson.ObjectID) {
+	return func(id bson.ObjectID) { p.purgeUrgent("html-demo-"+id.Hex(), "html-events") }
 }
 
 // purgeLockdown empties every marked page (tag html) and the front page by
@@ -368,6 +377,7 @@ func (p *edgePurger) flush() {
 	batch := edgePurgeBatch{}
 	mergeBatch(&batch, fresh)
 	mergeBatch(&batch, repeat)
+	collapseDetailTags(&batch)
 	if batch.broad() {
 		p.lastBroad = p.now()
 	}
@@ -405,6 +415,31 @@ func (p *edgePurger) flush() {
 	}
 	if !fresh.empty() {
 		p.after(edgeRepurgeAfter, func() { p.enqueue(fresh, true) })
+	}
+}
+
+// collapseDetailTags drops the html-demo-* tags of a batch that also purges
+// html-events (or html) when there are more than edgeDetailTagLimit of them:
+// every detail page carries html-events, so nothing is missed, and a bulk
+// change (merge, series update) costs one request instead of one per 30
+// pages, leaving the budget for the next cancellation.
+func collapseDetailTags(batch *edgePurgeBatch) {
+	if !batch.tags["html-events"] && !batch.tags["html"] {
+		return
+	}
+	details := 0
+	for tag := range batch.tags {
+		if strings.HasPrefix(tag, "html-demo-") {
+			details++
+		}
+	}
+	if details <= edgeDetailTagLimit {
+		return
+	}
+	for tag := range batch.tags {
+		if strings.HasPrefix(tag, "html-demo-") {
+			delete(batch.tags, tag)
+		}
 	}
 }
 

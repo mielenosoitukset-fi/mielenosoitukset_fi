@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"strings"
 	"testing"
@@ -44,6 +45,45 @@ func TestUrgentPurgeSkipsDebounceAndSpacing(t *testing.T) {
 	}
 }
 
+// The whole cancel chain on the Go side: the invalidate route, with a valid
+// token, purges that demonstration's page and every list urgently.
+func TestCancelThroughInvalidateRoutePurgesUrgently(t *testing.T) {
+	tp := newTestPurger(t)
+	id := bson.NewObjectID()
+	handler := cacheInvalidateHandler(http.NotFoundHandler(), "secret-token", &fakeDetail{}, nil, invalidatePurgeHook(tp.edgePurger))
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodPost, cacheInvalidatePath, strings.NewReader(`{"id":"`+id.Hex()+`"}`))
+	r.Header.Set("X-Cache-Token", "secret-token")
+	handler.ServeHTTP(w, r)
+	if w.Code != http.StatusOK || len(tp.scheduled) != 1 || tp.scheduled[0].delay != edgeUrgentDebounce {
+		t.Fatalf("invalidate must schedule one urgent purge: %d %+v", w.Code, tp.scheduled)
+	}
+	tp.runNext(t)
+	want := []string{"host-clear", `purge {"tags":["html-demo-` + id.Hex() + `","html-events"]}`}
+	if got := tp.recorder.list(); strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("cancel purge: %v", got)
+	}
+}
+
+// A bulk change (merge, series update) sends one request, not one per 30
+// pages, so the budget is still there for a cancellation right after it.
+func TestBulkUrgentPurgeCollapsesAndKeepsBudget(t *testing.T) {
+	tp := newTestPurger(t)
+	hook := invalidatePurgeHook(tp.edgePurger)
+	for i := 0; i < 40; i++ {
+		hook(bson.NewObjectID())
+	}
+	tp.runNext(t)
+	if got := tp.recorder.list(); len(got) != 2 || got[1] != `purge {"tags":["html-events"]}` {
+		t.Fatalf("bulk purge must be one html-events request: %v", got)
+	}
+	tp.scheduled = nil // drop the repeat
+	hook(bson.NewObjectID())
+	if tp.scheduled[0].delay != edgeUrgentDebounce {
+		t.Fatalf("a cancel after a bulk change must still go out at once: %v", tp.scheduled[0].delay)
+	}
+}
+
 func TestLockdownPurgeIsUrgent(t *testing.T) {
 	tp := newTestPurger(t)
 	tp.lastBroad = tp.clock
@@ -57,19 +97,28 @@ func TestLockdownPurgeIsUrgent(t *testing.T) {
 // the burst, work waits for a token instead of being sent and refused.
 func TestPurgeBudgetHoldsWorkUntilATokenIsFree(t *testing.T) {
 	tp := newTestPurger(t)
-	for i := 0; i < edgeBudgetBurst; i++ {
+	// Back-to-back cancellations: the burst goes out at once, then the budget runs dry.
+	sentAtOnce := 0
+	for i := 0; i < 3*edgeBudgetBurst; i++ {
 		tp.purgeUrgent("html-demo-" + strconv.Itoa(i))
+		if tp.scheduled[0].delay != edgeUrgentDebounce {
+			break
+		}
 		tp.runNext(t)
 		tp.scheduled = nil // drop repeats
+		sentAtOnce++
+	}
+	if sentAtOnce < edgeBudgetBurst || sentAtOnce >= 3*edgeBudgetBurst {
+		t.Fatalf("burst sent %d before holding", sentAtOnce)
 	}
 	sent := len(tp.recorder.list())
-	tp.purgeUrgent("html-demo-late")
-	if delay := tp.scheduled[0].delay; delay < edgeBudgetRefill-2*time.Second || delay > edgeBudgetRefill {
+	held := strconv.Itoa(sentAtOnce)
+	if delay := tp.scheduled[0].delay; delay <= edgeUrgentDebounce || delay > edgeBudgetRefill {
 		t.Fatalf("with the budget spent, the purge must wait for a token: %v", delay)
 	}
 	tp.runNext(t)
 	got := tp.recorder.list()
-	if len(got) != sent+2 || got[len(got)-1] != `purge {"tags":["html-demo-late"]}` {
+	if len(got) != sent+2 || got[len(got)-1] != `purge {"tags":["html-demo-`+held+`"]}` {
 		t.Fatalf("held purge not sent once a token was free: %v", got[sent:])
 	}
 }

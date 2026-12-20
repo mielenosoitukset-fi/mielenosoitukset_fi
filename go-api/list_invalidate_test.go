@@ -298,8 +298,10 @@ func TestCoalescerRunsAgainWhenTriggeredDuringRun(t *testing.T) {
 // The list reload must start before the edge purge flushes, or the purge's own
 // refill would read the old lists.
 func TestListsReloadBeforeEdgePurge(t *testing.T) {
-	if listsChangedDelay >= edgePurgeDebounce {
-		t.Fatalf("list reload delay %s is not shorter than the purge debounce %s", listsChangedDelay, edgePurgeDebounce)
+	for _, debounce := range []time.Duration{edgePurgeDebounce, edgeUrgentDebounce} {
+		if listsChangedDelay >= debounce {
+			t.Fatalf("list reload delay %s is not shorter than the purge debounce %s", listsChangedDelay, debounce)
+		}
 	}
 }
 

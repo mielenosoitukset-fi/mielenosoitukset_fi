@@ -319,11 +319,7 @@ func main() {
 		defer stopRecovery()
 		go runSubmissionRecovery(withAuditJob(recoveryContext, "submission-recovery"), client.Database(database))
 	}
-	handler = cacheInvalidateHandler(handler, cacheInvalidateTokenFromEnv(), cache, shared, func(id bson.ObjectID) {
-		// An explicit change from Flask (cancel, restore, edit, move, publish,
-		// unpublish, takedown, merge): purged at once, not debounced.
-		purger.purgeUrgent("html-demo-"+id.Hex(), "html-events")
-	})
+	handler = cacheInvalidateHandler(handler, cacheInvalidateTokenFromEnv(), cache, shared, invalidatePurgeHook(purger))
 	handler = edgePurgeTriggerHandler(handler, cacheInvalidateTokenFromEnv(), purger)
 	handler = auditRequestHandler(handler)
 	handler = serverTimingHandler(handler)
