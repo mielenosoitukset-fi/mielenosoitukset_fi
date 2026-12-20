@@ -89,3 +89,18 @@ def test_hand_written_date_stamps_get_the_short_policy(client):
     """A non-hash stamp such as ?v=20261113-1 cannot be checked, so it revalidates in the background."""
     test_client, _ = client
     assert test_client.get("/static/css/site.css?v=20261113-1").headers["Cache-Control"] == SHORT
+
+
+def test_the_real_app_keeps_every_public_font_for_a_year(app):
+    """Font URLs in public-fonts.css carry content stamps, so browsers never recheck them."""
+    import re
+    from pathlib import Path
+
+    css = (Path(__file__).resolve().parents[1] / "mielenosoitukset_fi" / "static" / "css" / "public-fonts.css").read_text()
+    urls = sorted(set(re.findall(r"url\((/static/fonts/[^)]+\.woff2\?[^)]*)\)", css)))
+    assert urls
+    client = app.test_client()
+    for url in urls:
+        response = client.get(url)
+        assert response.status_code == 200, url
+        assert response.headers["Cache-Control"] == IMMUTABLE, url

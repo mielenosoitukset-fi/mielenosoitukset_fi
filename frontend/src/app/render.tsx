@@ -296,7 +296,7 @@ ${options.canonical ? `<link rel="canonical" href="${escapeHtml(options.canonica
 <meta name="twitter:image:alt" content="${options.locale === 'en' ? 'Demonstration image' : 'Mielenosoituksen kuva'}" />
 ${options.jsonLd ? `<script type="application/ld+json">${serialize(options.jsonLd)}</script>` : ''}
 <link rel="stylesheet" href="/static/css/public-base.css?v=d72b2e6af8">
-<link rel="stylesheet" href="/static/css/public-fonts.css?v=665ee46844">
+<link rel="stylesheet" href="/static/css/public-fonts.css?v=16ce0c1a47">
 <link rel="stylesheet" href="/static/fa-subset/fa-subset.css?v=a757eecc32">
 <link rel="stylesheet" href="/static/css/public-shell.css?v=1526cb87d5">
 ${options.extraHead ?? ''}
@@ -310,7 +310,7 @@ function notFoundDocument(locale: AppLocale = 'fi') {
   return `<!DOCTYPE html><html lang="${locale === 'en' ? 'en' : 'fi'}"><head>
 <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="robots" content="noindex, follow" /><title>404 | Mielenosoitukset.fi</title>
-<link rel="stylesheet" href="/static/css/public-fonts.css?v=665ee46844"><link rel="stylesheet" href="/static/css/public-error.css?v=ca0643fded"></head>
+<link rel="stylesheet" href="/static/css/public-fonts.css?v=16ce0c1a47"><link rel="stylesheet" href="/static/css/public-error.css?v=ca0643fded"></head>
 <body><main id="main-content" class="container-main-content"><h1>404</h1>
 ${locale === 'en' ? '<p>The page you were looking for was not found.</p>' : ''}<p><a href="/">${locale === 'en' ? 'Back to the front page' : 'Mielenosoitukset.fi'}</a></p></main></body></html>`;
 }
