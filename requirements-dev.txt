@@ -1,10 +1,10 @@
 -r requirements.txt
 pytest==9.2.0
 pytest-timeout==2.4.0
-pytest-xdist==3.8.0
+pytest-xdist==3.9.0
 pytest-cov==7.1.0
-playwright==1.65.3
+playwright==1.66.0
 pip-audit==2.10.1
-pipdeptree==4.2.19
+pipdeptree==4.2.23
 # Tests import html5lib; pip-audit used to pull it in transitively, 2.10 does not.
 html5lib==1.1
