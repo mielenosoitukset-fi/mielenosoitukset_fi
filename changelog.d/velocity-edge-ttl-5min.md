@@ -1,0 +1,1 @@
+- Public pages now stay in Cloudflare's cache for 5 minutes instead of 1, so more visitors get a page without waiting for the server. Every change to a demonstration still clears its cached pages at once.

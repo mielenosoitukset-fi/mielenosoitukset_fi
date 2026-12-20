@@ -878,7 +878,7 @@ try {
                 if (!expected) { assert.deepEqual(headers, {}, label); continue; }
                 marked++;
                 assert.equal(result.status, 200, label);
-                assert.equal(headers['Cloudflare-CDN-Cache-Control'], 'max-age=60', label);
+                assert.equal(headers['Cloudflare-CDN-Cache-Control'], 'max-age=300', label);
                 assert.match(headers['Cache-Tag'], /^html,html-(events|info)(,html-demo-[a-f0-9]{24})?$/, label);
                 assert(!Object.keys(result.headers ?? {}).some(name => /^(set-cookie|cache-control)$/i.test(name)), label);
                 const shared = bootstrap(result.html).session;
@@ -903,10 +903,10 @@ try {
     const { edgeTtl } = await import(pathToFileURL(`${root}/frontend/dist/server/render.js`)).then(module => ({ edgeTtl: module.edgeTtl }));
     if (edgeTtl) {
       assert.equal(edgeTtl('300', new Date('2026-12-11T21:59:30Z')), 30, 'Edge lifetime stops at Helsinki midnight');
-      assert.equal(edgeTtl('99999', new Date('2026-12-11T10:00:00Z')), 60, 'The edge lifetime is capped at 60 s');
-      assert.equal(edgeTtl('600', new Date('2026-12-11T10:00:00Z')), 60, 'EDGE_HTML_TTL cannot raise the backstop');
+      assert.equal(edgeTtl('99999', new Date('2026-12-11T10:00:00Z')), 300, 'The edge lifetime is capped at 300 s');
+      assert.equal(edgeTtl('600', new Date('2026-12-11T10:00:00Z')), 300, 'EDGE_HTML_TTL cannot raise the backstop');
       assert.equal(edgeTtl('30', new Date('2026-12-11T10:00:00Z')), 30);
-      assert.equal(edgeTtl('nonsense', new Date('2026-12-11T10:00:00Z')), 60);
+      assert.equal(edgeTtl('nonsense', new Date('2026-12-11T10:00:00Z')), 300);
       assert.equal(edgeTtl('120', new Date('2026-07-01T20:59:00Z')), 60, 'Summer time midnight');
     }
     // The Go API empties every in-process page cache before an edge purge.
