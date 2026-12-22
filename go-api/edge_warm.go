@@ -24,21 +24,16 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 )
 
-// edgeWarmPages are the public pages most visitors open first. Every one is
+// edgeWarmPaths are the public pages most visitors open first. Every one is
 // marked cacheable by the React host (frontend/src/app/edge-cache.ts).
-var edgeWarmPages = []string{
-	"https://mielenosoitukset.fi/",
-	"https://mielenosoitukset.fi/demonstrations",
-	"https://mielenosoitukset.fi/mielenosoitukset-tanaan",
-	"https://mielenosoitukset.fi/cities",
-}
+var edgeWarmPaths = []string{"/", "/demonstrations", "/mielenosoitukset-tanaan", "/cities"}
 
 const (
 	// The edge lifetime the host gives a page (EDGE_TTL_MAX_SECONDS); a copy
@@ -63,26 +58,39 @@ const (
 type edgeWarmer struct {
 	client *http.Client
 	pages  []string
-	// changed wakes every page loop after a purge.
-	mu      sync.Mutex
-	changed chan struct{}
+	// afterChange is edgeWarmAfterChange; tests shorten it.
+	afterChange time.Duration
+	// wakes holds one buffered channel per page loop, so a change that comes
+	// while a loop is busy is kept, not lost.
+	wakes []chan struct{}
 }
 
-// newEdgeWarmer returns nil unless EDGE_WARM_ENABLED=on; a nil warmer ignores every call.
-func newEdgeWarmer(enabled bool) *edgeWarmer {
+// newEdgeWarmer returns nil unless enabled with an absolute https origin (the
+// purger's first front page URL, so a test host never warms production); a nil
+// warmer ignores every call.
+func newEdgeWarmer(enabled bool, origin string) *edgeWarmer {
 	if !enabled {
 		return nil
 	}
-	slog.Info("edge warm: on", "pages", len(edgeWarmPages))
-	return &edgeWarmer{
+	base, err := url.Parse(origin)
+	if err != nil || base.Scheme != "https" || base.Host == "" || base.User != nil {
+		slog.Error("edge warm: EDGE_WARM_ENABLED is on but there is no https front page URL; warming stays off")
+		return nil
+	}
+	w := &edgeWarmer{
 		client: &http.Client{
 			Timeout: edgeWarmTimeout,
 			// A redirect means the page is not what the edge stores; do not follow it.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
-		pages:   edgeWarmPages,
-		changed: make(chan struct{}),
+		afterChange: edgeWarmAfterChange,
 	}
+	for _, path := range edgeWarmPaths {
+		w.pages = append(w.pages, base.Scheme+"://"+base.Host+path)
+		w.wakes = append(w.wakes, make(chan struct{}, 1))
+	}
+	slog.Info("edge warm: on", "pages", len(w.pages))
+	return w
 }
 
 func edgeWarmEnabledFromEnv() bool { return os.Getenv("EDGE_WARM_ENABLED") == "on" }
@@ -94,47 +102,60 @@ func (w *edgeWarmer) run(ctx context.Context) {
 	}
 	for i, page := range w.pages {
 		// Spread the first requests so the pages are not all asked at once.
-		go w.loop(ctx, page, time.Duration(i)*3*time.Second)
+		go w.loop(ctx, page, time.Duration(i)*3*time.Second, w.wakes[i])
 	}
 }
 
-// contentChanged re-warms every page once the purge for a change has run.
+// contentChanged re-warms every page once the purge for a change has run. It
+// never blocks: a loop that already has a change pending keeps that one.
 func (w *edgeWarmer) contentChanged() {
 	if w == nil {
 		return
 	}
-	w.mu.Lock()
-	close(w.changed)
-	w.changed = make(chan struct{})
-	w.mu.Unlock()
+	for _, wake := range w.wakes {
+		select {
+		case wake <- struct{}{}:
+		default:
+		}
+	}
 }
 
-func (w *edgeWarmer) changedSignal() <-chan struct{} {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	return w.changed
-}
-
-func (w *edgeWarmer) loop(ctx context.Context, page string, wait time.Duration) {
-	due := time.Now().Add(wait)
+// loop asks for one page when its edge copy expires (next) and once after each
+// change (rewarm). Neither may come before a back-off ends (floor), so a change
+// never overrides a 403, 429 or challenge back-off.
+func (w *edgeWarmer) loop(ctx context.Context, page string, wait time.Duration, wake <-chan struct{}) {
+	next := time.Now().Add(wait)
+	var rewarm, floor time.Time
 	for {
-		changed := w.changedSignal()
-		timer := time.NewTimer(time.Until(due))
+		target := next
+		if !rewarm.IsZero() && rewarm.Before(target) {
+			target = rewarm
+		}
+		if target.Before(floor) {
+			target = floor
+		}
+		timer := time.NewTimer(time.Until(target))
 		select {
 		case <-ctx.Done():
 			timer.Stop()
 			return
-		case <-changed:
+		case <-wake:
 			timer.Stop()
-			// A change only brings the next request forward, so a stream of
-			// changes cannot postpone it forever.
-			if soon := time.Now().Add(edgeWarmAfterChange); soon.Before(due) {
-				due = soon
-			}
+			// The latest change decides; expiry warming goes on meanwhile.
+			rewarm = time.Now().Add(w.afterChange)
 			continue
 		case <-timer.C:
 		}
-		due = time.Now().Add(w.warm(ctx, page))
+		started := time.Now()
+		after := w.warm(ctx, page)
+		next = time.Now().Add(after)
+		if !rewarm.IsZero() && !rewarm.After(started) {
+			rewarm = time.Time{}
+		}
+		floor = time.Time{}
+		if after >= edgeWarmBackoff {
+			floor = next
+		}
 	}
 }
 

@@ -45,6 +45,50 @@ func TestEdgeWarmNextWaitsUntilJustAfterExpiry(t *testing.T) {
 	}
 }
 
+func testWarmer(t *testing.T) *edgeWarmer {
+	t.Helper()
+	w := newEdgeWarmer(true, "https://example.test/ignored/path")
+	if w == nil {
+		t.Fatal("warmer off with an https origin")
+	}
+	w.afterChange = 50 * time.Millisecond
+	return w
+}
+
+// warmServer answers with the given status and cache status and reports each request.
+func warmServer(t *testing.T, status int, cache string, hold <-chan struct{}) (*httptest.Server, <-chan string) {
+	t.Helper()
+	requests := make(chan string, 16)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests <- r.URL.Path
+		if hold != nil {
+			<-hold
+		}
+		w.Header().Set("Cf-Cache-Status", cache)
+		w.WriteHeader(status)
+	}))
+	t.Cleanup(server.Close)
+	return server, requests
+}
+
+func expectRequest(t *testing.T, requests <-chan string, within time.Duration, what string) {
+	t.Helper()
+	select {
+	case <-requests:
+	case <-time.After(within):
+		t.Fatalf("no request: %s", what)
+	}
+}
+
+func expectNoRequest(t *testing.T, requests <-chan string, during time.Duration, what string) {
+	t.Helper()
+	select {
+	case <-requests:
+		t.Fatalf("unexpected request: %s", what)
+	case <-time.After(during):
+	}
+}
+
 func TestEdgeWarmAsksLikeAnAnonymousVisitor(t *testing.T) {
 	var seen *http.Request
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -58,7 +102,7 @@ func TestEdgeWarmAsksLikeAnAnonymousVisitor(t *testing.T) {
 		_, _ = w.Write([]byte("<html></html>"))
 	}))
 	defer server.Close()
-	warmer := newEdgeWarmer(true)
+	warmer := testWarmer(t)
 	if got := warmer.warm(context.Background(), server.URL+"/"); got > edgeWarmMinWait+time.Second+edgeWarmSlack {
 		t.Fatalf("wait %s after an old hit", got)
 	}
@@ -73,9 +117,14 @@ func TestEdgeWarmAsksLikeAnAnonymousVisitor(t *testing.T) {
 	}
 }
 
-func TestEdgeWarmOffUnlessEnabled(t *testing.T) {
-	if newEdgeWarmer(false) != nil {
+func TestEdgeWarmOffUnlessEnabledWithAnHTTPSOrigin(t *testing.T) {
+	if newEdgeWarmer(false, "https://example.test") != nil {
 		t.Fatal("warmer on without EDGE_WARM_ENABLED")
+	}
+	for _, origin := range []string{"", "http://example.test", "https://user@example.test", "/relative"} {
+		if newEdgeWarmer(true, origin) != nil {
+			t.Fatalf("warmer on with origin %q", origin)
+		}
 	}
 	var off *edgeWarmer
 	off.run(context.Background())
@@ -90,23 +139,48 @@ func TestEdgeWarmOffUnlessEnabled(t *testing.T) {
 	}
 }
 
-func TestEdgeWarmChangeBringsTheNextRequestForward(t *testing.T) {
-	requests := make(chan struct{}, 4)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		requests <- struct{}{}
-		w.Header().Set("Cf-Cache-Status", "MISS")
-	}))
-	defer server.Close()
-	warmer := newEdgeWarmer(true)
+func TestEdgeWarmPagesFollowTheOrigin(t *testing.T) {
+	w := testWarmer(t)
+	if len(w.pages) != len(edgeWarmPaths) || w.pages[0] != "https://example.test/" || w.pages[1] != "https://example.test/demonstrations" {
+		t.Fatalf("pages %v", w.pages)
+	}
+}
+
+func TestEdgeWarmChangeRewarmsAfterThePurge(t *testing.T) {
+	server, requests := warmServer(t, 200, "MISS", nil)
+	w := testWarmer(t)
+	w.wakes = w.wakes[:1]
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	// Scheduled far away: only a change can bring it within the test.
-	go warmer.loop(ctx, server.URL+"/", time.Hour)
+	go w.loop(ctx, server.URL+"/", time.Hour, w.wakes[0])
+	w.contentChanged()
+	expectNoRequest(t, requests, 20*time.Millisecond, "a change must wait for the purge")
+	expectRequest(t, requests, time.Second, "re-warm after a change")
+}
+
+func TestEdgeWarmChangeNeverOverridesABackoff(t *testing.T) {
+	server, requests := warmServer(t, 429, "", nil)
+	w := testWarmer(t)
+	w.wakes = w.wakes[:1]
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go w.loop(ctx, server.URL+"/", 0, w.wakes[0])
+	expectRequest(t, requests, time.Second, "first request")
 	time.Sleep(20 * time.Millisecond)
-	warmer.contentChanged()
-	select {
-	case <-requests:
-		t.Fatal("a change must wait for the purge to run, not ask at once")
-	case <-time.After(100 * time.Millisecond):
-	}
+	w.contentChanged()
+	expectNoRequest(t, requests, 300*time.Millisecond, "a change during a 429 back-off")
+}
+
+func TestEdgeWarmKeepsAChangeThatCameDuringARequest(t *testing.T) {
+	hold := make(chan struct{})
+	server, requests := warmServer(t, 200, "MISS", hold)
+	w := testWarmer(t)
+	w.wakes = w.wakes[:1]
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go w.loop(ctx, server.URL+"/", 0, w.wakes[0])
+	expectRequest(t, requests, time.Second, "first request")
+	w.contentChanged()
+	close(hold)
+	expectRequest(t, requests, time.Second, "re-warm for the change made during the request")
 }

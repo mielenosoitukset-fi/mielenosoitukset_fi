@@ -273,10 +273,14 @@ func main() {
 	}
 	// Any watched change empties every cached event page.
 	changeHooks = append(changeHooks, func() { purger.purgeTags("html-events") })
+	warmerOrigin := ""
 	// The most-read pages are asked for again once the purge has run (off
 	// unless EDGE_WARM_ENABLED=on; warming without purging is never safe to
 	// rely on, so it needs the purger).
-	if warmer := newEdgeWarmer(edgeWarmEnabledFromEnv() && purger != nil); warmer != nil {
+	if purger != nil && len(purger.cfg.FrontURLs) > 0 {
+		warmerOrigin = purger.cfg.FrontURLs[0]
+	}
+	if warmer := newEdgeWarmer(edgeWarmEnabledFromEnv() && purger != nil, warmerOrigin); warmer != nil {
 		warmCtx, stopWarm := context.WithCancel(context.Background())
 		defer stopWarm()
 		warmer.run(warmCtx)
