@@ -182,6 +182,11 @@ def configure(source, target):
             values["EDGE_PURGE_ENABLED"] = "on"
             values["CLOUDFLARE_ZONE_ID"] = zone
             values["CLOUDFLARE_PURGE_TOKEN"] = token
+            # Edge warming of the most-read public pages (go-api/edge_warm.go): off
+            # unless `EDGE_HTML_WARM: true`, and only together with the purge, so a
+            # warmed page is always emptied again when its content changes.
+            if config.get("EDGE_HTML_WARM") is True:
+                values["EDGE_WARM_ENABLED"] = "on"
     # The fundraising details file (docs/go-fundraising-details.md) used to be
     # added to the environment by hand and was lost at the next deploy. Keep it
     # whenever the file exists; `FUNDRAISING_DETAILS_FILE` in config.yaml

@@ -501,6 +501,14 @@ def test_edge_purge_settings_are_written_only_when_switched_on_with_both_values(
     assert json.loads(values["EDGE_PURGE_ENABLED"]) == "on"
     assert json.loads(values["CLOUDFLARE_ZONE_ID"]) == zone
     assert json.loads(values["CLOUDFLARE_PURGE_TOKEN"]) == token
+    assert "EDGE_WARM_ENABLED" not in values, "warming is off unless asked for"
+
+    # Warming needs its own switch and the purge; it is never written without the purge.
+    values = run("warm", {"EDGE_HTML_PURGE": True, "EDGE_HTML_WARM": True, "CLOUDFLARE_ZONE_ID": zone, "CLOUDFLARE_PURGE_TOKEN": token})
+    assert json.loads(values["EDGE_WARM_ENABLED"]) == "on"
+    for name, extra in (("warm-no-purge", {"EDGE_HTML_WARM": True, "CLOUDFLARE_ZONE_ID": zone, "CLOUDFLARE_PURGE_TOKEN": token}),
+                        ("warm-not-true", {"EDGE_HTML_PURGE": True, "EDGE_HTML_WARM": "yes", "CLOUDFLARE_ZONE_ID": zone, "CLOUDFLARE_PURGE_TOKEN": token})):
+        assert "EDGE_WARM_ENABLED" not in run(name, extra), name
 
     # Half or malformed values are an error rather than a silent purge with the wrong zone.
     for name, extra in (("token-only", {"CLOUDFLARE_PURGE_TOKEN": token}), ("zone-only", {"CLOUDFLARE_ZONE_ID": zone}),
