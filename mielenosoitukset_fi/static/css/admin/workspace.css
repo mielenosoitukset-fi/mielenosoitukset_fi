@@ -3573,6 +3573,12 @@ main.flex-grow-1 .btn-primary[aria-busy="true"],
   margin-top: 1rem;
 }
 
+/* A grid track is as wide as its content by default, so a long stored value
+   would widen the whole page instead of scrolling inside its table. */
+.admin-job-detail__changes .admin-stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .admin-job-detail__change-filter {
   display: flex;
   gap: .75rem;
