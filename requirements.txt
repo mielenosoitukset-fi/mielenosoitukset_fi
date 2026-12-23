@@ -24,7 +24,7 @@ pyqrcode==1.2.1
 pypng==0.20220715.0
 python_dateutil==2.9.0.post0
 PyYAML==6.0.4
-redis==7.2.1
+redis==8.2.1
 Requests==2.34.2
 tqdm==4.70.1
 webauthn==3.0.1
