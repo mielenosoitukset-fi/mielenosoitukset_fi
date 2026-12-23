@@ -359,7 +359,7 @@ try {
     assert(!preBody.includes('Keräyksen järjestäjät') && !preBody.includes('Järjestäjien yhteystiedot'), 'Unset organisers render nothing');
     fundState = { status: 200, body: { ...fundState.body, organisers: 'Example Person\nSample Group', organiser_contact: 'info@example.test' } };
     const organised = bodyOf(await fundraising()).replaceAll('<!-- -->', '');
-    for (const text of ['Keräyksen järjestäjät', '<p>Example Person</p><p>Sample Group</p>', 'Järjestäjien yhteystiedot: info@example.test']) assert(organised.includes(text), text);
+    for (const text of ['Keräyksen järjestäjät', '<ul><li>Example Person</li><li>Sample Group</li></ul>', '<strong>Järjestäjien yhteystiedot:</strong>', 'href="mailto:info@example.test">info@example.test</a>']) assert(organised.includes(text), text);
     // Open: first day is today. Account, BIC and copy button appear; indexable.
     fundState = { status: 200, body: { ...closedFund, start_date: dayHelsinki(0) } };
     const open = await fundraising();

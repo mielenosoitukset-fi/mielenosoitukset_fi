@@ -28,8 +28,9 @@ def test_saved_details_render_escaped(admin_client, client):
     assert _save(admin_client, "Example Person\r\n\r\n<b>Sample</b>", "info@example.test").status_code == 303
     page = client.get("/keräys").get_data(as_text=True)
     assert "Keräyksen järjestäjät" in page
-    assert "<p>Example Person</p>" in page and "<p>&lt;b&gt;Sample&lt;/b&gt;</p>" in page
-    assert "Järjestäjien yhteystiedot: info@example.test" in page
+    assert "<li>Example Person</li>" in page and "<li>&lt;b&gt;Sample&lt;/b&gt;</li>" in page
+    assert "Järjestäjien yhteystiedot:</strong>" in page
+    assert 'href="mailto:info@example.test">info@example.test</a>' in page
 
 
 def test_save_requires_csrf_and_permission(admin_client, user_client, db):
@@ -48,3 +49,13 @@ def test_organisation_scoped_admin_cannot_save(user_client, db, seeded_data):
                                 data={"csrf_token": "scoped-token", "names": "Example Person"})
     assert response.status_code == 403
     assert db.campaign_settings.find_one({"_id": "fundraising_organisers"}) is None
+
+
+def test_only_clear_addresses_and_numbers_become_links():
+    from mielenosoitukset_fi.utils.fundraising_organisers import contact_parts
+
+    assert contact_parts("a@example.test tai +358 40 000 0000, ma 2027-02-15") == [
+        ("a@example.test", "mailto:a@example.test"), (" tai ", ""),
+        ("+358 40 000 0000", "tel:+358400000000"), (", ma 2027-02-15", ""),
+    ]
+    assert contact_parts("javascript:alert(1)") == [("javascript:alert(1)", "")]

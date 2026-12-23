@@ -48,10 +48,10 @@
             </div></header>
             <div class="admin-section-card__body">
                 <p>{{ _('Nämä tiedot näkyvät julkisesti keräyssivulla. Tyhjää kenttää ei näytetä.') }}</p>
-                <form method="post" action="{{ url_for('admin_kampanja.update_organisers') }}" class="admin-stack">
+                <form method="post" action="{{ url_for('admin_kampanja.update_organisers') }}" class="admin-stack admin-organisers">
                     <input type="hidden" name="csrf_token" value="{{ publication_csrf }}">
                     <div class="admin-field">
-                        <label for="organiserNames">{{ _('Järjestäjät, yksi riviä kohden') }}</label>
+                        <label for="organiserNames">{{ _('Järjestäjien nimet, yksi nimi riviä kohden') }}</label>
                         <textarea id="organiserNames" name="names" class="form-control" rows="4" maxlength="{{ max_names }}">{{ organisers.names }}</textarea>
                     </div>
                     <div class="admin-field">

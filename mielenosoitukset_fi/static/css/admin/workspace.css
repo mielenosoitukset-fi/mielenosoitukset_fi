@@ -4918,3 +4918,7 @@ body .swal2-validation-message {
   .admin-notice-settings .form-control { min-height: 44px; }
   .admin-notice-settings form > .d-flex > .btn { flex: 1 1 100%; }
 }
+
+/* Fundraising organisers form: touch-sized field and button. */
+.admin-organisers .form-control,
+.admin-organisers .btn { min-height: 44px; }

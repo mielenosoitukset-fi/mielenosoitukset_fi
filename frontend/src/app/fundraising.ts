@@ -141,3 +141,14 @@ export function withoutAccount(data: Record<string, unknown>): Record<string, un
 export function activeMobilepayUrl(links: { url: string }[], active: number): string {
   return links[active - 1]?.url || links.find(link => link.url)?.url || '';
 }
+
+/**
+ * The organiser contact line split so that only what is clearly an e-mail
+ * address or a phone number becomes a link. Same rules as `contact_parts` in
+ * utils/fundraising_organisers.py.
+ */
+export function contactParts(contact: string): { text: string; href: string }[] {
+  return contact.split(/([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|(?<![\w+])(?:\+|0)\d(?:[ -]?\d){5,13}(?!\w))/)
+    .map((text, index) => ({ text, href: index % 2 === 0 ? '' : text.includes('@') ? `mailto:${text}` : `tel:${text.replace(/[ -]/g, '')}` }))
+    .filter(part => part.text);
+}

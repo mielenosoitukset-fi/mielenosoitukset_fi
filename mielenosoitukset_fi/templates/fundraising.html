@@ -4,7 +4,7 @@
 {% block og_title %}Mielenosoitukset.fi:n pienkeräys{% endblock %}
 {% block og_description %}Suunnittelemme 2 500 euron pienkeräystä, jotta yhä useampi löytäisi mielenosoitukset.fi-palvelun. Tutustu suunnitelmaan.{% endblock %}
 {% block styles %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/public-content.css', v='20261026-fundraising-2') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/public-content.css', v='20261224-organisers-1') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/campaign.css', v='20261110-volunteer-message-1') }}">
 {% endblock %}
 
@@ -31,10 +31,10 @@
       </section>
 
       {% if organisers.names or organisers.contact %}
-      <section class="public-content__card" aria-labelledby="organisers-title">
+      <section class="public-content__card fundraising-organisers" aria-labelledby="organisers-title">
         <h2 id="organisers-title">Keräyksen järjestäjät</h2>
-        {% for name in organisers.names.splitlines() %}<p>{{ name }}</p>{% endfor %}
-        {% if organisers.contact %}<p>Järjestäjien yhteystiedot: {{ organisers.contact }}</p>{% endif %}
+        {% if organisers.names %}<ul>{% for name in organisers.names.splitlines() %}<li>{{ name }}</li>{% endfor %}</ul>{% endif %}
+        {% if organisers.contact %}<p><strong>Järjestäjien yhteystiedot:</strong> {% for text, href in organiser_contact_parts %}{% if href %}<a class="public-content__link" href="{{ href }}">{{ text }}</a>{% else %}{{ text }}{% endif %}{% endfor %}</p>{% endif %}
       </section>
       {% endif %}
 

@@ -5,7 +5,7 @@ import { fundraisingCopyFor } from './fundraising-copy';
 import type { AppLocale } from './config';
 import { ReminderLinkPanel } from './FundraisingReminder';
 import { useEffect, useState } from 'react';
-import { activeMobilepayUrl, fundraisingDetails, fundraisingExtras } from './fundraising';
+import { activeMobilepayUrl, contactParts, fundraisingDetails, fundraisingExtras } from './fundraising';
 import type { FundraisingDetails, FundraisingExtras } from './fundraising';
 
 const finnishDate = (iso: string) => iso.split('-').reverse().map(part => String(Number(part))).join('.');
@@ -248,10 +248,11 @@ export function FundraisingPage({ details, extras, config }: { details: Fundrais
       <a className="public-content__link" href={config.urls.info}>{t.readMore} <Arrow /></a>
     </section>
 
-    {(extras.organisers || extras.organiser_contact) && <section className="public-content__card" aria-labelledby="organisers-title">
+    {(extras.organisers || extras.organiser_contact) && <section className="public-content__card fundraising-organisers" aria-labelledby="organisers-title">
       <h2 id="organisers-title">{t.organisers}</h2>
-      {extras.organisers.split('\n').filter(Boolean).map((name, index) => <p key={index}>{name}</p>)}
-      {extras.organiser_contact && <p>{t.organiserContact}: {extras.organiser_contact}</p>}
+      {extras.organisers && <ul>{extras.organisers.split('\n').filter(Boolean).map((name, index) => <li key={index}>{name}</li>)}</ul>}
+      {extras.organiser_contact && <p><strong>{t.organiserContact}:</strong> {contactParts(extras.organiser_contact).map((part, index) =>
+        part.href ? <a key={index} className="public-content__link" href={part.href}>{part.text}</a> : part.text)}</p>}
     </section>}
 
     <section className="public-content__card" id="kysy" aria-labelledby="faq-title">
