@@ -99,7 +99,7 @@ def update_organisers():
         "action": "fundraising_organisers_changed",
         "actor": str(current_user.id), "entity_type": "campaign_settings", "entity_id": ORGANISERS_ID,
     })
-    flash_message("Tallennettu", "success")
+    flash_message("Järjestäjien tiedot tallennettiin.", "success")
     return redirect(url_for("admin_kampanja.index"), code=303)
 
 @admin_kampanja_bp.route("/publication", methods=["POST"])

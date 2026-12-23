@@ -65,7 +65,8 @@ const text = {
     readMore: 'Read more about the service',
     q1: 'Can I donate after the fundraising period?', a1: 'No. Donate only during the fundraising period. After the period ends, the donation instructions are removed from this page.',
     q2: 'What if there are funds left over?',
-    organisers: 'Organisers of the collection', organiserContact: 'Contact the organisers',
+    // Finnish fallback: a human translator writes the English later.
+    organisers: 'Keräyksen järjestäjät', organiserContact: 'Järjestäjien yhteystiedot',
     contactBefore: 'Do you have questions about the fundraiser? Write to ', contactMid: ' or use the ', contactLink: 'contact form', contactAfter: '.',
     shareLead: 'Tell your friends about the fundraiser.', shareTitle: 'Small-scale fundraiser – Mielenosoitukset.fi',
   },

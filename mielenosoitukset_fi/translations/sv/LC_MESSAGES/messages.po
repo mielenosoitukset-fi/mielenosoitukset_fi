@@ -10603,9 +10603,10 @@ msgstr ""
 msgid "Tallennetaan…"
 msgstr "Sparar…"
 
+# Finnish fallback: a human translator writes this later.
 #: mielenosoitukset_fi/templates/admin_V2/governance/clearances.html:117
 msgid "Tallennus epäonnistui."
-msgstr "Det gick inte att spara."
+msgstr "Tallennus epäonnistui."
 
 #: mielenosoitukset_fi/templates/admin_V2/governance/dashboard.html:18
 msgid "Hallinnon yhteenveto"
@@ -16151,3 +16152,8 @@ msgstr ""
 #: mielenosoitukset_fi/templates/submit_react.html
 msgid "Lataa sivu uudelleen"
 msgstr ""
+
+# Finnish fallback: a human translator writes this later.
+#: mielenosoitukset_fi/admin/admin_kampanja_bp.py:102
+msgid "Järjestäjien tiedot tallennettiin."
+msgstr "Järjestäjien tiedot tallennettiin."

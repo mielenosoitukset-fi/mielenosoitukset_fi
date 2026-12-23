@@ -18768,3 +18768,8 @@ msgstr "The description field did not load, but what you have typed comes back w
 #: mielenosoitukset_fi/templates/submit_react.html
 msgid "Lataa sivu uudelleen"
 msgstr "Reload the page"
+
+# Finnish fallback: a human translator writes this later.
+#: mielenosoitukset_fi/admin/admin_kampanja_bp.py:102
+msgid "Järjestäjien tiedot tallennettiin."
+msgstr "Järjestäjien tiedot tallennettiin."
