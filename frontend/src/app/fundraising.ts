@@ -143,12 +143,43 @@ export function activeMobilepayUrl(links: { url: string }[], active: number): st
 }
 
 /**
- * The organiser contact line split so that only what is clearly an e-mail
- * address or a phone number becomes a link. Same rules as `contact_parts` in
- * utils/fundraising_organisers.py.
+ * Splits the organisers' contact line so that a clear e-mail address or phone
+ * number becomes a link. A wrong link is worse than none: whatever is not
+ * clearly whole stays plain text. Same rules as `contact_parts` in
+ * utils/fundraising_organisers.py. No lookbehind: older Safari cannot parse it.
  */
 export function contactParts(contact: string): { text: string; href: string }[] {
-  return contact.split(/([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|(?<![\w+])(?:\+|0)\d(?:[ -]?\d){5,13}(?!\w))/)
-    .map((text, index) => ({ text, href: index % 2 === 0 ? '' : text.includes('@') ? `mailto:${text}` : `tel:${text.replace(/[ -]/g, '')}` }))
-    .filter(part => part.text);
+  const parts: { text: string; href: string }[] = [];
+  const add = (text: string, href = '') => {
+    const last = parts[parts.length - 1];
+    if (!text) return;
+    if (last && !href && !last.href) last.text += text;
+    else parts.push({ text, href });
+  };
+  // The number must end its segment and may only follow words without digits.
+  const addWithPhone = (text: string) => {
+    const match = /^([^0-9+]*[ \t\r\n:.]|[ \t\r\n]*)(\+[0-9]+(?: [0-9]{1,3})?(?:[ -][0-9]{3,})*|0[0-9]+(?:[ -][0-9]{3,})?(?: [0-9]{3,})*)(\.?[ \t\r\n]*)$/.exec(text);
+    const number = match ? match[2].replace(/[ -]/g, '') : '';
+    const digits = number.replace('+', '').length;
+    if (match && (number.startsWith('+') ? digits >= 8 && digits <= 15 : digits >= 6 && digits <= 11)) {
+      add(match[1]);
+      add(match[2], `tel:${number}`);
+      add(match[3]);
+    } else add(text);
+  };
+  contact.split(/([,;()|]| \/ )/).forEach((segment, index) => {
+    if (index % 2) { add(segment); return; }
+    let rest = '';
+    for (const word of segment.split(/([ \t\r\n]+)/)) {
+      const email = /^(<?)([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})([.:!?>]*)$/.exec(word);
+      if (!email) { rest += word; continue; }
+      addWithPhone(rest);
+      rest = '';
+      add(email[1]);
+      add(email[2], `mailto:${email[2]}`);
+      add(email[3]);
+    }
+    addWithPhone(rest);
+  });
+  return parts;
 }

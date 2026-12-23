@@ -59,3 +59,33 @@ def test_only_clear_addresses_and_numbers_become_links():
         ("+358 40 000 0000", "tel:+358400000000"), (", ma 2027-02-15", ""),
     ]
     assert contact_parts("javascript:alert(1)") == [("javascript:alert(1)", "")]
+
+
+def test_only_whole_addresses_and_numbers_are_linked():
+    from mielenosoitukset_fi.utils.fundraising_organisers import contact_parts
+
+    cases = [
+        ("040 123 4567", ["tel:0401234567"]),
+        ("Puh. 040-1234567.", ["tel:0401234567"]),
+        ("+358 40 000 0000", ["tel:+358400000000"]),
+        ("+358401234567", ["tel:+358401234567"]),
+        ("09 310 1234", ["tel:093101234"]),
+        ("a@example.test, 040 123 4567", ["mailto:a@example.test", "tel:0401234567"]),
+        ("a@example.test 040 123 4567", ["mailto:a@example.test", "tel:0401234567"]),
+        ("<a@example.test>.", ["mailto:a@example.test"]),
+        ("040 123 4567 9-17", []),
+        ("040 123 4567 24 h", []),
+        ("040 123 4567 050 765 4321", []),
+        ("040 123 4567 112", []),
+        ("24 h 040 123 4567", []),
+        ("(040) 123 4567", []),
+        ("2027-02-15", []),
+        ("m\xe4kinen@example.fi", []),
+        ("o'brien@example.fi", []),
+        ("a@example.fi-liitto", []),
+        ("javascript:alert(1)", []),
+    ]
+    for contact, links in cases:
+        parts = contact_parts(contact)
+        assert [href for _, href in parts if href] == links, contact
+        assert "".join(part for part, _ in parts) == contact
