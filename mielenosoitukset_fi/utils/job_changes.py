@@ -157,30 +157,54 @@ def _personal_values(value: Any) -> Any:
     return value
 
 
-def scrub_tree(value: Any, key: str, collection: str) -> Any:
+# An organiser entry of a demonstration, and a field addressed inside one.
+_ORGANISER_ENTRY = re.compile(r"(^|\.)organizers(\.(\d+|\$(\[\w*\])?))?$")
+_ORGANISER_FIELD = re.compile(r"(^|\.)organizers\.")
+
+
+def scrub_tree(value: Any, key: str, collection: str, hidden: bool = False) -> Any:
     """Apply the personal-data rules to a nested structure (commands, filters, lists).
 
     Keys are checked at every level, also inside lists of records and under
     update operators (``$set`` passes its parent key on), so the command body
-    keeps nothing the document view would hide.
+    keeps nothing the document view would hide. Organiser details are readable
+    only for an organiser that is linked to an organisation and not private;
+    ``hidden`` carries that down to every nested value.
     """
     if isinstance(value, dict):
-        private = value.get("is_private") is True
+        if value.get("is_private") is True:
+            hidden = True
+        elif (_ORGANISER_ENTRY.search(key) and not value.get("organization_id")
+              and not all(str(k).startswith("$") for k in value)):
+            hidden = True
         out = {}
         for k, v in value.items():
             k = str(k)
             child = key if k.startswith("$") else (f"{key}.{k}" if key else k)
-            if private and isinstance(v, str) and not _SAFE_TEXT_KEY.search(k):
-                out[k] = PERSONAL  # a private organizer: name, e-mail, link, all hidden
+            inside = hidden or bool(_ORGANISER_FIELD.search(k))
+            if inside and isinstance(v, str) and not _SAFE_TEXT_KEY.search(k):
+                out[k] = PERSONAL
                 continue
-            out[k] = scrub_tree(v, child, collection)
+            out[k] = scrub_tree(v, child, collection, inside)
         return out
     if isinstance(value, (list, tuple)):
-        items = [scrub_tree(v, key, collection) for v in list(value)[:MAX_LIST]]
+        items = [PERSONAL if hidden and isinstance(v, str) and not _SAFE_TEXT_KEY.search(key)
+                 else scrub_tree(v, key, collection, hidden) for v in list(value)[:MAX_LIST]]
         if len(value) > MAX_LIST:
             items.append(f"…[{len(value)} items]")
         return items
     return _value(key, value, collection) if key else _personal_values(value)
+
+
+def _hide_text(value: Any, key: str) -> Any:
+    """A value of a private document: text is hidden at every level, codes and ids stay."""
+    if isinstance(value, dict):
+        return {k: _hide_text(v, str(k)) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_hide_text(v, key) for v in value]
+    if isinstance(value, str) and not _SAFE_TEXT_KEY.search(key):
+        return PERSONAL
+    return value
 
 
 def doc_entry(before: Optional[Dict[str, Any]], after: Optional[Dict[str, Any]], collection: str) -> Optional[Dict[str, Any]]:
@@ -208,8 +232,8 @@ def doc_entry(before: Optional[Dict[str, Any]], after: Optional[Dict[str, Any]],
     if (before or {}).get("is_private") is True or (after or {}).get("is_private") is True:
         for entry in fields:
             for side in ("before", "after"):
-                if isinstance(entry.get(side), str) and not _SAFE_TEXT_KEY.search(entry["field"]):
-                    entry[side] = PERSONAL
+                if side in entry:
+                    entry[side] = _hide_text(entry[side], entry["field"])
     kind = "create" if before is None else ("delete" if after is None else "update")
     return {"id": doc_id, "kind": kind, "fields": fields[:MAX_LIST * 2]}
 
