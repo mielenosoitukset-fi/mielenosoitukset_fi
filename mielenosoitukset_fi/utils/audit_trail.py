@@ -143,25 +143,38 @@ def _scrub_invitation_emails(value, collection):
     return walk(value)
 PRIVATE_MASK = "[henkilötieto]"
 
+# An organiser entry of a demonstration, and a field addressed inside one.
+_ORGANISER_ENTRY = re.compile(r"(^|\.)organizers(\.(\d+|\$(\[\w*\])?))?$")
+_ORGANISER_FIELD = re.compile(r"(^|\.)organizers\.")
 
-def mask_private_objects(value):
-    """Hide a private organizer (an object with ``is_private: true``) in a trail entry.
 
-    Every string in such an object, except ids and codes, becomes ``[henkilötieto]``
-    at any depth, so the name, e-mail and link of someone who asked not to be listed
-    do not sit in a two-year log. Applies to new events only.
+def mask_private_objects(value, key: str = "", hidden: bool = False):
+    """Hide organiser details in a trail entry.
+
+    They stay readable only for an organiser that is linked to an organisation and
+    not private. Every other string in such an entry, or in any object with
+    ``is_private: true``, becomes ``[henkilötieto]`` at any depth, except ids and
+    codes. Applies to new events only.
     """
     if isinstance(value, dict):
-        private = value.get("is_private") is True
+        if value.get("is_private") is True or (
+            _ORGANISER_ENTRY.search(key)
+            and not value.get("organization_id")
+            and not all(str(k).startswith("$") for k in value)
+        ):
+            hidden = True
         out = {}
         for k, v in value.items():
-            if private and isinstance(v, str) and not _ID_KEY.search(str(k)) and v != REDACTED:
-                out[k] = PRIVATE_MASK
-            else:
-                out[k] = mask_private_objects(v)
+            name = str(k)
+            child = key if name.startswith("$") else name
+            inside = hidden or bool(_ORGANISER_FIELD.search(name))
+            out[k] = mask_private_objects(v, child, inside)
         return out
     if isinstance(value, list):
-        return [mask_private_objects(v) for v in value]
+        return [mask_private_objects(v, key, hidden) for v in value]
+    # A string directly under ``organizers`` is an old plain-text organiser.
+    if (hidden or _ORGANISER_ENTRY.search(key)) and isinstance(value, str) and value != REDACTED and not _ID_KEY.search(key.rsplit(".", 1)[-1]):
+        return PRIVATE_MASK
     return value
 
 
