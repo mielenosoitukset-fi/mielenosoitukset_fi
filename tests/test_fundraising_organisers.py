@@ -37,3 +37,14 @@ def test_save_requires_csrf_and_permission(admin_client, user_client, db):
     response = user_client.post("/admin/kampanja/organisers", data={"names": "Example Person"})
     assert response.status_code in {302, 401, 403}
     assert db.campaign_settings.find_one({"_id": "fundraising_organisers"}) is None
+
+
+def test_organisation_scoped_admin_cannot_save(user_client, db, seeded_data):
+    db.memberships.update_one({"user_id": seeded_data["user_id"]},
+                              {"$set": {"role": "admin", "permissions": ["KAMPANJA"]}})
+    with user_client.session_transaction() as session:
+        session["campaign_publication_csrf"] = "scoped-token"
+    response = user_client.post("/admin/kampanja/organisers",
+                                data={"csrf_token": "scoped-token", "names": "Example Person"})
+    assert response.status_code == 403
+    assert db.campaign_settings.find_one({"_id": "fundraising_organisers"}) is None

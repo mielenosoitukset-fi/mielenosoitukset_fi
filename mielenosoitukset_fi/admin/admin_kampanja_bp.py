@@ -93,7 +93,7 @@ def update_organisers():
         )
     except PyMongoError:
         current_app.logger.exception("Could not save fundraising organisers")
-        flash_message("Päätöstä ei voitu tallentaa.", "error")
+        flash_message("Tallennus epäonnistui.", "error")
         return redirect(url_for("admin_kampanja.index"), code=303)
     log_admin_action_V2({
         "action": "fundraising_organisers_changed",

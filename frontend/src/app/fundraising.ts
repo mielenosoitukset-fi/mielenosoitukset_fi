@@ -12,6 +12,10 @@ export type FundraisingDetails = {
   confirmed: boolean; is_preparation: boolean; show_header_link: boolean; can_donate: boolean;
 };
 
+import { helsinkiToday } from './helsinki-today';
+
+export { helsinkiToday };
+
 const TEXT_FIELDS = ['collection_number', 'recipient', 'iban', 'reference', 'payment_url'] as const;
 
 function text(value: unknown): string {
@@ -66,11 +70,6 @@ export async function loadFundraisingData(readBase: string): Promise<Record<stri
   } finally {
     clearTimeout(timer);
   }
-}
-
-/** Today's date in Helsinki as `YYYY-MM-DD`. */
-export function helsinkiToday(now = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Helsinki', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }
 
 export function fundraisingDetails(input: unknown, today: string = helsinkiToday()): FundraisingDetails {

@@ -105,9 +105,12 @@ func TestFundraisingDetailsAddsOrganisers(t *testing.T) {
 		{map[string]string{"organisers": "Example Person", "organiser_contact": ""}, "{\"area\":\"A\",\"organisers\":\"Example Person\"}\n"},
 		{nil, "{\"area\":\"A\"}\n"},
 	} {
-		handler := fundraisingDetails(http.NotFoundHandler(), path, nil, func(context.Context) map[string]string { return c.fields })
+		handler := fundraisingDetails(http.NotFoundHandler(), path, nil, func(ctx context.Context) (map[string]string, bool) { return c.fields, ctx.Err() == nil })
 		w := httptest.NewRecorder()
-		handler.ServeHTTP(w, httptest.NewRequest("GET", fundraisingDetailsPath, nil))
+		// A visitor who has already gone must not empty the shared answer.
+		gone, cancel := context.WithCancel(context.Background())
+		cancel()
+		handler.ServeHTTP(w, httptest.NewRequest("GET", fundraisingDetailsPath, nil).WithContext(gone))
 		if w.Body.String() != c.want {
 			t.Fatalf("%v: %q", c.fields, w.Body.String())
 		}

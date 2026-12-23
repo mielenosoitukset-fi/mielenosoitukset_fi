@@ -10605,7 +10605,7 @@ msgstr "Sparar…"
 
 #: mielenosoitukset_fi/templates/admin_V2/governance/clearances.html:117
 msgid "Tallennus epäonnistui."
-msgstr ""
+msgstr "Det gick inte att spara."
 
 #: mielenosoitukset_fi/templates/admin_V2/governance/dashboard.html:18
 msgid "Hallinnon yhteenveto"

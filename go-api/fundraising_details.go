@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -26,10 +27,11 @@ const maxFundraisingFile = 16 * 1024
 // opens donations. An unset path, a missing file or invalid JSON answers 503 and
 // the host falls back to the bundled copy. The file is re-read at most every
 // five seconds, outside the response caches, like the campaign gate.
-func fundraisingDetails(next http.Handler, path string, reminder *reminderState, organisers func(context.Context) map[string]string) http.Handler {
+func fundraisingDetails(next http.Handler, path string, reminder *reminderState, organisers func(context.Context) (map[string]string, bool)) http.Handler {
 	var mu sync.Mutex
 	var checked time.Time
 	var body []byte
+	var lastOrganisers map[string]string
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != fundraisingDetailsPath {
 			next.ServeHTTP(w, r)
@@ -43,8 +45,13 @@ func fundraisingDetails(next http.Handler, path string, reminder *reminderState,
 		if time.Since(checked) >= 5*time.Second {
 			body = readFundraisingFile(path)
 			if body != nil && organisers != nil {
-				ctx, cancel := context.WithTimeout(r.Context(), time.Second)
-				body = withOrganisers(body, organisers(ctx))
+				// The result is shared with every visitor, so one cancelled request
+				// must not decide it; a failed read keeps the last good answer.
+				ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), time.Second)
+				if fields, ok := organisers(ctx); ok {
+					lastOrganisers = fields
+				}
+				body = withOrganisers(body, lastOrganisers)
 				cancel()
 			}
 			checked = time.Now()
@@ -66,19 +73,21 @@ func fundraisingDetails(next http.Handler, path string, reminder *reminderState,
 }
 
 // readFundraisingOrganisers reads the details edited in campaign admin. A
-// missing document or a failed read gives nothing, so the page shows nothing.
-func readFundraisingOrganisers(db *mongo.Database) func(context.Context) map[string]string {
-	return func(ctx context.Context) map[string]string {
+// missing document gives nothing, so the page shows nothing; false means the
+// read failed.
+func readFundraisingOrganisers(db *mongo.Database) func(context.Context) (map[string]string, bool) {
+	return func(ctx context.Context) (map[string]string, bool) {
 		var state struct {
 			Names   any `bson:"names"`
 			Contact any `bson:"contact"`
 		}
-		if db.Collection("campaign_settings").FindOne(ctx, bson.M{"_id": "fundraising_organisers"}).Decode(&state) != nil {
-			return nil
+		err := db.Collection("campaign_settings").FindOne(ctx, bson.M{"_id": "fundraising_organisers"}).Decode(&state)
+		if err != nil {
+			return nil, errors.Is(err, mongo.ErrNoDocuments)
 		}
 		names, _ := state.Names.(string)
 		contact, _ := state.Contact.(string)
-		return map[string]string{"organisers": names, "organiser_contact": contact}
+		return map[string]string{"organisers": names, "organiser_contact": contact}, true
 	}
 }
 
