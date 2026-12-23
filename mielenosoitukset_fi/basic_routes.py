@@ -38,6 +38,7 @@ from mielenosoitukset_fi.utils.time_utils import utcnow
 from mielenosoitukset_fi.utils.logout_token import make_logout_token
 from mielenosoitukset_fi.utils.demo_seo import _parse_clock
 from mielenosoitukset_fi.utils.fundraising import fundraising_bar, fundraising_details
+from mielenosoitukset_fi.utils.fundraising_organisers import fundraising_organisers
 from mielenosoitukset_fi.utils.campaign_publication import campaign_pages_public, campaign_preview_required
 from datetime import datetime, date, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -4113,7 +4114,10 @@ def init_routes(app):
     @app.route("/keräys")
     @campaign_preview_required
     def fundraising():
-        return render_template("fundraising.html", fundraising=fundraising_details())
+        return render_template(
+            "fundraising.html", fundraising=fundraising_details(),
+            organisers=fundraising_organisers(DatabaseManager.get_instance().get_db()),
+        )
 
     @app.context_processor
     def inject_fundraising_campaign():

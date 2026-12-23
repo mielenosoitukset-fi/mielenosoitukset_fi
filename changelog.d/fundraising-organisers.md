@@ -1,0 +1,1 @@
+- Fundraising page: campaign admin can set the organisers and their contact details, shown on `/keräys`. Empty fields show nothing.

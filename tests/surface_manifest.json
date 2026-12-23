@@ -215,14 +215,15 @@
       "sha256": "ee0322e0e77e43269428b48e6a17cd6d133cd0b07e43c29afd3bf30afca3536f"
     },
     "mielenosoitukset_fi/admin/admin_kampanja_bp.py": {
-      "count": 6,
+      "count": 7,
       "coverage": [
         "integration",
         "e2e-admin",
         "tests/test_campaign_publication.py",
+        "tests/test_fundraising_organisers.py",
         "tests/test_signup_registry.py"
       ],
-      "sha256": "40efed3111b17e32140d0dacd9c155c684bbbbf52dddd17f84b9149da165c242"
+      "sha256": "6af3549bf549ab0336a2d56ed5369d1766fe0488f6eed142564bdb817c27b4f6"
     },
     "mielenosoitukset_fi/admin/admin_moderation_rules_bp.py": {
       "count": 6,

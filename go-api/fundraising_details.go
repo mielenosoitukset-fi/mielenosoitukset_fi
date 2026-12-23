@@ -2,12 +2,16 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
 	"os"
 	"sync"
 	"time"
+
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
 const fundraisingDetailsPath = "/api/fundraising/details"
@@ -22,7 +26,7 @@ const maxFundraisingFile = 16 * 1024
 // opens donations. An unset path, a missing file or invalid JSON answers 503 and
 // the host falls back to the bundled copy. The file is re-read at most every
 // five seconds, outside the response caches, like the campaign gate.
-func fundraisingDetails(next http.Handler, path string, reminder *reminderState) http.Handler {
+func fundraisingDetails(next http.Handler, path string, reminder *reminderState, organisers func(context.Context) map[string]string) http.Handler {
 	var mu sync.Mutex
 	var checked time.Time
 	var body []byte
@@ -38,6 +42,11 @@ func fundraisingDetails(next http.Handler, path string, reminder *reminderState)
 		mu.Lock()
 		if time.Since(checked) >= 5*time.Second {
 			body = readFundraisingFile(path)
+			if body != nil && organisers != nil {
+				ctx, cancel := context.WithTimeout(r.Context(), time.Second)
+				body = withOrganisers(body, organisers(ctx))
+				cancel()
+			}
 			checked = time.Now()
 		}
 		current := body
@@ -54,6 +63,46 @@ func fundraisingDetails(next http.Handler, path string, reminder *reminderState)
 			_, _ = w.Write(current)
 		}
 	})
+}
+
+// readFundraisingOrganisers reads the details edited in campaign admin. A
+// missing document or a failed read gives nothing, so the page shows nothing.
+func readFundraisingOrganisers(db *mongo.Database) func(context.Context) map[string]string {
+	return func(ctx context.Context) map[string]string {
+		var state struct {
+			Names   any `bson:"names"`
+			Contact any `bson:"contact"`
+		}
+		if db.Collection("campaign_settings").FindOne(ctx, bson.M{"_id": "fundraising_organisers"}).Decode(&state) != nil {
+			return nil
+		}
+		names, _ := state.Names.(string)
+		contact, _ := state.Contact.(string)
+		return map[string]string{"organisers": names, "organiser_contact": contact}
+	}
+}
+
+// withOrganisers adds the non-empty organiser fields to the configuration.
+func withOrganisers(body []byte, fields map[string]string) []byte {
+	var object map[string]any
+	if json.Unmarshal(body, &object) != nil {
+		return body
+	}
+	added := false
+	for key, value := range fields {
+		if value != "" {
+			object[key] = value
+			added = true
+		}
+	}
+	if !added {
+		return body
+	}
+	merged, err := json.Marshal(object)
+	if err != nil {
+		return body
+	}
+	return append(merged, '\n')
 }
 
 // fundraisingNow is the server clock; tests replace it.

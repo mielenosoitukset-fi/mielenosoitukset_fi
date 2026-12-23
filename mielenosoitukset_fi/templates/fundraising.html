@@ -30,6 +30,14 @@
         <p>Mikäli varoja jää ensisijaisen käyttötarkoituksen toteuttamisen jälkeen, ne käytetään mielenosoitukset.fi-palvelun ylläpitoon ja jatkuvuuden turvaamiseen.</p>
       </section>
 
+      {% if organisers.names or organisers.contact %}
+      <section class="public-content__card" aria-labelledby="organisers-title">
+        <h2 id="organisers-title">Keräyksen järjestäjät</h2>
+        {% for name in organisers.names.splitlines() %}<p>{{ name }}</p>{% endfor %}
+        {% if organisers.contact %}<p>Järjestäjien yhteystiedot: {{ organisers.contact }}</p>{% endif %}
+      </section>
+      {% endif %}
+
       <section class="public-content__card" aria-labelledby="service-title">
         <h2 id="service-title">Mikä on Mielenosoitukset.fi?</h2>
         <p>Mielenosoitukset.fi kokoaa Suomessa järjestettäviä mielenosoituksia yhteen paikkaan. Palvelusta voit etsiä tulevia tapahtumia ja ilmoittaa mielenosoituksesta muiden löydettäväksi.</p>

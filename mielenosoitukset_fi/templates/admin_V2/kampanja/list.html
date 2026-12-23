@@ -40,6 +40,32 @@
             </div>
         </section>
 
+        {% if can_publish %}
+        <section class="admin-section-card" aria-labelledby="organisersTitle">
+            <header class="admin-section-card__header"><div class="admin-section-card__title">
+                <i class="fa-solid fa-address-card" aria-hidden="true"></i>
+                <h2 id="organisersTitle">{{ _('Keräyksen järjestäjät') }}</h2>
+            </div></header>
+            <div class="admin-section-card__body">
+                <p>{{ _('Nämä tiedot näkyvät julkisesti keräyssivulla. Tyhjää kenttää ei näytetä.') }}</p>
+                <form method="post" action="{{ url_for('admin_kampanja.update_organisers') }}" class="admin-stack">
+                    <input type="hidden" name="csrf_token" value="{{ publication_csrf }}">
+                    <div class="admin-field">
+                        <label for="organiserNames">{{ _('Järjestäjät, yksi riviä kohden') }}</label>
+                        <textarea id="organiserNames" name="names" class="form-control" rows="4" maxlength="{{ max_names }}">{{ organisers.names }}</textarea>
+                    </div>
+                    <div class="admin-field">
+                        <label for="organiserContact">{{ _('Järjestäjien yhteystiedot') }}</label>
+                        <input id="organiserContact" name="contact" class="form-control" maxlength="{{ max_contact }}" value="{{ organisers.contact }}">
+                    </div>
+                    <div class="admin-row-actions">
+                        <button class="btn btn-primary" type="submit">{{ _('Tallenna') }}</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+        {% endif %}
+
         <section class="admin-section-card" aria-labelledby="signupListsTitle">
             <header class="admin-section-card__header"><div class="admin-section-card__title">
                 <i class="fa-solid fa-users" aria-hidden="true"></i>

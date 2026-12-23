@@ -116,13 +116,15 @@ export function fundraisingDetails(input: unknown, today: string = helsinkiToday
  * 00:00 Europe/Helsinki without a deploy. The opening day is the existing
  * `start_date` (or `planned_start_date`) value, not a second copy.
  */
-export type FundraisingExtras = { bic: string; area: string; pre_launch: boolean; opens_date: string | null; reminder_signup: boolean; mobilepay_active: number };
+export type FundraisingExtras = { bic: string; area: string; pre_launch: boolean; opens_date: string | null; reminder_signup: boolean; mobilepay_active: number;
+  /** Organiser names, one per line, and how to reach them; empty when unset. */
+  organisers: string; organiser_contact: string };
 
 export function fundraisingExtras(input: unknown, today: string = helsinkiToday()): FundraisingExtras {
   const data: Record<string, unknown> = input && typeof input === 'object' && !Array.isArray(input) ? input as Record<string, unknown> : {};
   const opens = isoDate(data.start_date) ?? isoDate(data.planned_start_date);
   const active = Number(data.mobilepay_active);
-  return { bic: text(data.bic), area: text(data.area), opens_date: opens, pre_launch: Boolean(opens && today < opens), reminder_signup: data.reminder_signup === true,
+  return { organisers: text(data.organisers), organiser_contact: text(data.organiser_contact), bic: text(data.bic), area: text(data.area), opens_date: opens, pre_launch: Boolean(opens && today < opens), reminder_signup: data.reminder_signup === true,
     mobilepay_active: Number.isInteger(active) && active >= 1 ? active : 1 };
 }
 

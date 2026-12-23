@@ -39,6 +39,7 @@ const text = {
     readMore: 'Lue lisää palvelusta',
     q1: 'Voinko lahjoittaa keräysajan jälkeen?', a1: 'Et voi. Lahjoita vain keräysaikana. Keräysajan päätyttyä lahjoitusohjeet poistuvat tältä sivulta.',
     q2: 'Mitä jos varoja jää yli?',
+    organisers: 'Keräyksen järjestäjät', organiserContact: 'Järjestäjien yhteystiedot',
     contactBefore: 'Onko sinulla kysyttävää keräyksestä? Kirjoita osoitteeseen ', contactMid: ' tai käytä ', contactLink: 'yhteydenottolomaketta', contactAfter: '.',
     shareLead: 'Kerro keräyksestä tutuillesi.', shareTitle: 'Pienkeräys – Mielenosoitukset.fi',
   },
@@ -64,6 +65,7 @@ const text = {
     readMore: 'Read more about the service',
     q1: 'Can I donate after the fundraising period?', a1: 'No. Donate only during the fundraising period. After the period ends, the donation instructions are removed from this page.',
     q2: 'What if there are funds left over?',
+    organisers: 'Organisers of the collection', organiserContact: 'Contact the organisers',
     contactBefore: 'Do you have questions about the fundraiser? Write to ', contactMid: ' or use the ', contactLink: 'contact form', contactAfter: '.',
     shareLead: 'Tell your friends about the fundraiser.', shareTitle: 'Small-scale fundraiser – Mielenosoitukset.fi',
   },
@@ -245,6 +247,12 @@ export function FundraisingPage({ details, extras, config }: { details: Fundrais
       <p>{t.whatIs2}</p>
       <a className="public-content__link" href={config.urls.info}>{t.readMore} <Arrow /></a>
     </section>
+
+    {(extras.organisers || extras.organiser_contact) && <section className="public-content__card" aria-labelledby="organisers-title">
+      <h2 id="organisers-title">{t.organisers}</h2>
+      {extras.organisers.split('\n').filter(Boolean).map((name, index) => <p key={index}>{name}</p>)}
+      {extras.organiser_contact && <p>{t.organiserContact}: {extras.organiser_contact}</p>}
+    </section>}
 
     <section className="public-content__card" id="kysy" aria-labelledby="faq-title">
       <h2 id="faq-title">{t.askMore}</h2>
