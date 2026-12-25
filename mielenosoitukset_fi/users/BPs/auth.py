@@ -1012,7 +1012,7 @@ def mfa_check():
                 pass
             return jsonify({"enabled": False, "valid": False, "unverified": True})
 
-        if user.role == "god":
+        if user.held_role == "god":
             return jsonify({"enabled": False, "valid": True})
         if user.mfa_enabled:
             _set_pending_mfa_login(user)
@@ -1168,7 +1168,7 @@ def login():
                 return redirect(url_for("users.auth.login", next=safe_next_page))
 
             user = User.from_db(user_doc)
-            if user.role == "god":
+            if user.held_role == "god":
                 _clear_pending_mfa_login()
                 return redirect("/auth/god")
             if not user.check_password(password):
@@ -1219,7 +1219,7 @@ def login():
                 return redirect(url_for("users.auth.login", next=safe_next_page))
             user = User.from_db(current)
         # A legacy pending MFA proof must never bypass god's ordered flow.
-        if user.role == "god":
+        if user.held_role == "god":
             return redirect("/auth/god")
         # Everything good, log the user in
         login_user(user)

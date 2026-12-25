@@ -62,6 +62,65 @@ def test_unreviewed_account_lapses_after_deadline_only_when_enforced(app, db, cl
         assert user.role == "user" and user.global_permissions == [] and not user.has_admin_access()
 
 
+STORED_RIGHTS = {
+    "superuser": {"role": "superuser", "global_admin": True, "global_permissions": ["VIEW_LOGS"]},
+    "global_admin": {"role": "global_admin", "global_admin": True, "global_permissions": []},
+    "city_admin": {"role": "city_admin", "global_admin": False, "global_permissions": []},
+    "admin": {"role": "admin", "global_admin": False, "global_permissions": ["VIEW_LOGS"]},
+    "permissions_only": {"role": "user", "global_admin": False, "global_permissions": ["VIEW_LOGS"]},
+    "flag_only": {"role": "user", "global_admin": True, "global_permissions": []},
+    "god": {"role": "god", "global_admin": True, "global_permissions": []},
+}
+
+# The ways an account is saved.
+ACCOUNT_WRITES = {
+    "settings_or_admin_edit": lambda user, other: user.save(),
+    "password_reset_or_change": lambda user, other: user._change_password("Example-password-for-tests-0123456789-long"),
+    "second_factor_added": lambda user, other: (setattr(user, "mfa_enabled", True), user.save()),
+    "second_factor_removed": lambda user, other: (setattr(user, "mfa_enabled", False), user.save()),
+    "follow": lambda user, other: user.follow_user(other),
+    "unfollow": lambda user, other: user.unfollow_user(other),
+    "follow_organization": lambda user, other: user.follow_organization(other),
+    "unfollow_organization": lambda user, other: user.unfollow_organization(other),
+    "follow_recurring": lambda user, other: user.follow_recurring_demo(other),
+    "unfollow_recurring": lambda user, other: user.unfollow_recurring_demo(other),
+    "ban": lambda user, other: user.ban_user(),
+    "unban": lambda user, other: user.unban_user(),
+}
+
+
+@pytest.mark.parametrize("write", ACCOUNT_WRITES)
+@pytest.mark.parametrize("held", STORED_RIGHTS)
+def test_save_keeps_stored_account_fields(app, db, clean_users, held, write):
+    with app.app_context():
+        rights = STORED_RIGHTS[held]
+        uid = _add(db, "tallentaja", **rights)
+        db.users.update_one({"_id": uid}, {"$set": {
+            "access_review": {"required": True, "deadline": datetime(2020, 1, 1)}}})
+        app.config["ACCESS_REVIEW_ENFORCE"] = True
+        user = User.from_db(db.users.find_one({"_id": uid}))
+        assert user.access_lapsed and not user.has_admin_access()
+        ACCOUNT_WRITES[write](user, ObjectId())
+        stored = db.users.find_one({"_id": uid})
+        assert {key: stored.get(key) for key in rights} == rights
+
+
+@pytest.mark.parametrize("lapsed", [False, True])
+def test_account_is_judged_by_its_stored_standing(app, db, clean_users, lapsed):
+    """An administrator may not touch a higher account, whether or not that account reads as lapsed."""
+    from mielenosoitukset_fi.admin.admin_user_bp import compare_user_levels
+
+    with app.app_context():
+        actor = User.from_db(db.users.find_one({"_id": _add(db, "toimija", role="admin", global_permissions=["EDIT_USER"])}))
+        uid = _add(db, "kohde", role="global_admin", global_admin=True)
+        db.users.update_one({"_id": uid}, {"$set": {
+            "access_review": {"required": True, "deadline": datetime(2020, 1, 1)}}})
+        app.config["ACCESS_REVIEW_ENFORCE"] = lapsed
+        target = User.from_db(db.users.find_one({"_id": uid}))
+        assert target.access_lapsed is lapsed
+        assert not compare_user_levels(actor, target)
+
+
 def test_protected_and_confirmed_accounts_never_lapse(app, db, clean_users, monkeypatch):
     monkeypatch.setattr(access_review, "utcnow", lambda: STAMP_NOW)
     with app.app_context():

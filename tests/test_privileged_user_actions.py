@@ -214,3 +214,42 @@ def test_clearance_write_requires_board_membership_even_with_valid_csrf(app, db,
     assert response.status_code == status
     clearance = db.board_clearances.find_one({'user_id': target})
     assert bool(clearance and clearance['approved']) == (status == 200)
+
+
+def _as_reviewed_account(app, db, user_id, **rights):
+    """Give the account rights and a reviewed state with an old date."""
+    from datetime import datetime
+
+    app.config["ACCESS_REVIEW_ENFORCE"] = True
+    db.users.update_one({"_id": user_id}, {"$set": {
+        **rights, "access_review": {"required": True, "deadline": datetime(2020, 1, 1)}}})
+
+
+@pytest.mark.parametrize("route", ["edit_user", "save_user"])
+def test_restricted_editor_cannot_edit_privileged_reviewed_account(app, db, seeded_data, route):
+    actor = seeded_data["friend_id"]
+    db.users.update_one({"_id": actor}, {"$set": {
+        "role": "admin", "global_admin": False, "global_permissions": ["EDIT_USER"],
+    }})
+    target = seeded_data["user_id"]
+    _as_reviewed_account(app, db, target, role="global_admin", global_admin=True)
+    before = db.users.find_one({"_id": target})
+    data = _form(before)
+    data["email"] = "changed@example.test"
+    response = _client_for_user(app, actor).post(f"/admin/user/{route}/{target}", data=data)
+    assert response.status_code == 403
+    assert db.users.find_one({"_id": target}) == before
+
+
+@pytest.mark.parametrize("route", ["edit_user", "save_user"])
+def test_profile_form_keeps_stored_rights_of_reviewed_account(app, admin_client, db, seeded_data, route):
+    target = seeded_data["user_id"]
+    rights = {"role": "city_admin", "global_admin": False, "global_permissions": ["VIEW_LOGS"]}
+    _as_reviewed_account(app, db, target, **rights)
+    data = _form(db.users.find_one({"_id": target}))
+    data["displayname"] = "Example Name"
+    response = admin_client.post(f"/admin/user/{route}/{target}", data=data)
+    assert response.status_code in (302, 303)
+    after = db.users.find_one({"_id": target})
+    assert after["displayname"] == "Example Name"
+    assert {key: after.get(key) for key in rights} == rights

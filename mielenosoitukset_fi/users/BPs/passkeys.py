@@ -170,7 +170,7 @@ def passkey_login_verify():
         return jsonify({"status": "error", "message": "Käyttäjätiliä ei löytynyt."}), 403
 
     user = User.from_db(user_doc)
-    if user.role == "god":
+    if user.held_role == "god":
         return jsonify({"status": "error", "message": "God-tili vaatii kaikki kirjautumisvaiheet.", "redirect": "/auth/god"}), 403
     if not user.is_active:
         log_login_attempt(

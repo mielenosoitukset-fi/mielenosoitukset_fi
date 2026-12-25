@@ -241,3 +241,50 @@ def test_wrong_final_secret_does_not_sign_in(app, db, god, monkeypatch):
     # Positive control for the same prepared proof.
     assert action('final_secret', secret=SECRET).json['stage'] == 'complete'
     assert db.board_audit_logs.count_documents({'action': 'god-kirjautuminen'}) == 1
+
+
+@pytest.fixture
+def reviewed_god(app, db, god, monkeypatch):
+    """A god account with a reviewed state and an old date."""
+    from datetime import datetime
+
+    monkeypatch.setitem(app.config, 'ACCESS_REVIEW_ENFORCE', True)
+    db.users.update_one({'_id': god['id']}, {'$set': {
+        'mfa_enabled': True, 'access_review': {'required': True, 'deadline': datetime(2020, 1, 1)}}})
+    return god
+
+
+def test_reviewed_god_password_login_still_needs_every_stage(app, db, reviewed_god):
+    client = app.test_client()
+    response = client.post('/users/auth/login', data={'username': 'alice', 'password': PASSWORD})
+    assert response.status_code == 302 and response.location == '/auth/god'
+    check = client.post('/users/auth/2fa_check', data={'username': 'alice', 'password': PASSWORD})
+    assert check.json == {'enabled': False, 'valid': True}
+    with client.session_transaction() as state:
+        assert '_user_id' not in state
+
+
+def test_reviewed_god_passkey_login_still_needs_every_stage(app, db, reviewed_god, monkeypatch):
+    from mielenosoitukset_fi.users.BPs import passkeys
+
+    monkeypatch.setattr(passkeys.webauthn, 'verify_authentication', lambda *a, **kw: ({'user_id': reviewed_god['id']}, None))
+    response = app.test_client().post('/users/auth/api/v2/passkeys/login/verify', json={'credential': {'test': True}})
+    assert response.status_code == 403 and response.json['redirect'] == '/auth/god'
+
+
+def test_reviewed_god_is_not_issued_to_hallinto(app, db, reviewed_god):
+    from mielenosoitukset_fi.users.hallinto_issuer import _account_version
+
+    with app.app_context():
+        assert _account_version(db, str(reviewed_god['id'])) is None
+
+
+def test_reviewed_god_keeps_password_minimum(app, db, reviewed_god):
+    from mielenosoitukset_fi.users.models import User
+
+    db.users.update_one({'_id': reviewed_god['id']}, {'$unset': {'god_security': ''}})
+    with app.app_context():
+        account = User.from_db(db.users.find_one({'_id': reviewed_god['id']}))
+        assert account.access_lapsed and account.role == 'user'
+        with pytest.raises(ValueError):
+            account._change_password('shorter-than-the-god-minimum')
