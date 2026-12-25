@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { ListingTools } from '../components/listings/ListingTools';
+import { SearchFilters } from '../components/listings/SearchFilters';
 import { attachListing } from '../components/listings/controller';
 import type { ListingProps } from '../components/listings/types';
 
@@ -10,7 +11,7 @@ export function DemonstrationListingPage(props: ListingProps) {
   useEffect(() => attachListing(element.current!, props), [props]);
   return <section className="public-demonstration-list" ref={element}>
     {props.cover && <img className="public-list-cover" src={props.cover} alt={props.coverAlt} />}
-    <ListingTools props={props} />
+    <ListingTools props={props} filters={<SearchFilters props={props} />} />
     <section className="public-list-results" aria-label={text.results}>
       <button id="load-previous-btn" type="button" className="detail-button load-more" hidden>{text.previous}</button>
       <div id="demos-grid" className="demos-grid" />
