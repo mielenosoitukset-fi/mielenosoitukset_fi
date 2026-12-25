@@ -106,3 +106,6 @@ def test_unreadable_details_hide_the_form(admin_client, monkeypatch):
     page = admin_client.get("/admin/kampanja/").get_data(as_text=True)
     assert "Järjestäjien tietoja ei voitu lukea." in page
     assert 'id="organiserNames"' not in page
+    admin_client.get("/set_language/en")
+    english = admin_client.get("/admin/kampanja/").get_data(as_text=True)
+    assert "Reload the page" not in english.split("admin-organisers-error")[1].split("</section>")[0]

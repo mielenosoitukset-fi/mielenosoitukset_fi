@@ -16167,3 +16167,9 @@ msgstr "Järjestäjien tietoja ei voitu lukea."
 #: mielenosoitukset_fi/templates/admin_V2/kampanja/list.html
 msgid "Tallennettuja tietoja ei voitu lukea, joten lomaketta ei näytetä. Näin olemassa olevat tiedot eivät voi korvautua tyhjillä. Lataa sivu uudelleen. Jos virhe toistuu, ota yhteys ylläpitoon."
 msgstr "Tallennettuja tietoja ei voitu lukea, joten lomaketta ei näytetä. Näin olemassa olevat tiedot eivät voi korvautua tyhjillä. Lataa sivu uudelleen. Jos virhe toistuu, ota yhteys ylläpitoon."
+
+# Finnish fallback: a human translator writes this later.
+#: mielenosoitukset_fi/templates/admin_V2/kampanja/list.html
+msgctxt "keräyksen järjestäjät"
+msgid "Lataa sivu uudelleen"
+msgstr "Lataa sivu uudelleen"

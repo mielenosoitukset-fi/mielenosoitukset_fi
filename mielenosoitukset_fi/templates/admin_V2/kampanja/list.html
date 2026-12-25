@@ -53,7 +53,7 @@
                     <div class="admin-stack">
                         <strong>{{ _('Järjestäjien tietoja ei voitu lukea.') }}</strong>
                         <p>{{ _('Tallennettuja tietoja ei voitu lukea, joten lomaketta ei näytetä. Näin olemassa olevat tiedot eivät voi korvautua tyhjillä. Lataa sivu uudelleen. Jos virhe toistuu, ota yhteys ylläpitoon.') }}</p>
-                        <a class="btn btn-outline-secondary" href="{{ url_for('admin_kampanja.index') }}">{{ _('Lataa sivu uudelleen') }}</a>
+                        <a class="btn btn-outline-secondary" href="{{ url_for('admin_kampanja.index') }}">{{ pgettext('keräyksen järjestäjät', 'Lataa sivu uudelleen') }}</a>
                     </div>
                 </div>
                 {% else %}
