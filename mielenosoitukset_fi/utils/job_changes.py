@@ -126,6 +126,8 @@ def _value(field: str, value: Any, collection: str) -> Any:
         return PERSONAL if pattern.search(last) else value
     if isinstance(value, (dict, list, tuple)):
         return scrub_tree(value, field, collection)
+    if isinstance(value, str) and _ORGANISER_ENTRY.search(field):
+        return PERSONAL  # an organiser stored as plain text has no organisation link
     if collection in SECRET_COLLECTIONS:
         return redact(value, secret_collection=True, key=field)
     if pattern.search(last):

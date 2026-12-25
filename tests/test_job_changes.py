@@ -409,6 +409,25 @@ def test_organiser_fields_in_change_records():
     assert "Linked Example" in str(scrub_tree({"$set": {"organizers": [linked]}}, "", "demonstrations"))
 
 
+def test_plain_string_organisers_are_hidden_in_commands_filters_and_documents():
+    from mielenosoitukset_fi.utils.job_changes import doc_entry, scrub_tree
+
+    name = "Fake Organiser"
+    for command in (
+        {"$set": {"organizers": [name]}},
+        {"$set": {"organizers": name}},
+        {"$set": {"organizers.0": name}},
+        {"$push": {"organizers": name}},
+        {"$push": {"organizers": {"$each": [name]}}},
+        {"$pull": {"organizers": name}},
+        {"organizers": {"$in": [name]}},
+        {"organizers": name},
+    ):
+        assert name not in str(scrub_tree(command, "", "demonstrations")), command
+    for stored in ([name], name):
+        assert name not in str(doc_entry(None, {"_id": ObjectId(), "organizers": stored}, "demonstrations"))
+
+
 def test_every_level_of_a_private_document_record():
     from mielenosoitukset_fi.utils.job_changes import doc_entry
 
