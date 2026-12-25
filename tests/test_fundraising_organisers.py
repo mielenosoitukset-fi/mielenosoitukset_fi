@@ -89,3 +89,20 @@ def test_only_whole_addresses_and_numbers_are_linked():
         parts = contact_parts(contact)
         assert [href for _, href in parts if href] == links, contact
         assert "".join(part for part, _ in parts) == contact
+
+
+def test_unreadable_details_hide_the_form(admin_client, monkeypatch):
+    from pymongo.collection import Collection
+    from pymongo.errors import PyMongoError
+
+    original = Collection.find_one
+
+    def failing(self, query=None, *args, **kwargs):
+        if self.name == "campaign_settings" and query == {"_id": "fundraising_organisers"}:
+            raise PyMongoError("unavailable")
+        return original(self, query, *args, **kwargs)
+
+    monkeypatch.setattr(Collection, "find_one", failing)
+    page = admin_client.get("/admin/kampanja/").get_data(as_text=True)
+    assert "Järjestäjien tietoja ei voitu lukea." in page
+    assert 'id="organiserNames"' not in page

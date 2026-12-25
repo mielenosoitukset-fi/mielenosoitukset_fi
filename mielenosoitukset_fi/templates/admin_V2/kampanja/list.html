@@ -47,6 +47,16 @@
                 <h2 id="organisersTitle">{{ _('Keräyksen järjestäjät') }}</h2>
             </div></header>
             <div class="admin-section-card__body">
+                {% if organisers.unreadable %}
+                <div class="admin-panel-inset admin-jobs__notice admin-jobs__notice--warning admin-organisers-error" role="alert">
+                    <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                    <div class="admin-stack">
+                        <strong>{{ _('Järjestäjien tietoja ei voitu lukea.') }}</strong>
+                        <p>{{ _('Tallennettuja tietoja ei voitu lukea, joten lomaketta ei näytetä. Näin olemassa olevat tiedot eivät voi korvautua tyhjillä. Lataa sivu uudelleen. Jos virhe toistuu, ota yhteys ylläpitoon.') }}</p>
+                        <a class="btn btn-outline-secondary" href="{{ url_for('admin_kampanja.index') }}">{{ _('Lataa sivu uudelleen') }}</a>
+                    </div>
+                </div>
+                {% else %}
                 <p>{{ _('Nämä tiedot näkyvät julkisesti keräyssivulla. Tyhjää kenttää ei näytetä.') }}</p>
                 <form method="post" action="{{ url_for('admin_kampanja.update_organisers') }}" class="admin-stack admin-organisers">
                     <input type="hidden" name="csrf_token" value="{{ publication_csrf }}">
@@ -62,6 +72,7 @@
                         <button class="btn btn-primary" type="submit">{{ _('Tallenna') }}</button>
                     </div>
                 </form>
+                {% endif %}
             </div>
         </section>
         {% endif %}

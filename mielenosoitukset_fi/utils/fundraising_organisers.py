@@ -57,13 +57,17 @@ def contact_parts(contact):
 
 
 def fundraising_organisers(db):
-    """Stored details; empty strings when unset or unreadable."""
+    """Stored details; empty strings when unset. ``unreadable`` marks a failed read."""
+    unreadable = False
     try:
         state = db.campaign_settings.find_one({"_id": ORGANISERS_ID}) or {}
     except PyMongoError:
         current_app.logger.exception("Could not read fundraising organisers")
-        state = {}
+        state, unreadable = {}, True
     return {
+        "unreadable": unreadable,
+        **{
         key: value.strip() if isinstance(value, str) else ""
         for key, value in (("names", state.get("names")), ("contact", state.get("contact")))
+        },
     }
