@@ -4923,5 +4923,5 @@ body .swal2-validation-message {
 .admin-organisers .form-control,
 .admin-organisers .btn { min-height: 44px; }
 .admin-organisers-error { font-size: 1rem; }
-.admin-organisers-error .btn { align-self: flex-start; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
-@media (max-width: 576px) { .admin-organisers-error .btn { align-self: stretch; } }
+.admin-organisers-error .btn { justify-self: start; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
+@media (max-width: 576px) { .admin-organisers-error .btn { justify-self: stretch; } }
