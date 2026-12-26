@@ -18768,3 +18768,48 @@ msgstr "The description field did not load, but what you have typed comes back w
 #: mielenosoitukset_fi/templates/submit_react.html
 msgid "Lataa sivu uudelleen"
 msgstr "Reload the page"
+
+#: mielenosoitukset_fi/templates/admin_V2/recu_demonstrations/_form_v2.html
+msgid "Kuinka monen päivän, viikon, kuukauden tai vuoden välein tapahtuma toistuu (esim. joka 2. viikko)"
+msgstr "How many days, weeks, months or years pass between occurrences (for example every 2nd week)"
+
+#: mielenosoitukset_fi/templates/admin_V2/recu_demonstrations/_form_v2.html
+msgid "Valitse viikonpäivä"
+msgstr "Choose a weekday"
+
+#: mielenosoitukset_fi/templates/admin_V2/recu_demonstrations/_form_v2.html
+msgid "Kuukauden tietty viikonpäivä"
+msgstr "A specific weekday of the month"
+
+#: mielenosoitukset_fi/admin/admin_recu_demo_bp.py
+msgid "Täytä tauon alku- ja loppupäivä."
+msgstr "Fill in the start and end date of the break."
+
+#: mielenosoitukset_fi/admin/admin_recu_demo_bp.py
+msgid "Anna tauon päivämäärät muodossa vvvv-kk-pp."
+msgstr "Enter the break dates in the format yyyy-mm-dd."
+
+#: mielenosoitukset_fi/admin/admin_recu_demo_bp.py
+msgid "Tauon loppupäivä ei voi olla ennen alkupäivää."
+msgstr "The break cannot end before it starts."
+
+#: mielenosoitukset_fi/admin/admin_recu_demo_bp.py
+msgid "Tauko voi kestää enintään 366 päivää."
+msgstr "A break can last at most 366 days."
+
+#: mielenosoitukset_fi/admin/admin_recu_demo_bp.py
+#, python-format
+msgid "Taukopäiviä voi olla yhteensä enintään %(count)s."
+msgstr "There can be at most %(count)s break days in total."
+
+#: mielenosoitukset_fi/admin/admin_recu_demo_bp.py
+msgid "Käyttöoikeutesi eivät riitä esikatseluun."
+msgstr "You do not have permission to view the preview."
+
+#: mielenosoitukset_fi/admin/admin_recu_demo_bp.py
+msgid "Täytä ensin kelvollinen alkupäivä."
+msgstr "Enter a valid start date first."
+
+#: mielenosoitukset_fi/admin/admin_recu_demo_bp.py
+msgid "Tarkista, että kaikki toistuvuusasetukset ovat kelvollisia."
+msgstr "Check that all recurrence settings are valid."

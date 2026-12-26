@@ -1,0 +1,1 @@
+- Admin: the recurring demonstration form's repeat settings, tag and route remove button labels, date preview errors and break period errors now go through the translation system. Some Swedish texts that are still empty in the catalog keep showing in Finnish.
