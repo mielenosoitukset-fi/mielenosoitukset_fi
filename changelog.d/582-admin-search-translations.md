@@ -1,0 +1,1 @@
+- The admin demonstration list search now also finds translated titles, descriptions and tags, and the translation queue search also finds translated titles (#582).
