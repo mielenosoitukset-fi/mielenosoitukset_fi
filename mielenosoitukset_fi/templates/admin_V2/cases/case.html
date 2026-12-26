@@ -123,7 +123,7 @@
               {% if case_data.demo %}
               <div class="note-box">
                 <div>
-                  <span class="admin-status-badge admin-status-badge--info">Demo</span>
+                  <span class="admin-status-badge admin-status-badge--info">{{ _('Mielenosoitus') }}</span>
                   {% if case_data.demo.title %}<strong>{{ case_data.demo.title }}</strong>{% endif %}
                   {% if case_data.demo.city %}<span class="muted">({{ case_data.demo.city }})</span>{% endif %}
                 </div>
@@ -155,7 +155,7 @@
               {% if case_data.organization %}
               <div class="note-box">
                 <div>
-                  <span class="admin-status-badge admin-status-badge--info">Org</span>
+                  <span class="admin-status-badge admin-status-badge--info">{{ _('Organisaatio') }}</span>
                   <strong>{{ case_data.organization.name }}</strong>
                 </div>
 {% if global_case_controls %}

@@ -1,0 +1,1 @@
+- Moderation case pages: the messages returned when closing, reopening, approving a cancellation or removing an escalation now go through translation, with English and Swedish texts. The linked demonstration and organisation badges on the case page are translated too (they read "Demo" and "Org" before).
