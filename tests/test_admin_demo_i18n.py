@@ -116,7 +116,9 @@ def _catalog(language):
 def test_admin_demo_templates_mark_dialog_strings():
     for name, messages in TEMPLATE_MESSAGES.items():
         source = (TEMPLATES / name).read_text(encoding="utf-8")
-        unmarked = re.sub(r"\{\{.*?\}\}|\{#.*?#\}|<!--.*?-->|//[^\n]*", "", source)
+        unmarked = re.sub(
+            r"\{\{[^\n]*?\}\}|\{#.*?#\}|<!--.*?-->|//[^\n]*", "", source, flags=re.S
+        )
         for message in messages:
             assert f"_('{message}')" in source, (name, message)
             assert message not in unmarked, (name, message)
