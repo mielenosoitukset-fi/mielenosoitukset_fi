@@ -14,7 +14,8 @@ Changelog
 import os
 import sched
 import time
-from datetime import datetime, timedelta, time as dt_time
+from datetime import datetime, timedelta, timezone, time as dt_time
+from zoneinfo import ZoneInfo
 from mielenosoitukset_fi.database_manager import DatabaseManager
 from mielenosoitukset_fi.emailer.EmailSender import EmailSender
 from mielenosoitukset_fi.utils.classes import Demonstration
@@ -31,6 +32,9 @@ REMINDER_HOURS = {
     "day_before": dt_time(9, 0),
     "day_of": dt_time(9, 0),
 }
+
+# Stored demonstration dates and times are Finnish wall-clock time.
+HELSINKI = ZoneInfo("Europe/Helsinki")
 
 scheduler = sched.scheduler(timefunc=time.time, delayfunc=time.sleep)
 email_sender = EmailSender()
@@ -99,6 +103,10 @@ def parse_time_string(time_str):
             continue
     raise ValueError(f"Invalid time format: {time_str}")
 
+def _helsinki_to_utc(local):
+    """Return the UTC instant of a naive Europe/Helsinki datetime."""
+    return local.replace(tzinfo=HELSINKI).astimezone(timezone.utc)
+
 def generate_ical_event(title, start_date, start_time, city, address, description=None, end_date=None, end_time=None):
     """
     Generate an iCalendar (ICS) event string for a demonstration.
@@ -117,29 +125,40 @@ def generate_ical_event(title, start_date, start_time, city, address, descriptio
         Event address.
     description : str, optional
         Event description.
-    end_date, end_time : str, optional
-        Last day (``YYYY-MM-DD``) and end time of a multi-day demonstration;
-        the event then ends on that day instead of two hours after the start.
+    end_date : str, optional
+        Last day (``YYYY-MM-DD``) of a multi-day demonstration.
+    end_time : str, optional
+        End time in ``HH:MM`` or ``HH:MM:SS`` format, on the last day. Without
+        a usable end time a one-day event ends two hours after its start, and a
+        multi-day event two hours after the start time on its last day.
 
     Returns
     -------
     str
-        iCalendar event as a string.
+        iCalendar event as a string, with times in UTC. The given dates and
+        times are read as Europe/Helsinki time.
     """
-    dt_fmt = "%Y%m%dT%H%M%S"
-    dt = datetime.strptime(f"{start_date} {start_time[:5]}", "%Y-%m-%d %H:%M")
-    dtend = dt + timedelta(hours=2)
-    if end_date and str(end_date) > str(start_date):
-        try:
-            last_day = datetime.strptime(str(end_date), "%Y-%m-%d")
-            clock = str(end_time or "")[:5]
-            if clock:
-                dtend = datetime.strptime(f"{end_date} {clock}", "%Y-%m-%d %H:%M")
-            else:
-                dtend = last_day.replace(hour=dt.hour, minute=dt.minute) + timedelta(hours=2)
-        except ValueError:
-            pass
-    dtstart_str = dt.strftime(dt_fmt)
+    dt_fmt = "%Y%m%dT%H%M%SZ"
+    local_start = datetime.strptime(f"{start_date} {start_time[:5]}", "%Y-%m-%d %H:%M")
+    dtstart = _helsinki_to_utc(local_start)
+    dtend = dtstart + timedelta(hours=2)
+    multi_day = bool(end_date) and str(end_date) > str(start_date)
+    last_date = str(end_date) if multi_day else start_date
+    clock = str(end_time or "")[:5]
+    try:
+        if clock:
+            end = _helsinki_to_utc(datetime.strptime(f"{last_date} {clock}", "%Y-%m-%d %H:%M"))
+            # DTEND must be after DTSTART, so an earlier or equal time is not used.
+            if end > dtstart:
+                dtend = end
+        elif multi_day:
+            last_day = datetime.strptime(last_date, "%Y-%m-%d")
+            dtend = _helsinki_to_utc(
+                last_day.replace(hour=local_start.hour, minute=local_start.minute) + timedelta(hours=2)
+            )
+    except ValueError:
+        pass
+    dtstart_str = dtstart.strftime(dt_fmt)
     dtend_str = dtend.strftime(dt_fmt)
     ical = (
         "BEGIN:VCALENDAR\n"
@@ -242,6 +261,8 @@ def schedule_reminder(reminder, demo_obj, demo_date, demo_time, stage, db):
         city=demo_obj.city,
         address=demo_obj.address,
         description=getattr(demo_obj, 'description', None),
+        end_date=getattr(demo_obj, "end_date", None),
+        end_time=getattr(demo_obj, "end_time", None),
     )
     filename = f"{demo_obj.title}_{demo_obj.date}_{stage}.ics"
     filepath = f"/tmp/{filename}"
