@@ -1555,3 +1555,29 @@ def test_report_error_modal_buttons_are_not_overridden_by_page_button_styles(
         assert button_styles["display"] == "none", (
             f"page .btn::before shimmer must not leak into modal {selector}"
         )
+
+
+@pytest.mark.e2e
+@pytest.mark.integration
+def test_browser_sanitizer_drops_svg_and_math_subtrees(app, db, live_server, browser_page, monkeypatch):
+    """When the payload has no description_html the browser sanitizes, and it must
+    drop the same subtrees, text included, as the Go sanitizer."""
+    demo_id = _seed_database(app, db)["demo_id"]
+    api = f"{live_server}/_test_api/demonstrations"
+    monkeypatch.setitem(app.config, "PUBLIC_DETAIL_REACT_ENABLED", True)
+    monkeypatch.setitem(app.config, "PUBLIC_DEMONSTRATION_API_URL", api)
+    payload = {
+        "_id": str(demo_id),
+        "title": "Sanitizer",
+        "cancelled": False,
+        "tags": [],
+        "organizers": [],
+        "description": "<svg><text>hidden-svg</text></svg><math><mi>hidden-math</mi></math><p>visible-text</p>",
+    }
+    browser_page.route(f"{api}/**", lambda route: route.fulfill(json=payload))
+
+    browser_page.goto(f"{live_server}/demonstration/{demo_id}", wait_until="domcontentloaded")
+    prose = browser_page.locator(".detail-prose").first
+    prose.wait_for(state="visible")
+
+    assert prose.inner_text().strip() == "visible-text"
