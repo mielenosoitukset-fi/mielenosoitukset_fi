@@ -165,6 +165,50 @@ msgstr ""
 msgid "Mielenosoitusta ei löytynyt."
 msgstr "Demonstrationen hittades inte."
 
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Mielenosoitus hyväksyttiin!"
+msgstr "Demonstrationen godkändes!"
+
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Mielenosoitus on jo hyväksytty"
+msgstr "Demonstrationen är redan godkänd"
+
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Mielenosoitus hylättiin!"
+msgstr "Demonstrationen avslogs!"
+
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Mielenosoitus on jo hylätty"
+msgstr "Demonstrationen är redan avslagen"
+
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Mielenosoitusta ei löytynyt"
+msgstr "Demonstrationen hittades inte"
+
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Kirjoita syy. Se näytetään mielenosoituksen sivulla ja lähetetään ilmoittajalle."
+msgstr "Skriv en motivering. Den visas på demonstrationens sida och skickas till anmälaren."
+
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Vain julkaistun mielenosoituksen voi poistaa julkaisusta."
+msgstr "Endast en publicerad demonstration kan avpubliceras."
+
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Mielenosoituksella on jo avoin poistopyyntö."
+msgstr "Demonstrationen har redan en öppen begäran om avpublicering."
+
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Toisen ylläpitäjän pitää vahvistaa poisto. Et voi vahvistaa omaa pyyntöäsi."
+msgstr "En annan administratör måste bekräfta avpubliceringen. Du kan inte bekräfta din egen begäran."
+
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Vahvistettavaa poistopyyntöä ei ole."
+msgstr "Det finns ingen begäran om avpublicering att bekräfta."
+
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Toimintoa ei voitu tehdä."
+msgstr "Åtgärden kunde inte utföras."
+
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:84
 msgid "Mielenosoituksen päivämäärä puuttuu."
 msgstr ""

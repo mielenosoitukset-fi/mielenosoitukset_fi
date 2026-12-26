@@ -28,7 +28,7 @@ from flask import (
 from flask_login import current_user, login_required
 from pymongo import DESCENDING, ReturnDocument
 
-from flask_babel import _, force_locale, get_locale, gettext as babel_gettext
+from flask_babel import _, force_locale, get_locale, gettext as babel_gettext, lazy_gettext as N_
 from urllib.parse import quote_plus
 
 from mielenosoitukset_fi.utils.classes import Demonstration, MemberShip, Case
@@ -5218,11 +5218,10 @@ def delete_demo():
     demo_data = mongo.demonstrations.find_one({"_id": ObjectId(demo_id)})
 
     if not demo_data:
-        error_message = "Mielenosoitusta ei löytynyt."
         if json_mode:
-            return jsonify({"status": "ERROR", "message": error_message})
+            return jsonify({"status": "ERROR", "message": _("Mielenosoitusta ei löytynyt.")})
         else:
-            flash_message(error_message)
+            flash_message("Mielenosoitusta ei löytynyt.")
             return redirect(url_for("admin_demo.demo_control"))
     _abort_if_demo_forbidden(demo_data["_id"], "DELETE_DEMO")
 
@@ -6042,9 +6041,9 @@ def approve_demo(demo_id):
             "success": True,
             "changed": result.changed,
             "message": (
-                "Mielenosoitus hyväksyttiin!"
+                _("Mielenosoitus hyväksyttiin!")
                 if result.changed
-                else "Mielenosoitus on jo hyväksytty"
+                else _("Mielenosoitus on jo hyväksytty")
             ),
         }
     )
@@ -6077,21 +6076,21 @@ def reject_demo(demo_id):
             "success": True,
             "changed": result.changed,
             "message": (
-                "Mielenosoitus hylättiin!"
+                _("Mielenosoitus hylättiin!")
                 if result.changed
-                else "Mielenosoitus on jo hylätty"
+                else _("Mielenosoitus on jo hylätty")
             ),
         }
     )
 
 
 _TAKE_DOWN_ERRORS = {
-    "reason": (400, "Kirjoita syy. Se näytetään mielenosoituksen sivulla ja lähetetään ilmoittajalle."),
-    "not_public": (409, "Vain julkaistun mielenosoituksen voi poistaa julkaisusta."),
-    "open": (409, "Mielenosoituksella on jo avoin poistopyyntö."),
-    "same_admin": (409, "Toisen ylläpitäjän pitää vahvistaa poisto. Et voi vahvistaa omaa pyyntöäsi."),
-    "no_request": (409, "Vahvistettavaa poistopyyntöä ei ole."),
-    "not_found": (404, "Mielenosoitusta ei löytynyt"),
+    "reason": (400, N_("Kirjoita syy. Se näytetään mielenosoituksen sivulla ja lähetetään ilmoittajalle.")),
+    "not_public": (409, N_("Vain julkaistun mielenosoituksen voi poistaa julkaisusta.")),
+    "open": (409, N_("Mielenosoituksella on jo avoin poistopyyntö.")),
+    "same_admin": (409, N_("Toisen ylläpitäjän pitää vahvistaa poisto. Et voi vahvistaa omaa pyyntöäsi.")),
+    "no_request": (409, N_("Vahvistettavaa poistopyyntöä ei ole.")),
+    "not_found": (404, N_("Mielenosoitusta ei löytynyt")),
 }
 
 
@@ -6129,10 +6128,10 @@ def _take_down_action(demo_id, data, source):
             )
     except DemoNotPublished:
         code, message = _TAKE_DOWN_ERRORS["not_public"]
-        return {"success": False, "error": _(message)}, code
+        return {"success": False, "error": str(message)}, code
     except demo_takedown.TakeDownReviewError as error:
-        code, message = _TAKE_DOWN_ERRORS.get(error.code, (409, "Toimintoa ei voitu tehdä."))
-        return {"success": False, "error": _(message)}, code
+        code, message = _TAKE_DOWN_ERRORS.get(error.code, (409, N_("Toimintoa ei voitu tehdä.")))
+        return {"success": False, "error": str(message)}, code
     messages = {
         "taken_down": _("Mielenosoitus poistettiin julkaisusta."),
         "requested": _("Poistopyyntö odottaa toisen ylläpitäjän vahvistusta."),
