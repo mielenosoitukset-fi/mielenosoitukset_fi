@@ -1,0 +1,1 @@
+- More robust handling of the calendar file attached to demonstration reminder emails.
