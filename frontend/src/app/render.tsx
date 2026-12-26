@@ -502,7 +502,7 @@ export async function renderPage(input: RenderInput, assets: RenderAssets): Prom
       meta = { ...meta, robots: 'noindex, nofollow' };
     }
     extraHead = (assets.fundraising ?? '')
-      + '<link rel="stylesheet" href="/static/css/public-content.css?v=20261120-fundraising-ux-4">'
+      + '<link rel="stylesheet" href="/static/css/public-content.css?v=20261224-organisers-1">'
       + '<link rel="stylesheet" href="/static/css/campaign.css?v=0d36193493">';
     // The whole page is in the server-rendered document; no fallback is needed.
     noscript = '';

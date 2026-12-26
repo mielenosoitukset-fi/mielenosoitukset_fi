@@ -12,6 +12,10 @@ export type FundraisingDetails = {
   confirmed: boolean; is_preparation: boolean; show_header_link: boolean; can_donate: boolean;
 };
 
+import { helsinkiToday } from './helsinki-today';
+
+export { helsinkiToday };
+
 const TEXT_FIELDS = ['collection_number', 'recipient', 'iban', 'reference', 'payment_url'] as const;
 
 function text(value: unknown): string {
@@ -68,11 +72,6 @@ export async function loadFundraisingData(readBase: string): Promise<Record<stri
   }
 }
 
-/** Today's date in Helsinki as `YYYY-MM-DD`. */
-export function helsinkiToday(now = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Helsinki', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
-}
-
 export function fundraisingDetails(input: unknown, today: string = helsinkiToday()): FundraisingDetails {
   const data: Record<string, unknown> = input && typeof input === 'object' && !Array.isArray(input) ? input as Record<string, unknown> : {};
   const fields = Object.fromEntries(TEXT_FIELDS.map(key => [key, text(data[key])])) as Record<typeof TEXT_FIELDS[number], string>;
@@ -116,13 +115,15 @@ export function fundraisingDetails(input: unknown, today: string = helsinkiToday
  * 00:00 Europe/Helsinki without a deploy. The opening day is the existing
  * `start_date` (or `planned_start_date`) value, not a second copy.
  */
-export type FundraisingExtras = { bic: string; area: string; pre_launch: boolean; opens_date: string | null; reminder_signup: boolean; mobilepay_active: number };
+export type FundraisingExtras = { bic: string; area: string; pre_launch: boolean; opens_date: string | null; reminder_signup: boolean; mobilepay_active: number;
+  /** Organiser names, one per line, and how to reach them; empty when unset. */
+  organisers: string; organiser_contact: string };
 
 export function fundraisingExtras(input: unknown, today: string = helsinkiToday()): FundraisingExtras {
   const data: Record<string, unknown> = input && typeof input === 'object' && !Array.isArray(input) ? input as Record<string, unknown> : {};
   const opens = isoDate(data.start_date) ?? isoDate(data.planned_start_date);
   const active = Number(data.mobilepay_active);
-  return { bic: text(data.bic), area: text(data.area), opens_date: opens, pre_launch: Boolean(opens && today < opens), reminder_signup: data.reminder_signup === true,
+  return { organisers: text(data.organisers), organiser_contact: text(data.organiser_contact), bic: text(data.bic), area: text(data.area), opens_date: opens, pre_launch: Boolean(opens && today < opens), reminder_signup: data.reminder_signup === true,
     mobilepay_active: Number.isInteger(active) && active >= 1 ? active : 1 };
 }
 
@@ -139,4 +140,46 @@ export function withoutAccount(data: Record<string, unknown>): Record<string, un
  */
 export function activeMobilepayUrl(links: { url: string }[], active: number): string {
   return links[active - 1]?.url || links.find(link => link.url)?.url || '';
+}
+
+/**
+ * Splits the organisers' contact line so that a clear e-mail address or phone
+ * number becomes a link. A wrong link is worse than none: whatever is not
+ * clearly whole stays plain text. Same rules as `contact_parts` in
+ * utils/fundraising_organisers.py. No lookbehind: older Safari cannot parse it.
+ */
+export function contactParts(contact: string): { text: string; href: string }[] {
+  const parts: { text: string; href: string }[] = [];
+  const add = (text: string, href = '') => {
+    const last = parts[parts.length - 1];
+    if (!text) return;
+    if (last && !href && !last.href) last.text += text;
+    else parts.push({ text, href });
+  };
+  // The number must end its segment and may only follow words without digits.
+  const addWithPhone = (text: string) => {
+    const match = /^([^0-9+]*[ \t\r\n:.]|[ \t\r\n]*)(\+[0-9]+(?: [0-9]{1,3})?(?:[ -][0-9]{3,})*|0[0-9]+(?:[ -][0-9]{3,})?(?: [0-9]{3,})*)(\.?[ \t\r\n]*)$/.exec(text);
+    const number = match ? match[2].replace(/[ -]/g, '') : '';
+    const digits = number.replace('+', '').length;
+    if (match && (number.startsWith('+') ? digits >= 8 && digits <= 15 : digits >= 6 && digits <= 11)) {
+      add(match[1]);
+      add(match[2], `tel:${number}`);
+      add(match[3]);
+    } else add(text);
+  };
+  contact.split(/([,;()|]| \/ )/).forEach((segment, index) => {
+    if (index % 2) { add(segment); return; }
+    let rest = '';
+    for (const word of segment.split(/([ \t\r\n]+)/)) {
+      const email = /^(<?)([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})([.:!?>]*)$/.exec(word);
+      if (!email) { rest += word; continue; }
+      addWithPhone(rest);
+      rest = '';
+      add(email[1]);
+      add(email[2], `mailto:${email[2]}`);
+      add(email[3]);
+    }
+    addWithPhone(rest);
+  });
+  return parts;
 }

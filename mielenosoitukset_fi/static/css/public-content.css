@@ -197,6 +197,9 @@
 @media (prefers-reduced-motion: reduce) { .fundraising-official summary::after { transition: none; } }
 .fundraising-contact a { color: var(--product-primary); }
 .fundraising-contact { margin: 1rem 0 0; }
+.fundraising-organisers { overflow-wrap: anywhere; }
+.fundraising-organisers ul { list-style: none; padding-left: 0; margin-bottom: 1rem; }
+.fundraising-organisers ul:last-child { margin-bottom: 0; }
 .fundraising-page [id] { scroll-margin-top: 5rem; }
 .fundraising-sticky { display: none; }
 @media (max-width: 760px) {

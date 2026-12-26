@@ -22,6 +22,10 @@ The server does not interpret the data. The React host applies the same rules as
 (`frontend/src/app/fundraising.ts`, checked against `tests/fixtures/fundraising_parity.json`),
 so incomplete or unconfirmed data still never opens donations, and unsafe URLs are dropped.
 
+The non-empty organiser fields (`organisers`, one name per line, and `organiser_contact`) are added
+from `campaign_settings`, `_id: fundraising_organisers`, which campaign admin edits. They are public
+by intent. A missing document or a failed read adds nothing, and the file is still required.
+
 ## Auth and authorisation
 
 None: the page itself is public once the campaign is published, and the data is already
@@ -29,7 +33,7 @@ shown on it. The publication gate stays with `/api/campaign/publication`. No aut
 
 ## Database operations
 
-None. The source is a file named by `FUNDRAISING_DETAILS_FILE` (for example
+One read of `campaign_settings` when the file is re-read. The source is otherwise a file named by `FUNDRAISING_DETAILS_FILE` (for example
 `/etc/mielenosoitukset-api/fundraising.json`), re-read at most every five seconds.
 No schema change.
 

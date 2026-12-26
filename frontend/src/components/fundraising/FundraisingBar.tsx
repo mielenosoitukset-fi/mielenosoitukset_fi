@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { barMilestone, barPhase, BAR_STORAGE_KEY, DONATION_ANCHOR, isDismissed, shortDate } from '../../app/fundraising-bar';
 import type { FundraisingBarConfig, FundraisingBarText } from '../../app/fundraising-bar';
-import { helsinkiToday } from '../../app/fundraising';
+import { helsinkiToday } from '../../app/helsinki-today';
 
 
 /** Slim bar above the public header; see docs/design-system/components/FundraisingBar.md. */

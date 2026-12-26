@@ -6,7 +6,7 @@
  * carries `fundraising_bar`; this module only decides which phase applies on a
  * given Helsinki date and how a dismissal is remembered.
  */
-import { helsinkiToday } from './fundraising';
+import { helsinkiToday } from './helsinki-today';
 
 export type FundraisingBarConfig = {
   /** The `show_bar` flag in the fundraising configuration. Off by default. */

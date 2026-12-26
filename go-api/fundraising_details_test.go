@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,7 +15,7 @@ func serveFundraising(t *testing.T, path, method, target string) *httptest.Respo
 	t.Helper()
 	handler := fundraisingDetails(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusTeapot)
-	}), path, nil)
+	}), path, nil, nil)
 	w := httptest.NewRecorder()
 	handler.ServeHTTP(w, httptest.NewRequest(method, target, nil))
 	return w
@@ -88,6 +89,30 @@ func TestFundraisingAccountHiddenUntilHelsinkiOpening(t *testing.T) {
 		}
 		if !c.open && (strings.Contains(body, "bic") || strings.Contains(body, "m.test") || strings.Contains(body, "x.test")) {
 			t.Fatalf("%v: payment fields leaked: %s", c.at, body)
+		}
+	}
+}
+
+func TestFundraisingDetailsAddsOrganisers(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "f.json")
+	if err := os.WriteFile(path, []byte(`{"area":"A"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		fields map[string]string
+		want   string
+	}{
+		{map[string]string{"organisers": "Example Person", "organiser_contact": ""}, "{\"area\":\"A\",\"organisers\":\"Example Person\"}\n"},
+		{nil, "{\"area\":\"A\"}\n"},
+	} {
+		handler := fundraisingDetails(http.NotFoundHandler(), path, nil, func(ctx context.Context) (map[string]string, bool) { return c.fields, ctx.Err() == nil })
+		w := httptest.NewRecorder()
+		// A visitor who has already gone must not empty the shared answer.
+		gone, cancel := context.WithCancel(context.Background())
+		cancel()
+		handler.ServeHTTP(w, httptest.NewRequest("GET", fundraisingDetailsPath, nil).WithContext(gone))
+		if w.Body.String() != c.want {
+			t.Fatalf("%v: %q", c.fields, w.Body.String())
 		}
 	}
 }

@@ -17,6 +17,9 @@ from mielenosoitukset_fi.utils.wrappers import (
 )
 from mielenosoitukset_fi.utils import volunteer_registry as registry
 from mielenosoitukset_fi.utils.campaign_publication import campaign_pages_public, PUBLICATION_ID
+from mielenosoitukset_fi.utils.fundraising_organisers import (
+    MAX_CONTACT, MAX_NAMES, ORGANISERS_ID, fundraising_organisers,
+)
 
 from mielenosoitukset_fi.utils.admin.demonstration import collect_tags
 from .utils import mongo, _ADMIN_TEMPLATE_FOLDER
@@ -34,8 +37,8 @@ from flask_login import current_user
 @admin_kampanja_bp.before_request
 def log_request_info():
     """Log request information before handling it."""
-    if request.endpoint == "admin_kampanja.update_publication":
-        return  # The action audit below deliberately excludes session/CSRF material.
+    if request.endpoint in {"admin_kampanja.update_publication", "admin_kampanja.update_organisers"}:
+        return  # The action audits below deliberately exclude form and session/CSRF material.
     log_admin_action_V2(
         AdminActParser().log_request_info(request.__dict__, current_user)
     )
@@ -63,7 +66,41 @@ def index():
         pages_public=campaign_pages_public(),
         can_publish=can_publish,
         publication_csrf=token,
+        organisers=fundraising_organisers(mongo),
+        max_names=MAX_NAMES,
+        max_contact=MAX_CONTACT,
     )
+
+
+@admin_kampanja_bp.route("/organisers", methods=["POST"])
+@login_required
+@admin_required
+@global_permission_required("KAMPANJA")
+def update_organisers():
+    """Save the organiser details shown on the public fundraising page."""
+    if not _csrf_ok(request.form.get("csrf_token")):
+        abort(400)
+    names = "\n".join(line.strip() for line in request.form.get("names", "").splitlines() if line.strip())
+    contact = " ".join(request.form.get("contact", "").split())
+    if len(names) > MAX_NAMES or len(contact) > MAX_CONTACT:
+        abort(400)
+    try:
+        mongo.campaign_settings.update_one(
+            {"_id": ORGANISERS_ID},
+            {"$set": {"names": names, "contact": contact,
+                      "updated_at": utcnow(), "updated_by": str(current_user.id)}},
+            upsert=True,
+        )
+    except PyMongoError:
+        current_app.logger.exception("Could not save fundraising organisers")
+        flash_message("Tallennus epäonnistui.", "error")
+        return redirect(url_for("admin_kampanja.index"), code=303)
+    log_admin_action_V2({
+        "action": "fundraising_organisers_changed",
+        "actor": str(current_user.id), "entity_type": "campaign_settings", "entity_id": ORGANISERS_ID,
+    })
+    flash_message("Järjestäjien tiedot tallennettiin.", "success")
+    return redirect(url_for("admin_kampanja.index"), code=303)
 
 @admin_kampanja_bp.route("/publication", methods=["POST"])
 @login_required

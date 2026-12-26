@@ -356,6 +356,10 @@ try {
     assert(!/€|euro/i.test(preBody), 'No euro amounts on the page');
     assert(!/Turku|Kirkkonummi|Noin 1 000|Noin 500|tarraa:/.test(preBody), 'No per-city sticker quantities');
     for (const text of ['FI00 0000 0000 0000 00', 'TESTFIHH', 'Näin lahjoitat', 'Kopioi tilinumero', 'Tilinumero (IBAN)']) assert(!pre.html.includes(text), `pre-launch leaks ${text}`);
+    assert(!preBody.includes('Keräyksen järjestäjät') && !preBody.includes('Järjestäjien yhteystiedot'), 'Unset organisers render nothing');
+    fundState = { status: 200, body: { ...fundState.body, organisers: 'Example Person\nSample Group', organiser_contact: 'info@example.test' } };
+    const organised = bodyOf(await fundraising()).replaceAll('<!-- -->', '');
+    for (const text of ['Keräyksen järjestäjät', '<ul><li>Example Person</li><li>Sample Group</li></ul>', '<strong>Järjestäjien yhteystiedot:</strong>', 'href="mailto:info@example.test">info@example.test</a>']) assert(organised.includes(text), text);
     // Open: first day is today. Account, BIC and copy button appear; indexable.
     fundState = { status: 200, body: { ...closedFund, start_date: dayHelsinki(0) } };
     const open = await fundraising();

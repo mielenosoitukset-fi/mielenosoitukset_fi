@@ -5,7 +5,7 @@ import { fundraisingCopyFor } from './fundraising-copy';
 import type { AppLocale } from './config';
 import { ReminderLinkPanel } from './FundraisingReminder';
 import { useEffect, useState } from 'react';
-import { activeMobilepayUrl, fundraisingDetails, fundraisingExtras } from './fundraising';
+import { activeMobilepayUrl, contactParts, fundraisingDetails, fundraisingExtras } from './fundraising';
 import type { FundraisingDetails, FundraisingExtras } from './fundraising';
 
 const finnishDate = (iso: string) => iso.split('-').reverse().map(part => String(Number(part))).join('.');
@@ -39,6 +39,7 @@ const text = {
     readMore: 'Lue lisää palvelusta',
     q1: 'Voinko lahjoittaa keräysajan jälkeen?', a1: 'Et voi. Lahjoita vain keräysaikana. Keräysajan päätyttyä lahjoitusohjeet poistuvat tältä sivulta.',
     q2: 'Mitä jos varoja jää yli?',
+    organisers: 'Keräyksen järjestäjät', organiserContact: 'Järjestäjien yhteystiedot',
     contactBefore: 'Onko sinulla kysyttävää keräyksestä? Kirjoita osoitteeseen ', contactMid: ' tai käytä ', contactLink: 'yhteydenottolomaketta', contactAfter: '.',
     shareLead: 'Kerro keräyksestä tutuillesi.', shareTitle: 'Pienkeräys – Mielenosoitukset.fi',
   },
@@ -64,6 +65,8 @@ const text = {
     readMore: 'Read more about the service',
     q1: 'Can I donate after the fundraising period?', a1: 'No. Donate only during the fundraising period. After the period ends, the donation instructions are removed from this page.',
     q2: 'What if there are funds left over?',
+    // Finnish fallback: a human translator writes the English later.
+    organisers: 'Keräyksen järjestäjät', organiserContact: 'Järjestäjien yhteystiedot',
     contactBefore: 'Do you have questions about the fundraiser? Write to ', contactMid: ' or use the ', contactLink: 'contact form', contactAfter: '.',
     shareLead: 'Tell your friends about the fundraiser.', shareTitle: 'Small-scale fundraiser – Mielenosoitukset.fi',
   },
@@ -245,6 +248,13 @@ export function FundraisingPage({ details, extras, config }: { details: Fundrais
       <p>{t.whatIs2}</p>
       <a className="public-content__link" href={config.urls.info}>{t.readMore} <Arrow /></a>
     </section>
+
+    {(extras.organisers || extras.organiser_contact) && <section className="public-content__card fundraising-organisers" aria-labelledby="organisers-title">
+      <h2 id="organisers-title">{t.organisers}</h2>
+      {extras.organisers && <ul>{extras.organisers.split('\n').filter(Boolean).map((name, index) => <li key={index}>{name}</li>)}</ul>}
+      {extras.organiser_contact && <p><strong>{t.organiserContact}:</strong> {contactParts(extras.organiser_contact).map((part, index) =>
+        part.href ? <a key={index} className="public-content__link" href={part.href}>{part.text}</a> : part.text)}</p>}
+    </section>}
 
     <section className="public-content__card" id="kysy" aria-labelledby="faq-title">
       <h2 id="faq-title">{t.askMore}</h2>

@@ -18768,3 +18768,24 @@ msgstr "The description field did not load, but what you have typed comes back w
 #: mielenosoitukset_fi/templates/submit_react.html
 msgid "Lataa sivu uudelleen"
 msgstr "Reload the page"
+
+# Finnish fallback: a human translator writes this later.
+#: mielenosoitukset_fi/admin/admin_kampanja_bp.py:102
+msgid "Järjestäjien tiedot tallennettiin."
+msgstr "Järjestäjien tiedot tallennettiin."
+
+# Finnish fallback: a human translator writes this later.
+#: mielenosoitukset_fi/templates/admin_V2/kampanja/list.html
+msgid "Järjestäjien tietoja ei voitu lukea."
+msgstr "Järjestäjien tietoja ei voitu lukea."
+
+# Finnish fallback: a human translator writes this later.
+#: mielenosoitukset_fi/templates/admin_V2/kampanja/list.html
+msgid "Tallennettuja tietoja ei voitu lukea, joten lomaketta ei näytetä. Näin olemassa olevat tiedot eivät voi korvautua tyhjillä. Lataa sivu uudelleen. Jos virhe toistuu, ota yhteys ylläpitoon."
+msgstr "Tallennettuja tietoja ei voitu lukea, joten lomaketta ei näytetä. Näin olemassa olevat tiedot eivät voi korvautua tyhjillä. Lataa sivu uudelleen. Jos virhe toistuu, ota yhteys ylläpitoon."
+
+# Finnish fallback: a human translator writes this later.
+#: mielenosoitukset_fi/templates/admin_V2/kampanja/list.html
+msgctxt "keräyksen järjestäjät"
+msgid "Lataa sivu uudelleen"
+msgstr "Lataa sivu uudelleen"
