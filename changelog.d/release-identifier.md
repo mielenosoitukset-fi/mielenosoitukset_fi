@@ -1,0 +1,1 @@
+- The admin footer and the debug-mode `/ping` reply can now show which release is running, as its date and short commit. The deployment writes them to `mielenosoitukset_fi/utils/data/release-id.json`; until it does, or if the file is not valid, the version from `VERSION` is shown as before.
