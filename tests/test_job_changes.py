@@ -392,3 +392,46 @@ def test_long_digit_strings_that_are_ids_or_times_are_kept_but_phone_numbers_are
     fields = {f["field"]: f for f in store.changes[0]["docs"][0]["fields"]}
     assert "1766250000000" in str(fields["ref"]) or fields["ref"]["after"].startswith("[teksti")
     assert "0401234567" not in str(store.changes)
+
+
+def test_organiser_fields_in_change_records():
+    from mielenosoitukset_fi.utils.job_changes import scrub_tree
+
+    linked = {"organization_id": "abc", "name": "Linked Example", "is_private": False}
+    unlinked = {"name": "Fake Value", "is_private": False, "social_media_links": {"web": "https://example.test/fake"}}
+    flagged = dict(unlinked, organization_id="abc", is_private=True)
+    for command in (
+        {"$set": {"organizers": [unlinked, flagged]}},
+        {"$set": {"organizers.0.name": "Fake Value"}},
+        {"$push": {"organizers": unlinked}},
+    ):
+        assert "ake" not in str(scrub_tree(command, "", "demonstrations")).replace("[henkilötieto]", ""), command
+    assert "Linked Example" in str(scrub_tree({"$set": {"organizers": [linked]}}, "", "demonstrations"))
+
+
+def test_plain_string_organisers_are_hidden_in_commands_filters_and_documents():
+    from mielenosoitukset_fi.utils.job_changes import doc_entry, scrub_tree
+
+    name = "Fake Organiser"
+    for command in (
+        {"$set": {"organizers": [name]}},
+        {"$set": {"organizers": name}},
+        {"$set": {"organizers.0": name}},
+        {"$push": {"organizers": name}},
+        {"$push": {"organizers": {"$each": [name]}}},
+        {"$pull": {"organizers": name}},
+        {"organizers": {"$in": [name]}},
+        {"organizers": name},
+    ):
+        assert name not in str(scrub_tree(command, "", "demonstrations")), command
+    for stored in ([name], name):
+        assert name not in str(doc_entry(None, {"_id": ObjectId(), "organizers": stored}, "demonstrations"))
+
+
+def test_every_level_of_a_private_document_record():
+    from mielenosoitukset_fi.utils.job_changes import doc_entry
+
+    doc = {"_id": 1, "is_private": True, "links": ["https://example.test/fake"],
+           "extra": {"items": [{"title": "Fake Value"}]}}
+    entry = doc_entry(None, doc, "organizations")
+    assert "ake" not in str(entry["fields"]).replace("[henkilötieto]", "")
