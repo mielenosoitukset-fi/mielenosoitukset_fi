@@ -34,6 +34,7 @@ from urllib.parse import quote_plus
 from mielenosoitukset_fi.utils.classes import Demonstration, MemberShip, Case
 from mielenosoitukset_fi.utils.case_access import global_case_permission
 from mielenosoitukset_fi.utils.demo_cancellation import cancel_demo, queue_cancellation_links_for_demo
+from mielenosoitukset_fi.utils.demo_localization import demo_matches_title_query
 from mielenosoitukset_fi.utils.demo_slugs import (
     demo_slug_is_available,
     normalize_demo_slug,
@@ -639,15 +640,12 @@ def _tag_exact_filter(tag: str):
 def _demo_text_search_clause(search_query: str):
     escaped_query = re.escape(search_query)
     regex_filter = {"$regex": escaped_query, "$options": "i"}
-    return {
-        "$or": [
-            {"title": regex_filter},
-            {"city": regex_filter},
-            {"address": regex_filter},
-            {"description": regex_filter},
-            {"tags": regex_filter},
-        ]
-    }
+    fields = ["title", "city", "address", "description", "tags"]
+    # Every supported locale, including the default: a demonstration's own
+    # default language can differ from the application's.
+    for locale in current_app.config.get("BABEL_SUPPORTED_LOCALES", ["fi"]):
+        fields.extend(f"translations.{locale}.{field}" for field in TRANSLATION_EDITABLE_FIELDS)
+    return {"$or": [{field: regex_filter} for field in fields]}
 
 
 def _json_safe(value):
@@ -2618,11 +2616,8 @@ def demo_translation_dashboard():
     all_demos.sort(key=lambda demo: (demo.get("date") or "", str(demo.get("_id"))))
     total_count = len(all_demos)
     if search_query:
-        normalized_search = search_query.casefold()
         all_demos = [
-            demo
-            for demo in all_demos
-            if normalized_search in (demo.get("title") or "").casefold()
+            demo for demo in all_demos if demo_matches_title_query(demo, search_query)
         ]
     filtered_count = len(all_demos)
     pagination = build_admin_pagination(
