@@ -12,7 +12,9 @@ Changelog
 
 """
 import os
+import re
 import sched
+import tempfile
 import time
 from datetime import datetime, timedelta, timezone, time as dt_time
 from zoneinfo import ZoneInfo
@@ -175,9 +177,33 @@ def generate_ical_event(title, start_date, start_time, city, address, descriptio
     )
     return ical
 
-def send_email_later(send_time, template_name, subject, recipients, context, attachments):
+def calendar_attachment_name(title, date, stage):
     """
-    Wait until send_time, send email, and clean up temp files.
+    Build the file name shown for the calendar attachment.
+
+    Parameters
+    ----------
+    title : str
+        Demonstration title.
+    date : str
+        Demonstration date in ``YYYY-MM-DD`` format.
+    stage : str
+        Reminder stage.
+
+    Returns
+    -------
+    str
+        A readable name of letters, digits, dots, hyphens and underscores.
+    """
+    name = re.sub(r"[^\w.-]+", "_", title or "")[:80].strip("_.-")
+    return f"{name or 'mielenosoitus'}_{date}_{stage}.ics"
+
+def send_email_later(send_time, template_name, subject, recipients, context, attachments,
+                     reminder=None, stage=None, db=None):
+    """
+    Wait until send_time, queue the email, record the stage, and clean up temp files.
+
+    The email queue sends the message and handles its retries.
 
     Parameters
     ----------
@@ -193,6 +219,12 @@ def send_email_later(send_time, template_name, subject, recipients, context, att
         Context for the email template.
     attachments : list of dict
         List of attachments with keys: ``filename``, ``path``, ``mime_type``.
+    reminder : dict, optional
+        Reminder document whose stage is recorded once the email is in the queue.
+    stage : str, optional
+        Reminder stage to record.
+    db : Database, optional
+        Database instance for updating sent stages.
     """
     now = datetime.now()
     delay_seconds = (send_time - now).total_seconds()
@@ -204,6 +236,10 @@ def send_email_later(send_time, template_name, subject, recipients, context, att
         if "content" not in att and "path" in att:
             with open(att["path"], "rb") as f:
                 content = f.read()
+            try:
+                os.remove(att["path"])
+            except OSError:
+                logger.warning("Could not remove a temporary calendar file")
             fixed_attachments.append({
                 "filename": att["filename"],
                 "content": content,
@@ -212,14 +248,27 @@ def send_email_later(send_time, template_name, subject, recipients, context, att
         else:
             fixed_attachments.append({k: v for k, v in att.items() if k != "path"})
 
+    # Another run may have recorded the stage after this one was prepared. A stage
+    # that was already recorded at that point is being sent again on purpose.
+    if reminder and stage not in reminder.get("sent_stages", []):
+        if not db["demo_reminders"].find_one({"_id": reminder["_id"], "sent_stages": {"$ne": stage}}, {"_id": 1}):
+            return
+
+    # Raises unless the queue confirms that it has stored the email.
     email_sender.queue_email(
         template_name=template_name,
         subject=subject,
         recipients=recipients,
         context=context,
         attachments=fixed_attachments,
+        require_acknowledged=True,
     )
-    email_sender._die_when_no_jobs()
+    if reminder:
+        db["demo_reminders"].update_one(
+            {"_id": reminder["_id"]},
+            {"$addToSet": {"sent_stages": stage}}
+        )
+        logger.info("Queued a reminder of demonstration %s (%s)", context.get("demo_id"), stage)
 
 def schedule_reminder(reminder, demo_obj, demo_date, demo_time, stage, db):
     """
@@ -264,14 +313,15 @@ def schedule_reminder(reminder, demo_obj, demo_date, demo_time, stage, db):
         end_date=getattr(demo_obj, "end_date", None),
         end_time=getattr(demo_obj, "end_time", None),
     )
-    filename = f"{demo_obj.title}_{demo_obj.date}_{stage}.ics"
-    filepath = f"/tmp/{filename}"
+    # The file on disk gets a generated name; recipients see the readable one.
+    handle, filepath = tempfile.mkstemp(prefix="reminder-", suffix=".ics")
+    os.close(handle)
     with open(filepath, "w", encoding="utf-8") as f:
         f.write(ical_text)
 
     attachments = [
         {
-            "filename": filename,
+            "filename": calendar_attachment_name(demo_obj.title, demo_obj.date, stage),
             "path": filepath,
             "mime_type": "text/calendar"
         }
@@ -288,31 +338,33 @@ def schedule_reminder(reminder, demo_obj, demo_date, demo_time, stage, db):
         logger.warning("Series link lookup failed for reminder of demonstration %s", demo_obj._id)
         demo_path = None
 
-    # Mark as sent immediately to avoid duplicates
-    db["demo_reminders"].update_one(
-        {"_id": reminder["_id"]},
-        {"$push": {"sent_stages": stage}}
-    )
+    # Prepare the email arguments.
+    send_at = send_datetime.timestamp()
+    argument = (send_datetime, "demo_reminder.html", f"Muistutus: {demo_obj.title} {demo_obj.date}",
+                [reminder["user_email"]],
+                {
+                    "title": demo_obj.title,
+                    "date": demo_obj.date,
+                    "start_time": demo_obj.start_time,
+                    "city": demo_obj.city,
+                    "address": demo_obj.address,
+                    "stage": stage,
+                    "ical_event": ical_text,
+                    "demo_id": str(demo_obj._id),
+                    "demo_path": demo_path,
+                },
+                attachments, reminder, stage, db)
 
-    scheduler.enterabs(
-        send_datetime.timestamp(),
-        1,
-        send_email_later,
-        argument=(send_datetime, "demo_reminder.html", f"Muistutus: {demo_obj.title} {demo_obj.date}",
-                  [reminder["user_email"]],
-                  {
-                      "title": demo_obj.title,
-                      "date": demo_obj.date,
-                      "start_time": demo_obj.start_time,
-                      "city": demo_obj.city,
-                      "address": demo_obj.address,
-                      "stage": stage,
-                      "ical_event": ical_text,
-                      "demo_id": str(demo_obj._id),
-                      "demo_path": demo_path,
-                  },
-                  attachments)
-    )
+    scheduler.enterabs(send_at, 1, _send_scheduled_reminder, argument=argument)
+
+def _send_scheduled_reminder(*args):
+    """Run ``send_email_later`` for one scheduled reminder and log a failure."""
+    try:
+        send_email_later(*args)
+    except Exception as exc:
+        # args[4] is the template context. Only the error type is logged.
+        logger.error("Sending a reminder of demonstration %s failed: %s",
+                     args[4].get("demo_id"), type(exc).__name__)
 
 def send_reminders_scheduled(override_email=None, force_all=False):
     """
@@ -332,27 +384,31 @@ def send_reminders_scheduled(override_email=None, force_all=False):
     now = datetime.now()
 
     for reminder in reminders.find():
-        demo = demos.find_one({"_id": reminder["demonstration_id"]})
-        if not demo:
-            continue
-        if demo.get("cancelled"):
-            continue
-        demo_obj = Demonstration.from_dict(demo)
-        demo_date = datetime.strptime(demo_obj.date, "%Y-%m-%d").date()
-        demo_time = parse_time_string(demo_obj.start_time)
-        demo_datetime = datetime.combine(demo_date, demo_time)
+        try:
+            demo = demos.find_one({"_id": reminder["demonstration_id"]})
+            if not demo:
+                continue
+            if demo.get("cancelled"):
+                continue
+            demo_obj = Demonstration.from_dict(demo)
+            demo_date = datetime.strptime(demo_obj.date, "%Y-%m-%d").date()
+            demo_time = parse_time_string(demo_obj.start_time)
+            demo_datetime = datetime.combine(demo_date, demo_time)
 
-        if demo_datetime < now:
-            continue
-
-        sent_stages = reminder.get("sent_stages", [])
-
-        for stage, _ in REMINDER_STAGES:
-            if stage in sent_stages and not override_email:
+            if demo_datetime < now:
                 continue
 
-            if force_all or should_send_reminder(demo_date, demo_time, now, stage):
-                schedule_reminder(reminder, demo_obj, demo_date, demo_time, stage, db)
+            sent_stages = reminder.get("sent_stages", [])
+
+            for stage, _ in REMINDER_STAGES:
+                if stage in sent_stages and not override_email:
+                    continue
+
+                if force_all or should_send_reminder(demo_date, demo_time, now, stage):
+                    schedule_reminder(reminder, demo_obj, demo_date, demo_time, stage, db)
+        except Exception as exc:
+            logger.error("Preparing a reminder of demonstration %s failed: %s",
+                         reminder.get("demonstration_id"), type(exc).__name__)
 
     scheduler.run()
 

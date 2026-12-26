@@ -1,0 +1,1 @@
+- Demonstration reminder emails are queued one by one and marked after queueing.
