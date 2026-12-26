@@ -22,6 +22,8 @@ config.compose.dev.yaml
 **/.DS_Store
 .backup_pre_perf
 .deploy-build-sha
+# Written by the deployment; names the running release
+mielenosoitukset_fi/utils/data/release-id.json
 **mailpit**
 data/mailpit.db
 data/mailpit.db-shm
