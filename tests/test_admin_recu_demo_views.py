@@ -41,6 +41,25 @@ def test_edit_recu_demo_renders_shared_admin_form_with_org_selector(admin_client
     assert '<option value="weekly" selected>' in page
 
 
+def test_edit_recu_demo_shows_consecutive_break_days_as_ranges(admin_client, db, seeded_data):
+    db.recu_demos.update_one(
+        {"_id": seeded_data["recu_demo_id"]},
+        {"$set": {"break_dates": ["2099-12-31", "2100-01-01", "2100-01-02", "2100-03-01"]}},
+    )
+
+    page = admin_client.get(
+        f"/admin/recu_demo/edit_recu_demo/{seeded_data['recu_demo_id']}"
+    ).get_data(as_text=True)
+
+    # Only the saved rows: the template for new rows and the script come after.
+    rows = page.split('id="break-date-list"')[1].split('<template id="break-range-template">')[0]
+    assert 'name="break_start_dates" value="2099-12-31"' in rows
+    assert 'name="break_end_dates" value="2100-01-02"' in rows
+    assert rows.count("data-remove-break-range") == 1
+    assert 'name="break_dates" value="2100-03-01"' in rows
+    assert rows.count('name="break_dates"') == 1
+
+
 def test_recurring_form_exposes_live_date_preview(admin_client):
     response = admin_client.get("/admin/recu_demo/create_recu_demo")
 

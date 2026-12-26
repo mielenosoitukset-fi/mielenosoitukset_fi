@@ -359,8 +359,11 @@ def test_admin_recurring_break_date_cancels_existing_child(
     assert db.demonstrations.find_one({"_id": frozen_id}) == frozen_child
     assert db.demonstrations.find_one({"_id": outside_id})["cancelled"] is False
     page = admin_client.get(f"/admin/recu_demo/edit_recu_demo/{parent_id}").get_data(as_text=True)
-    for value in expected_dates:
-        assert f'name="break_dates" value="{value}"' in page
+    if len(expected_dates) == 1:
+        assert f'name="break_dates" value="{expected_dates[0]}"' in page
+    else:
+        assert f'name="break_start_dates" value="{expected_dates[0]}"' in page
+        assert f'name="break_end_dates" value="{expected_dates[-1]}"' in page
 
 
 @pytest.mark.parametrize("start, end, message", [
