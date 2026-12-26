@@ -619,12 +619,12 @@
       <div class="modal-content">
         <div class="modal-header">
           <h5 class="modal-title" id="freezeModalLabel">
-            <i class="fa-solid fa-snowflake me-2"></i> Jäädytyksen hallinta
+            <i class="fa-solid fa-snowflake me-2"></i> {{ _('Jäädytyksen hallinta') }}
           </h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Sulje"></button>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ _('Sulje') }}"></button>
         </div>
         <div class="modal-body text-center p-4">
-          <p id="freezeStatusText" class="mb-4 fs-6 text-muted">Ladataan tila…</p>
+          <p id="freezeStatusText" class="mb-4 fs-6 text-muted">{{ _('Ladataan tila…') }}</p>
           <button id="freezeToggleBtn" class="btn btn-outline-primary btn-lg px-4">
             <!-- JS will fill text -->
           </button>
@@ -640,13 +640,13 @@
       <div class="modal-content">
         <div class="modal-header">
           <h5 class="modal-title" id="nonRecurringModalLabel">
-            <i class="fa-solid fa-circle-exclamation me-2"></i> Ei toistuva mielenosoitus
+            <i class="fa-solid fa-circle-exclamation me-2"></i> {{ _('Ei toistuva mielenosoitus') }}
           </h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Sulje"></button>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ _('Sulje') }}"></button>
         </div>
         <div class="modal-body text-center p-4">
           <p id="nonRecurringStatusText" class="fs-6 text-muted">
-            Tämä mielenosoitus ei ole toistuva.
+            {{ _('Tämä mielenosoitus ei ole toistuva.') }}
           </p>
         </div>
       </div>
@@ -660,7 +660,7 @@
 
     function openFreezeModal(demoId) {
       currentDemoId = demoId;
-      document.getElementById('freezeStatusText').innerText = "Ladataan tila…";
+      document.getElementById('freezeStatusText').innerText = {{ _('Ladataan tila…')|tojson }};
       document.getElementById('freezeToggleBtn').disabled = true;
 
       // Fetch current freeze status
@@ -682,19 +682,19 @@
 
 
             } else {
-              document.getElementById('freezeStatusText').innerText = "Virhe tilan hakemisessa: " + data.message;
+              document.getElementById('freezeStatusText').innerText = {{ _('Virhe tilan hakemisessa:')|tojson }} + " " + data.message;
             }
           }
         });
     }
 
     function updateFreezeModal() {
-      const statusText = isFrozen ? "Mielenosoitus on jäädytetty." : "Mielenosoitus ei ole jäädytetty.";
+      const statusText = isFrozen ? {{ _('Mielenosoitus on jäädytetty.')|tojson }} : {{ _('Mielenosoitus ei ole jäädytetty.')|tojson }};
       document.getElementById('freezeStatusText').innerText = statusText;
 
       const btn = document.getElementById('freezeToggleBtn');
       btn.disabled = false;
-      btn.innerText = isFrozen ? "Poista jäädytys" : "Jäädytä";
+      btn.innerText = isFrozen ? {{ _('Poista jäädytys')|tojson }} : {{ _('Jäädytä')|tojson }};
       btn.className = isFrozen ? "btn btn-warning" : "btn btn-primary";
       btn.onclick = () => toggleFreeze(currentDemoId);
     }
@@ -709,7 +709,7 @@
             isFrozen = !isFrozen;
             updateFreezeModal();
           } else {
-            alert("Virhe: " + data.message);
+            alert({{ _('Virhe:')|tojson }} + " " + data.message);
           }
         });
     }

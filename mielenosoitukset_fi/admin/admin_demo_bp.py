@@ -4890,15 +4890,15 @@ from flask import jsonify
 def freeze_demo(demo_id):
     demo = mongo.demonstrations.find_one({"_id": ObjectId(demo_id)})
     if not demo:
-        return jsonify({"status": "ERROR", "message": "Mielenosoitusta ei löytynyt."}), 404
+        return jsonify({"status": "ERROR", "message": _("Mielenosoitusta ei löytynyt.")}), 404
 
     parent = demo.get("parent")
     if not parent:
-        return jsonify({"status": "ERROR", "message": "Vain alikokoukset voidaan jäädyttää."}), 400
+        return jsonify({"status": "ERROR", "message": _("Vain alikokoukset voidaan jäädyttää.")}), 400
 
     parent_demo = mongo.recu_demos.find_one({"_id": ObjectId(parent)})
     if not parent_demo:
-        return jsonify({"status": "ERROR", "message": "Emokokousta ei löytynyt; jäädytys epäonnistui."}), 404
+        return jsonify({"status": "ERROR", "message": _("Emokokousta ei löytynyt; jäädytys epäonnistui.")}), 404
 
     mongo.recu_demos.update_one(
         {"_id": ObjectId(parent)},
@@ -4911,7 +4911,7 @@ def freeze_demo(demo_id):
         details={"parent_id": str(parent)},
     )
 
-    return jsonify({"status": "OK", "message": "Mielenosoitus on nyt jäädytetty."})
+    return jsonify({"status": "OK", "message": _("Mielenosoitus on nyt jäädytetty.")})
 
 
 # check frozen status
@@ -4922,15 +4922,15 @@ def freeze_demo(demo_id):
 def is_demo_frozen(demo_id):
     demo = mongo.demonstrations.find_one({"_id": ObjectId(demo_id)})
     if not demo:
-        return jsonify({"status": "ERROR", "message": "Mielenosoitusta ei löytynyt."}), 404
+        return jsonify({"status": "ERROR", "message": _("Mielenosoitusta ei löytynyt.")}), 404
 
     parent = demo.get("parent")
     if not parent:
-        return jsonify({"status": "ERROR", "message": "Vain alikokoukset voidaan tarkistaa.", "MR_ERROR": "NO_RECUR"}), 400
+        return jsonify({"status": "ERROR", "message": _("Vain alikokoukset voidaan tarkistaa."), "MR_ERROR": "NO_RECUR"}), 400
 
     parent_demo = mongo.recu_demos.find_one({"_id": ObjectId(parent)})
     if not parent_demo:
-        return jsonify({"status": "ERROR", "message": "Emokokousta ei löytynyt."}), 404
+        return jsonify({"status": "ERROR", "message": _("Emokokousta ei löytynyt.")}), 404
 
     is_frozen = demo_id in parent_demo.get("freezed_children", [])
     return jsonify({"status": "OK", "is_frozen": is_frozen})
@@ -4944,15 +4944,15 @@ def is_demo_frozen(demo_id):
 def unfreeze_demo(demo_id):
     demo = mongo.demonstrations.find_one({"_id": ObjectId(demo_id)})
     if not demo:
-        return jsonify({"status": "ERROR", "message": "Mielenosoitusta ei löytynyt."}), 404
+        return jsonify({"status": "ERROR", "message": _("Mielenosoitusta ei löytynyt.")}), 404
 
     parent = demo.get("parent")
     if not parent:
-        return jsonify({"status": "ERROR", "message": "Vain alikokoukset voidaan jäädyttää tai vapauttaa."}), 400
+        return jsonify({"status": "ERROR", "message": _("Vain alikokoukset voidaan jäädyttää tai vapauttaa.")}), 400
 
     parent_demo = mongo.recu_demos.find_one({"_id": ObjectId(parent)})
     if not parent_demo:
-        return jsonify({"status": "ERROR", "message": "Emokokousta ei löytynyt; vapautus epäonnistui."}), 404
+        return jsonify({"status": "ERROR", "message": _("Emokokousta ei löytynyt; vapautus epäonnistui.")}), 404
 
     mongo.recu_demos.update_one(
         {"_id": ObjectId(parent)},
@@ -4965,7 +4965,7 @@ def unfreeze_demo(demo_id):
         details={"parent_id": str(parent)},
     )
 
-    return jsonify({"status": "OK", "message": "Mielenosoitus on nyt vapautettu jäädytyksestä."})
+    return jsonify({"status": "OK", "message": _("Mielenosoitus on nyt vapautettu jäädytyksestä.")})
 
 
 
@@ -5207,7 +5207,7 @@ def delete_demo():
         demo_id = request.json.get("demo_id")
 
     if not demo_id:
-        error_message = "Mielenosoituksen tunniste puuttuu."
+        error_message = _("Mielenosoituksen tunniste puuttuu.")
         return (
             jsonify({"status": "ERROR", "message": error_message})
             if json_mode
@@ -5218,7 +5218,7 @@ def delete_demo():
     demo_data = mongo.demonstrations.find_one({"_id": ObjectId(demo_id)})
 
     if not demo_data:
-        error_message = "Mielenosoitusta ei löytynyt."
+        error_message = _("Mielenosoitusta ei löytynyt.")
         if json_mode:
             return jsonify({"status": "ERROR", "message": error_message})
         else:
@@ -5288,7 +5288,7 @@ def delete_demo():
     if not set_delete_phase("completed", state="completed", history_id=history_id):
         return fail_deletion(503)
 
-    success_message = "Mielenosoitus poistettu onnistuneesti."
+    success_message = _("Mielenosoitus poistettu onnistuneesti.")
     if json_mode:
         return jsonify({"status": "OK", "message": success_message})
     else:
@@ -5790,7 +5790,7 @@ def get_submitter_info(demo_id):
     """
     submitter = mongo.submitters.find_one({"demonstration_id": ObjectId(demo_id)})
     if not submitter:
-        return jsonify({"status": "ERROR", "message": "Submitter not found."}), 404
+        return jsonify({"status": "ERROR", "message": _("Ilmoittajaa ei löytynyt.")}), 404
 
     submitter_info = {
         "submitter_name": submitter.get("submitter_name", "-"),
@@ -5993,17 +5993,17 @@ def geocode_address():
     """
     data = request.get_json()
     if not data:
-        return jsonify({"error": "Missing JSON payload"}), 400
+        return jsonify({"error": _("JSON-sisältö puuttuu")}), 400
 
     address = data.get("address")
     city = data.get("city")
 
     if not address or not city:
-        return jsonify({"error": "Missing 'address' or 'city'"}), 400
+        return jsonify({"error": _("Kenttä 'address' tai 'city' puuttuu")}), 400
 
     coordinates = geocode_address_lookup(address, city)
     if not coordinates:
-        return jsonify({"error": "No coordinates found"}), 404
+        return jsonify({"error": _("Koordinaatteja ei löytynyt")}), 404
 
     latitude, longitude = coordinates
     return jsonify({"latitude": latitude, "longitude": longitude})
@@ -6042,9 +6042,9 @@ def approve_demo(demo_id):
             "success": True,
             "changed": result.changed,
             "message": (
-                "Mielenosoitus hyväksyttiin!"
+                _("Mielenosoitus hyväksyttiin!")
                 if result.changed
-                else "Mielenosoitus on jo hyväksytty"
+                else _("Mielenosoitus on jo hyväksytty")
             ),
         }
     )
@@ -6077,9 +6077,9 @@ def reject_demo(demo_id):
             "success": True,
             "changed": result.changed,
             "message": (
-                "Mielenosoitus hylättiin!"
+                _("Mielenosoitus hylättiin!")
                 if result.changed
-                else "Mielenosoitus on jo hylätty"
+                else _("Mielenosoitus on jo hylätty")
             ),
         }
     )
@@ -6163,7 +6163,7 @@ def admin_cancel_demo(demo_id):
     try:
         demo_oid = _require_valid_objectid(demo_id)
     except ValueError:
-        return jsonify({"success": False, "error": "Virheellinen tunniste"}), 400
+        return jsonify({"success": False, "error": _("Virheellinen tunniste")}), 400
 
     demo = mongo.demonstrations.find_one({"_id": demo_oid})
     if not demo:
@@ -6187,7 +6187,7 @@ def admin_cancel_demo(demo_id):
     )
 
     if not cancelled:
-        return jsonify({"success": False, "message": "Mielenosoitus on jo merkitty perutuksi."}), 200
+        return jsonify({"success": False, "message": _("Mielenosoitus on jo merkitty perutuksi.")}), 200
 
     updated_demo = mongo.demonstrations.find_one({"_id": demo_oid}) or demo
     record_demo_change(
@@ -6199,7 +6199,7 @@ def admin_cancel_demo(demo_id):
         extra_details={"reason": reason} if reason else None,
     )
 
-    return jsonify({"success": True, "message": "Mielenosoitus merkitty perutuksi."})
+    return jsonify({"success": True, "message": _("Mielenosoitus merkitty perutuksi.")})
 
 
 @admin_demo_api_bp.route("/<demo_id>/restore", methods=["POST"])
@@ -6213,7 +6213,7 @@ def admin_restore_demo(demo_id):
     try:
         demo_oid = _require_valid_objectid(demo_id)
     except ValueError:
-        return jsonify({"success": False, "error": "Virheellinen tunniste"}), 400
+        return jsonify({"success": False, "error": _("Virheellinen tunniste")}), 400
 
     demo = mongo.demonstrations.find_one({"_id": demo_oid})
     if not demo:

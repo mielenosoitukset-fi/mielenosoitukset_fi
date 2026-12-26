@@ -16151,3 +16151,90 @@ msgstr ""
 #: mielenosoitukset_fi/templates/submit_react.html
 msgid "Lataa sivu uudelleen"
 msgstr ""
+
+msgid "Jäädytyksen hallinta"
+msgstr "Hantera frysning"
+
+msgid "Ei toistuva mielenosoitus"
+msgstr "Inte en återkommande demonstration"
+
+msgid "Ladataan tila…"
+msgstr "Laddar status…"
+
+msgid "Tämä mielenosoitus ei ole toistuva."
+msgstr "Den här demonstrationen är inte återkommande."
+
+msgid "Virhe tilan hakemisessa:"
+msgstr "Fel vid hämtning av status:"
+
+msgid "Mielenosoitus on jäädytetty."
+msgstr "Demonstrationen är fryst."
+
+msgid "Mielenosoitus ei ole jäädytetty."
+msgstr "Demonstrationen är inte fryst."
+
+msgid "Poista jäädytys"
+msgstr "Ta bort frysningen"
+
+msgid "Jäädytä"
+msgstr "Frys"
+
+msgid "Virhe:"
+msgstr "Fel:"
+
+msgid "Vain alikokoukset voidaan jäädyttää."
+msgstr "Endast underevenemang kan frysas."
+
+msgid "Emokokousta ei löytynyt; jäädytys epäonnistui."
+msgstr "Huvudevenemanget hittades inte; frysningen misslyckades."
+
+msgid "Mielenosoitus on nyt jäädytetty."
+msgstr "Demonstrationen är nu fryst."
+
+msgid "Vain alikokoukset voidaan tarkistaa."
+msgstr "Endast underevenemang kan kontrolleras."
+
+msgid "Emokokousta ei löytynyt."
+msgstr "Huvudevenemanget hittades inte."
+
+msgid "Vain alikokoukset voidaan jäädyttää tai vapauttaa."
+msgstr "Endast underevenemang kan frysas eller frigöras."
+
+msgid "Emokokousta ei löytynyt; vapautus epäonnistui."
+msgstr "Huvudevenemanget hittades inte; frigörningen misslyckades."
+
+msgid "Mielenosoitus on nyt vapautettu jäädytyksestä."
+msgstr "Demonstrationens frysning har nu tagits bort."
+
+msgid "Mielenosoitus poistettu onnistuneesti."
+msgstr "Demonstrationen har raderats."
+
+msgid "Ilmoittajaa ei löytynyt."
+msgstr "Anmälaren hittades inte."
+
+msgid "JSON-sisältö puuttuu"
+msgstr "JSON-innehåll saknas"
+
+msgid "Kenttä 'address' tai 'city' puuttuu"
+msgstr "Fältet 'address' eller 'city' saknas"
+
+msgid "Koordinaatteja ei löytynyt"
+msgstr "Inga koordinater hittades"
+
+msgid "Mielenosoitus hyväksyttiin!"
+msgstr "Demonstrationen godkändes!"
+
+msgid "Mielenosoitus on jo hyväksytty"
+msgstr "Demonstrationen är redan godkänd"
+
+msgid "Mielenosoitus hylättiin!"
+msgstr "Demonstrationen avslogs!"
+
+msgid "Mielenosoitus on jo hylätty"
+msgstr "Demonstrationen är redan avslagen"
+
+msgid "Virheellinen tunniste"
+msgstr "Ogiltig identifierare"
+
+msgid "Mielenosoitus merkitty perutuksi."
+msgstr "Demonstrationen har markerats som inställd."
