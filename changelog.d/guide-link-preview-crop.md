@@ -1,1 +1,1 @@
-- The organizer guide now says that link previews may crop an uploaded picture to about 1.91:1, so important content should stay away from the top and bottom edges. It also no longer says that shared links usually use a separate automatic picture: your own picture is shown, and the automatic one only when there is none.
+- The organizer guide now says that link previews may crop an uploaded picture at the top and bottom. It also no longer says that shared links usually use a separate automatic picture: your own picture is shown, and the automatic one only when there is none.

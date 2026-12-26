@@ -197,10 +197,9 @@ export function GuidesContent() {
                 <p className="guide-kicker">Suositus</p>
                 <h3>Suositeltu koko: vähintään 1200 × 675 pikseliä</h3>
                 <p>1600 × 900 tai suurempi toimii erinomaisesti. Alle 800 × 450 pikselin kuva ei yleensä riitä terävään koko sivun levyiseen esitykseen.</p>
-                <p>Linkin esikatselussa (esimerkiksi somessa ja pikaviesteissä) kuva voidaan rajata kuvasuhteeseen noin 1,91:1, jolloin ylä- ja alareunasta jää hieman pois. Pidä siksi tärkeä sisältö irti ylä- ja alareunoista.</p>
                 <ul className="guide-compact-list">
                   <li><i className="fas fa-check" aria-hidden="true" /> PNG, JPG ja WebP käyvät</li>
-                  <li><i className="fas fa-check" aria-hidden="true" /> Jätä reunoille hieman tyhjää</li>
+                  <li><i className="fas fa-check" aria-hidden="true" /> Jätä reunavaraa: esikatselu voi rajata ylä- ja alareunaa</li>
                   <li><i className="fas fa-check" aria-hidden="true" /> Käytä vähän tekstiä ja vahvaa kontrastia</li>
                 </ul>
               </div>
@@ -211,7 +210,7 @@ export function GuidesContent() {
               <article><i className="fas fa-th-large" aria-hidden="true" /><h3>Etusivun kortit</h3><p>Oma tapahtumakuva näkyy ensisijaisesti korteissa. Kuvaa voidaan rajata kortin muotoon.</p></article>
               <article><i className="fas fa-mobile-alt" aria-hidden="true" /><h3>Mobiililista</h3><p>Pidä ihmiset, sanat ja logot keskialueella, jotta ne eivät jää rajauksen ulkopuolelle.</p></article>
               <article><i className="fas fa-window-maximize" aria-hidden="true" /><h3>Tapahtumasivu</h3><p>Kuva näkyy leveässä galleriassa. Hyvin pieniä kuvia ei venytetä sumeiksi.</p></article>
-              <article><i className="fas fa-share-alt" aria-hidden="true" /><h3>Linkkien jaot</h3><p>Oma kuvasi näkyy myös linkin esikatselussa. Ilman omaa kuvaa käytetään automaattisesti tehtyä esikatselukuvaa.</p></article>
+              <article><i className="fas fa-share-alt" aria-hidden="true" /><h3>Linkkien jaot</h3><p>Esikatselussa näkyy oma kuvasi, muuten automaattinen kuva.</p></article>
             </div>
 
             <div className="guide-note guide-note-blue" id="auto-preview">
@@ -278,7 +277,7 @@ export function GuidesContent() {
               </details>
               <details>
                 <summary>Mikä on automaattinen esikatselukuva?<i className="fas fa-plus" aria-hidden="true" /></summary>
-                <p>Se on tapahtuman tiedoista luotu erillinen automaattinen esikatselukuva. Sitä käytetään linkkien esikatselussa, kun tapahtumalla ei ole omaa kuvaa.</p>
+                <p>Se on tapahtuman tiedoista luotu kuva, joka näkyy linkin esikatselussa, jos omaa kuvaa ei ole.</p>
               </details>
               <details>
                 <summary>Mistä tiedän, menikö ilmoitus perille?<i className="fas fa-plus" aria-hidden="true" /></summary>
