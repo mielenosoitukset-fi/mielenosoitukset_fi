@@ -82,7 +82,10 @@ from mielenosoitukset_fi.utils.public_pagination import (
     PUBLIC_DEMONSTRATION_ORDER, public_page_args, public_page_metadata,
 )
 from mielenosoitukset_fi.utils.analytics import log_demo_view
+from mielenosoitukset_fi.utils import render_signals
 from mielenosoitukset_fi.utils.site_analytics import (
+    BOT,
+    classify_device,
     record_beacon_event,
     record_public_app_pageview,
     record_event_for_request,
@@ -1187,6 +1190,14 @@ def add_api_routes(app):
             return jsonify(matches=[])
 
 
+# A transparent 1x1 GIF, the answer of the render signal route.
+_RENDER_SIGNAL_GIF = (
+    b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\x00\x00\x00"
+    b"!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00"
+    b"\x02\x02D\x01\x00;"
+)
+
+
 def init_routes(app):
     """Register public routes, request hooks, and template context processors."""
     from mielenosoitukset_fi.utils.cache import cache
@@ -1410,6 +1421,33 @@ def init_routes(app):
             payload = None
         record_web_vital(payload)
         return jsonify({"ok": True})
+
+    def _render_signal_gif(status=200):
+        response = Response(_RENDER_SIGNAL_GIF, status=status, mimetype="image/gif")
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.route("/api/analytics/render-signal")
+    @_optional_limit("120 per minute", on_breach=lambda _limit: _render_signal_gif(429))
+    def render_signal():
+        """Count one render signal; the answer is the same image in every case.
+
+        The route itself reads and writes no session and sets no new cookie; a
+        browser that already has a session cookie may get its own cookie again,
+        as with the other beacons. It reads no user and stores no request details.
+        """
+        signal, kind = request.args.get("s"), request.args.get("k")
+        try:
+            if render_signals.signals_enabled(current_app.config) and render_signals.should_count(
+                request.method, signal, kind, request.headers,
+                classify_device(request.headers.get("User-Agent")) == BOT,
+            ):
+                render_signals.count_signal(
+                    mongo[render_signals.COLLECTION_NAME], signal, kind
+                )
+        except Exception:
+            logger.exception("Render signal counting failed")
+        return _render_signal_gif()
 
     @app.route("/api-docs/")
     def api_docs():

@@ -404,6 +404,13 @@ class Config:
         # false to stop recording (dashboards keep working on existing data).
         cls.SITE_ANALYTICS_ENABLED = bool(config.get("SITE_ANALYTICS_ENABLED", True))
 
+        # Daily counts of page views by render signal (how many run no
+        # JavaScript). Off unless set to true; SITE_ANALYTICS_ENABLED must also
+        # be on. A quoted "false" stays off.
+        cls.SITE_ANALYTICS_RENDER_SIGNALS_ENABLED = str(
+            config.get("SITE_ANALYTICS_RENDER_SIGNALS_ENABLED", False)
+        ).strip().lower() in {"true", "1", "yes", "on"}
+
         # Distinct-visitor counting on top of the same pageview signal. It
         # stores only a weekly-rotating hash of the trusted client IP plus the
         # coarse device bucket: no raw IP, no user agent, no cookie, no
