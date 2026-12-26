@@ -1,0 +1,1 @@
+- The design system documents now describe the plain, left-aligned page heading as the standard for public pages and list where gradient heroes remain. No page changes its look.
