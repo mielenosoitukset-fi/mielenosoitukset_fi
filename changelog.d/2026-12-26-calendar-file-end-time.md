@@ -1,3 +1,0 @@
-- The calendar file of a one-day demonstration now ends at its stored end time, not always two hours after the start.
-- Calendar file times are written in UTC (read as Finnish time), so they stay right in calendars set to another time zone.
-- The calendar attachment of the reminder email now has the same end date and end time as the download.
