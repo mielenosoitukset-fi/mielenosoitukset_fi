@@ -1,5 +1,5 @@
 """The calendar file of a demonstration: its end time, its time zone and the
-reminder e-mail attachment (REQ-2026-0835). All events here are made up."""
+reminder e-mail attachment. All events here are made up."""
 import io
 from datetime import date, time
 from types import SimpleNamespace
