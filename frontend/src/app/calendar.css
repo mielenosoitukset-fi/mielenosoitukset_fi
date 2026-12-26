@@ -68,3 +68,9 @@
   .month-calendar-panel, .year-calendar-months .month-calendar-panel { padding-inline: .2rem; }
   .month-calendar-grid, .year-calendar-months .month-calendar-grid { border-spacing: 1px; }
 }
+/* "Mielenosoituskalenteri" is estimated at 12.8 em wide (13 leaves a little slack). Shrink the h1
+   so the word fits a phone at default text size. With enlarged text the 1.35rem floor keeps it
+   large, and the global h1 overflow-wrap breaks it instead of letting it run off the screen. */
+@media (max-width: 420px) {
+  .month-calendar h1 { font-size: clamp(1.35rem, calc((100vw - 2rem) / 13), 1.8rem); }
+}
