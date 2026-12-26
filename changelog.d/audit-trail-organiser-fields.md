@@ -1,0 +1,1 @@
+- The audit trail applies the personal data rule to every organiser field, also nested ones.

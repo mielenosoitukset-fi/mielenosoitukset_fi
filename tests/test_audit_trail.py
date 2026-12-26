@@ -232,3 +232,23 @@ def test_private_organizers_are_masked_in_new_events():
     assert kept["title"] == "T"
     insert = describe_command("insert", {"insert": "demonstrations", "documents": [{"_id": demo_id, "organizers": organizers}]})
     assert "Salainen" not in str(insert)
+
+
+def test_organiser_details_are_masked_at_every_level():
+    unlinked = {"name": "Testi Henkilö", "email": "testi@example.test"}
+    private = {"name": "Malli Toinen", "organization_id": "o2", "is_private": True,
+               "social_media_links": {"web": "https://example.test/malli"}, "aliases": ["Malli Kolmas"]}
+    public = {"name": "Julkinen yhdistys", "organization_id": "o1"}
+    for command in (
+        {"insert": "demonstrations", "documents": [{"_id": ObjectId(), "organizers": [unlinked, private, public]}]},
+        {"update": "demonstrations", "updates": [{"q": {}, "u": {"$push": {"organizers": {"$each": [unlinked, private]}}}}]},
+        {"update": "demonstrations", "updates": [{"q": {}, "u": {"$set": {"organizers.0": unlinked,
+                                                                      "organizers.1.name": "Testi Henkilö"}}}]},
+    ):
+        text = str(describe_command(next(iter(command)), command))
+        for leak in ("Testi Henkilö", "testi@example.test", "Malli Toinen", "example.test/malli", "Malli Kolmas"):
+            assert leak not in text
+    old_form = {"insert": "demonstrations", "documents": [{"organizers": ["Testi Henkilö"]}]}
+    assert "Testi Henkilö" not in str(describe_command("insert", old_form))
+    kept = describe_command("insert", {"insert": "demonstrations", "documents": [{"organizers": [public]}]})
+    assert kept["change"][0]["organizers"][0] == public
