@@ -18768,3 +18768,90 @@ msgstr "The description field did not load, but what you have typed comes back w
 #: mielenosoitukset_fi/templates/submit_react.html
 msgid "Lataa sivu uudelleen"
 msgstr "Reload the page"
+
+msgid "Jäädytyksen hallinta"
+msgstr "Freeze management"
+
+msgid "Ei toistuva mielenosoitus"
+msgstr "Not a recurring demonstration"
+
+msgid "Ladataan tila…"
+msgstr "Loading status…"
+
+msgid "Tämä mielenosoitus ei ole toistuva."
+msgstr "This demonstration is not recurring."
+
+msgid "Virhe tilan hakemisessa:"
+msgstr "Error fetching status:"
+
+msgid "Mielenosoitus on jäädytetty."
+msgstr "The demonstration is frozen."
+
+msgid "Mielenosoitus ei ole jäädytetty."
+msgstr "The demonstration is not frozen."
+
+msgid "Poista jäädytys"
+msgstr "Unfreeze"
+
+msgid "Jäädytä"
+msgstr "Freeze"
+
+msgid "Virhe:"
+msgstr "Error:"
+
+msgid "Vain alikokoukset voidaan jäädyttää."
+msgstr "Only child events can be frozen."
+
+msgid "Emokokousta ei löytynyt; jäädytys epäonnistui."
+msgstr "Parent event not found; freezing failed."
+
+msgid "Mielenosoitus on nyt jäädytetty."
+msgstr "The demonstration is now frozen."
+
+msgid "Vain alikokoukset voidaan tarkistaa."
+msgstr "Only child events can be checked."
+
+msgid "Emokokousta ei löytynyt."
+msgstr "Parent event not found."
+
+msgid "Vain alikokoukset voidaan jäädyttää tai vapauttaa."
+msgstr "Only child events can be frozen or unfrozen."
+
+msgid "Emokokousta ei löytynyt; vapautus epäonnistui."
+msgstr "Parent event not found; unfreezing failed."
+
+msgid "Mielenosoitus on nyt vapautettu jäädytyksestä."
+msgstr "The demonstration has now been unfrozen."
+
+msgid "Mielenosoitus poistettu onnistuneesti."
+msgstr "Demonstration deleted successfully."
+
+msgid "Ilmoittajaa ei löytynyt."
+msgstr "Submitter not found."
+
+msgid "JSON-sisältö puuttuu"
+msgstr "Missing JSON payload"
+
+msgid "Kenttä 'address' tai 'city' puuttuu"
+msgstr "Missing 'address' or 'city'"
+
+msgid "Koordinaatteja ei löytynyt"
+msgstr "No coordinates found"
+
+msgid "Mielenosoitus hyväksyttiin!"
+msgstr "The demonstration was approved!"
+
+msgid "Mielenosoitus on jo hyväksytty"
+msgstr "The demonstration is already approved"
+
+msgid "Mielenosoitus hylättiin!"
+msgstr "The demonstration was rejected!"
+
+msgid "Mielenosoitus on jo hylätty"
+msgstr "The demonstration is already rejected"
+
+msgid "Virheellinen tunniste"
+msgstr "Invalid identifier"
+
+msgid "Mielenosoitus merkitty perutuksi."
+msgstr "Demonstration marked as cancelled."

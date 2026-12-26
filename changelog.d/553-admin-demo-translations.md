@@ -1,0 +1,1 @@
+- The freeze and not-recurring dialogs, the tag and route point remove buttons, and the JSON messages of the admin demonstration views now follow the translation system.
