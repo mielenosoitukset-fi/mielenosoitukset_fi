@@ -10,6 +10,7 @@ from mielenosoitukset_fi.utils.migrations import (
     migration_008_visitor_analytics,
     migration_009_fresh_step_up,
     migration_010_web_vitals,
+    migration_011_render_signals,
 )
 
 
@@ -53,6 +54,11 @@ MIGRATIONS = [
         "id": "010_web_vitals",
         "description": "Add bounded daily histograms for anonymous Web Vitals.",
         "run": migration_010_web_vitals.migrate_web_vitals,
+    },
+    {
+        "id": "011_render_signals",
+        "description": "Add indexes and retention for daily render signal counters.",
+        "run": migration_011_render_signals.migrate_render_signals,
     },
 ]
 
