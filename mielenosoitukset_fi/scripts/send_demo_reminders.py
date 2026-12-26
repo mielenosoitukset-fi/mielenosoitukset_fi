@@ -198,9 +198,12 @@ def calendar_attachment_name(title, date, stage):
     name = re.sub(r"[^\w.-]+", "_", title or "")[:80].strip("_.-")
     return f"{name or 'mielenosoitus'}_{date}_{stage}.ics"
 
-def send_email_later(send_time, template_name, subject, recipients, context, attachments):
+def send_email_later(send_time, template_name, subject, recipients, context, attachments,
+                     reminder=None, stage=None, db=None):
     """
-    Wait until send_time, send email, and clean up temp files.
+    Wait until send_time, queue the email, record the stage, and clean up temp files.
+
+    The email queue sends the message and handles its retries.
 
     Parameters
     ----------
@@ -216,6 +219,12 @@ def send_email_later(send_time, template_name, subject, recipients, context, att
         Context for the email template.
     attachments : list of dict
         List of attachments with keys: ``filename``, ``path``, ``mime_type``.
+    reminder : dict, optional
+        Reminder document whose stage is recorded once the email is in the queue.
+    stage : str, optional
+        Reminder stage to record.
+    db : Database, optional
+        Database instance for updating sent stages.
     """
     now = datetime.now()
     delay_seconds = (send_time - now).total_seconds()
@@ -239,14 +248,27 @@ def send_email_later(send_time, template_name, subject, recipients, context, att
         else:
             fixed_attachments.append({k: v for k, v in att.items() if k != "path"})
 
+    # Another run may have recorded the stage after this one was prepared. A stage
+    # that was already recorded at that point is being sent again on purpose.
+    if reminder and stage not in reminder.get("sent_stages", []):
+        if not db["demo_reminders"].find_one({"_id": reminder["_id"], "sent_stages": {"$ne": stage}}, {"_id": 1}):
+            return
+
+    # Raises unless the queue confirms that it has stored the email.
     email_sender.queue_email(
         template_name=template_name,
         subject=subject,
         recipients=recipients,
         context=context,
         attachments=fixed_attachments,
+        require_acknowledged=True,
     )
-    email_sender._die_when_no_jobs()
+    if reminder:
+        db["demo_reminders"].update_one(
+            {"_id": reminder["_id"]},
+            {"$addToSet": {"sent_stages": stage}}
+        )
+        logger.info("Queued a reminder of demonstration %s (%s)", context.get("demo_id"), stage)
 
 def schedule_reminder(reminder, demo_obj, demo_date, demo_time, stage, db):
     """
@@ -331,13 +353,7 @@ def schedule_reminder(reminder, demo_obj, demo_date, demo_time, stage, db):
                     "demo_id": str(demo_obj._id),
                     "demo_path": demo_path,
                 },
-                attachments)
-
-    # Mark as sent immediately to avoid duplicates
-    db["demo_reminders"].update_one(
-        {"_id": reminder["_id"]},
-        {"$push": {"sent_stages": stage}}
-    )
+                attachments, reminder, stage, db)
 
     scheduler.enterabs(send_at, 1, _send_scheduled_reminder, argument=argument)
 

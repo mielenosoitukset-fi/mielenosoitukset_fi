@@ -58,7 +58,7 @@ def test_attachment_name_is_readable(title, expected):
 def test_calendar_file_is_read_and_removed(db, scheduler, monkeypatch):
     queued = []
     monkeypatch.setattr(send_demo_reminders, "email_sender", SimpleNamespace(
-        queue_email=lambda **kwargs: queued.append(kwargs), _die_when_no_jobs=lambda: True))
+        queue_email=lambda **kwargs: queued.append(kwargs)))
     demo = _demo("Ääni kaikille")
     reminder = _reminder(db, demo, user_email="muistutus@example.test")
     send_demo_reminders.schedule_reminder(reminder, demo, date(2030, 1, 1), time(12, 0), "day_of", db)
@@ -67,7 +67,7 @@ def test_calendar_file_is_read_and_removed(db, scheduler, monkeypatch):
     path = Path(attachment["path"])
     assert path.name.startswith("reminder-") and path.suffix == ".ics"
     assert attachment["filename"] == "Ääni_kaikille_2030-01-01_day_of.ics"
-    assert _stages(db, reminder) == ["day_of"]
+    assert _stages(db, reminder) == []
 
     send_demo_reminders.send_email_later(datetime(2000, 1, 1), *argument[1:])
 
@@ -75,6 +75,7 @@ def test_calendar_file_is_read_and_removed(db, scheduler, monkeypatch):
     assert sent["content"].startswith(b"BEGIN:VCALENDAR")
     assert "SUMMARY:Ääni kaikille".encode("utf-8") in sent["content"]
     assert not path.exists()
+    assert _stages(db, reminder) == ["day_of"]
 
 
 def test_reminders_are_prepared_one_by_one(db, scheduler, monkeypatch):
@@ -93,7 +94,7 @@ def test_reminders_are_prepared_one_by_one(db, scheduler, monkeypatch):
         db.demonstrations.delete_many({"_id": {"$in": list(demos)}})
 
     every_stage = [stage for stage, _ in send_demo_reminders.REMINDER_STAGES]
-    assert [_stages(db, reminder) for reminder in reminders] == [[], [], every_stage]
+    assert [_stages(db, reminder) for reminder in reminders] == [[], [], []]
     assert [argument[3] for _, argument in scheduler.calls] == [["kaksi@example.test"]] * len(every_stage)
     assert scheduler.runs == 1
 
