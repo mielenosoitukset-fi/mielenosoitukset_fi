@@ -14104,6 +14104,38 @@ msgstr "Saving could not be verified. Check the page visibility and try again if
 msgid "Tapaus on jo suljettu."
 msgstr "Case is already closed."
 
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Tapausta ei löydy."
+msgstr "Case not found."
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Tapaus suljettu onnistuneesti."
+msgstr "The case was closed successfully."
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Tapaus ei ole suljettu."
+msgstr "The case is not closed."
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Syytä ei annettu."
+msgstr "No reason was given."
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Tapaus avattu uudelleen onnistuneesti."
+msgstr "The case was reopened successfully."
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Mielenosoitusta ei löydy."
+msgstr "Demonstration not found."
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Peruutuksen hyväksyntä epäonnistui."
+msgstr "Approving the cancellation failed."
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Eskalointi poistettiin."
+msgstr "The escalation was removed."
+
 #: mielenosoitukset_fi/admin
 msgid "Tapaus siirretty eteenpäin: %(name)s."
 msgstr "Case forwarded: %(name)s."

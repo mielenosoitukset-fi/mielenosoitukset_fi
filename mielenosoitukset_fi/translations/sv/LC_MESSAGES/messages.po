@@ -14448,6 +14448,38 @@ msgstr "Det gick inte att bekräfta att ändringen sparades. Kontrollera sidorna
 msgid "Tapaus on jo suljettu."
 msgstr "Ärendet är redan stängt."
 
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Tapausta ei löydy."
+msgstr "Ärendet hittades inte."
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Tapaus suljettu onnistuneesti."
+msgstr "Ärendet har stängts."
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Tapaus ei ole suljettu."
+msgstr "Ärendet är inte stängt."
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Syytä ei annettu."
+msgstr "Ingen orsak angavs."
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Tapaus avattu uudelleen onnistuneesti."
+msgstr "Ärendet har öppnats på nytt."
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Mielenosoitusta ei löydy."
+msgstr "Demonstrationen hittades inte."
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Peruutuksen hyväksyntä epäonnistui."
+msgstr "Det gick inte att godkänna avbokningen."
+
+#: mielenosoitukset_fi/admin/admin_case_bp.py
+msgid "Eskalointi poistettiin."
+msgstr "Eskaleringen togs bort."
+
 #: mielenosoitukset_fi/admin
 msgid "Tapaus siirretty eteenpäin: %(name)s."
 msgstr "Ärendet har skickats vidare: %(name)s."

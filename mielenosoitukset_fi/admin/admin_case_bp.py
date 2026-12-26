@@ -1338,10 +1338,10 @@ def developer_decision(case_id):
 def close_case(case_id):
     case = Case.get(case_id)
     if not case:
-        return jsonify({"success": False, "error": "Tapausta ei löydy."}), 404
+        return jsonify({"success": False, "error": _("Tapausta ei löydy.")}), 404
 
     if case.meta.get("closed", False):
-        return jsonify({"success": False, "error": "Tapaus on jo suljettu."}), 400
+        return jsonify({"success": False, "error": _("Tapaus on jo suljettu.")}), 400
     try:
         metadata, schema = case_reasons.parse_reason(
             request.get_json(silent=True), case_reasons.CLOSE_KEYS, mongo, case_id=case._id,
@@ -1367,7 +1367,7 @@ def close_case(case_id):
 
     flash_message(_("Tapaus suljettu."), "success")
 
-    return jsonify({"success": True, "message": "Tapaus suljettu onnistuneesti."})
+    return jsonify({"success": True, "message": _("Tapaus suljettu onnistuneesti.")})
 
 
 @admin_case_bp.route("/<case_id>/reopen/", methods=["POST"])
@@ -1377,13 +1377,13 @@ def close_case(case_id):
 def reopen_case(case_id):
     case = Case.get(case_id)
     if not case:
-        return jsonify({"success": False, "error": "Tapausta ei löydy."}), 404
+        return jsonify({"success": False, "error": _("Tapausta ei löydy.")}), 404
 
     reason = (request.json.get("reason") or "").strip()
     if not case.meta.get("closed", False):
-        return jsonify({"success": False, "error": "Tapaus ei ole suljettu."}), 400
+        return jsonify({"success": False, "error": _("Tapaus ei ole suljettu.")}), 400
     if not reason:
-        return jsonify({"success": False, "error": "Syytä ei annettu."}), 400
+        return jsonify({"success": False, "error": _("Syytä ei annettu.")}), 400
 
     case._add_history_entry({
         "timestamp": utcnow(),
@@ -1404,7 +1404,7 @@ def reopen_case(case_id):
 
     flash_message(_("Tapaus avattu uudelleen."), "success")
 
-    return jsonify({"success": True, "message": "Tapaus avattu uudelleen onnistuneesti."})
+    return jsonify({"success": True, "message": _("Tapaus avattu uudelleen onnistuneesti.")})
 
 
 
@@ -1661,7 +1661,7 @@ def approve_cancellation(case_id):
 
     demo = mongo.demonstrations.find_one({"_id": ObjectId(case.demo_id)})
     if not demo:
-        return jsonify({"success": False, "error": "Mielenosoitusta ei löydy."}), 404
+        return jsonify({"success": False, "error": _("Mielenosoitusta ei löydy.")}), 404
 
     if demo.get("cancelled"):
         return jsonify({"success": True, "status": "already_cancelled"})
@@ -1682,7 +1682,7 @@ def approve_cancellation(case_id):
         )
     except Exception:
         logger.exception("Failed to approve cancellation for case %s", case_id)
-        return jsonify({"success": False, "error": "Peruutuksen hyväksyntä epäonnistui."}), 500
+        return jsonify({"success": False, "error": _("Peruutuksen hyväksyntä epäonnistui.")}), 500
 
     timestamp = utcnow()
     mongo.cases.update_one(
@@ -1860,7 +1860,7 @@ def deescalate_case(case_id):
         #    f"{current_user.username} de-escalated case {case_id}", case_id
         #)
 
-        return jsonify({"success": True, "message": "Case de-escalated successfully."}), 200
+        return jsonify({"success": True, "message": _("Eskalointi poistettiin.")}), 200
 
     except Exception as e:
         logger.error(f"De-escalation failed for case {case_id}: {e}")
