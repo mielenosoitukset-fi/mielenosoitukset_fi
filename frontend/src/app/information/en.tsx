@@ -313,7 +313,7 @@ export function GuidesContentEn() {
                 <p>1600 × 900 or larger works very well. An image smaller than 800 × 450 pixels is usually not enough for a sharp full-width display.</p>
                 <ul className="guide-compact-list">
                   <li><i className="fas fa-check" aria-hidden="true" /> PNG, JPG and WebP are fine</li>
-                  <li><i className="fas fa-check" aria-hidden="true" /> Leave a little empty space around the edges</li>
+                  <li><i className="fas fa-check" aria-hidden="true" /> Leave margins: previews may crop the top and bottom</li>
                   <li><i className="fas fa-check" aria-hidden="true" /> Use little text and strong contrast</li>
                 </ul>
               </div>
@@ -324,7 +324,7 @@ export function GuidesContentEn() {
               <article><i className="fas fa-th-large" aria-hidden="true" /><h3>Front page cards</h3><p>Your own event image is shown first in the cards. The image may be cropped to the shape of the card.</p></article>
               <article><i className="fas fa-mobile-alt" aria-hidden="true" /><h3>Mobile list</h3><p>Keep people, words and logos in the middle so that they do not fall outside the crop.</p></article>
               <article><i className="fas fa-window-maximize" aria-hidden="true" /><h3>Event page</h3><p>The image is shown in a wide gallery. Very small images are not stretched into a blur.</p></article>
-              <article><i className="fas fa-share-alt" aria-hidden="true" /><h3>Shared links</h3><p>Social media services usually use a separate automatic preview image.</p></article>
+              <article><i className="fas fa-share-alt" aria-hidden="true" /><h3>Shared links</h3><p>Previews show your own picture, or else an automatic one.</p></article>
             </div>
 
             <div className="guide-note guide-note-blue" id="auto-preview">
@@ -391,7 +391,7 @@ export function GuidesContentEn() {
               </details>
               <details>
                 <summary>What is the automatic preview image?<i className="fas fa-plus" aria-hidden="true" /></summary>
-                <p>It is a separate preview image created automatically from the details of the event. It is usually used in shared links and on Mastodon.</p>
+                <p>It is made from the event details. Link previews show it when the event has no picture of its own.</p>
               </details>
               <details>
                 <summary>How do I know whether my submission went through?<i className="fas fa-plus" aria-hidden="true" /></summary>

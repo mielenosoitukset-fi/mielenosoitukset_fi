@@ -53,6 +53,10 @@ use the first image from `gallery_images`, `images`, `img`, `cover_picture` or
 uploads are stored as `DEM/demo_pics-N`. Without an upload, `preview_image` is
 used, and without either the site default `og-default.jpg`.
 
+A link preview may crop an uploaded picture. Many apps show it at about 1.91:1,
+so a 16:9 picture loses a little at the top and at the bottom. The organizer
+guide (`/ohjeet`) says so.
+
 Older events have a generated preview copied into `cover_picture`, which made
 cards keep showing an outdated square image. Those copies no longer count as
 covers.
