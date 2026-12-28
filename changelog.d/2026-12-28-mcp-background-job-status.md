@@ -1,0 +1,1 @@
+- The admin MCP has a new read-only tool, `list_background_jobs`, that shows each background job's schedule, latest run status and times, and next run, or one job by key. It requires the admin scope (tokens with `mcp.admin` have it) and cannot run or change jobs.

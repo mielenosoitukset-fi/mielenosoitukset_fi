@@ -25,6 +25,7 @@ from mielenosoitukset_fi.utils.audit_trail import set_request_actor
 from mielenosoitukset_fi.utils.admin.organizers import collect_admin_organizers
 from mielenosoitukset_fi.database_manager import DatabaseManager
 from mielenosoitukset_fi.api.exceptions import ApiException
+from mielenosoitukset_fi.background_jobs.status_view import job_status
 from mielenosoitukset_fi.utils.classes.Case import Case
 from mielenosoitukset_fi.utils.classes.Demonstration import Demonstration
 from mielenosoitukset_fi.utils.classes.Organization import Organization
@@ -1068,6 +1069,15 @@ def _reopen_case(arguments: dict[str, Any], token_entry: dict[str, Any]) -> dict
     return _serialize_result({"updated": True, "case_id": case_id, "closed": False})
 
 
+def _list_background_jobs(arguments: dict[str, Any], token_entry: dict[str, Any]) -> dict[str, Any]:
+    """Read-only: never runs, enables, disables or reschedules a job."""
+    _require_scope(token_entry, "admin")
+    job_manager = current_app.extensions.get("job_manager")
+    if not job_manager:
+        raise LookupError("Background job manager is not available in this environment")
+    return _serialize_result(job_status(job_manager.list_jobs(), arguments.get("key")))
+
+
 def _oauth_error_redirect(redirect_uri: str, *, error: str, state: str | None = None, description: str | None = None):
     params = {"error": error}
     if state:
@@ -1342,6 +1352,17 @@ TOOLS: dict[str, dict[str, Any]] = {
             },
         },
         "handler": _reopen_case,
+    },
+    "list_background_jobs": {
+        "description": (
+            "Show the state and latest run of the background jobs, or of one job by key. "
+            "Read-only; requires the admin scope."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {"key": {"type": "string"}},
+        },
+        "handler": _list_background_jobs,
     },
 }
 
