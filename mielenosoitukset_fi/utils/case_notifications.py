@@ -10,7 +10,8 @@ case rights everywhere (full admins and global case grants) always get the
 mail; admins with only city-scoped case rights get it when they opt in on the
 case list (``users.case_notice_emails``). Each case records who was notified
 and who was mailed (``notified_users``) and shows it on the case page. The
-shared support inbox keeps its existing mails.
+shared support inbox keeps its existing mails. For new demonstrations the
+personal moderation mail also serves as the case email for its recipients.
 
 Delivery runs as a background job so it covers every place that opens a case
 (Flask routes, scripts, the Go API) and retries after a failure. A stable
@@ -28,7 +29,7 @@ from datetime import timedelta
 
 from bson import ObjectId
 
-from mielenosoitukset_fi.utils import admin_alerts
+from mielenosoitukset_fi.utils import admin_alerts, moderation_mail
 from mielenosoitukset_fi.utils.scope_grants import live_grant_filter
 from mielenosoitukset_fi.utils.case_access import case_scope_query, global_case_permission
 from mielenosoitukset_fi.utils.logger import logger
@@ -204,6 +205,9 @@ def notify_case(db, case, users=None, email_sender=None):
     """
     recipients = case_recipients(db, case["_id"], users=users)
     payload = _payload(db, case)
+    covered = set()
+    if email_sender is not None and case.get("type") == "new_demo" and case.get("demo_id"):
+        covered = moderation_mail.initial_recipients(db, case["demo_id"])
     notified = []
     for doc, user in recipients:
         user_id = doc["_id"]
@@ -220,7 +224,9 @@ def notify_case(db, case, users=None, email_sender=None):
         email = (doc.get("email") or "").strip()
         if email_sender is not None and result.upserted_id is not None and email and wants_email(doc, user):
             try:
-                _queue_email(email_sender, email, case, payload, user_id=user_id)
+                if email.casefold() not in covered:
+                    _queue_email(email_sender, email, case, payload, user_id=user_id)
+                # As for case mail, emailed means queued, not SMTP confirmation.
                 db.notifications.update_one({"_id": f"case:{case['_id']}:{user_id}"}, {"$set": {"emailed": True}})
             except Exception:
                 logger.exception("Failed to queue case notice mail for case %s", case.get("_id"))
@@ -300,6 +306,11 @@ def deliver_pending(db, now=None, limit=100, email_sender=None):
     delivered = 0
     for case in cases:
         try:
+            # Go creates the case before preparing its recipient-specific jobs.
+            # Leave it unclaimed for the next pass while preparation is active.
+            if (email_sender is not None and case.get("type") == "new_demo" and case.get("demo_id")
+                    and moderation_mail.preparing_submission(db, case["demo_id"])):
+                continue
             known = {doc["_id"] for doc in users}
             case_users = users + [doc for doc in _org_admin_candidates(db, case["_id"]) if doc["_id"] not in known]
             notified = notify_case(db, case, users=case_users, email_sender=email_sender)
