@@ -179,3 +179,30 @@ def test_login_starts_conditional_passkey_mediation(live_server, browser_page):
     assert browser_page.evaluate(
         "window.__conditionalCredentialOptions.signal instanceof AbortSignal"
     )
+
+
+@pytest.mark.parametrize("reason", ["NotAllowedError", "AbortError", "TimeoutError", "NotFoundError"])
+def test_explicit_passkey_failure_offers_retry_and_password(live_server, browser_page, reason):
+    browser_page.goto(f"{live_server}/users/auth/login?next=/city/Helsinki")
+    browser_page.evaluate("""() => {
+      window.signInWithPasskey = (_, options) => {
+        window.nextPage = options.next;
+        return new Promise((resolve, reject) => {
+          window.cancelKey = name => reject(new DOMException('private details', name));
+        });
+      };
+    }""")
+    button = browser_page.locator("#passkey-login-btn")
+    button.click()
+    assert "Vahvista" in browser_page.locator("#passkey-hint[role=status]").inner_text()
+    assert browser_page.evaluate("window.nextPage") == "/city/Helsinki"
+    browser_page.evaluate("name => window.cancelKey(name)", reason)
+    alert = browser_page.locator("#error-message[role=alert]")
+    alert.wait_for(state="visible")
+    assert "salasanalla" in alert.inner_text()
+    assert "private details" not in alert.inner_text()
+    assert button.is_enabled()
+    assert browser_page.locator("#password").is_enabled()
+    browser_page.evaluate("() => {window.signInWithPasskey = (_, options) => Promise.resolve(options.next)}")
+    button.click()
+    browser_page.wait_for_url("**/city/Helsinki")
