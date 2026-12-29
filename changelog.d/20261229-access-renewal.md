@@ -1,0 +1,2 @@
+- Ylläpito-oikeuksien tarkistusviesti kertoo viimeisen vastauspäivän ja sisältää henkilökohtaisen vastauslinkin. Kun automaattiset muistutukset ovat käytössä, niitä tulee vain siihen asti, kunnes vastaat.
+- Jos et vastaa ajoissa, oikeuksiasi ei poisteta. Kun tarkistus on käytössä, vastaat viimeistään seuraavalla kirjautumiskerralla. Vain operatiivinen tiimi (OT) voi palauttaa keskeytyneet oikeudet. Ajoissa vastanneen oikeudet säilyvät tarkistuksen ajan.

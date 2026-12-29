@@ -19,6 +19,7 @@ LABELS = {
     "process_ui_translation_sync": ("Käyttöliittymäkäännösten Git-vienti", "Vie hyväksytyt käyttöliittymäkäännökset Git-haaraan tai pull requestiin, kun vienti on otettu käyttöön."),
     "auto_close_cases": ("Tapausten automaattinen sulkeminen", "Sulkee tapaukset, joiden mielenosoitus, ehdotus tai organisaation muutos on jo käsitelty muualla. Tapausluettelo ei sulje tapauksia itse."),
     "process_support_tickets": ("Tukipyyntöjen vastaanotto (tuki@)", "Hakee tuki@-postilaatikon viestit, luo niistä tukipyyntötapaukset, lähettää automaattivastaukset ja välittää KIIREELLINEN-merkityt jatkoviestit."),
+    "access_review_reminders": ("Ylläpito-oikeuksien tarkistus", "Pyytää ylläpitäjiä kertomaan, tarvitsevatko he yhä oikeuksiaan. Muistuttaa vastaamattomia, jos automaattiset viestit ovat käytössä."),
     "process_email_queue": ("Sähköpostijonon tyhjennys", "Lähettää jonoon jääneet viestit, vaikka niiden luonut prosessi olisi päättynyt."),
     "escalate_city_assignments": ("Kaupunkiylläpitäjän käsittelyn eskalointi (24 h)", "Siirtää kansalliselle tiimille mielenosoitukset, joita kaupunkiylläpitäjä ei ole käsitellyt vuorokaudessa."),
     "expire_undecided_demos": ("Päättämättömien menneiden mielenosoitusten sulkeminen", "Sulkee Vanhentunut-tilaan mielenosoitukset, joita kukaan ei hyväksynyt tai hylännyt ennen niiden päivää. Alle 14 päivää sitten menneiden ilmoittajille lähetetään anteeksipyyntöviesti, vanhemmat suljetaan hiljaa. EXPIRE_UNDECIDED_DEMOS=false kytkee pois."),
