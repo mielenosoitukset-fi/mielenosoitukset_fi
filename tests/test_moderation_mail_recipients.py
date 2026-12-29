@@ -47,3 +47,20 @@ def test_escalation_retry_keeps_personal_links_and_skips_acknowledged_recipients
     assert attempts == ['alice@example.test', 'bob@example.test', 'bob@example.test']
     final = db.demonstrations.find_one({'_id': demo_id})['city_assignment']['escalation_delivery']
     assert final['messages'] == saved['messages'] and final['delivered_indices'] == [0, 1]
+
+
+def test_only_delivered_recipients_are_covered_after_retries_run_out(db, seeded_data):
+    from mielenosoitukset_fi.utils.moderation_mail import MAX_ATTEMPTS, initial_recipients
+
+    demo_id = seeded_data["pending_demo_id"]
+    db.demo_notifications_queue.insert_one({
+        "demo_id": str(demo_id), "notification_type": "initial_submission",
+        "status": "error", "attempts": MAX_ATTEMPTS, "delivered_indices": [0],
+        "messages": [{"recipients": ["alice@example.test"]}, {"recipients": ["bob@example.test"]}],
+    })
+    for kind in ("go_confirmation", "admin_pending_reminder"):
+        db.demo_notifications_queue.insert_one({
+            "demo_id": demo_id, "notification_type": kind, "status": "completed",
+            "messages": [{"recipients": ["bob@example.test"]}],
+        })
+    assert initial_recipients(db, demo_id) == {"alice@example.test"}
