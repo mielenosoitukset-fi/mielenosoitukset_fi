@@ -105,7 +105,7 @@ def test_weekly_digest_goes_out_monday_once_with_only_matching_public_demos(db):
     assert "seuranta=peru#t=" in mail["body"] and "List-Unsubscribe-Post" in mail["extra_headers"]
 
 
-def test_weekly_digest_waits_for_monday_morning_and_never_repeats_a_demo(db):
+def test_weekly_digest_waits_for_monday_morning_and_claims_even_an_empty_week(db):
     confirmed(db)
     demo(db, "A", "2026-12-05")
     assert fs.send_digests(db, now=MONDAY - timedelta(days=1), environ=ON)["queued"] == 0  # Sunday
@@ -118,6 +118,35 @@ def test_weekly_digest_waits_for_monday_morning_and_never_repeats_a_demo(db):
     assert fs.send_digests(db, now=next_monday + timedelta(days=7), environ=ON)["queued"] == 1
     last = list(db.email_queue.find({}))[-1]["body"]
     assert "B" in last and "5.12.2026" not in last
+
+
+def test_weekly_digest_includes_prior_previews_but_stops_at_sunday(db):
+    # Helsinki Monday 09:00, in the ISO week spanning New Year.
+    monday = datetime(2026, 12, 28, 7, tzinfo=timezone.utc)
+    preview = demo(db, "Previously announced", "2026-12-28", tags=["ilmasto"])
+    confirmed(db, notified=[str(preview)])
+    demo(db, "Last Sunday", "2026-12-27")
+    demo(db, "This Sunday", "2027-01-03", start_time="23:59")
+    demo(db, "Next Monday", "2027-01-04", start_time="00:00")
+
+    assert fs.send_digests(db, now=monday, environ=ON)["queued"] == 1
+    body = db.email_queue.find_one({})["body"]
+    assert body.count("Previously announced") == 1
+    assert "This Sunday" in body
+    assert "Last Sunday" not in body and "Next Monday" not in body
+    assert fs.send_digests(db, now=monday + timedelta(hours=1), environ=ON)["queued"] == 0
+    assert fs.send_digests(db, now=monday + timedelta(days=7), environ=ON)["queued"] == 1
+    assert db.email_queue.count_documents({"body": {"$regex": "Next Monday"}}) == 1
+
+
+def test_future_only_match_waits_for_its_week_across_summer_time_change(db):
+    monday = datetime(2026, 3, 23, 7, tzinfo=timezone.utc)
+    confirmed(db)
+    demo(db, "Next week", "2026-03-30")
+    assert fs.send_digests(db, now=monday, dry_run=True, environ=ON)["weekly"] == 0
+    assert fs.send_digests(db, now=monday, environ=ON)["queued"] == 0
+    next_run = datetime(2026, 3, 30, 6, tzinfo=timezone.utc)
+    assert fs.send_digests(db, now=next_run, environ=ON)["queued"] == 1
 
 
 def test_instant_digest_baselines_first_then_batches_and_respects_the_caps(db):
