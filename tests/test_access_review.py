@@ -374,3 +374,17 @@ def test_late_answer_requires_ot_for_the_same_round_and_reply(orders, monkeypatc
         assert not access_review.lapsed_doc(holder())
         assert state() == "confirmed"
     assert verifier.get("/admin/hallinto/approve", query_string=query).status_code == 409
+
+
+def test_hand_partial_can_request_one_confirmation_link(app, db, clean_users, monkeypatch):
+    with app.app_context():
+        monkeypatch.setitem(app.config, "ACCESS_REVIEW_CONTACT_ENABLED", True)
+        uid = str(_add(db, "rajaus", role="city_admin", global_permissions=["VIEW_LOGS"]))
+        access_review.stamp(db, apply=True)
+        reply = access_review.contact_reply(db, uid, "keep", "ot", situation="partial", roles=["city_admin"])
+        assert access_review.send_reminders(db, dry_run=False)["queued"] == 0
+        sent = access_review.contact_followup(db, uid, "ot")
+        assert sent["reply_at"] == reply["reply_at"] and sent["situation"] == "partial"
+        assert db.email_queue.find_one()["subject"] == "Tarkista jäljellä olevat ylläpito-oikeutesi"
+        with pytest.raises(access_review.ContactError, match="already_followed_up"):
+            access_review.contact_followup(db, uid, "ot")

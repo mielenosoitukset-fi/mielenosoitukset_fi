@@ -513,9 +513,18 @@ def contact_message(doc: dict, link: Optional[str] = None, followup: bool = Fals
     display = {"Pääkäyttäjälippu": "Pääkäyttäjän oikeudet"}
     rights = "\n".join(f"– {display.get(label, label)}" for label in labels) or "– Ylläpito-oikeudet"
     intro = "Tässä on henkilökohtainen vastauslinkkisi. " if followup else ""
+    question = "Tarvitsetko edelleen ylläpito-oikeuksiasi?"
+    if followup and (doc[FIELD].get("contact") or {}).get("situation") == "partial":
+        subject = "Tarkista jäljellä olevat ylläpito-oikeutesi"
+        if not _overdue(doc[FIELD], now or utcnow()):
+            timing = "Aiempi vastauksesi on tallessa."
+            effect = "Jäljellä olevat oikeutesi pysyvät käytössä tarkistuksen ajan."
+        question = ("Pyysit säilyttämään vain osan ylläpito-oikeuksistasi. Tarkista alla oleva luettelo. "
+                    "Jos tarvitset kaikki jäljellä olevat oikeudet, vahvista se lomakkeella. "
+                    "Jos luettelo on yhä väärä, ilmoita siitä vastaamalla tähän viestiin.")
     body = (
         "Hei!\n\n"
-        f"Tarvitsetko edelleen ylläpito-oikeuksiasi? {timing}\n\n"
+        f"{question} {timing}\n\n"
         f"{intro}Vastaa lomakkeella ilman kirjautumista. Älä jaa linkkiä muille.\n"
         + (link or "[henkilökohtainen vastauslinkki]") + "\n\n"
         "Tarkistamme ylläpito-oikeudet puolen vuoden välein.\n\n"
@@ -571,7 +580,7 @@ def contact_send(db, account: str, by: str, now: Optional[datetime] = None) -> d
 def contact_followup(db, account: str, by: str, now: Optional[datetime] = None) -> dict:
     """One more mail with the answer link, for a holder who was mailed before the link existed.
 
-    Only after a contact this round and before any answer; once per round (fixed queue id).
+    Allow a single manual link also when a partial answer needs reconfirmation.
     """
     if not _mail_enabled():
         raise ContactError("disabled")
@@ -583,8 +592,10 @@ def contact_followup(db, account: str, by: str, now: Optional[datetime] = None) 
     contact = contact_view(review)
     if not contact:
         raise ContactError("not_contacted")
-    if contact["reply"] or review["contact"].get("followup_at"):
-        raise ContactError("already_answered" if contact["reply"] else "already_followed_up")
+    if contact["reply"] and contact["situation"] != "partial":
+        raise ContactError("already_answered")
+    if review["contact"].get("followup_at"):
+        raise ContactError("already_followed_up")
     if not doc.get("email"):
         raise ContactError("no_address", 422)
     if not _queue_reminder(db, doc, None, now, holds(db, doc), by=by, followup=True):
