@@ -3461,46 +3461,6 @@ def _build_canonical_demo_links(primary_id: str) -> list[str]:
             canonical_links.append(link)
     return canonical_links
 
-def _summarize_analytics_doc(analytics_doc: dict | None) -> dict:
-    """Return high-level counters from the aggregated analytics doc."""
-    summary = {"total": 0, "last_7d": 0, "last_24h": 0}
-    if not isinstance(analytics_doc, dict):
-        return summary
-
-    analytics_map = analytics_doc.get("analytics") or {}
-    if not isinstance(analytics_map, dict):
-        return summary
-
-    now = utcnow()
-    for day_str, hours in analytics_map.items():
-        if not isinstance(hours, dict):
-            continue
-        try:
-            day_base = datetime.strptime(day_str, "%Y-%m-%d")
-        except (TypeError, ValueError):
-            continue
-        for hour_str, minutes in hours.items():
-            if not isinstance(minutes, dict):
-                continue
-            try:
-                hour = int(hour_str)
-            except (TypeError, ValueError):
-                continue
-            for minute_str, count in minutes.items():
-                try:
-                    minute = int(minute_str)
-                    amount = int(count)
-                except (TypeError, ValueError):
-                    continue
-                summary["total"] += max(amount, 0)
-                stamp = day_base.replace(hour=hour, minute=minute)
-                delta = now - stamp
-                if timedelta(0) <= delta <= timedelta(days=1):
-                    summary["last_24h"] += amount
-                if timedelta(0) <= delta <= timedelta(days=7):
-                    summary["last_7d"] += amount
-    return summary
-
 def _coerce_datetime(value):
     """Best-effort conversion of common date representations to datetime."""
     if isinstance(value, datetime):
@@ -3782,8 +3742,16 @@ def demo_command_center(demo_id):
         coerced = _coerce_datetime(recommended_doc.get("recommend_till"))
         if coerced:
             recommended_doc["recommend_till"] = coerced
-    analytics_doc = mongo.d_analytics.find_one({"_id": demo_data["_id"]})
-    analytics_summary = _summarize_analytics_doc(analytics_doc)
+    can_view_analytics = _user_can_access_demo(demo_id_str, "VIEW_ANALYTICS")
+    analytics_summary = None
+    if can_view_analytics:
+        from mielenosoitukset_fi.utils.site_analytics import get_demonstration_summary
+
+        try:
+            analytics_summary = get_demonstration_summary(demo_id_str)
+        except Exception:
+            logger.exception("Could not load demonstration page views for %s", demo_id_str)
+
 
     stats = {
         "attending": mongo.demo_attending.count_documents(
@@ -3795,7 +3763,6 @@ def demo_command_center(demo_id):
         ),
         "cases": mongo.cases.count_documents({"demo_id": demo_data["_id"]}),
         "children": mongo.demonstrations.count_documents({"parent": demo_data["_id"]}),
-        "analytics": analytics_summary,
     }
 
     open_cases_count = mongo.cases.count_documents(
@@ -3988,7 +3955,7 @@ def demo_command_center(demo_id):
         "can_accept": _user_can_access_demo(demo_data["_id"], "ACCEPT_DEMO"),
         "can_generate_link": _user_can_access_demo(demo_data["_id"], "GENERATE_EDIT_LINK"),
         "can_recommend": getattr(current_user, "global_admin", False),
-        "can_view_analytics": current_user.has_permission("VIEW_ANALYTICS"),
+        "can_view_analytics": can_view_analytics,
     }
 
     cancellation_context = {
@@ -4013,7 +3980,6 @@ def demo_command_center(demo_id):
         demo_id=demo_id_str,
         submitter=submitter,
         stats=stats,
-        analytics_doc=analytics_doc or {},
         analytics_summary=analytics_summary,
         audit_logs=audit_logs,
         history_entries=history_entries,
