@@ -11,6 +11,7 @@ from mielenosoitukset_fi.utils.site_lock import site_locked
 from datetime import datetime, timedelta, timezone, date
 import requests
 from flask_babel import _, get_locale
+from werkzeug.exceptions import HTTPException
 
 from bson.objectid import ObjectId
 from flask import (
@@ -223,10 +224,21 @@ def set_admin_language():
     if locale not in current_app.config["BABEL_PUBLIC_LOCALES"]:
         abort(400)
     session["admin_locale"] = locale
-    target = request.form.get("next", "")
-    if not target.startswith("/admin/") or any(c in target for c in "\r\n\\"):
-        target = url_for("admin.admin_dashboard")
-    return redirect(target, code=303)
+    # Rebuild a registered admin GET route rather than redirecting to a form URL.
+    path, _, query = request.form.get("next", "").partition("?")
+    if path.startswith("/admin/") and not any(c in path + query for c in "\r\n\\"):
+        try:
+            endpoint, values = current_app.url_map.bind_to_environ(request.environ).match(path, method="GET")
+        except HTTPException:
+            pass
+        else:
+            location = url_for(endpoint, **values)
+            if location.startswith("/admin/"):
+                response = redirect(location, code=303)
+                if query:
+                    response.location += "?" + query
+                return response
+    return redirect(url_for("admin.admin_dashboard"), code=303)
 
 
 def _require_global_admin_surface() -> None:

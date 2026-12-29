@@ -43,3 +43,12 @@ def test_unpublished_catalog_is_hidden_rejected_and_forgotten(app, admin_client,
     with admin_client.session_transaction() as session:
         assert "admin_locale" not in session
         assert session["locale"] == "en"
+
+
+def test_language_return_requires_a_registered_admin_get_page(admin_client):
+    for target in ("/admin/unknown-page-1763", "/admin/language", "/admin/../", "/"):
+        response = admin_client.post("/admin/language", data={"language": "fi", "next": target})
+        assert response.location == "/admin/dashboard"
+    target = "/admin/dashboard?city=Espoo&city=Turku"
+    response = admin_client.post("/admin/language", data={"language": "fi", "next": target})
+    assert response.location == target
