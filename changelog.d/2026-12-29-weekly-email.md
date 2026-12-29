@@ -1,0 +1,1 @@
+- Weekly follow emails now cover Monday through Sunday in Helsinki and include matching demonstrations even if they were announced earlier.
