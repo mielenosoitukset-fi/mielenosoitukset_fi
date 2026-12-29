@@ -180,3 +180,16 @@ def test_cli_reads_web_settings_and_never_prints_link(db, holder, monkeypatch, c
     mail = db.email_queue.find_one({})
     assert mail["extra_headers"] == {"Reply-To": "ops@example.test"}
     assert "https://example.test/ylla-vastaus/" in mail["body"]
+
+
+def test_late_partial_followup_does_not_repeat_sign_in_requirement(app, db, holder):
+    with app.app_context():
+        now = ar.DEADLINE + timedelta(days=1)
+        ar.contact_reply(db, str(holder), "keep", "holder", now=now,
+                         via="login", situation="partial", roles=["city_admin"])
+        doc = db.users.find_one({"_id": holder})
+        assert not ar.needs_reply(doc, now)
+        _, body = ar.contact_message(doc, now=now, followup=True)
+        assert "Aiempi vastauksesi on tallessa" in body
+        assert "operatiivinen tiimi (OT)" in body
+        assert "kirjautumisen yhteydessä" not in body

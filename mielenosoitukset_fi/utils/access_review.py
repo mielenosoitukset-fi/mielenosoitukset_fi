@@ -516,9 +516,12 @@ def contact_message(doc: dict, link: Optional[str] = None, followup: bool = Fals
     question = "Tarvitsetko edelleen ylläpito-oikeuksiasi?"
     if followup and (doc[FIELD].get("contact") or {}).get("situation") == "partial":
         subject = "Tarkista jäljellä olevat ylläpito-oikeutesi"
+        timing = "Aiempi vastauksesi on tallessa."
         if not _overdue(doc[FIELD], now or utcnow()):
-            timing = "Aiempi vastauksesi on tallessa."
             effect = "Jäljellä olevat oikeutesi pysyvät käytössä tarkistuksen ajan."
+        elif enforced():
+            effect = ("Ylläpito-oikeutesi pysyvät poissa käytöstä, kunnes operatiivinen tiimi (OT) "
+                      "vahvistaa niiden palauttamisen.")
         question = ("Pyysit säilyttämään vain osan ylläpito-oikeuksistasi. Tarkista alla oleva luettelo. "
                     "Jos tarvitset kaikki jäljellä olevat oikeudet, vahvista se lomakkeella. "
                     "Jos luettelo on yhä väärä, ilmoita siitä vastaamalla tähän viestiin.")
