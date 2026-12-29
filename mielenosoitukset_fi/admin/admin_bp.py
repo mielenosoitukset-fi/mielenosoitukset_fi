@@ -1858,6 +1858,39 @@ def get_admin_activity(page=1, per_page=20, query=None):
 from math import ceil
 from flask import request, render_template
 
+STATS_PERIODS = (1, 7, 30, 90)
+
+
+def _registration_stats(db, days, now):
+    """Count accounts and distinct submitted demos over Helsinki calendar days."""
+    today = now.astimezone(HELSINKI_TZ).date()
+    first = today - timedelta(days=days - 1)
+    start = HELSINKI_TZ.localize(datetime.combine(first, datetime.min.time()))
+    # Registration inserts an ObjectId without a separate creation timestamp.
+    # ObjectIds have second precision, so include the current second.
+    accounts = db.users.count_documents({"_id": {
+        "$gte": ObjectId.from_datetime(start),
+        "$lt": ObjectId.from_datetime(now + timedelta(seconds=1)),
+    }})
+    # Both Go and Flask write submitted_at. Recurring occurrences generated
+    # by the scheduler are not new submissions. Merged entries share a demo ID.
+    submissions = db.submitters.aggregate([
+        {"$match": {"submitted_at": {"$gte": start, "$lte": now}, "demonstration_id": {"$ne": None}}},
+        {"$group": {"_id": "$demonstration_id"}},
+        {"$count": "count"},
+    ])
+    return {
+        "days": days,
+        "new_accounts": accounts,
+        "submitted_demos": next(submissions, {}).get("count", 0),
+    }
+
+
+def _stats_period():
+    days = request.args.get("days", type=int)
+    return days if days in STATS_PERIODS else 30
+
+
 @admin_bp.route("/stats")
 @login_required
 @admin_required
@@ -1885,12 +1918,14 @@ def stats():
             per_page,
             scope_query=scope_query,
         )
+        now = utcnow().replace(tzinfo=timezone.utc)
+        days = _stats_period()
         pagination = build_admin_pagination(
             "admin.stats",
             total_count=analytics_count,
             page=page,
             per_page=per_page,
-            query_args={"include_past": "1" if include_past else ""},
+            query_args={"include_past": "1" if include_past else "", "days": days},
         )
         _log_admin_event(
             "stats_view",
@@ -1914,7 +1949,9 @@ def stats():
             total_organizations=mongo.organizations.count_documents({})
             if has_global_scope
             else None,
-            last_updated=utcnow().strftime("%d.%m.%Y %H:%M"),
+            activity=_registration_stats(mongo, days, now) if has_global_scope else None,
+            periods=STATS_PERIODS,
+            last_updated=now.astimezone(HELSINKI_TZ).strftime("%H.%M"),
             **pagination,
         )
     except Exception as e:
@@ -2086,6 +2123,8 @@ def stats_summary_api():
     return jsonify(
         {
             "summary": {
+                "activity": _registration_stats(mongo, _stats_period(), utcnow().replace(tzinfo=timezone.utc))
+                if has_global_scope else None,
                 "total_users": mongo.users.count_documents({})
                 if has_global_scope
                 else None,

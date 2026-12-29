@@ -373,3 +373,10 @@ html.dark {
 .admin-site-analytics__col-percentile { width: 12%; }
 .admin-site-analytics__col-share { width: 7%; }
 .admin-site-analytics__col-share--wide { width: 11.5%; }
+
+/* Keep the view filter below the sticky mobile navigation after a range change. */
+@media (max-width: 767.98px) {
+  #stats-views {
+    scroll-margin-top: 4.5rem;
+  }
+}

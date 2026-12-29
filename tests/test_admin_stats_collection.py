@@ -144,6 +144,8 @@ def test_scoped_analytics_viewer_only_sees_allowed_demo_counts(
     assert str(allowed_id) in row_ids
     assert str(hidden_id) not in row_ids
     assert payload["summary"]["total_users"] is None
+    assert payload["summary"]["activity"] is None
+    assert "Uusia käyttäjätilejä" not in page and "Ilmoitettuja mielenosoituksia" not in page
     assert client.get("/admin/api/stats/matomo-live").status_code == 403
     assert client.get("/admin/analytics/overall_24h").status_code == 403
 
@@ -190,3 +192,31 @@ def test_demo_analytics_detail_shows_zero_views_for_unvisited_demo(
     assert admin_client.get(
         "/admin/analytics/demonstration/6b00a7a3655dc1bdc40fffff"
     ).status_code == 404
+
+
+def test_activity_uses_helsinki_dates_and_counts_each_submission_once(db):
+    from datetime import timezone
+    from mielenosoitukset_fi.admin.admin_bp import _registration_stats
+
+    # Seven calendar days including 31 March span the spring clock change.
+    now = datetime(2026, 3, 31, 14, tzinfo=timezone.utc)
+    start = datetime(2026, 3, 24, 22, tzinfo=timezone.utc)
+    demo = ObjectId()
+    for i, stamp in enumerate((start - timedelta(seconds=1), start, now, now + timedelta(hours=1))):
+        db.users.insert_one({"_id": ObjectId.from_datetime(stamp), "username": f"period-{i}",
+                             "email": f"period-{i}@example.test"})
+        db.submitters.insert_one({"demonstration_id": ObjectId(), "submitted_at": stamp})
+    db.submitters.insert_many([{"demonstration_id": demo, "submitted_at": stamp} for stamp in (start, now)])
+    assert _registration_stats(db, 7, now) == {"days": 7, "new_accounts": 2, "submitted_demos": 3}
+    assert _registration_stats(db, 1, now) == {"days": 1, "new_accounts": 1, "submitted_demos": 2}
+
+
+def test_activity_period_is_bounded_and_independent_of_views(admin_client):
+    def activity(query):
+        return admin_client.get("/admin/api/stats/summary?" + query).get_json()["summary"]["activity"]
+
+    assert activity("days=bad")["days"] == activity("days=-1")["days"] == 30
+    assert activity("days=90") == activity("days=90&include_past=1")
+    html = admin_client.get("/admin/stats?days=7").get_data(as_text=True)
+    assert 'data-period="7" aria-current="page"' in html
+    assert "Uusia käyttäjätilejä" in html and "Ilmoitettuja mielenosoituksia" in html
