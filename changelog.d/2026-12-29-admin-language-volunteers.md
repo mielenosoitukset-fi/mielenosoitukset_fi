@@ -1,1 +1,1 @@
-- Choose the admin panel language from the sidebar without changing the public site or email language. Admins with campaign access can open the volunteer list directly below the dashboard.
+- Choose among the site’s enabled languages in the admin sidebar without changing the public site or email language. Admins with campaign access can open the volunteer list directly below the dashboard.

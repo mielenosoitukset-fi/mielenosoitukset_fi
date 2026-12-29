@@ -220,7 +220,7 @@ def inject_admin_actor_context():
 @login_required
 def set_admin_language():
     locale = request.form.get("language")
-    if locale not in current_app.config["BABEL_SUPPORTED_LOCALES"]:
+    if locale not in current_app.config["BABEL_PUBLIC_LOCALES"]:
         abort(400)
     session["admin_locale"] = locale
     target = request.form.get("next", "")

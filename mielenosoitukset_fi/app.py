@@ -151,12 +151,14 @@ def create_app(config_overrides=None) -> Flask:
 
     # Locale selector function
     def get_locale():
-        # Admin catalog previews must not change the public or mail language.
+        public_locales = app.config["BABEL_PUBLIC_LOCALES"]
+        # Admin language is independent, but follows the same publication list.
         if request.path == "/admin" or request.path.startswith("/admin/"):
             admin_locale = session.get("admin_locale")
-            if admin_locale in app.config["BABEL_SUPPORTED_LOCALES"]:
+            if admin_locale in public_locales:
                 return admin_locale
-        public_locales = app.config["BABEL_PUBLIC_LOCALES"]
+            if admin_locale is not None:
+                session.pop("admin_locale", None)
         selected_locale = session.get("locale")
         if selected_locale in public_locales:
             return selected_locale

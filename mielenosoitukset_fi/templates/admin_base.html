@@ -77,11 +77,11 @@
     </button>
   </div>
 {% if not case_link_mode %}
-{% if admin_locale and config.BABEL_SUPPORTED_LOCALES|length > 1 %}
+{% if admin_locale and config.BABEL_PUBLIC_LOCALES|length > 1 %}
   <form id="admin-language" class="mb-3" action="{{ url_for('admin.set_admin_language') }}" method="post">
     <input type="hidden" name="next" value="{{ (request.full_path if request.query_string else request.path) if request.method == 'GET' else url_for('admin.admin_dashboard') }}">
     <div class="d-flex flex-wrap gap-1" role="group" aria-label="{{ _('Kieli') }}">
-      {% for code in config.BABEL_SUPPORTED_LOCALES %}
+      {% for code in config.BABEL_PUBLIC_LOCALES %}
         <button type="submit" name="language" value="{{ code }}" lang="{{ code }}"
                 class="btn px-1 flex-fill {{ 'btn-primary' if code == admin_locale else 'admin-theme-toggle' }}"
                 aria-pressed="{{ 'true' if code == admin_locale else 'false' }}">{{ get_lang_name(code) or code|upper }}</button>
