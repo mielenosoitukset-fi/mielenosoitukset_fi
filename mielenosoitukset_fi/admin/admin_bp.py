@@ -10,7 +10,8 @@ from mielenosoitukset_fi.utils.time_utils import utcnow
 from mielenosoitukset_fi.utils.site_lock import site_locked
 from datetime import datetime, timedelta, timezone, date
 import requests
-from flask_babel import _
+from flask_babel import _, get_locale
+from werkzeug.exceptions import HTTPException
 
 from bson.objectid import ObjectId
 from flask import (
@@ -43,6 +44,7 @@ from mielenosoitukset_fi.utils.wrappers import (
     admin_required,
     global_permission_required,
     has_admin_access,
+    has_global_permission,
     permission_required,
 )
 from mielenosoitukset_fi.utils.flashing import flash_message
@@ -208,7 +210,35 @@ def inject_admin_actor_context():
         or not _is_admin_shell_request()
     ):
         return {}
-    return {"admin_actor_context": _admin_actor_context(current_user)}
+    return {
+        "admin_actor_context": _admin_actor_context(current_user),
+        "admin_locale": str(get_locale()),
+        "can_view_volunteers": has_admin_access(current_user) and has_global_permission(current_user, "KAMPANJA"),
+    }
+
+
+@admin_bp.route("/language", methods=["POST"])
+@login_required
+def set_admin_language():
+    locale = request.form.get("language")
+    if locale not in current_app.config["BABEL_PUBLIC_LOCALES"]:
+        abort(400)
+    session["admin_locale"] = locale
+    # Rebuild a registered admin GET route rather than redirecting to a form URL.
+    path, _, query = request.form.get("next", "").partition("?")
+    if path.startswith("/admin/") and not any(c in path + query for c in "\r\n\\"):
+        try:
+            endpoint, values = current_app.url_map.bind_to_environ(request.environ).match(path, method="GET")
+        except HTTPException:
+            pass
+        else:
+            location = url_for(endpoint, **values)
+            if location.startswith("/admin/"):
+                response = redirect(location, code=303)
+                if query:
+                    response.location += "?" + query
+                return response
+    return redirect(url_for("admin.admin_dashboard"), code=303)
 
 
 def _require_global_admin_surface() -> None:
