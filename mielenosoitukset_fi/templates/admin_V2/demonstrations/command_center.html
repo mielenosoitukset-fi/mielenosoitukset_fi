@@ -76,26 +76,26 @@
           </div>
         </div>
         <div class="stat-grid mt-3">
+          {% if analytics_summary %}
+          {% for label, count in [
+            (_('Sivunäytöt yhteensä'), analytics_summary.total),
+            (_('Tänään'), analytics_summary.today),
+            (_('Viimeiset 7 päivää'), analytics_summary.last_7d)
+          ] %}
           <div class="stat-pill">
-            <span>{{ _('Näkymät yhteensä') }}</span>
-            <strong>{{ analytics_summary.total }}</strong>
+            <span>{{ label }}</span>
+            <strong>{{ '{:,}'.format(count) | replace(',', ' ') }}</strong>
           </div>
-          <div class="stat-pill">
-            <span>{{ _('Viimeiset 24 h') }}</span>
-            <strong>{{ analytics_summary.last_24h }}</strong>
-          </div>
-          <div class="stat-pill">
-            <span>{{ _('Viimeiset 7 päivää') }}</span>
-            <strong>{{ analytics_summary.last_7d }}</strong>
-          </div>
+          {% endfor %}
+          {% endif %}
           <div class="stat-pill">
             <span>{{ _('Toistuvat lapset') }}</span>
             <strong>{{ stats.children }}</strong>
           </div>
         </div>
         {% if permissions.can_view_analytics %}
-        <a class="btn btn-secondary btn-sm mt-2" href="{{ url_for('admin_site_analytics.site_demo_analytics', demo_id=demo_id) }}">
-          <i class="fa-solid fa-chart-simple me-1" aria-hidden="true"></i>{{ _('Sivunäyttöanalytiikka') }}
+        <a class="btn btn-secondary btn-sm mt-2" href="{{ resource_links.analytics }}">
+          <i class="fa-solid fa-chart-simple me-1" aria-hidden="true"></i>{{ _('Avaa mielenosoituksen analytiikka') }}
         </a>
         {% endif %}
       </section>
@@ -629,9 +629,6 @@
         <ul class="resources-list">
           <li><a href="{{ resource_links.history }}"><i class="fa-solid fa-clock-rotate-left me-2"></i>{{ _('Muokkaushistoria') }}</a></li>
           <li><a href="{{ resource_links.audit }}"><i class="fa-solid fa-clipboard-list me-2"></i>{{ _('Audit-loki') }}</a></li>
-          {% if permissions.can_view_analytics %}
-          <li><a href="{{ resource_links.analytics }}"><i class="fa-solid fa-chart-line me-2"></i>{{ _('Analytiikka') }}</a></li>
-          {% endif %}
         </ul>
       </div>
     </aside>

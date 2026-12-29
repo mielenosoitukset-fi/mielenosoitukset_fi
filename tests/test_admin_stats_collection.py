@@ -220,3 +220,55 @@ def test_activity_period_is_bounded_and_independent_of_views(admin_client):
     html = admin_client.get("/admin/stats?days=7").get_data(as_text=True)
     assert 'data-period="7" aria-current="page"' in html
     assert "Uusia käyttäjätilejä" in html and "Ilmoitettuja mielenosoituksia" in html
+
+
+def test_command_center_and_report_use_the_same_views(db, seeded_data, admin_client):
+    from mielenosoitukset_fi.utils.site_analytics import (
+        _helsinki_today,
+        get_demonstration_analytics,
+        get_demonstration_summary,
+    )
+
+    demo_id = seeded_data["demo_id"]
+    db.demonstrations.update_one({"_id": demo_id}, {"$set": {"slug": "event-report"}})
+    db.site_analytics.delete_many({})
+    for age, views in [(0, 3), (6, 5), (7, 9), (200, 21), (365, 61)]:
+        db.site_analytics.insert_one({
+            "page_type": "demonstration",
+            "resource_id": "event-report" if age else str(demo_id),
+            "date": (_helsinki_today() - timedelta(days=age)).date().isoformat(),
+            "hour": 12,
+            "count": views,
+        })
+    summary = get_demonstration_summary(demo_id)
+    detail = get_demonstration_analytics(demo_id, days=365)
+    for key, expected in (("total", 99), ("today", 3), ("last_7d", 8)):
+        assert summary[key] == detail[key] == expected
+
+    center = admin_client.get(f"/admin/demo/command-center/{demo_id}").get_data(as_text=True)
+    report = f"/admin/analytics/demonstration/{demo_id}"
+    assert center.count(f'href="{report}"') == 1
+    assert "<strong>99</strong>" in center
+    year = admin_client.get(f"{report}?range=365").get_data(as_text=True)
+    assert 'value="365" selected' in year
+    assert "<strong>38</strong>" in year
+    assert 'value="30" selected' in admin_client.get(f"{report}?range=366").get_data(as_text=True)
+
+
+def test_command_center_hides_views_without_analytics_permission(app, db, seeded_data):
+    # Editors have explicit access. Use an organization member with VIEW_DEMO only.
+    db.demonstrations.update_one(
+        {"_id": seeded_data["demo_id"]},
+        {"$set": {"editors": [], "organizers.0.organization_id": seeded_data["org_id"]}},
+    )
+    db.users.update_one(
+        {"_id": seeded_data["user_id"]},
+        {"$set": {"role": "admin", "global_admin": False}},
+    )
+    client = _client_for_user(app, seeded_data["user_id"])
+    demo_id = seeded_data["demo_id"]
+    center = client.get(f"/admin/demo/command-center/{demo_id}")
+    assert center.status_code == 200
+    assert "Sivunäytöt yhteensä" not in center.get_data(as_text=True)
+    assert f"/admin/analytics/demonstration/{demo_id}" not in center.get_data(as_text=True)
+    assert client.get(f"/admin/analytics/demonstration/{demo_id}").status_code == 403

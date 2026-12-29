@@ -6,18 +6,17 @@
 {% block main_content %}
 <section class="admin-page admin-site-analytics">
   {{ admin_page_hero(
-    _('Mielenosoituksen analytiikka'),
-    _('Sivunäytöt kerätään palvelimella ilman evästeitä — luvut kertovat mielenosoituksen julkisen sivun katselut.'),
+    demo.title or demo_id,
+    _('Mielenosoituksen julkisen sivun katselut'),
     _('Analytiikka'),
     [
       (_('Hallintapaneeli'), url_for('admin.admin_dashboard')),
       (_('Analytiikka'), url_for('admin.stats')),
-      (demo.title or demo_id, url_for('admin_demo.demo_command_center', demo_id=demo_id)),
-      (_('Analytiikka'), none),
+      (_('Mielenosoituksen analytiikka'), none),
     ],
     back_url=url_for('admin_demo.demo_command_center', demo_id=demo_id),
     back_label=_('Takaisin mielenosoitukseen'),
-    metric_value=data.total,
+    metric_value='{:,}'.format(data.total) | replace(',', ' '),
     metric_label=_('sivunäyttöä yhteensä')
   ) }}
 
@@ -35,38 +34,19 @@
   </form>
 
   <section class="admin-workspace-summary" aria-label="{{ _('Mielenosoituksen näyttöjen yhteenveto') }}">
+    {% for label, count, icon in [
+      (_('Viimeiset %(days)d päivää', days=range_days), data.last_28d, 'fa-chart-column'),
+      (_('Tänään'), data.today, 'fa-calendar-day'),
+      (_('Viimeiset 7 päivää'), data.last_7d, 'fa-calendar-week')
+    ] if not (range_days == 7 and icon == 'fa-calendar-week') %}
     <article class="admin-workspace-summary-card">
-      <span class="admin-workspace-summary-icon"><i class="fa-solid fa-eye" aria-hidden="true"></i></span>
+      <span class="admin-workspace-summary-icon"><i class="fa-solid {{ icon }}" aria-hidden="true"></i></span>
       <div>
-        <span>{{ _('Näyttöä yhteensä') }}</span>
-        <strong>{{ data.total }}</strong>
-        <small>{{ _('kaikki kerätyt ajankohdat') }}</small>
+        <span>{{ label }}</span>
+        <strong>{{ '{:,}'.format(count) | replace(',', ' ') }}</strong>
       </div>
     </article>
-    <article class="admin-workspace-summary-card">
-      <span class="admin-workspace-summary-icon"><i class="fa-solid fa-calendar-day" aria-hidden="true"></i></span>
-      <div>
-        <span>{{ _('Tänään') }}</span>
-        <strong>{{ data.today }}</strong>
-        <small>{{ _('palvelimen päivämäärän mukaan') }}</small>
-      </div>
-    </article>
-    <article class="admin-workspace-summary-card">
-      <span class="admin-workspace-summary-icon"><i class="fa-solid fa-calendar-week" aria-hidden="true"></i></span>
-      <div>
-        <span>{{ _('Viimeiset 7 päivää') }}</span>
-        <strong>{{ data.last_7d }}</strong>
-        <small>{{ _('päivittäin keskimäärin %(count)s', count=(data.last_7d / 7) | round(1)) }}</small>
-      </div>
-    </article>
-    <article class="admin-workspace-summary-card">
-      <span class="admin-workspace-summary-icon"><i class="fa-solid fa-chart-column" aria-hidden="true"></i></span>
-      <div>
-        <span>{{ _('Valittu aikaväli') }}</span>
-        <strong>{{ data.last_28d }}</strong>
-        <small>{{ _('%(days)d päivää', days=range_days) }}</small>
-      </div>
-    </article>
+    {% endfor %}
   </section>
 
   <section class="admin-section-card" aria-labelledby="site-demo-traffic-title">
@@ -74,15 +54,18 @@
       <div class="admin-section-card__title">
         <i class="fa-solid fa-chart-line" aria-hidden="true"></i>
         <div>
-          <h2 id="site-demo-traffic-title">{{ _('Näytöt aikaulottuvuudessa') }}</h2>
-          <p>{{ _('Päivittäiset sivunäytöt valitulla aikavälillä.') }}</p>
+          <h2 id="site-demo-traffic-title">{{ _('Päivittäiset sivunäytöt') }}</h2>
         </div>
       </div>
     </header>
     <div class="admin-section-card__body">
-      <div class="admin-analytics__chart-frame">
+      {% if data.last_28d %}
+      <div class="admin-analytics__chart-frame admin-analytics__chart-frame--compact">
         <canvas id="siteDemoTrafficChart" role="img" aria-label="{{ _('Mielenosoituksen päivittäiset sivunäytöt viivakaaviona') }}"></canvas>
       </div>
+      {% else %}
+      <p class="admin-panel-note">{{ _('Ei sivunäyttöjä valitulla aikavälillä.') }}</p>
+      {% endif %}
     </div>
   </section>
 
@@ -158,7 +141,7 @@
 <script>
   (function () {
     const canvas = document.getElementById('siteDemoTrafficChart');
-    if (!canvas) return;
+    if (!canvas || typeof Chart === 'undefined') return;
 
     const labels = {{ data['daily_labels'] | tojson }};
     const values = {{ data['daily_values'] | tojson }};
@@ -175,13 +158,15 @@
 
     const chartColors = getAdminChartColors();
     const trafficChart = new Chart(canvas.getContext('2d'), {
-      type: 'bar',
+      type: values.length > 90 ? 'line' : 'bar',
       data: {
         labels: labels,
         datasets: [{
           label: '{{ _("Sivunäytöt") }}',
           data: values,
           backgroundColor: chartColors.primary,
+          borderColor: chartColors.primary,
+          pointRadius: 0, pointHitRadius: 8,
           borderRadius: 6,
           barPercentage: 0.7
         }]
@@ -190,7 +175,7 @@
         responsive: true,
         maintainAspectRatio: false,
         scales: {
-          x: { ticks: { color: chartColors.text, maxTicksLimit: 12 }, grid: { display: false } },
+          x: { ticks: { color: chartColors.text, maxTicksLimit: 6 }, grid: { display: false } },
           y: { beginAtZero: true, ticks: { color: chartColors.text, precision: 0 }, grid: { color: chartColors.grid } }
         },
         plugins: {
