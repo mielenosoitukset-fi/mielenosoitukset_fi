@@ -10,7 +10,7 @@ from mielenosoitukset_fi.utils.time_utils import utcnow
 from mielenosoitukset_fi.utils.site_lock import site_locked
 from datetime import datetime, timedelta, timezone, date
 import requests
-from flask_babel import _
+from flask_babel import _, get_locale
 
 from bson.objectid import ObjectId
 from flask import (
@@ -43,6 +43,7 @@ from mielenosoitukset_fi.utils.wrappers import (
     admin_required,
     global_permission_required,
     has_admin_access,
+    has_global_permission,
     permission_required,
 )
 from mielenosoitukset_fi.utils.flashing import flash_message
@@ -208,7 +209,24 @@ def inject_admin_actor_context():
         or not _is_admin_shell_request()
     ):
         return {}
-    return {"admin_actor_context": _admin_actor_context(current_user)}
+    return {
+        "admin_actor_context": _admin_actor_context(current_user),
+        "admin_locale": str(get_locale()),
+        "can_view_volunteers": has_admin_access(current_user) and has_global_permission(current_user, "KAMPANJA"),
+    }
+
+
+@admin_bp.route("/language", methods=["POST"])
+@login_required
+def set_admin_language():
+    locale = request.form.get("language")
+    if locale not in current_app.config["BABEL_SUPPORTED_LOCALES"]:
+        abort(400)
+    session["admin_locale"] = locale
+    target = request.form.get("next", "")
+    if not target.startswith("/admin/") or any(c in target for c in "\r\n\\"):
+        target = url_for("admin.admin_dashboard")
+    return redirect(target, code=303)
 
 
 def _require_global_admin_surface() -> None:

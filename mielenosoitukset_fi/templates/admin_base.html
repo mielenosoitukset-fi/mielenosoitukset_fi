@@ -1,7 +1,7 @@
 {# templates/admin_base.html – sidebar edition #}
 
 <!DOCTYPE html>
-<html lang="{{ session.get('locale', 'fi') }}" class="dark" data-bs-theme="dark">
+<html lang="{{ admin_locale or session.get('locale', 'fi') }}" class="dark" data-bs-theme="dark">
 
 <head>
     <meta charset="UTF-8">
@@ -22,7 +22,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='fa/css/all.css') }}">
     {% block styles %}{% endblock %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/product-tokens.css', v='20261110-pride-contrast-1') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin/workspace.css', v='20261129-admin-ui-96') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin/workspace.css', v='20261229-admin-language') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/admin/analytics.css', v='20261211-field-report-4') }}">
 </head>
 
@@ -77,6 +77,18 @@
     </button>
   </div>
 {% if not case_link_mode %}
+{% if admin_locale and config.BABEL_SUPPORTED_LOCALES|length > 1 %}
+  <form id="admin-language" class="mb-3" action="{{ url_for('admin.set_admin_language') }}" method="post">
+    <input type="hidden" name="next" value="{{ (request.full_path if request.query_string else request.path) if request.method == 'GET' else url_for('admin.admin_dashboard') }}">
+    <div class="d-flex flex-wrap gap-1" role="group" aria-label="{{ _('Kieli') }}">
+      {% for code in config.BABEL_SUPPORTED_LOCALES %}
+        <button type="submit" name="language" value="{{ code }}" lang="{{ code }}"
+                class="btn px-1 flex-fill {{ 'btn-primary' if code == admin_locale else 'admin-theme-toggle' }}"
+                aria-pressed="{{ 'true' if code == admin_locale else 'false' }}">{{ get_lang_name(code) or code|upper }}</button>
+      {% endfor %}
+    </div>
+  </form>
+{% endif %}
 <!-- Tasks widget -->
 <div class="card admin-sidebar-card mb-3">
   <div class="card-header d-flex justify-content-between align-items-center">
@@ -160,6 +172,14 @@
             <i class="fas fa-house me-2"></i>{{ _('Hallintapaneeli') }}
           </a>
         </li>
+        {% if can_view_volunteers %}
+        <li class="nav-item">
+          <a class="nav-link admin-sidebar-link{% if admin_endpoint == 'admin_kampanja.signups' %} active{% endif %}"
+             href="{{ url_for('admin_kampanja.signups') }}"{% if admin_endpoint == 'admin_kampanja.signups' %} aria-current="page"{% endif %}>
+            <i class="fas fa-hand-holding-heart me-2" aria-hidden="true"></i>{{ _('Vapaaehtoiset') }}
+          </a>
+        </li>
+        {% endif %}
         <li class="nav-item">
           <a class="nav-link admin-sidebar-link {% if admin_endpoint == 'guide_links.admin_page' %}active{% endif %}" href="{{ url_for('guide_links.admin_page') }}">
             <i class="fas fa-circle-play me-2"></i>{{ _('Ohjevideot') }}
