@@ -1,11 +1,25 @@
 {% extends 'base.html' %}
 {% block meta %}<meta name="robots" content="noindex, nofollow" />{% endblock %}
-{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/access_review_reply.css', v='20261123-card-1') }}">{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/access_review_reply.css', v='20261229-review-links') }}">{% endblock %}
 {% block title %}Kiitos vastauksesta{% endblock %}
 {% block content %}
 <main class="ar-page"><div class="ar-card">
   <h1>Kiitos, vastaus tallennettiin</h1>
-  <p class="ar-notice">Vastauksesi: <strong>{{ situation }}</strong>{% if roles %} ({{ roles|join(', ') }}){% endif %}{% if until %}, poissa {{ until_text }} asti{% endif %}.</p>
-  <p class="ar-lead">Ylläpito käsittelee tarkistuksen. Voit muuttaa vastaustasi avaamalla saman linkin uudelleen.</p>
+  <p class="ar-notice"><strong>{{ situation }}</strong>{% if roles %} ({{ roles|join(', ') }}){% endif %}{% if until %}, poissa {{ until_text }} asti{% endif %}.</p>
+  {% if partial %}
+  <p class="ar-lead">Selvitämme, miten oikeutesi rajataan. Kun rajaus on tehty, avaa sama lomake ja vahvista uudella vastauksella, että tarvitset jäljellä olevat oikeudet.{% if overdue %} Oikeudet pysyvät poissa käytöstä, kunnes operatiivinen tiimi (OT) vahvistaa niiden palauttamisen.{% endif %}</p>
+  {% elif overdue and keep %}
+  <p class="ar-lead">Operatiivinen tiimi (OT) käsittelee pyyntösi. Voit käyttää ylläpito-oikeuksiasi uudelleen vasta, kun tiimi on hyväksynyt ja vahvistanut niiden palauttamisen.</p>
+  {% elif overdue %}
+  <p class="ar-lead">Ylläpito-oikeutesi pysyvät poissa käytöstä. Voit jatkaa sivuston käyttöä tavallisena käyttäjänä.</p>
+  {% else %}
+  <p class="ar-lead">Käsittelemme vastauksesi ja päätämme oikeuksiesi jatkosta.</p>
+  {% endif %}
+  {% if token %}
+  <p class="ar-hint">Voit muuttaa vastaustasi avaamalla saman linkin uudelleen.</p>
+  {% else %}
+  <p><a href="{{ url_for('access_review_reply.holder_reply') }}">Muuta vastausta</a></p>
+  <a class="ar-submit" href="{{ url_for('index') }}">Jatka etusivulle</a>
+  {% endif %}
 </div></main>
 {% endblock %}

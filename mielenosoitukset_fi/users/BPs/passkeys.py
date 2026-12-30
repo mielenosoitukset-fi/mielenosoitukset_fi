@@ -217,6 +217,9 @@ def passkey_login_verify():
             if user.forced_pwd_reset
             else "users.auth.forced_identity_change"
         )
+    else:
+        from mielenosoitukset_fi.access_review_reply_bp import login_destination
+        safe_next_page = login_destination(safe_next_page)
 
     return jsonify({"status": "success", "redirect": safe_next_page})
 

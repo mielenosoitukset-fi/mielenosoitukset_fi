@@ -879,3 +879,41 @@ def test_organization_notice_is_off_until_enabled_and_sends_once(owner, db, monk
         app.config["ORG_NOTICE_ENABLED"] = False
         db.organization_requests.delete_many({"_id": {"$in": [suggestion, own]}})
         db.outreach_rate.delete_many({"name": "notice"})
+
+
+def test_access_review_contact_requires_current_round_and_active_actor(owner, db, monkeypatch):
+    from datetime import datetime
+    from mielenosoitukset_fi.utils import access_review
+    app, subject = owner
+    browser = app.test_client()
+    _login(browser)
+    claims = _identity(browser)
+    db.users.update_one({"_id": ObjectId(subject)}, {"$set": {"role": "admin"}})
+    due = datetime(2035, 6, 30, 21)
+    target = db.users.insert_one({"username": "review-target", "password_hash": "x", "email": "target@example.test", "role": "city_admin", "active": True,
+                                  "access_review": {"required": True, "deadline": due}}).inserted_id
+    def contact(**changes):
+        body = {"sub": claims["sub"], "sid": claims["sid"], "id": str(target), "action": "reply",
+                "situation": "needs", "review_deadline": access_review._iso(due), **changes}
+        return app.test_client().post(PREFIX + "/access-reviews/contact", base_url=ORIGIN,
+                                      auth=(CLIENT, SECRET), json=body)
+    try:
+        def listed_target():
+            result = app.test_client().post(PREFIX + "/access-reviews/list", base_url=ORIGIN, auth=(CLIENT, SECRET),
+                                             json={"sid": claims["sid"], "sub": claims["sub"]})
+            return next(item for item in result.json["items"] if item["id"] == str(target))
+
+        assert contact(review_deadline="").status_code == 409
+        assert contact(review_deadline="2034-12-31T22:00:00Z").status_code == 409
+        assert contact(id=subject).status_code == 403
+        assert contact().json["contact"]["reply"] == "keep"
+        assert contact(situation="give_up").status_code == 409
+        db.users.update_one({"_id": target}, {"$set": {"access_review.deadline": datetime(2020, 1, 1)}})
+        assert listed_target()["state"] == "awaiting_reply" and not listed_target()["suspended"]
+        monkeypatch.setitem(app.config, "ACCESS_REVIEW_ENFORCE", True)
+        assert listed_target()["suspended"]
+        db.users.update_one({"_id": ObjectId(subject)}, {"$set": {
+            "access_review": {"required": True, "deadline": datetime(2020, 1, 1)}}})
+        assert contact(action="preview").status_code == 403
+    finally:
+        db.users.delete_one({"_id": target})
