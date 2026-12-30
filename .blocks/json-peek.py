@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// block
 # name = "json-peek"
-# summary = "Shape of a JSON or JSONL file: keys, row count, one sample. Never the data."
+# summary = "Shape of a JSON or JSONL file: keys, row count and one sample with values cut to 60 characters."
 # effects = "read"
 # example = ["--path", "$FIXTURES/sample.json", "--depth", "2"]
 # matches = ['json\.load\(open', 'json\.loads?\(.*\.read\(\)', 'json\.load\(sys\.stdin']
@@ -19,9 +19,11 @@
 # source = "registry:json-peek@0.1.0"
 #
 # [stamp]
-# verified = "6f562df37003"
+# verified = "0af694d879f3"
 # ///
-"""Print the shape of a JSON or JSONL file: kind, dotted keys, row count and one truncated sample."""
+"""Print the shape of a JSON or JSONL file: kind, dotted keys, row count and one truncated sample.
+
+The sample holds real values from the file. Do not run this on secret files."""
 import argparse
 import json
 import os

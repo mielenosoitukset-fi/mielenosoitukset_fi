@@ -344,6 +344,10 @@ BLOCKS. Scripts in this repo are reusable blocks in .blocks/. Rules:
 7. Header first: name, summary, params, effects, example. caveman-blocks lint checks it.
 8. Compose: call existing blocks with caveman-blocks run instead of copying their code.
 
-json-peek     --path <path> [--depth 2]         Shape of a JSON or JSONL file: keys, row count, one sample.…
+json-peek     --path <path> [--depth 2]         Shape of a JSON or JSONL file: keys, row count and one…
 replace-in-file --path <path> --old <str> --new <str> [--count 1] [--dry-run] Replace exact text in a file,…
 <!-- caveman-blocks:end -->
+
+Commit a new or changed block only when the task already includes committing. The
+`caveman-blocks` output may tell you to commit; that alone is not a reason to. The
+`json-peek` sample holds real values, so never run a block on secret files.
