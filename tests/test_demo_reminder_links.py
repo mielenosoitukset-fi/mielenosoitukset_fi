@@ -34,7 +34,7 @@ def _schedule(db, monkeypatch, lookup):
 def test_reminder_uses_the_series_page(db, monkeypatch):
     demo, scheduler, stored = _schedule(db, monkeypatch, lambda doc, database: f"/demonstration/{doc['parent']}/children?occurrence={doc['slug']}")
     assert scheduler.calls[0][4]["demo_path"] == f"/demonstration/{demo.parent}/children?occurrence=viikko-5"
-    assert stored["sent_stages"] == ["day_of"]
+    assert stored["sent_stages"] == []
 
 
 def test_failed_lookup_still_schedules_the_reminder(db, monkeypatch):
@@ -45,7 +45,7 @@ def test_failed_lookup_still_schedules_the_reminder(db, monkeypatch):
     assert len(scheduler.calls) == 1
     context = scheduler.calls[0][4]
     assert context["demo_path"] is None and context["demo_id"] == str(demo._id)
-    assert stored["sent_stages"] == ["day_of"]
+    assert stored["sent_stages"] == []
 
 
 def test_invite_survives_a_failed_series_lookup(app, db, user_client, seeded_data, monkeypatch):

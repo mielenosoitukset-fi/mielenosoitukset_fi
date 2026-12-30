@@ -43,3 +43,26 @@ def test_sidebar_has_one_analytics_entry(admin_client):
     links = re.findall(r'class="nav-link admin-sidebar-link[^"]*" href="([^"]+)"', page)
     assert "/admin/stats" in links
     assert "/admin/analytics/" not in links
+
+
+def test_site_traffic_precedes_reports_and_follows_range(admin_client):
+    page = admin_client.get("/admin/analytics/?range=7").get_data(as_text=True)
+    assert re.search(r'data-range="7"[^>]+aria-pressed="true"', page)
+    daily = page.split('id="daily"', 1)[1].split("</details>", 1)[0]
+    assert daily.count('<th scope="row">') == 7
+    assert page.index('id="daily"') < page.index('id="site-top-pages-title"') < page.index('id="performance"')
+    assert not re.search(r'id="performance"[^>]*open', page)
+
+    filtered = admin_client.get("/admin/analytics/?range=7&vitals_metric=CLS").get_data(as_text=True)
+    assert re.search(r'id="performance"[^>]*open', filtered)
+    assert 'name="vitals_metric" value="CLS"' in filtered
+
+
+def test_empty_site_traffic_distinguishes_unavailable_visitors(admin_client, db):
+    db.site_analytics.delete_many({})
+    db.site_analytics_visitors.delete_many({})
+    page = admin_client.get("/admin/analytics/").get_data(as_text=True)
+    summary = page.split('id="site-traffic-title"', 1)[1].split('id="daily"', 1)[0]
+    assert "<strong>0</strong>" in summary
+    assert "admin-site-analytics__metric-unavailable" in summary
+    assert 'id="siteTrafficChart"' not in summary

@@ -1908,6 +1908,28 @@ def get_demonstration_view_totals(demo_docs):
     return totals
 
 
+def get_demonstration_summary(demo_id):
+    """The same page views as the detail report, without loading its charts."""
+    today = _helsinki_today()
+    start = (today - timedelta(days=6)).strftime(_DATE_FMT)
+    end = today.strftime(_DATE_FMT)
+    in_week = {"$and": [{"$gte": ["$date", start]}, {"$lte": ["$date", end]}]}
+    rows = list(_collection().aggregate([
+        {"$match": {
+            "page_type": "demonstration",
+            "resource_id": {"$in": sorted(get_demonstration_identifiers(demo_id))},
+            "date": {"$exists": True},
+        }},
+        {"$group": {
+            "_id": None,
+            "total": {"$sum": "$count"},
+            "today": {"$sum": {"$cond": [{"$eq": ["$date", end]}, "$count", 0]}},
+            "last_7d": {"$sum": {"$cond": [in_week, "$count", 0]}},
+        }},
+    ]))
+    return rows[0] if rows else {"total": 0, "today": 0, "last_7d": 0}
+
+
 def get_demonstration_analytics(demo_id, days=30, start=None, end=None):
     """Analytics for one demonstration: totals, daily series and breakdowns."""
     identifiers = sorted(get_demonstration_identifiers(demo_id))

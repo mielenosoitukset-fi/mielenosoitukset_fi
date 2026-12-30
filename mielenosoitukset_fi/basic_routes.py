@@ -2478,18 +2478,6 @@ def init_routes(app):
                 # do not abort the workflow — demo exists, but warn admins
                 flash_message("Varoitus: ilmoittajan tiedot eivät tallentuneet oikein.", "warning")
 
-             # --- Create Admin Case ---
-            try:
-                Case.create_new(
-                    case_type="new_demo",
-                    demo_id=demo_id,
-                    submitter=submitter_doc,
-                    submitter_id=current_user._id if current_user else None, # or ObjectId of submitter doc if you want
-                    meta={"urgency": "high"}  # optional, can be extended
-                )
-            except Exception as e:
-                logger.exception("Failed to create admin case: %s", e)
-            
             # --- Generate secure admin magic links (single-use, IP-bound) ---
             try:
                 # generate_demo_* helpers will create registry records and return external URLs
@@ -2611,6 +2599,18 @@ def init_routes(app):
                     logger.exception(
                         "Failed to queue notification job for demo %s: %s", demo_id, e
                     )
+
+            # Publish the case after queuing moderation so case mail can skip its recipients.
+            try:
+                Case.create_new(
+                    case_type="new_demo",
+                    demo_id=demo_id,
+                    submitter=submitter_doc,
+                    submitter_id=current_user._id if current_user else None, # or ObjectId of submitter doc if you want
+                    meta={"urgency": "high"}  # optional, can be extended
+                )
+            except Exception as e:
+                logger.exception("Failed to create admin case: %s", e)
 
             # --- Send organiser cancellation links ---
             try:

@@ -155,14 +155,15 @@
       "sha256": "156e2df53a6480d891ad29dc745a41cfcaad8c4e19ef6b4d3e600ac415740c59"
     },
     "mielenosoitukset_fi/admin/admin_bp.py": {
-      "count": 37,
+      "count": 38,
       "coverage": [
         "integration",
         "e2e-admin",
         "tests/test_admin_nav_fixes.py",
+        "tests/test_admin_language.py",
         "tests/test_pseudonym_lookup.py"
       ],
-      "sha256": "4b9b63aebe9398b4d25adc65b515633a3b70e43beb6445d59c408333fff517d8"
+      "sha256": "6547388c3cca269956346564ecafa73002fa62485ea5c1164dff172f0ecd0f31"
     },
     "mielenosoitukset_fi/admin/admin_case_bp.py": {
       "count": 30,

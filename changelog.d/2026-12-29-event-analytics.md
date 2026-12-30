@@ -1,0 +1,1 @@
+- See consistent page views in the demonstration dashboard and its analytics report, including the full 365-day range.

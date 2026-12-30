@@ -1,7 +1,42 @@
 """One private registered action-link family per moderation mail recipient."""
 import re
+from bson import ObjectId
 from flask import current_app, has_request_context
 from mielenosoitukset_fi.utils.system_teams import national_recipients
+
+
+MAX_ATTEMPTS = 5
+
+
+def preparing_submission(db, demo_id):
+    """Go preparation may retry before the initial moderation job exists."""
+    return db.demo_notifications_queue.find_one({
+        "demo_id": demo_id, "notification_type": "go_submission_prepare",
+        "$or": [
+            {"status": {"$in": ["pending", "processing"]}},
+            {"status": "error", "attempts": {"$lt": MAX_ATTEMPTS}},
+        ],
+    }, {"_id": 1}) is not None
+
+
+def initial_recipients(db, demo_id):
+    """Return addresses covered by initial review mail, excluding reminders."""
+    ids = [str(demo_id)]
+    if ObjectId.is_valid(str(demo_id)):
+        ids.append(ObjectId(str(demo_id)))
+    jobs = db.demo_notifications_queue.find({
+        "demo_id": {"$in": ids},
+        "notification_type": {"$in": ["initial_submission", "city_assignment"]},
+        "status": {"$in": ["pending", "processing", "completed", "delivery_unknown", "error"]},
+    }, {"messages.recipients": 1, "status": 1, "attempts": 1, "delivered_indices": 1})
+    covered = set()
+    for job in jobs:
+        exhausted = job["status"] == "error" and job.get("attempts", 0) >= MAX_ATTEMPTS
+        for index, message in enumerate(job.get("messages", [])):
+            if exhausted and index not in job.get("delivered_indices", []):
+                continue
+            covered.update(addr.strip().casefold() for addr in message.get("recipients", []) if addr)
+    return covered
 
 
 def _recipient_links(demo_id, recipient):
