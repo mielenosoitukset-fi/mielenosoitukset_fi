@@ -109,3 +109,42 @@ def test_unreadable_details_hide_the_form(admin_client, monkeypatch):
     admin_client.get("/set_language/en")
     english = admin_client.get("/admin/kampanja/").get_data(as_text=True)
     assert "Reload the page" not in english.split("admin-organisers-error")[1].split("</section>")[0]
+
+
+def test_audit_trail_does_not_store_the_organiser_values(admin_client, db):
+    assert _save(admin_client, "Example Person", "info@example.test").status_code == 303
+
+    events = list(db.audit_events.find({"collection": "campaign_settings",
+                                        "doc_ids": "fundraising_organisers"}))
+    assert events
+    change = events[-1]["change"][0]["$set"]
+    assert change["names"] == change["contact"] == "[henkil\xf6tieto]"
+    assert change["updated_by"]
+    for collection in ("audit_events", "admin_logs"):
+        stored = str(list(db[collection].find()))
+        assert "Example Person" not in stored and "info@example.test" not in stored
+
+
+@pytest.mark.parametrize("command_name, command", [
+    ("insert", {"insert": "campaign_settings",
+                "documents": [{"_id": "x", "names": "Example Person", "contact": "info@example.test"}]}),
+    ("update", {"update": "campaign_settings",
+                "updates": [{"q": {"_id": "x"},
+                             "u": {"$set": {"names": "Example Person", "contact": "info@example.test"}}}]}),
+    ("findAndModify", {"findAndModify": "campaign_settings", "query": {"_id": "x"},
+                       "update": {"$set": {"names": "Example Person", "contact": "info@example.test"}}}),
+])
+def test_every_write_command_masks_the_organiser_values(command_name, command):
+    from mielenosoitukset_fi.utils.audit_trail import describe_command
+
+    text = str(describe_command(command_name, command))
+    assert "Example Person" not in text and "info@example.test" not in text
+    assert "[henkil\xf6tieto]" in text
+
+
+def test_names_in_other_collections_are_still_recorded():
+    from mielenosoitukset_fi.utils.audit_trail import describe_command
+
+    body = describe_command("update", {"update": "organizations",
+                                       "updates": [{"q": {"_id": 1}, "u": {"$set": {"names": "Example"}}}]})
+    assert body["change"][0]["$set"]["names"] == "Example"

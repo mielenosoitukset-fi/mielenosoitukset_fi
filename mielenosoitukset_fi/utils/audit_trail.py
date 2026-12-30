@@ -144,6 +144,26 @@ def _scrub_invitation_emails(value, collection):
 PRIVATE_MASK = "[henkilötieto]"
 
 
+def _mask_organiser_details(value, collection):
+    """The fundraising organisers' names and contact stay out of the trail.
+
+    The entry still shows who saved and which fields changed; each non-empty
+    value becomes ``[henkilötieto]``.
+    """
+    if collection != "campaign_settings":
+        return value
+
+    def walk(node):
+        if isinstance(node, dict):
+            return {k: PRIVATE_MASK if k in ("names", "contact") and v else walk(v)
+                    for k, v in node.items()}
+        if isinstance(node, list):
+            return [walk(v) for v in node]
+        return node
+
+    return walk(value)
+
+
 def mask_private_objects(value):
     """Hide a private organizer (an object with ``is_private: true``) in a trail entry.
 
@@ -432,7 +452,9 @@ def describe_command(command_name: str, command: Dict[str, Any], *,
             "op": "insert",
             "collection": collection,
             "doc_ids": _doc_ids(docs),
-            "change": [mask_private_objects(redact(d, secret_collection=secret)) for d in docs[:20]],
+            "change": [mask_private_objects(
+                _mask_organiser_details(redact(d, secret_collection=secret), collection))
+                for d in docs[:20]],
             "count": len(docs),
         }
     if name == "update":
@@ -443,7 +465,8 @@ def describe_command(command_name: str, command: Dict[str, Any], *,
             "doc_ids": [i for u in updates for i in _filter_ids(u.get("q"))][:MAX_LIST],
             "filter": [redact(u.get("q"), filter_mode=True) for u in updates[:20]],
             "change": [mask_private_objects(
-                _scrub_invitation_emails(redact(u.get("u"), secret_collection=secret), collection))
+                _mask_organiser_details(_scrub_invitation_emails(
+                    redact(u.get("u"), secret_collection=secret), collection), collection))
                 for u in updates[:20]],
             "multi": any(u.get("multi") for u in updates),
             "upsert": any(u.get("upsert") for u in updates),
@@ -469,7 +492,8 @@ def describe_command(command_name: str, command: Dict[str, Any], *,
             "count": 1,
         }
         if not command.get("remove"):
-            body["change"] = [mask_private_objects(redact(command.get("update"), secret_collection=secret))]
+            body["change"] = [mask_private_objects(_mask_organiser_details(
+                redact(command.get("update"), secret_collection=secret), collection))]
         return body
     # DDL: schema and index changes from migrations and scripts.
     body = {"op": f"ddl:{name}", "collection": collection}
