@@ -329,15 +329,16 @@
       "sha256": "cd9c57924f5816feb8357cbf18c57d329adfbc411002a38a2ca96cdbcbc525b0"
     },
     "mielenosoitukset_fi/basic_routes.py": {
-      "count": 60,
+      "count": 61,
       "coverage": [
         "integration",
         "e2e-public",
         "tests/test_fundraising_page.py",
         "tests/test_public_session_summary.py",
-        "tests/test_appeal_form.py"
+        "tests/test_appeal_form.py",
+        "tests/test_render_signals.py"
       ],
-      "sha256": "a600fb267d56427ac133ac56a6453c591a52d1d4861bcd96561ded730cf44792"
+      "sha256": "2db2d7c1e1bad11cfdc95560685916a810914d98fe48bc4699e09bab026cbb08"
     },
     "mielenosoitukset_fi/case_answer_bp.py": {
       "count": 3,
