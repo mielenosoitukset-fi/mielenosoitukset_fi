@@ -33,7 +33,7 @@
         <button type="button" class="btn btn-passkey" id="passkey-login-btn">
           <i class="fa-solid fa-fingerprint" aria-hidden="true"></i>{{ _('Jatka passkeyllä') }}
         </button>
-        <p class="auth-method__hint" id="passkey-hint">
+        <p class="auth-method__hint" id="passkey-hint" role="status" aria-atomic="true">
           <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
           <span>{{ _('Jos laitteellesi on tallennettu passkey, selain voi ehdottaa sitä myös käyttäjänimikentässä.') }}</span>
         </p>
@@ -123,10 +123,12 @@
 </div>
 </div>
 
-<script src="{{ url_for('static', filename='js/webauthn.js', v='20261120-passkey-next-1') }}"></script>
+<script src="{{ url_for('static', filename='js/webauthn.js', v='20261229-passkey-retry') }}"></script>
 <script>
 const loginMessages = {
-  unsupportedPasskey: {{ _('Selaimesi ei tue passkey-kirjautumista.')|tojson }},
+  unsupportedPasskey: {{ _('Selaimesi ei tue passkey-kirjautumista. Kirjaudu käyttäjänimellä ja salasanalla.')|tojson }},
+  passkeyWaiting: {{ _('Vahvista kirjautuminen laitteellasi. Voit myös kirjautua salasanalla.')|tojson }},
+  passkeyStopped: {{ _('Kirjautuminen passkeyllä ei onnistunut. Yritä uudelleen tai kirjaudu käyttäjänimellä ja salasanalla.')|tojson }},
   loginSuccess: {{ _('Kirjautuminen onnistui! Ohjataan…')|tojson }},
   invalidCredentials: {{ _('Virheellinen käyttäjänimi tai salasana')|tojson }},
   loginError: {{ _('Kirjautumisessa tapahtui virhe. Yritä uudelleen.')|tojson }},
@@ -140,7 +142,10 @@ const loginForm = document.getElementById('login-form');
 const loginContainer = document.getElementById('login-cont');
 const twoFaContainer = document.getElementById('2fa');
 const passkeyButton = document.getElementById('passkey-login-btn');
+const passkeyHint = document.querySelector('#passkey-hint span');
+const defaultHint = passkeyHint.textContent;
 let conditionalPasskeyController = null;
+let manualPasskeyController = null;
 
 function setMessage(containerId, message, type) {
   const container = document.getElementById(containerId);
@@ -175,6 +180,11 @@ document.getElementById('password-toggle').addEventListener('click', function ()
 loginForm.addEventListener('submit', async function (event) {
   event.preventDefault();
   stopConditionalPasskey();
+  if (manualPasskeyController) {
+    manualPasskeyController.abort();
+    manualPasskeyController = null;
+    resetPasskeyButton();
+  }
   const formData = new FormData(loginForm);
   const submitButton = document.getElementById('login-btn');
   submitButton.classList.add('loading');
@@ -227,36 +237,54 @@ document.getElementById('back-to-login').addEventListener('click', function () {
   document.getElementById('username').focus();
 });
 
+function resetPasskeyButton() {
+  passkeyButton.classList.remove('loading');
+  passkeyButton.disabled = false;
+  passkeyHint.textContent = defaultHint;
+}
+
 passkeyButton.addEventListener('click', async function () {
-  if (!window.PublicKeyCredential) {
+  if (!window.PublicKeyCredential || !navigator.credentials?.get) {
     setMessage('error-message', loginMessages.unsupportedPasskey, 'error');
     return;
   }
   stopConditionalPasskey();
+  const controller = new AbortController();
+  manualPasskeyController = controller;
   passkeyButton.classList.add('loading');
   passkeyButton.disabled = true;
   hideMessage('error-message');
+  passkeyHint.textContent = loginMessages.passkeyWaiting;
+  const timer = setTimeout(() => controller.abort(), 90000);
   try {
-    const redirect = await signInWithPasskey(document.getElementById('username').value.trim(), { next: loginNext });
-    completePasskeyLogin(redirect);
-  } catch (error) {
-    if (error.name !== 'NotAllowedError' && error.name !== 'AbortError') setMessage('error-message', error.message, 'error');
-    passkeyButton.classList.remove('loading');
-    passkeyButton.disabled = false;
+    const redirect = await signInWithPasskey(document.getElementById('username').value.trim(), {
+      next: loginNext, signal: controller.signal
+    });
+    if (manualPasskeyController === controller) completePasskeyLogin(redirect);
+  } catch {
+    // Browsers can use the same error for cancellation, timeout and no key.
+    if (manualPasskeyController === controller) {
+      resetPasskeyButton();
+      setMessage('error-message', loginMessages.passkeyStopped, 'error');
+    }
+  } finally {
+    clearTimeout(timer);
+    if (manualPasskeyController === controller) manualPasskeyController = null;
   }
 });
 
 async function startConditionalPasskey() {
   if (!window.PublicKeyCredential || typeof PublicKeyCredential.isConditionalMediationAvailable !== 'function') return;
+  const controller = new AbortController();
+  conditionalPasskeyController = controller;
   try {
-    if (!await PublicKeyCredential.isConditionalMediationAvailable()) return;
-    conditionalPasskeyController = new AbortController();
-    const redirect = await signInWithPasskey('', { mediation: 'conditional', signal: conditionalPasskeyController.signal, next: loginNext });
-    completePasskeyLogin(redirect);
-  } catch (error) {
-    if (error.name !== 'NotAllowedError' && error.name !== 'AbortError') console.warn('Conditional passkey sign-in unavailable', error);
+    if (!await PublicKeyCredential.isConditionalMediationAvailable() || controller.signal.aborted) return;
+    const redirect = await signInWithPasskey('', { mediation: 'conditional', signal: controller.signal, next: loginNext });
+    if (!controller.signal.aborted) completePasskeyLogin(redirect);
+  } catch {
+    // Optional autofill must stay silent. A manual attempt has its own feedback.
   } finally {
-    conditionalPasskeyController = null;
+    if (conditionalPasskeyController === controller) conditionalPasskeyController = null;
   }
 }
 
