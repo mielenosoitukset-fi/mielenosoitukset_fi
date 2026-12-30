@@ -33,8 +33,11 @@ def test_second_scrub_removes_cookies_and_super_audit_credentials(db, monkeypatc
         {**SEED, "n": "new", "timestamp": NEW, "payload": {"request": {"headers": "kept"}}},
     ])
     try:
-        assert scrub.main(db=db, dry_run=True)["rows_changed"] == {"admin_logs": 0, "super_audit_logs": 0}
-        result = scrub.main(db=db)
+        preview = scrub.main(db=db)
+        assert preview == {"dry_run": True, "rows_changed": {"admin_logs": 1, "super_audit_logs": 1}}
+        assert db.admin_logs.find_one({**SEED, "n": "old"})["request"]["cookies"]
+        assert db.maintenance_markers.find_one({"_id": scrub.MARKER_ID}) is None
+        result = scrub.main(db=db, dry_run=False)
         assert result["rows_changed"] == {"admin_logs": 1, "super_audit_logs": 1}
 
         assert db.admin_logs.find_one({**SEED, "n": "old"})["request"] == {"path": "/admin/x"}
@@ -44,15 +47,15 @@ def test_second_scrub_removes_cookies_and_super_audit_credentials(db, monkeypatc
         assert db.super_audit_logs.find_one({**SEED, "n": "new"})["payload"]["request"]["headers"] == "kept"
         assert db.super_audit_logs.count_documents(SEED) == 2
         assert db.admin_logs.find_one({"event": "admin_log_secret_scrub_2"})
-        assert scrub.main(db=db) == {"already_done": True}
+        assert scrub.main(db=db, dry_run=False) == {"already_done": True}
     finally:
         _cleanup(db)
 
 
-def test_second_scrub_is_registered_and_switchable(db, monkeypatch):
+def test_second_scrub_is_manual_only_and_switchable(db, monkeypatch):
     from mielenosoitukset_fi.background_jobs.definitions import JOB_DEFINITION_MAP
     from mielenosoitukset_fi.scripts import scrub_audit_log_secrets as scrub
 
-    assert "scrub_audit_log_secrets" in JOB_DEFINITION_MAP
+    assert "scrub_audit_log_secrets" not in JOB_DEFINITION_MAP
     monkeypatch.setenv("ADMIN_LOG_SCRUB_DISABLED", "1")
-    assert scrub.main(db=db) == {"disabled": True}
+    assert scrub.main(db=db, dry_run=False) == {"disabled": True}
