@@ -19,11 +19,12 @@
 # source = "registry:json-peek@0.1.0"
 #
 # [stamp]
-# verified = "6a6aa0c6a5d1"
+# verified = "6f562df37003"
 # ///
 """Print the shape of a JSON or JSONL file: kind, dotted keys, row count and one truncated sample."""
 import argparse
 import json
+import os
 import sys
 
 MAX_KEYS = 20
@@ -32,11 +33,25 @@ MAX_VALUE = 60
 SCAN_ROWS = 1000
 SCAN_NESTED = 20
 COLLECT_KEYS = 500
+MAX_BYTES = 20 * 1024 * 1024
+# The repository that holds this block: files outside it are refused.
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+
+
+def inside_repo(path):
+    """Return the real path of path, refusing anything outside the repository."""
+    real = os.path.realpath(path)
+    if os.path.commonpath([ROOT, real]) != ROOT:
+        raise ValueError("--path must be a file inside the repository")
+    return real
 
 
 def load(path):
     """Return ("doc", parsed JSON) or ("jsonl", list of rows)."""
-    with open(path, encoding="utf-8") as fh:
+    real = inside_repo(path)
+    if os.path.getsize(real) > MAX_BYTES:
+        raise ValueError(f"file is larger than {MAX_BYTES} bytes")
+    with open(real, encoding="utf-8") as fh:
         text = fh.read()
     if not path.endswith((".jsonl", ".ndjson")):
         try:

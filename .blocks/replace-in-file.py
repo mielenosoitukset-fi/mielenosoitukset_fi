@@ -22,7 +22,7 @@
 # source = "registry:replace-in-file@0.1.0"
 #
 # [stamp]
-# verified = "7a6e17a42e94"
+# verified = "3acafe7290e4"
 # ///
 """Replace exact text in a file after asserting how many times it occurs, and print a diff head."""
 import argparse
@@ -35,21 +35,39 @@ import tempfile
 
 DIFF_LINES = 20
 MAX_LINE = 160
+# The repository that holds this block: files outside it are refused.
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+
+
+def inside_repo(path):
+    """Return the real path of path, refusing anything outside the repository."""
+    real = os.path.realpath(path)
+    if os.path.commonpath([ROOT, real]) != ROOT:
+        raise ValueError("--path must be a file inside the repository")
+    return real
 
 
 def write_atomically(path, text):
     """Write text next to path, then rename over it, so a crash never leaves half a file."""
     folder = os.path.dirname(os.path.abspath(path))
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", newline="", dir=folder, delete=False) as fh:
-        fh.write(text)
-    shutil.copymode(path, fh.name)
-    os.replace(fh.name, path)
+        pass
+    try:
+        with open(fh.name, "w", encoding="utf-8", newline="") as out:
+            out.write(text)
+        shutil.copymode(path, fh.name)
+        os.replace(fh.name, path)
+    finally:
+        if os.path.exists(fh.name):
+            os.unlink(fh.name)
 
 
 def replace(path, old, new, count, dry_run):
     if not old:
         raise ValueError("--old must not be empty")
-    with open(path, encoding="utf-8", newline="") as fh:
+    # A symlink is followed, so the file it points to is edited and the link stays.
+    target = inside_repo(path)
+    with open(target, encoding="utf-8", newline="") as fh:
         text = fh.read()
     found = text.count(old)
     if count == 0 and found == 0:
@@ -60,11 +78,13 @@ def replace(path, old, new, count, dry_run):
     updated = text.replace(old, new)
     name = os.path.basename(path)
     diff = difflib.unified_diff(
-        text.splitlines(), updated.splitlines(), f"a/{name}", f"b/{name}", lineterm=""
+        text.splitlines(keepends=True), updated.splitlines(keepends=True),
+        f"a/{name}", f"b/{name}", lineterm=""
     )
-    diff_head = [line[:MAX_LINE] for _, line in zip(range(DIFF_LINES), diff)]
+    # Line endings are kept for the comparison so a CRLF-only change still shows.
+    diff_head = [line.removesuffix("\n")[:MAX_LINE] for _, line in zip(range(DIFF_LINES), diff)]
     if not dry_run:
-        write_atomically(path, updated)
+        write_atomically(target, updated)
     return {"matches": found, "replaced": 0 if dry_run else found, "diff_head": diff_head, "dry_run": dry_run}
 
 
