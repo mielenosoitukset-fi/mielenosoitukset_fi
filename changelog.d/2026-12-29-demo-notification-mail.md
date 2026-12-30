@@ -1,0 +1,1 @@
+- Admins who receive the review email for a new demonstration now get just that email and keep their site inbox notice.

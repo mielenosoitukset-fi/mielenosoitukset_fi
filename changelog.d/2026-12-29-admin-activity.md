@@ -1,0 +1,1 @@
+- The admin statistics page shows new accounts and submitted demonstrations for today or the last 7, 30 or 90 days. Switch between future and all demonstrations in one click and read view counts on mobile without scrolling sideways.

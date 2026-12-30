@@ -1,0 +1,1 @@
+- Simplify the admin analytics overview with quick date ranges, daily traffic figures and expandable reports.
