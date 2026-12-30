@@ -3,8 +3,8 @@
 A fourth list on the signup system of docs/fundraising-reminder.md. Go stores
 signups in ``follow_subscriptions`` and consumes the one-time links. This module
 mints the confirmation and unsubscribe tokens (only SHA-256 hashes are stored),
-queues the plain-text mails through ``email_queue``, builds the digests of new
-public demonstrations that match what an address follows, and purges the data.
+queues the plain-text mails through ``email_queue``, builds the digests of matching
+public demonstrations, and purges the data.
 
 Nothing here sends mail unless the flags below are set. Confirmations and
 digests have separate flags so the new kind of mail can be switched on in two
@@ -36,10 +36,9 @@ DIGEST_FLAG = "FOLLOW_DIGEST_ENABLED"
 # after the last confirmation so an abandoned mailbox is not mailed for ever.
 SUBSCRIPTION_MONTHS = 24
 MAX_EVENTS = 50
-# Digest limits. Weekly: Monday from 09:00 Helsinki, shows demonstrations in the
-# next 21 days. Instant: a batch at most every 6 hours and 3 per day, shows the
+# Digest limits. Weekly: Monday from 09:00 Helsinki, covers Monday through
+# Sunday inclusive. Instant: a batch at most every 6 hours and 3 per day, shows the
 # next 60 days. Neither lists more than MAX_LISTED demonstrations in one mail.
-WEEKLY_HORIZON_DAYS = 21
 INSTANT_HORIZON_DAYS = 60
 INSTANT_MIN_GAP = timedelta(hours=6)
 INSTANT_DAILY_CAP = 3
@@ -263,8 +262,8 @@ def send_digests(db, now=None, dry_run=False, limit=500, environ=None):
     atomically with the ISO week key, so a second run, a restart or an overlap
     never mails twice. Instant rows are held back by a minimum gap and a daily
     cap, and their first run only records what already exists (a silent
-    baseline), so subscribing never triggers a flood. Demonstrations already
-    mailed to an address are remembered and never listed again.
+    baseline), so subscribing never triggers a flood. Only instant alerts exclude previously announced demonstrations.
+    Weekly digests include all matches for the current week up to the list limit.
     """
     now = now or datetime.now(timezone.utc)
     local = now.astimezone(HELSINKI)
@@ -272,13 +271,15 @@ def send_digests(db, now=None, dry_run=False, limit=500, environ=None):
         return {"enabled": False, "queued": 0}
     rows = db[COLLECTION]
     today = local.date().isoformat()
-    upcoming_weekly = _upcoming(db, today, (local + timedelta(days=WEEKLY_HORIZON_DAYS)).date().isoformat())
     upcoming_instant = _upcoming(db, today, (local + timedelta(days=INSTANT_HORIZON_DAYS)).date().isoformat())
     result = {"enabled": True, "dry_run": dry_run, "queued": 0, "weekly": 0, "instant": 0, "baselined": 0, "empty": 0}
 
     weekly_due = local.weekday() == 0 and local.hour >= WEEKLY_HOUR
     key = _week_key(local)
     if weekly_due:
+        # The date filter includes both endpoints. Today is Monday in Helsinki.
+        sunday = local.date() + timedelta(days=6)
+        upcoming_weekly = _upcoming(db, today, sunday.isoformat())
         query = {"status": "confirmed", "frequency": "weekly", "follows.0": {"$exists": True},
                  "last_weekly_key": {"$ne": key}}
         if dry_run:
@@ -313,7 +314,9 @@ def send_digests(db, now=None, dry_run=False, limit=500, environ=None):
 
 def _digest_row(db, row, upcoming, weekly, now, dry_run, result, environ=None):
     rows = db[COLLECTION]
-    notified = set(row.get("notified", []))
+    # The ISO week claim prevents duplicate weekly mail. Earlier previews
+    # and instant baselines must not hide an event during its actual week.
+    notified = set() if weekly else set(row.get("notified", []))
     fresh = [demo for demo in upcoming if str(demo["_id"]) not in notified and _matches(demo, row.get("follows", []))]
     if not fresh:
         result["empty"] += 1
