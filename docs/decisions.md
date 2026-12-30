@@ -117,6 +117,7 @@ Related standing rules live in [AGENTS.md](../AGENTS.md),
 
 ## Authentication and sessions
 
+- **Production renewal activation (2026-12-30, Olivia).** Enable the sign-in question and reminder mail for enrolled accounts on the deployed site. Keep explicit host opt-outs and protected accounts. A verified sole OT member can decide on another holder under the existing single-member rule.
 - **Admin access renewal (2026-12-29, Olivia).** Replace the 22 November automatic lapse rule. A timely reply preserves use during review. An unanswered deadline pauses use without deleting any role. The next sign-in requires a reply unless the holder already used the personal link. A late reply goes to the operational team (OT) alone, including for accounts normally reviewed by JoRy. Only a verified OT order bound to the current round and answer may reactivate access. Declining, requesting a subset or reporting absence never restores all rights. See [renewal operations](access-renewal.md).
 
 - **Isolated Hallinto issuer and browser revocation (2026-11-19).** Approved

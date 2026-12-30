@@ -1,5 +1,7 @@
 import logging
 import os
+from pathlib import Path
+import re
 from typing import Any, Dict
 
 import yaml
@@ -7,6 +9,21 @@ import yaml
 
 # English is published: separate visual review said SHIP on 30 Nov 2026 (round 9).
 REVIEWED_PUBLIC_LOCALES = ("en",)
+
+
+def _renewal_defaults(config, path):
+    """Approved for the deployed site only. Explicit admin switches always win."""
+    root = Path("/var/www/mielenosoitukset_fi")
+    if (Path(path).absolute() != root / "config.yaml"
+            or Path(__file__).absolute().parent != root
+            or not (root / ".deploy-build-sha").is_file()
+            or not re.fullmatch(r"[a-fA-F0-9]{24}", str(config.get("OVERRIDE_OLIVIA_USER_ID", "")))
+            or not config.get("SECRET_KEY") or config["SECRET_KEY"] == "secret_key"
+            or str(config.get("ACCESS_REVIEW_REPLY_BASE", "https://mielenosoitukset.fi")).rstrip("/")
+                not in ("https://mielenosoitukset.fi", "https://www.mielenosoitukset.fi")):
+        return config
+    return {"ACCESS_REVIEW_ENFORCE": True, "ACCESS_REVIEW_CONTACT_ENABLED": True,
+            "ACCESS_REVIEW_REMINDERS_ENABLED": True, **config}
 
 
 class Config:
@@ -449,7 +466,8 @@ class Config:
     @classmethod
     def reload(cls) -> None:
         """Reload configuration from the active config file."""
-        cls._apply_config(cls.load_yaml(cls._config_path()))
+        path = cls._config_path()
+        cls._apply_config(_renewal_defaults(cls.load_yaml(path), path))
     
     @classmethod
     def init_config(cls) -> None:

@@ -1,0 +1,1 @@
+- Ylläpito-oikeuksien tarkistuksesta muistutetaan sähköpostitse, jos et ole vielä vastannut. Voit vastata henkilökohtaisesta linkistä myös määräajan jälkeen.

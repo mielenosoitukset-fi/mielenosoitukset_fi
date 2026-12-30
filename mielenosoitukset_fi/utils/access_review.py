@@ -59,7 +59,7 @@ def protected_ids() -> set[str]:
     olivia = _config("OVERRIDE_OLIVIA_USER_ID")
     if olivia:
         ids.add(str(olivia))
-    return {str(i) for i in ids if ObjectId.is_valid(str(i))}
+    return {str(ObjectId(str(i))) for i in ids if ObjectId.is_valid(str(i))}
 
 
 def _to_naive_utc(moment: datetime) -> datetime:
