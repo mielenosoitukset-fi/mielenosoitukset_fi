@@ -1,3 +1,4 @@
+from email.message import EmailMessage
 from types import SimpleNamespace
 
 import smtplib
@@ -179,6 +180,8 @@ def test_support_auto_reply_respects_explicit_disable():
 
 def _process_new_ticket(monkeypatch, *, from_wrapper):
     parsed = {
+        "mime": EmailMessage(),
+        "oversized": False,
         "message_id": "<incoming@example.test>",
         "in_reply_to": None,
         "references": None,

@@ -22,9 +22,12 @@ Design
 from __future__ import annotations
 
 import email
+import hashlib
 import imaplib
+from mielenosoitukset_fi.utils import ticket_files
 import re
 import uuid
+from email.parser import BytesHeaderParser
 from email.header import decode_header, make_header
 from email.message import Message
 from email.utils import parsedate_to_datetime
@@ -154,6 +157,8 @@ def _get_body(msg: Message) -> Tuple[str, str]:
     html_parts: List[str] = []
 
     def walk(part: Message) -> None:
+        if ticket_files.is_file(part):
+            return
         if part.is_multipart():
             for sub in part.get_payload():
                 walk(sub)
@@ -238,10 +243,11 @@ def _contains_urgent(texts: List[str], keyword: str) -> bool:
 
 def _parse_message(raw: bytes, keyword: str) -> Dict[str, Any]:
     """Parse a raw IMAP email into a normalised dict."""
-    msg = email.message_from_bytes(raw)
+    oversized = len(raw) > ticket_files.MAX_MAIL
+    msg = BytesHeaderParser().parsebytes(raw[:65536]) if oversized else email.message_from_bytes(raw)
     subject = _decode_header_value(msg.get("Subject"))
     from_value = msg.get("From")
-    plain, html = _get_body(msg)
+    plain, html = ("", "") if oversized else _get_body(msg)
 
     wrapper_sender = _extract_sender_from_body(msg, html, plain)
     header_sender = _extract_from_header(from_value)
@@ -267,7 +273,9 @@ def _parse_message(raw: bytes, keyword: str) -> Dict[str, Any]:
         "from_header": from_value or "",
         "sender_name": sender_name,
         "sender_email": sender_email,
-        "body": _message_text(msg),
+        "body": "" if oversized else _message_text(msg),
+        "mime": msg,
+        "oversized": oversized,
         "html_body": html,
         "urgent": _contains_urgent([subject, plain, html], keyword),
         "from_wrapper": bool(wrapper_sender),
@@ -308,7 +316,9 @@ def _process_email(raw: bytes, mongo, email_sender, config, blocklist: Optional[
     """Process one raw email into a support ticket. Returns running_num or None."""
     keyword = getattr(config, "TICKET_URGENT_KEYWORD", "URGENT")
     parsed = _parse_message(raw, keyword)
-    message_id = parsed["message_id"]
+    digest = hashlib.sha256(raw).hexdigest()
+    message_id = parsed["message_id"] or f"sha256:{digest}"
+    parsed["message_id"] = message_id
 
     # Deduplicate: if we already created a ticket for this message-id, skip.
     if message_id:
@@ -355,6 +365,8 @@ def _process_email(raw: bytes, mongo, email_sender, config, blocklist: Optional[
         logger.info("Skipping internal-domain email from %s", sender_email)
         return None
 
+    parsed["attachments"] = ([{"status": "mail_limit"}] if parsed["oversized"] else
+                             ticket_files.import_files(mongo, parsed["mime"], digest))
     urgent = parsed["urgent"]
 
     # Follow-up on an existing ticket: append the message, relay URGENT,
@@ -388,6 +400,7 @@ def _process_email(raw: bytes, mongo, email_sender, config, blocklist: Optional[
         },
         suggestion={
             "message": parsed["body"],
+            "attachments": parsed["attachments"],
             "html_message": parsed["html_body"],
             "subject": parsed["subject"],
         },
@@ -448,6 +461,7 @@ def _append_followup(parent, parsed: Dict[str, Any], mongo, email_sender, config
     followup = {
         "timestamp": now,
         "message_id": parsed.get("message_id"),
+        "attachments": parsed["attachments"],
         "from_email": parsed["sender_email"],
         "from_name": parsed["sender_name"],
         "subject": parsed["subject"],
@@ -475,7 +489,7 @@ def _append_followup(parent, parsed: Dict[str, Any], mongo, email_sender, config
         )
         if urgent_msg_id:
             update["$addToSet"] = {"meta.ticket.reply_message_ids": urgent_msg_id}
-    mongo.cases.update_one({"_id": parent["_id"]}, update)
+    mongo.cases.update_one({"_id": parent["_id"], "suggestion.messages.message_id": {"$ne": followup["message_id"]}}, update)
     logger.info(
         "Appended follow-up to ticket %s from %s (urgent=%s)",
         ticket_label,
@@ -667,7 +681,7 @@ def poll_once(config=Config, db=None, email_sender=None) -> Dict[str, Any]:
         logger.warning("Support ticket IMAP credentials are not configured.")
         return {"skipped": True, "reason": "IMAP credentials missing"}
 
-    db = db or DatabaseManager().get_instance().get_db()
+    db = db if db is not None else DatabaseManager().get_instance().get_db()
     email_sender = email_sender or EmailSender(config)
 
     # Load the admin blocklist once per pass to keep processing consistent.
@@ -690,7 +704,7 @@ def poll_once(config=Config, db=None, email_sender=None) -> Dict[str, Any]:
             logger.info("Support ticket ingress: %s unseen messages", len(ids))
             for num in ids:
                 try:
-                    _, msg_data = client.fetch(num, "(RFC822)")
+                    _, msg_data = client.fetch(num, f"(BODY.PEEK[]<0.{ticket_files.MAX_MAIL + 1}>)")
                     raw = msg_data[0][1]
                     running_num = _process_email(raw, db, email_sender, config, blocklist=blocklist)
                     if running_num:
