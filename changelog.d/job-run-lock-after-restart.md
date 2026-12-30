@@ -1,0 +1,1 @@
+- Background jobs now take a short run lock and record their start at once, so a job resumed after a deploy cannot run twice at the same time while the old process is still working.

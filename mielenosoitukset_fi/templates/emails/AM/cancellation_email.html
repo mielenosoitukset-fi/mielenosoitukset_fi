@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Osallistumisesi peruutettu</title>
+    <title>{{ _("Osallistumisesi peruutettu") }}</title>
     <style>
         body {
             background: #f4f4f4;
@@ -41,20 +41,20 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>Ilmoittautumisesi on peruutettu</h1>
+            <h1>{% trans trimmed %}Ilmoittautumisesi on peruutettu{% endtrans %}</h1>
         </div>
         <div class="content">
-            <p>Hei {{ name }},</p>
-            <p>Olemme vastaanottaneet pyyntösi peruuttaa osallistumisesi "{{ action.name }}" -aktioon. Osallistumisesi on nyt peruutettu.</p>
-            <p>Jos sinulla on kysyttävää, voit ottaa meihin yhteyttä alla olevaan sähköpostiosoitteeseen:</p>
+            <p>{% trans trimmed %}Hei {{ name }},{% endtrans %}</p>
+            <p>{% trans trimmed action_name=action.name %}Olemme vastaanottaneet pyyntösi peruuttaa osallistumisesi "{{ action_name }}" -aktioon. Osallistumisesi on nyt peruutettu.{% endtrans %}</p>
+            <p>{% trans trimmed %}Jos sinulla on kysyttävää, voit ottaa meihin yhteyttä alla olevaan sähköpostiosoitteeseen:{% endtrans %}</p>
             <address>{{ info_email }}</address>
 
-            <p>Ystävällisin terveisin,<br>
-                Järjestäjätiimi
+            <p>{% trans trimmed %}Ystävällisin terveisin,{% endtrans %}<br>
+                {% trans trimmed %}Järjestäjätiimi{% endtrans %}
             </p>
         </div>
         <div class="footer">
-            <p>&copy; 2023 Järjestäjätiimi. Kaikki oikeudet pidätetään.</p>
+            <p>{% trans trimmed %}&copy; 2023 Järjestäjätiimi. Kaikki oikeudet pidätetään.{% endtrans %}</p>
         </div>
     </div>
 </body>

@@ -1,9 +1,12 @@
+import { serverMessage } from '../app/server-messages';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { CitySelect } from '../components/submit/CitySelect';
+import { formatIsoDate } from '../app/format-date.ts';
 import { DateField, isoToDisplay } from '../components/submit/DateField';
-import { DescriptionEditor } from '../components/submit/DescriptionEditor';
+import { LazyDescriptionEditor } from '../components/submit/LazyDescriptionEditor';
 import type { DescriptionEditorHandle } from '../components/submit/DescriptionEditor';
+import { submitMessages } from '../app/submit-copy';
 import { OrganizerList } from '../components/submit/OrganizerList';
 import {
   applyDraftFields,
@@ -54,6 +57,11 @@ function endDateFits(start: string, end: string): boolean {
 }
 
 const ADDRESS_PATTERN = /^.+(?:,\s*\d{3,5})?$/;
+/** Today's date as YYYY-MM-DD in Finland, to refuse events that are already over. */
+function todayIso(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Helsinki', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 type ImportEvent = {
@@ -83,7 +91,10 @@ type ImportResponse = {
 type Feedback = { message: string; category: 'error' | 'warning' | 'info' } | null;
 
 export function SubmitPage(props: SubmitPageProps) {
-  const { messages, cities, locales, localeNames, defaultLanguage, token, action, importUrl } = props;
+  const { cities, locales, localeNames, defaultLanguage, token, action, importUrl } = props;
+  // The Jinja fallback page supplies only the strings it has translated; anything it lacks
+  // (newer messages) falls back to the Finnish source copy instead of rendering as undefined.
+  const messages = useMemo(() => ({ ...submitMessages('fi'), ...props.messages }), [props.messages]);
 
   const initialFields: SubmitFields = useMemo(() => ({
     title: '',
@@ -108,9 +119,12 @@ export function SubmitPage(props: SubmitPageProps) {
   }), [defaultLanguage]);
 
   const [fields, setFields] = useState<SubmitFields>(initialFields);
+  const fieldsRef = useRef(fields);
+  fieldsRef.current = fields;
   const [organizers, setOrganizers] = useState<Organizer[]>([]);
   const [step, setStep] = useState(1);
   const [invalid, setInvalid] = useState<Set<string>>(new Set());
+  const [fieldMessages, setFieldMessages] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [submitting, setSubmitting] = useState(false);
   const [importState, setImportState] = useState<{ status: 'idle' | 'loading' | 'error' | 'success'; text?: string; warnings?: string[]; imported?: string[]; missing?: string[] }>({ status: 'idle' });
@@ -138,6 +152,8 @@ export function SubmitPage(props: SubmitPageProps) {
 
   const set = useCallback(<K extends keyof SubmitFields>(key: K, value: SubmitFields[K]) => {
     setFields((current) => ({ ...current, [key]: value }));
+    // A picker that closes and re-commits the same value must not clear the error it just raised.
+    if (fieldsRef.current[key] === value) return;
     setInvalid((current) => {
       if (!current.has(key as string)) return current;
       const next = new Set(current);
@@ -220,6 +236,15 @@ export function SubmitPage(props: SubmitPageProps) {
     heading.scrollIntoView({ block: 'start', behavior: 'instant' });
   };
 
+  // Focus a step heading only after that step has rendered. Running it in the same
+  // tick as setStep() found the heading still hidden, so nothing scrolled or moved.
+  const pendingFocusStep = useRef<number | null>(null);
+  useEffect(() => {
+    if (pendingFocusStep.current !== step) return;
+    pendingFocusStep.current = null;
+    focusHeading(step);
+  }, [step]);
+
   const goTo = useCallback((next: number, { focus = false } = {}) => {
     setStep((current) => {
       if (next < 1 || next > STEP_COUNT) return current;
@@ -240,16 +265,17 @@ export function SubmitPage(props: SubmitPageProps) {
     };
 
     if (target === 2) {
-      require('title', messages.errorRequired);
-      require('tags', messages.errorRequired);
+      require('title', messages.fieldErrors.title);
+      require('tags', messages.fieldErrors.tags);
       require('defaultLanguage', messages.errorRequired);
     }
     if (target === 3) {
-      require('date', messages.errorRequired);
-      require('startTime', messages.errorRequired);
-      require('eventType', messages.errorRequired);
-      require('city', messages.errorRequired);
-      require('address', messages.errorRequired);
+      require('date', messages.fieldErrors.date);
+      require('startTime', messages.fieldErrors.startTime);
+      if (fields.date && fields.date < todayIso()) problems.push({ name: 'date', message: messages.errorPastDate });
+      require('eventType', messages.fieldErrors.eventType);
+      require('city', messages.fieldErrors.city);
+      require('address', messages.fieldErrors.address);
       if (fields.address.trim() && !ADDRESS_PATTERN.test(fields.address.trim())) {
         problems.push({ name: 'address', message: messages.addressHelper });
       }
@@ -259,27 +285,41 @@ export function SubmitPage(props: SubmitPageProps) {
     }
     if (target === 4) {
       const named = organizers.filter((organizer) => organizer.name.trim());
-      if (named.length === 0) problems.push({ name: 'organizers', message: messages.errorRequired });
+      if (named.length === 0) problems.push({ name: 'organizers', message: messages.fieldErrors.organizers });
+      const badEmail = organizers.findIndex((organizer) => organizer.email.trim() && !EMAIL_PATTERN.test(organizer.email.trim()));
+      if (badEmail >= 0) problems.push({ name: 'organizerEmail', message: messages.errorOrganizerEmail, id: `organizer_email_${badEmail + 1}` });
     }
     if (target === 5) {
-      require('submitterRole', messages.errorRequired);
-      require('submitterName', messages.errorRequired);
+      require('submitterRole', messages.fieldErrors.submitterRole);
+      require('submitterName', messages.fieldErrors.submitterName);
       if (!fields.submitterEmail.trim()) {
-        problems.push({ name: 'submitterEmail', message: messages.errorRequired });
+        problems.push({ name: 'submitterEmail', message: messages.fieldErrors.submitterEmail });
       } else if (!EMAIL_PATTERN.test(fields.submitterEmail.trim())) {
-        problems.push({ name: 'submitterEmail', message: messages.errorRequired });
+        problems.push({ name: 'submitterEmail', message: messages.fieldErrors.submitterEmail });
       }
       if (!fields.acceptTerms) problems.push({ name: 'acceptTerms', message: messages.errorTerms });
     }
     return problems;
   }, [fields, messages, organizers]);
 
+  /** The message shown under a field after a refused step, or '' when the field is fine. */
+  const fieldError = (name: string, id: string) => (
+    invalid.has(name) && fieldMessages[name]
+      ? <p className="field-error" id={`${id}-error`}>{fieldMessages[name]}</p>
+      : null
+  );
+  const describe = (name: string, id: string, extra?: string) => {
+    const ids = [extra, invalid.has(name) && fieldMessages[name] ? `${id}-error` : ''].filter(Boolean).join(' ');
+    return ids || undefined;
+  };
+
   const showProblems = useCallback((problems: InvalidField[]) => {
     setInvalid(new Set(problems.map((problem) => problem.name as string)));
+    setFieldMessages(Object.fromEntries(problems.map((problem) => [problem.name as string, problem.message])));
     setFeedback({ message: problems[0]?.message ?? messages.errorRequired, category: 'error' });
     const first = problems[0];
     if (!first) return;
-    const id = first.name === 'organizers'
+    const id = first.id ? first.id : first.name === 'organizers'
       ? `organizer_name_${organizers.findIndex((organizer) => !organizer.name.trim()) + 1}`
       : FIELD_IDS[first.name];
     const element = id ? document.getElementById(id) : null;
@@ -288,6 +328,17 @@ export function SubmitPage(props: SubmitPageProps) {
     (element as (HTMLElement & { _flatpickr?: { close: () => void } }) | null)?._flatpickr?.close();
     element?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }, [messages, organizers]);
+
+  // A message the user cannot see is no message: bring server errors and notices into view,
+  // and move focus to a server error (field errors already move focus to the field).
+  useEffect(() => {
+    if (!feedback) return;
+    const element = document.getElementById('submit-feedback');
+    if (!element) return;
+    // Field errors already scrolled to their field; do not pull the view away from it.
+    if (feedback.category !== 'error' || invalid.size === 0) element.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (feedback.category === 'error' && invalid.size === 0) element.focus({ preventScroll: true });
+  }, [feedback]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const next = useCallback(() => {
     const problems = validate(step);
@@ -449,15 +500,15 @@ export function SubmitPage(props: SubmitPageProps) {
     let message = response.status === 429 ? messages.errorRateLimited : (fallback || messages.errorGeneric);
     try {
       if ((response.headers.get('content-type') || '').includes('application/json')) {
-        const data = (await response.json()) as { message?: string; error_code?: string };
-        if (response.status !== 429 && data?.message) message = data.message;
+        const data = (await response.json()) as { message?: string; code?: string; error_code?: string };
+        if (response.status !== 429 && data?.message) message = serverMessage(props.locale, data.code, data.message);
         if (data?.error_code) message += ` (${messages.errorCodeLabel}: ${data.error_code})`;
       }
     } catch (error) {
       console.error('Error parsing server response', error);
     }
     setFeedback({ message, category: 'error' });
-  }, [messages]);
+  }, [messages, props.locale]);
 
   const askConflict = useCallback((data: ConflictData) => new Promise<boolean>((resolve) => {
     conflictResolve.current = resolve;
@@ -484,8 +535,8 @@ export function SubmitPage(props: SubmitPageProps) {
     if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
     saveTimer.current = null;
     clearDraft();
+    pendingFocusStep.current = STEP_COUNT;
     setStep(STEP_COUNT);
-    window.setTimeout(() => focusHeading(STEP_COUNT), 0);
   }, []);
 
   const submit = useCallback(async (event?: FormEvent) => {
@@ -615,7 +666,7 @@ export function SubmitPage(props: SubmitPageProps) {
         </div>
       )}
 
-      <aside className="progress-container" aria-label={steps[0]}>
+      <div className="progress-container">
         <p className="submit-step-status" aria-live="polite" aria-atomic="true">
           <strong>{progressLabel}</strong><span>{step} / {STEP_COUNT}</span>
         </p>
@@ -635,7 +686,7 @@ export function SubmitPage(props: SubmitPageProps) {
             </li>
           ))}
         </ol>
-      </aside>
+      </div>
 
       <form
         ref={formRef}
@@ -645,7 +696,7 @@ export function SubmitPage(props: SubmitPageProps) {
         id="myForm"
         className="user-form"
         noValidate
-        onSubmit={submit}
+        onSubmit={(event) => { if (step < 5) { event.preventDefault(); next(); } else void submit(event); }}
       >
         <input type="hidden" name="submission_token" value={token} />
 
@@ -676,15 +727,15 @@ export function SubmitPage(props: SubmitPageProps) {
               <p>{messages.choiceLead}</p>
             </div>
             <div className="import-choice-cards">
-              <button type="button" className="import-choice-card" onClick={chooseImport}>
-                <span className="import-choice-icon"><i className="fa-brands fa-facebook" aria-hidden="true" /></span>
-                <span className="import-choice-title">{messages.importTitle}</span>
-                <span className="import-choice-desc">{messages.importDescription}</span>
-              </button>
               <button type="button" className="import-choice-card" onClick={chooseManual}>
                 <span className="import-choice-icon"><i className="fa-solid fa-pen" aria-hidden="true" /></span>
                 <span className="import-choice-title">{messages.manualTitle}</span>
                 <span className="import-choice-desc">{messages.manualDescription}</span>
+              </button>
+              <button type="button" className="import-choice-card" onClick={chooseImport}>
+                <span className="import-choice-icon"><i className="fa-brands fa-facebook" aria-hidden="true" /></span>
+                <span className="import-choice-title">{messages.importTitle}</span>
+                <span className="import-choice-desc">{messages.importDescription}</span>
               </button>
             </div>
           </div>
@@ -694,6 +745,7 @@ export function SubmitPage(props: SubmitPageProps) {
             <div className="page-header">
               <h2>{messages.basicsTitle}</h2>
               <p>{messages.basicsLead}</p>
+              <p className="required-note">{messages.requiredNote}</p>
             </div>
 
             <div className="form-group">
@@ -755,7 +807,7 @@ export function SubmitPage(props: SubmitPageProps) {
             </div>
 
             <div className="form-group">
-              <label htmlFor="name">{messages.titleLabel}<span className="required-asterisk">*</span></label>
+              <label htmlFor="name">{messages.titleLabel}<span className="required-asterisk" aria-hidden="true">*</span></label>
               <input
                 type="text"
                 id="name"
@@ -764,13 +816,15 @@ export function SubmitPage(props: SubmitPageProps) {
                 placeholder={messages.titlePlaceholder}
                 required
                 aria-invalid={invalid.has('title') || undefined}
+                aria-describedby={describe('title', 'name')}
                 onChange={(event) => set('title', event.target.value)}
               />
+              {fieldError('title', 'name')}
               <div className="helper-text"><i className="fa-solid fa-lightbulb" aria-hidden="true" /> {messages.titleHelper}</div>
             </div>
 
             <div className="form-group">
-              <label htmlFor="tags">{messages.tagsLabel}<span className="required-asterisk">*</span></label>
+              <label htmlFor="tags">{messages.tagsLabel}<span className="required-asterisk" aria-hidden="true">*</span></label>
               <input
                 type="text"
                 id="tags"
@@ -779,13 +833,15 @@ export function SubmitPage(props: SubmitPageProps) {
                 placeholder={messages.tagsPlaceholder}
                 required
                 aria-invalid={invalid.has('tags') || undefined}
+                aria-describedby={describe('tags', 'tags')}
                 onChange={(event) => set('tags', event.target.value)}
               />
+              {fieldError('tags', 'tags')}
               <div className="helper-text"><i className="fa-solid fa-tags" aria-hidden="true" /> {messages.tagsHelper}</div>
             </div>
 
             <div className="form-group">
-              <label htmlFor="default_language">{messages.languageLabel}<span className="required-asterisk">*</span></label>
+              <label htmlFor="default_language">{messages.languageLabel}<span className="required-asterisk" aria-hidden="true">*</span></label>
               <select
                 id="default_language"
                 name="default_language"
@@ -802,11 +858,13 @@ export function SubmitPage(props: SubmitPageProps) {
 
             <div className="form-group">
               <label htmlFor="editor-container">{messages.descriptionLabel}</label>
-              <DescriptionEditor
+              <LazyDescriptionEditor
                 ref={editorRef}
                 initialHtml={fields.descriptionHtml}
                 initialDelta={restoredDelta}
                 ariaLabel={messages.descriptionLabel}
+                toolbarLabels={messages.editorToolbar}
+                unavailable={messages.editorUnavailable}
                 onChange={(html, nextDelta) => {
                   setDelta(nextDelta);
                   setFields((current) => (current.descriptionHtml === html ? current : { ...current, descriptionHtml: html }));
@@ -853,28 +911,34 @@ export function SubmitPage(props: SubmitPageProps) {
             <div className="page-header">
               <h2>{messages.timePlaceTitle}</h2>
               <p>{messages.timePlaceLead}</p>
+              <p className="required-note">{messages.requiredNote}</p>
             </div>
 
             <div className="form-row">
               <div className="form-group">
-                <label id="date-label" htmlFor="date-display">{messages.dateLabel}<span className="required-asterisk">*</span></label>
+                <label id="date-label" htmlFor="date-display">{messages.dateLabel}<span className="required-asterisk" aria-hidden="true">*</span></label>
                 <DateField
+                  locale={props.locale}
+                  placeholder={messages.dateExample}
                   id="date"
                   name="date"
                   invalid={invalid.has('date')}
                   value={fields.date}
                   onChange={(value) => set('date', value)}
                   required
-                  describedBy="date-helper"
+                  describedBy={describe('date', 'date', 'date-helper')}
                   labelledBy="date-label"
                 />
                 <div className="helper-text" id="date-helper">
                   <i className="fa-solid fa-calendar-days" aria-hidden="true" /> {messages.dateFormatHelper}
                 </div>
+                {fieldError('date', 'date')}
               </div>
               <div className="form-group">
-                <label htmlFor="start_time-display">{messages.startTimeLabel}<span className="required-asterisk">*</span></label>
+                <label htmlFor="start_time-display">{messages.startTimeLabel}<span className="required-asterisk" aria-hidden="true">*</span></label>
                 <DateField
+                  locale={props.locale}
+                  placeholder={messages.timeExample}
                   id="start_time"
                   name="start_time"
                   invalid={invalid.has('startTime')}
@@ -882,30 +946,37 @@ export function SubmitPage(props: SubmitPageProps) {
                   value={fields.startTime}
                   onChange={(value) => set('startTime', value)}
                   required
+                  describedBy={describe('startTime', 'start_time')}
                   label={messages.startTimeLabel}
                 />
+                {fieldError('startTime', 'start_time')}
               </div>
             </div>
 
             <div className="form-group">
               <label id="end_date-label" htmlFor="end_date-display">{messages.endDateLabel}</label>
               <DateField
+                locale={props.locale}
+                placeholder={messages.dateExample}
                 id="end_date"
                 name="end_date"
                 invalid={invalid.has('endDate')}
                 value={fields.endDate}
                 onChange={(value) => set('endDate', value)}
-                describedBy="end_date-helper"
+                describedBy={describe('endDate', 'end_date', 'end_date-helper')}
                 labelledBy="end_date-label"
               />
               <div className="helper-text" id="end_date-helper">
                 <i className="fa-solid fa-calendar-days" aria-hidden="true" /> {messages.endDateHelper}
               </div>
+              {fieldError('endDate', 'end_date')}
             </div>
 
             <div className="form-group">
               <label htmlFor="end_time-display">{messages.endTimeLabel}</label>
               <DateField
+                locale={props.locale}
+                placeholder={messages.timeExample}
                 id="end_time"
                 name="end_time"
                 invalid={invalid.has('endTime')}
@@ -918,12 +989,14 @@ export function SubmitPage(props: SubmitPageProps) {
             </div>
 
             <div className="form-group">
-              <label htmlFor="type">{messages.typeLabel}<span className="required-asterisk">*</span></label>
+              <label htmlFor="type">{messages.typeLabel}<span className="required-asterisk" aria-hidden="true">*</span></label>
               <select
                 id="type"
                 name="type"
                 value={fields.eventType}
                 required
+                aria-invalid={invalid.has('eventType') || undefined}
+                aria-describedby={describe('eventType', 'type')}
                 onChange={(event) => set('eventType', event.target.value)}
               >
                 <option value="" disabled>{messages.typePlaceholder}</option>
@@ -931,6 +1004,7 @@ export function SubmitPage(props: SubmitPageProps) {
                 <option value="marssi">{messages.typeOption.marssi}</option>
                 <option value="muut">{messages.typeOption.muut}</option>
               </select>
+              {fieldError('eventType', 'type')}
             </div>
 
             {fields.eventType === 'marssi' && (
@@ -969,10 +1043,12 @@ export function SubmitPage(props: SubmitPageProps) {
               required
               messages={messages}
               label={messages.cityLabel}
+              describedBy={describe('city', 'city')}
             />
+            {fieldError('city', 'city')}
 
             <div className="form-group">
-              <label htmlFor="address">{messages.addressLabel}<span className="required-asterisk">*</span></label>
+              <label htmlFor="address">{messages.addressLabel}<span className="required-asterisk" aria-hidden="true">*</span></label>
               <input
                 type="text"
                 id="address"
@@ -981,8 +1057,10 @@ export function SubmitPage(props: SubmitPageProps) {
                 placeholder={messages.addressPlaceholder}
                 required
                 aria-invalid={invalid.has('address') || undefined}
+                aria-describedby={describe('address', 'address')}
                 onChange={(event) => set('address', event.target.value)}
               />
+              {fieldError('address', 'address')}
               <div className="helper-text"><i className="fa-solid fa-map-marker-alt" aria-hidden="true" /> {messages.addressHelper}</div>
             </div>
 
@@ -994,12 +1072,27 @@ export function SubmitPage(props: SubmitPageProps) {
             <div className="page-header">
               <h2>{messages.organizersTitle}</h2>
               <p>{messages.organizersLead}</p>
+              <p className="required-note">{messages.requiredNote}</p>
             </div>
+            {fieldError('organizers', 'organizers')}
             <OrganizerList
               organizers={organizers}
-              onChange={setOrganizers}
+              onChange={(next) => {
+                setOrganizers(next);
+                setInvalid((current) => {
+                  if (!current.has('organizers') && !current.has('organizerEmail')) return current;
+                  const rest = new Set(current);
+                  rest.delete('organizers');
+                  rest.delete('organizerEmail');
+                  return rest;
+                });
+              }}
+              invalidEmailIndex={invalid.has('organizerEmail')
+                ? organizers.findIndex((organizer) => organizer.email.trim() && !EMAIL_PATTERN.test(organizer.email.trim()))
+                : -1}
               orgSearchUrl={props.orgSearchUrl}
               messages={messages}
+              emailError={invalid.has('organizerEmail') ? fieldMessages.organizerEmail : undefined}
             />
             <div className="helper-text" style={{ marginTop: '1.5rem' }}>
               <i className="fa-solid fa-heart" aria-hidden="true" /> {messages.organizerHelper}
@@ -1013,10 +1106,11 @@ export function SubmitPage(props: SubmitPageProps) {
             <div className="page-header">
               <h2>{messages.contactTitle}</h2>
               <p>{messages.contactLead}</p>
+              <p className="required-note">{messages.requiredNote}</p>
             </div>
 
             <div className="form-group">
-              <label htmlFor="submitter_role">{messages.roleLabel}<span className="required-asterisk">*</span></label>
+              <label htmlFor="submitter_role">{messages.roleLabel}<span className="required-asterisk" aria-hidden="true">*</span></label>
               <input
                 type="text"
                 id="submitter_role"
@@ -1024,36 +1118,46 @@ export function SubmitPage(props: SubmitPageProps) {
                 value={fields.submitterRole}
                 placeholder={messages.rolePlaceholder}
                 required
+                aria-invalid={invalid.has('submitterRole') || undefined}
+                aria-describedby={describe('submitterRole', 'submitter_role')}
                 onChange={(event) => set('submitterRole', event.target.value)}
               />
+              {fieldError('submitterRole', 'submitter_role')}
               <div className="helper-text"><i className="fa-solid fa-id-badge" aria-hidden="true" /> {messages.roleHelper}</div>
             </div>
 
             <div className="form-row">
               <div className="form-group">
-                <label htmlFor="submitter_name">{messages.nameLabel}<span className="required-asterisk">*</span></label>
+                <label htmlFor="submitter_name">{messages.nameLabel}<span className="required-asterisk" aria-hidden="true">*</span></label>
                 <input
                   type="text"
                   id="submitter_name"
                   name="submitter_name"
+                  autoComplete="name"
                   value={fields.submitterName}
                   placeholder={messages.namePlaceholder}
                   required
+                  aria-invalid={invalid.has('submitterName') || undefined}
+                  aria-describedby={describe('submitterName', 'submitter_name')}
                   onChange={(event) => set('submitterName', event.target.value)}
                 />
+                {fieldError('submitterName', 'submitter_name')}
               </div>
               <div className="form-group">
-                <label htmlFor="submitter_email">{messages.emailLabel}<span className="required-asterisk">*</span></label>
+                <label htmlFor="submitter_email">{messages.emailLabel}<span className="required-asterisk" aria-hidden="true">*</span></label>
                 <input
                   type="email"
                   id="submitter_email"
                   name="submitter_email"
+                  autoComplete="email"
                   value={fields.submitterEmail}
                   placeholder={messages.emailPlaceholder}
                   required
                   aria-invalid={invalid.has('submitterEmail') || undefined}
+                  aria-describedby={describe('submitterEmail', 'submitter_email')}
                   onChange={(event) => set('submitterEmail', event.target.value)}
                 />
+                {fieldError('submitterEmail', 'submitter_email')}
               </div>
             </div>
 
@@ -1069,6 +1173,7 @@ export function SubmitPage(props: SubmitPageProps) {
                 checked={fields.acceptTerms}
                 required
                 aria-invalid={invalid.has('acceptTerms') || undefined}
+                aria-describedby={describe('acceptTerms', 'accept_terms')}
                 onChange={(event) => set('acceptTerms', event.target.checked)}
               />
               <label htmlFor="accept_terms">
@@ -1076,9 +1181,10 @@ export function SubmitPage(props: SubmitPageProps) {
                 <a href={props.termsUrl} target="_blank" rel="noreferrer">{messages.termsLink}</a>{' '}
                 {messages.acceptTermsAnd}{' '}
                 <a href={props.privacyUrl} target="_blank" rel="noreferrer">{messages.privacyLink}</a>.
-                <span className="required-asterisk">*</span>
+                <span className="required-asterisk" aria-hidden="true">*</span>
               </label>
             </div>
+            {fieldError('acceptTerms', 'accept_terms')}
 
             <div className="form-navigation">
               <button type="button" className="btn btn-secondary" onClick={previous}>
@@ -1126,13 +1232,13 @@ export function SubmitPage(props: SubmitPageProps) {
               <button type="button" className="btn-close" aria-label={messages.conflictCancel} onClick={() => closeConflict(false)} />
             </div>
             <div className="modal-body">
-              <p id="submit-conflict-message">{conflict?.message || messages.conflictLead}</p>
+              <p id="submit-conflict-message">{(conflict?.message && serverMessage(props.locale, conflict.code, conflict.message)) || messages.conflictLead}</p>
               {conflict?.message && <p>{messages.conflictLead}</p>}
               <h3 className="h6">{messages.conflictMatches}</h3>
               <ol id="submit-conflict-matches" className="user-conflict-list">
                 {(conflict?.demos ?? []).slice(0, 5).map((demo, index) => (
                   <li key={`${demo.title ?? ''}-${index}`}>
-                    {[demo.title, isoToDisplay(demo.date ?? '') || demo.date, demo.address].filter(Boolean).join(' | ')}
+                    {[demo.title, (props.locale === 'en' ? formatIsoDate('en', demo.date ?? '') : isoToDisplay(demo.date ?? '')) || demo.date, demo.address].filter(Boolean).join(' | ')}
                   </li>
                 ))}
               </ol>
@@ -1174,15 +1280,18 @@ function StepNavigation({ messages, onPrevious, onNext }: {
   onNext: () => void;
 }) {
   return (
-    <div className="form-navigation">
-      <button type="button" className="btn btn-secondary" onClick={onPrevious}>
-        <i className="fa-solid fa-arrow-left" aria-hidden="true" /> {messages.previous}
-      </button>
-      <div className="btn-nav-spacer" />
-      <button type="button" className="btn btn-primary" onClick={onNext}>
-        {messages.next} <i className="fa-solid fa-arrow-right" aria-hidden="true" />
-      </button>
-    </div>
+    <>
+      <div className="form-navigation">
+        <button type="button" className="btn btn-secondary" onClick={onPrevious}>
+          <i className="fa-solid fa-arrow-left" aria-hidden="true" /> {messages.previous}
+        </button>
+        <div className="btn-nav-spacer" />
+        <button type="button" className="btn btn-primary" onClick={onNext}>
+          {messages.next} <i className="fa-solid fa-arrow-right" aria-hidden="true" />
+        </button>
+      </div>
+      <p className="draft-saved-note">{messages.draftSavedNote}</p>
+    </>
   );
 }
 

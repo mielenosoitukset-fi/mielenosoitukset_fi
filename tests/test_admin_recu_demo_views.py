@@ -280,3 +280,28 @@ def test_edit_form_sends_series_id_to_date_preview(admin_client, seeded_data):
     assert f'data-series-id="{seeded_data["recu_demo_id"]}"' in page
     assert "data-preview-warning" in page
     assert "saavat peruutuksesta viestin" in page
+
+
+@pytest.mark.parametrize(
+    "unset_fields",
+    [
+        ["city", "address"],
+        ["title", "date", "start_time", "end_time", "city", "address"],
+    ],
+)
+def test_edit_recu_demo_opens_series_with_missing_required_details(
+    admin_client, db, seeded_data, unset_fields
+):
+    db.recu_demos.update_one(
+        {"_id": seeded_data["recu_demo_id"]},
+        {
+            "$unset": {field: "" for field in unset_fields},
+            "$set": {"organizers": None, "freezed_children": None},
+        },
+    )
+
+    response = admin_client.get(
+        f"/admin/recu_demo/edit_recu_demo/{seeded_data['recu_demo_id']}"
+    )
+
+    assert response.status_code == 200

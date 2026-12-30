@@ -1,0 +1,1 @@
+- Admin demonstration list: the edit-link button now uses a share icon (it was a bare chain next to the copy button), the sidebar "Mielenosoitukset" and the "Osumia" card no longer reuse the megaphone icon, and the copy-link button shows a check only briefly after copying.

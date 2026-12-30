@@ -184,7 +184,7 @@ Response fields: `_id`, `title`, `description`, `tags`, `date`, `start_time`,
 `end_time`, `city`, `address`, `route`, `latitude`, `longitude`, `cancelled`,
 `slug`, `running_number`, `parent`, `event_type`, `facebook`, `img`, `cover_picture`,
 `cover_source`, `preview_image`, `gallery_images`, `organizers`, `default_language`,
-`resolved_language`, `available_languages`, `likes`. `parent` is the series identifier of a
+`resolved_language`, `available_languages`, `likes`, and on the detail endpoint `description_html`. `parent` is the series identifier of a
 recurring occurrence, or null; it lets a host link back to the series without a
 second Flask request. `likes` is the public attendance total the detail page
 already prints; it is null when the stored counter is missing, negative or not a
@@ -193,6 +193,34 @@ are null when absent or malformed; arrays are empty instead of null. Coordinates
 accept legacy numeric strings. `cover_source` belongs to each returned event,
 so changing a recurring occurrence does not reuse another occurrence's image
 policy. Descriptions are content, not a trusted HTML rendering instruction.
+
+The detail endpoint (not listings or home cards) also returns `description_html`:
+the served `description`, parsed with the HTML5 parser in `golang.org/x/net/html`
+(scripting off, like a browser's `DOMParser`) and rebuilt from the detail page's
+vocabulary only: `p`, `br`, `ul`, `ol`, `li`, `strong`, `b`, `em`, `i`,
+`blockquote`, `h2`-`h4`, `hr`, `code`, `pre` and `a`. Script, style, embedded
+content and form controls are dropped with their text; other elements are
+unwrapped. No attribute survives except a link's `href`, which must be an http(s)
+URL or a site-relative path or fragment and gets `rel="noopener noreferrer"`. The
+rules mirror `sanitizeDescription` in `frontend/src/components/detail/content.ts`,
+so the React host can render the description on the server and the browser shows
+the same markup. It is an empty string when there is no description. It is left
+out in two cases, and the detail page then sanitizes the description in the
+browser, as it does for responses cached before the field existed:
+
+- its JSON encoding would be longer than 64 KiB. `encoding/json` writes `<`, `>`
+  and `&` as six-byte escapes, so that is roughly 18 KiB of markup or more; the
+  limit keeps a very long description from pushing the response past the shared
+  cache's 256 KiB entry limit;
+- the parser refuses the description (for example more than 512 open elements),
+  since serving it escaped would show the markup as text.
+
+Treat the field as optional for these reasons.
+
+The rules exist three times: this Go function, the browser's
+`sanitizeDescription`, and Flask's `sanitize_stored_html` (which also allows
+`mailto:` links and `h1`, `h5`, `h6`). There is no shared test fixture yet; a
+change to one needs the same change, or a stated difference, in the others.
 
 The public organizer DTO now contains nullable `name`, `website`, `logo`,
 `organization_id` and `email`, plus boolean `is_private`. This extends the
@@ -342,6 +370,25 @@ document cache; the outer Redis/CDN response tier now caches series for five min
 One parent read plus three indexed range queries serve a request; there is no
 aggregation and no collection scan.
 
+## Related demonstrations endpoint
+
+`GET /api/demonstrations/{id}/related?lang=fi` lists the demonstrations an admin
+linked to this one as practically the same event ("Liittyy mielenosoitukseen").
+`id` takes the same identifiers as the detail endpoint. The link is a symmetric
+list of ObjectIds in `related_demos` on both documents, written only by the Flask
+admin (command center), so the Go API never writes it. Titles, dates and cities are
+read here at request time, never copied, so a renamed or rescheduled target cannot
+show stale text. Only publicly visible targets (the shared visibility rule, and not
+taken down) come back, at most 10, sorted by date; an unlinked or fully private
+set is `{"related": []}`. The answer carries `Cache-Control: public, max-age=60`
+and is outside the Redis tier, so a new link shows within a minute.
+
+```json
+{"id": "66fa...", "related": [{"id": "6b16...", "title": "Ilmastomarssi",
+  "date": "2026-12-05", "start_time": "14:00", "city": "Helsinki",
+  "slug": "ilmastomarssi", "parent": "66fe...", "cancelled": false}]}
+```
+
 ## Detail identifier compatibility
 
 Production now carries non-unique, sparse `aliases_1` and `running_number_1`
@@ -408,8 +455,11 @@ Response: `{ "events": [...], "recommended": true|false }`. Each card contains
 only `_id`, `title`, `date`, `date_display`, `start_time_display`,
 `end_time_display`, `city`, `address`, `tags`, `cover_image`, `cancelled` and
 `detail_url`. Title/tags use the existing supported-language field fallback.
-Missing covers are empty strings. URLs use `/demonstration/<ObjectId>`, which
-loads the selected public event directly, including a recurring occurrence.
+Missing covers are empty strings. URLs use `/demonstration/<ObjectId>`, except
+an occurrence of a public series, which links straight to its series page
+`/demonstration/<parent>/children?occurrence=<slug or id>` (the target the
+detail route would redirect to; one batched `recu_demos` read per page, see
+`series_links.go`). Listing cards follow the same rule.
 No descriptions, organizer/contact records, translations object, accounts or
 moderation fields cross the projection/response boundary.
 
@@ -439,6 +489,40 @@ release is available; a pure React host uses the same response contract and
 public URL paths. Roll back via the existing atomic Go release switch and
 frontend source revert. Endpoint implementation alone is not a production
 deployment or evidence of improved response latency.
+
+### Card picture copies: `cover_variants`
+
+Home cards and listing cards (`GET /api/demonstrations`) may carry one more
+field, `cover_variants`, when smaller copies of the card picture exist:
+
+```json
+{
+  "width": 2000,
+  "height": 900,
+  "webp": [{"url": "https://<cdn>/DEM/v1/demo_pics-7/w400.webp", "w": 400}],
+  "jpeg": {"url": "https://<cdn>/DEM/v1/demo_pics-7/w800.jpg", "w": 800}
+}
+```
+
+`width` and `height` are the original picture's, upright. `webp` lists one
+entry for each stored width, in the record's order (the job writes them
+narrowest first); `jpeg` is a single fallback copy.
+The field is left out, and the card keeps only `cover_image`, unless all of
+these hold (`go-api/card_variants.go`):
+
+- `cover_image` is a CDN original, `https://<cdn>/DEM/<type>-<N>.jpg`, with no
+  query or fragment;
+- its `media_variants` record is `done` for version 1 and records exactly
+  that `cover_image` address;
+- every copy key is `DEM/v1/<type>-<N>/w<width>.<webp|jpg>` for this record's
+  own `<type>-<N>`, with the width and format the record states, and there is
+  at least one WebP copy and the JPEG copy.
+
+A failed `media_variants` read leaves every card without the field; the
+listing and home responses still succeed. Clients must treat the field as
+optional and fall back to `cover_image` when a copy does not load. How the
+copies are built, and how to take one picture's copies down, is in
+[the image variants design](performance/velocity/image-variants-design.md).
 
 ## Upcoming-event horizon
 

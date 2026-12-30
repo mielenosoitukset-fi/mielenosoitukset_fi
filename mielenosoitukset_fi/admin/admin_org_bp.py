@@ -21,7 +21,11 @@ from flask_login import current_user, login_required
 from mielenosoitukset_fi.users.models import User
 from mielenosoitukset_fi.utils.flashing import flash_message
 from mielenosoitukset_fi.utils.validators import valid_email, normalize_email
-from mielenosoitukset_fi.utils.wrappers import admin_required, permission_required
+from mielenosoitukset_fi.utils.wrappers import (
+    admin_required,
+    global_permission_required,
+    permission_required,
+)
 from .utils import mongo, get_org_name as get_organization_name
 from mielenosoitukset_fi.utils.classes import Organization, MemberShip
 
@@ -136,6 +140,7 @@ def log_request_info():
 
 
 from mielenosoitukset_fi.emailer.EmailSender import EmailSender
+from mielenosoitukset_fi.utils import invite_tokens
 from mielenosoitukset_fi.utils.flashing import flash_message
 from mielenosoitukset_fi.utils.logger import logger
 
@@ -249,6 +254,39 @@ def _can_grant_organization_role(user, organization, role) -> bool:
     if role == "admin":
         return _has_explicit_organization_permission(user, "EDIT_ORGANIZATION", org_id)
     return user.role_in(org_id) == "owner"
+
+
+_MEMBER_GUARD_ERRORS = {
+    "role_not_grantable": "Sinulla ei ole oikeutta antaa tätä roolia.",
+    "owner_needs_owner": "Vain omistaja voi muuttaa toisen omistajan roolia tai poistaa omistajan.",
+    "last_owner": "Organisaation viimeistä omistajaa ei voi poistaa eikä alentaa. Lisää ensin toinen omistaja.",
+}
+
+
+def _owner_count(org_id) -> int:
+    return mongo.memberships.count_documents({"organization_id": org_id, "role": "owner"})
+
+
+def _can_manage_member(user, organization, target_role, new_role=None) -> tuple[bool, str]:
+    """Whether ``user`` may change (``new_role``) or remove (``None``) a member.
+
+    Organisation admins manage members and admins; only owners (or accounts with
+    full rights) touch owners, and an organisation never loses its last owner
+    through these routes.
+    """
+    org_id = organization.get("_id") if isinstance(organization, dict) else getattr(organization, "_id", None)
+    if org_id is None:
+        return False, "organization_not_found"
+    if new_role is not None and not _can_grant_organization_role(user, organization, new_role):
+        return False, "role_not_grantable"
+    if user.has_full_permissions():
+        return True, ""
+    if target_role == "owner":
+        if user.role_in(org_id) != "owner":
+            return False, "owner_needs_owner"
+        if new_role != "owner" and _owner_count(org_id) <= 1:
+            return False, "last_owner"
+    return True, ""
 
 
 
@@ -469,7 +507,13 @@ def invite_to_organization(invitee_email, organization_id):
         organization = mongo.organizations.find_one({"_id": ObjectId(organization_id)})
         org = Organization.from_dict(organization)
 
-        if invitee_email in org.invitations:
+        existing = next(
+            (i for i in (organization.get("invitations") or []) if _invite_matches_email(i, invitee_email)),
+            None,
+        )
+        # A pending account-creation invitation can be sent again with a fresh link.
+        resend = isinstance(existing, dict) and existing.get("token_hash") and not existing.get("recovery_request_id")
+        if existing and not resend:
             flash_message("Kutsu on jo lähetetty tälle sähköpostiosoitteelle.", "error")
             return
 
@@ -477,27 +521,57 @@ def invite_to_organization(invitee_email, organization_id):
             flash_message("Käyttäjä on jo jäsen organisaatiossa.", "error")
             return
 
-        invite_url = url_for(
-            "users.user_orgs.accept_invite",
-            organization_id=organization_id,
-            _external=True,
-        )
+        new_invitation = None
+        token = None
+        if invite_tokens.enabled() and not invite_tokens.account_exists(mongo, invitee_email):
+            new_invitation, token = invite_tokens.new_invitation(invitee_email, current_user._id)
+            if resend:
+                # Keep a role that was set behind the role check; only the link changes.
+                for key in ("role", "role_granted_by"):
+                    if existing.get(key):
+                        new_invitation[key] = existing[key]
+
+        if token:
+            invite_url = url_for(
+                "users.user_orgs.join_invite",
+                organization_id=organization_id,
+                token=token,
+                _external=True,
+            )
+        else:
+            invite_url = url_for(
+                "users.user_orgs.accept_invite",
+                organization_id=organization_id,
+                _external=True,
+            )
         email_sender.queue_email(
             template_name="invite_to_organization.html",
-            subject=f"Kutsu liittyä organisaatioon {get_organization_name(organization_id)}",
+            subject=email_subject("Kutsu liittyä organisaatioon %(organization_name)s", organization_name=get_organization_name(organization_id)),
             recipients=[invitee_email],
             context={
                 "invite_url": invite_url,
                 "inviter_name": current_user.displayname or current_user.username,
                 "organization_name": get_organization_name(organization_id),
+                "new_account": bool(token),
             },
         )
 
         # Add invitation into db
-        mongo.organizations.update_one(
-            {"_id": ObjectId(organization_id)},
-            {"$addToSet": {"invitations": invitee_email}},
-        )  # Add the email to the invitations list in the organization document.
+        if new_invitation:
+            if resend:
+                mongo.organizations.update_one(
+                    {"_id": ObjectId(organization_id)},
+                    {"$pull": {"invitations": {"email": existing["email"], "token_hash": existing["token_hash"]}}},
+                )
+            mongo.organizations.update_one(
+                {"_id": ObjectId(organization_id)},
+                {"$push": {"invitations": new_invitation}},
+            )
+        else:
+            mongo.organizations.update_one(
+                {"_id": ObjectId(organization_id)},
+                {"$addToSet": {"invitations": invitee_email}},
+            )  # Add the email to the invitations list in the organization document.
 
         flash_message("Kutsu lähetetty onnistuneesti.", "success")
         _log_org_event(
@@ -574,6 +648,11 @@ def update_organization(org_id):
             previous=previous_verified,
             new=update_payload["verified"],
         )
+        if not update_payload["verified"]:
+            # An organisation that is no longer verified loses the right to approve its own demos.
+            from mielenosoitukset_fi.utils import org_approval_right
+
+            org_approval_right.end_right(mongo, ObjectId(org_id), "unverified")
     return True
 
 
@@ -679,7 +758,7 @@ def resolve_logo_value(current_logo: Optional[str] = None) -> tuple[Optional[str
 @admin_org_bp.route("/create", methods=["GET", "POST"])
 @login_required
 @admin_required
-@permission_required("CREATE_ORGANIZATION")
+@global_permission_required("CREATE_ORGANIZATION")
 def create_organization():
     """Create a new organization.
 
@@ -926,6 +1005,9 @@ def view_organization(org_id):
 
     members = organization.members
 
+    from mielenosoitukset_fi.admin import org_rights
+
+    can_assign_owner = bool(current_user.has_full_permissions() or current_user.role_in(organization_doc["_id"]) == "owner")
     _log_org_event("organization_view", org_id=org_id)
     return render_template(
         f"{_ADMIN_TEMPLATE_FOLDER}organizations/view.html",
@@ -934,6 +1016,8 @@ def view_organization(org_id):
         invited_users=invited_users,
         can_invite_members=_can_invite_to_organization(current_user, organization_doc),
         can_edit_organization=_can_edit_organization(current_user, organization_doc),
+        can_assign_owner=can_assign_owner,
+        approval_right=org_rights.panel_state(mongo, organization_doc, current_user),
     )
 
 
@@ -943,7 +1027,9 @@ def view_organization(org_id):
 @permission_required("EDIT_ORGANIZATION")
 def organization_history(org_id):
     """Who created the organization and every later change, from audit_events."""
-    from mielenosoitukset_fi.admin.audit_history import first_event_at, helsinki_time, load_history
+    from mielenosoitukset_fi.admin.audit_history import (
+        creation_diagnostics, estimated_creation_row, first_event_at, helsinki_time, load_history,
+    )
     from mielenosoitukset_fi.admin.pagination import build_admin_pagination, parse_admin_pagination
 
     if not ObjectId.is_valid(org_id):
@@ -956,6 +1042,9 @@ def organization_history(org_id):
 
     history = load_history(mongo, "organizations", organization_doc["_id"])
     started = first_event_at(mongo)
+    estimated = None if history["has_create"] else estimated_creation_row(organization_doc["_id"])
+    if estimated:
+        history["rows"] = history["rows"] + [estimated]
     page, per_page = parse_admin_pagination(request.args)
     pagination = build_admin_pagination(
         "admin_org.organization_history",
@@ -973,6 +1062,7 @@ def organization_history(org_id):
         truncated=history["truncated"],
         has_create=history["has_create"],
         legacy_count=sum(1 for r in history["rows"] if r.get("legacy")),
+        diagnostics=None if history["has_create"] else creation_diagnostics(mongo, organization_doc["_id"]),
         trail_started_at=helsinki_time(started, seconds=False) if started else None,
         **pagination,
     )
@@ -1038,6 +1128,10 @@ def delete_membership() -> Tuple[Response, int]:
     if not _can_edit_organization(current_user, org_doc):
         _log_org_event("membership_delete_error", membership_id=membership_id, reason="forbidden")
         return jsonify({"error": "Sinulla ei ole oikeutta muokata varmennettua organisaatiota."}), 403
+    allowed, reason = _can_manage_member(current_user, org_doc, membership_doc.get("role"))
+    if not allowed:
+        _log_org_event("membership_delete_error", membership_id=membership_id, reason=reason)
+        return jsonify({"error": _(_MEMBER_GUARD_ERRORS.get(reason, "Sinulla ei ole oikeutta tähän toimintoon."))}), 403
 
     # Protected memberships are changed only by the governance service.
     from mielenosoitukset_fi.utils.system_teams import forbid_ordinary_team_write
@@ -1048,6 +1142,8 @@ def delete_membership() -> Tuple[Response, int]:
     })
 
     if result.deleted_count == 1:
+        from mielenosoitukset_fi.admin.org_admin_grants import sync_if_enabled
+        sync_if_enabled(membership_doc.get("user_id"))
         _log_org_event("membership_deleted", membership_id=membership_id)
         return jsonify({"message": "Käyttäjä poistettu organisaatiosta"}), 200
 
@@ -1119,10 +1215,17 @@ def review_suggestion(org_id, suggestion_id):
         org_id=org_id,
         suggestion_id=suggestion_id,
     )
+    from mielenosoitukset_fi.utils import case_reasons
+
     return render_template(
         f"{_ADMIN_TEMPLATE_FOLDER}organizations/review_suggestion.html",
         org=org,
         suggestion=suggestion,
+        reject_reasons=case_reasons.choices(case_reasons.SUGGESTION_KEYS),
+        suggestion_case=mongo.cases.find_one(
+            {"type": "organization_edit_suggestion", "meta.suggestion_id": str(suggestion_id)},
+            {"running_num": 1},
+        ),
     )
 
 from datetime import datetime
@@ -1276,13 +1379,23 @@ def reject_suggestion(org_id, suggestion_id):
         abort(404)
     if not _can_edit_organization(current_user, org_doc):
         abort(403)
-    note = (request.form.get("note") or "").strip()[:500]
+    from mielenosoitukset_fi.utils import case_reasons
+
+    try:
+        details, _schema = case_reasons.parse_reason(
+            {"reason_key": request.form.get("reason_key"), "note": request.form.get("note")},
+            case_reasons.SUGGESTION_KEYS, mongo,
+        )
+    except case_reasons.ReasonError as error:
+        flash_message(str(error), "error")
+        return redirect(url_for("admin_org.review_suggestion", org_id=org_id, suggestion_id=suggestion_id))
+    note = details["reason"]
     now = utcnow()
     mongo.org_edit_suggestions.update_one(
         {"_id": sid},
         {
-            "$set": {"status.state": "rejected", "status.updated_at": now, "status.updated_by": current_user.username, "status.notes": note or None},
-            "$push": {"audit_log": {"action": "rejected", "timestamp": now, "user": current_user.username, "note": note}},
+            "$set": {"status.state": "rejected", "status.updated_at": now, "status.updated_by": current_user.username, "status.notes": note or None, "status.reason_key": details["reason_key"]},
+            "$push": {"audit_log": {"action": "rejected", "timestamp": now, "user": current_user.username, "note": note, "reason_key": details["reason_key"]}},
         },
     )
     org_suggestion_cases.close_suggestion_cases(
@@ -1295,6 +1408,7 @@ def reject_suggestion(org_id, suggestion_id):
 
 
 from datetime import datetime, timedelta
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 def get_suggestion_with_expiry_check(suggestion_id):
     suggestion = mongo.org_edit_suggestions.find_one({"_id": ObjectId(suggestion_id)})
@@ -1324,7 +1438,7 @@ def get_pending_suggestions(org_id):
 @admin_org_bp.route("/api/new", methods=["POST"])
 @login_required
 @admin_required
-@permission_required("CREATE_ORGANIZATION")
+@global_permission_required("CREATE_ORGANIZATION")
 def create_organization_api():
     """Create a new organization using an API endpoint.
 
@@ -1720,6 +1834,55 @@ def set_invite_role() -> Tuple[Response, int]:
     return jsonify({"status": "OK"}), 200
 
 
+_RIGHT_ERRORS = {
+    "disabled": ("Hyväksymisoikeus ei ole vielä käytössä.", 404),
+    "not_verified": ("Vain vahvistettu organisaatio voi pyytää hyväksymisoikeutta.", 409),
+    "already_live": ("Organisaatiolla on jo hyväksymisoikeus.", 409),
+    "frozen": ("Hyväksymisoikeus on jäädytetty. Uusi pyyntö on mahdollinen vasta Hallinnon uuden päätöksen jälkeen.", 409),
+    "already_open": ("Pyyntö on jo käsiteltävänä.", 409),
+    "bad_note": ("Huomautus saa olla enintään 300 merkkiä ja yksi rivi.", 400),
+}
+
+
+@admin_org_bp.route("/api/request_approval_right/", methods=["POST"])
+@admin_required
+def request_approval_right() -> Tuple[Response, int]:
+    """An owner or admin asks Hallinto for the right to approve the organisation's own demos."""
+    from mielenosoitukset_fi.admin import org_rights
+
+    data, error = _validated_org_action_input("organization_id")
+    if error:
+        return error
+    org_doc = mongo.organizations.find_one({"_id": ObjectId(data["organization_id"])})
+    if not org_doc or current_user.role_in(org_doc["_id"]) not in ("owner", "admin"):
+        return jsonify({"status": "error", "error": _("Sinulla ei ole oikeutta tähän toimintoon.")}), 403
+    note = data.get("note")
+    case_id, problem = org_rights.open_request(mongo, org_doc, current_user, note if isinstance(note, str) else "")
+    if problem:
+        message, status = _RIGHT_ERRORS[problem]
+        return jsonify({"status": "error", "error": _(message)}), status
+    _log_org_event("organization_approval_right_requested", organization_id=data["organization_id"], case_id=case_id)
+    return jsonify({"status": "OK", "case_id": case_id}), 200
+
+
+@admin_org_bp.route("/api/give_up_approval_right/", methods=["POST"])
+@admin_required
+def give_up_approval_right() -> Tuple[Response, int]:
+    """An owner gives the organisation's approval right up."""
+    from mielenosoitukset_fi.admin import org_rights
+
+    data, error = _validated_org_action_input("organization_id")
+    if error:
+        return error
+    org_doc = mongo.organizations.find_one({"_id": ObjectId(data["organization_id"])})
+    if not org_doc or current_user.role_in(org_doc["_id"]) != "owner":
+        return jsonify({"status": "error", "error": _("Vain omistaja voi luopua oikeudesta.")}), 403
+    if not org_rights.give_up(mongo, org_doc):
+        return jsonify({"status": "error", "error": _("Organisaatiolla ei ole voimassa olevaa oikeutta.")}), 409
+    _log_org_event("organization_approval_right_given_up", organization_id=data["organization_id"])
+    return jsonify({"status": "OK"}), 200
+
+
 @admin_org_bp.route("/api/change_access_level/", methods=["POST"])
 @admin_required
 def change_access_level() -> Tuple[Response, int]:
@@ -1755,8 +1918,11 @@ def change_access_level() -> Tuple[Response, int]:
 
     Notes
     -----
-    - If the new role is "admin" or "owner" and the user's current global role
-      is "user" or "member", their global role is elevated to "admin".
+    - The account role is never changed; the organisation role lives in the
+      membership only.
+    - Organisation admins may grant member and admin. Only owners (or accounts
+      with full rights) may change an owner's role, and the last owner cannot
+      be demoted.
     - Silently ignores errors during user global role update, but organization
       update always proceeds.
     - Requires `@admin_required` decorator; only admins can change access levels.
@@ -1807,10 +1973,27 @@ def change_access_level() -> Tuple[Response, int]:
         )
         return jsonify({"status": "error", "error": _("Sinulla ei ole oikeutta tähän toimintoon.")}), 403
 
+    target_membership = mongo.memberships.find_one(
+        {"organization_id": org_doc["_id"], "user_id": {"$in": [_safe_oid(user_id), str(user_id)]}},
+        {"role": 1},
+    )
+    if target_membership:
+        allowed, reason = _can_manage_member(current_user, org_doc, target_membership.get("role"), role)
+        if not allowed:
+            _log_org_event(
+                "organization_access_change_error",
+                reason=reason,
+                organization_id=organization_id,
+                user_id=user_id,
+                role=role,
+            )
+            return jsonify({"status": "error", "error": _(_MEMBER_GUARD_ERRORS.get(
+                reason, "Sinulla ei ole oikeutta tähän toimintoon."))}), 403
+
     organization = Organization.from_dict(org_doc)
 
     # --- Update member in organization ---
-    if organization.is_member(None, user_id):
+    if target_membership and organization.is_member(None, user_id):
         organization.update_member(user_id, role)
 
         # Organisation roles live in the membership only; the account role is never raised.

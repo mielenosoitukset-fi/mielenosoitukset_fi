@@ -33,11 +33,13 @@ from mielenosoitukset_fi.utils.tokens import (
     token_expired,
     token_renewal_needed,
     create_token,
-    check_token
+    check_token,
+    PRIVILEGED_SCOPES,
 )
 from mielenosoitukset_fi.api.exceptions import ApiException, Message
 from mielenosoitukset_fi.utils.cache import cache, should_skip_cache
 from mielenosoitukset_fi.utils.request_ip import get_client_ip
+from mielenosoitukset_fi.utils.public_links import public_demo_path
 from mielenosoitukset_fi.utils.site_analytics import record_event_for_request
 
 mongo = DatabaseManager().get_instance().get_db()
@@ -76,7 +78,12 @@ def token_required(required_scopes=None, auto_renew=True):
                               token_id=token_record.get("_id"))
 
             # Auto-renew short-lived tokens if needed
-            if auto_renew and token_record.get("type") == "short" and token_renewal_needed(token_record):
+            if (
+                auto_renew
+                and token_record.get("type") == "short"
+                and not set(token_record.get("scopes") or []) & PRIVILEGED_SCOPES
+                and token_renewal_needed(token_record)
+            ):
                 new_token, new_expiry = create_token(
                     user_id=token_record.get("user_id"),
                     token_type="short",
@@ -669,6 +676,8 @@ def admin_get_demo_info(demo_id):
 @token_required()
 def renew_token():
     token_record = request.token_record
+    if set(token_record.get("scopes") or []) & PRIVILEGED_SCOPES:
+        raise ApiException(Message("Privileged tokens cannot be renewed", "token_privileged_no_renew"), 403)
     if not token_renewal_needed(token_record):
         raise ApiException(Message("Token does not need renewal yet", "token_no_renew"), 400)
     
@@ -699,6 +708,8 @@ def create_long_lived_token():
     Only allows short-lived tokens to create long-lived ones.
     """
     token_record = request.token_record
+    if set(token_record.get("scopes") or []) & PRIVILEGED_SCOPES:
+        raise ApiException(Message("Privileged tokens cannot be exchanged", "token_privileged_no_exchange"), 403)
 
     # Only allow short-lived tokens to create long-lived ones
     if token_record.get("type") != "short":
@@ -833,6 +844,13 @@ def invite_friends(demo_id):
         demo_obj_id = ObjectId(demo_id)
         demo_doc    = mongo.demonstrations.find_one({"_id": demo_obj_id}) or {}
         demo_title  = demo_doc.get("title") or "Demo"
+        # An occurrence of a public series links to the series page directly. A
+        # failed lookup keeps the demonstration's own link and sends the invites.
+        try:
+            invite_link = public_demo_path({**demo_doc, "_id": demo_obj_id}, mongo)
+        except Exception:
+            current_app.logger.warning("Series link lookup failed for invite to %s", demo_obj_id)
+            invite_link = f"/demonstration/{demo_obj_id}"
 
         inviter_id   = current_user._id
         inviter_user = mongo.users.find_one({"_id": ObjectId(inviter_id)})
@@ -867,7 +885,7 @@ def invite_friends(demo_id):
                     "demo_title": demo_title,
                     "inviter_name": inviter_name,
                 },
-                link=f"/demonstration/{demo_id}"
+                link=invite_link,
             )
 
             # (3) Chat message – unchanged

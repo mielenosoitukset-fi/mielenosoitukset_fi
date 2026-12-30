@@ -69,9 +69,9 @@ def test_restore_needs_edit_permission(user_client, db, seeded_data):
 
 
 def test_restored_email_template_renders():
-    from jinja2 import Environment, FileSystemLoader
+    from mielenosoitukset_fi.emailer.environment import make_email_environment
 
-    env = Environment(loader=FileSystemLoader("mielenosoitukset_fi/templates/emails"), autoescape=True)
+    env = make_email_environment(autoescape=True)
     html = env.get_template("demo_restored_notification.html").render(
         title="<b>x</b>", date="2026-12-01", city="Helsinki", detail_link="https://example.test/d"
     )

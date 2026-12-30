@@ -1,22 +1,26 @@
 import type { AppConfig } from './config';
 import { detailPath } from './detail';
 import type { RouteMeta } from './routes';
-import { ttlCache } from './server-cache';
+import { cacheGeneration, sentNoStore, ttlCache } from './server-cache';
 import { uploadedImage } from '../lib/event-image';
+import { parseDetail } from '../components/detail/useDemonstration';
+import { parseRelated } from '../components/detail/useRelatedDemos';
+import type { DetailEvent, RelatedDemo } from '../components/detail/types';
 
 /**
  * Server-side metadata for one public event.
  *
  * The head is the only indexed part of the detail page, so it needs the event
- * once before the first byte. This is a single projected read from the existing
- * public API; the page body is still fetched by the browser. Nothing here
- * decides permissions: visibility is the API's answer, and a missing event is a
- * missing event.
+ * once before the first byte. This is a single read from the existing public
+ * API, and the same response also renders the page body on the server (the
+ * browser refreshes it once after hydration). Nothing here decides permissions:
+ * visibility is the API's answer, and a missing event is a missing event.
  */
 
 /** Finnish msgids that the Flask shell uses when the event has no value. */
 const FALLBACK_TITLE = 'Mielenosoitus';
 const FALLBACK_DESCRIPTION = 'Mielenosoituksen tiedot.';
+const FALLBACK_COPY_EN = { title: 'Demonstration', description: 'Demonstration details.' };
 
 /** Same rule as the Flask shell: dates past the discovery horizon stay noindex. */
 const NOINDEX_HORIZON_DAYS = 365 * 2;
@@ -31,11 +35,21 @@ export type DetailBootstrap = {
   id: string;
   identifier: string;
   canonicalUrl: string;
+  /** Present when the server rendered the page body: the client hydrates it. */
+  event?: DetailEvent;
+  /** Linked demonstrations read for the rendered event; absent when the browser should read them. */
+  related?: RelatedDemo[];
+  /** Server clock at render, for the countdown. */
+  renderedAt?: number;
+  /** Absolute address the server rendered, for links derived from it. */
+  href?: string;
 };
 
 export type DetailLoad =
   | { status: 'ready'; meta: RouteMeta; bootstrap: DetailBootstrap; noindex: boolean;
       jsonLd: Record<string, unknown>; heading: string;
+      /** The page body's data, or null when the payload does not satisfy the page's parser. */
+      event: DetailEvent | null;
       /** Present when the event belongs to a recurring series. */
       parent: string | null; slug: string | null; occurrence: SeriesOccurrence }
   | { status: 'not-found' }
@@ -52,7 +66,9 @@ export type SeriesOccurrence = {
 };
 
 export type SeriesLoad =
-  | { status: 'ready'; parent: string; occurrences: SeriesOccurrence[]; indexable: boolean }
+  /** `outdated`: the API answered with no-store (it may predate the latest change), so the
+   * answer is not kept and the page built from it is not edge-cached. */
+  | { status: 'ready'; parent: string; occurrences: SeriesOccurrence[]; indexable: boolean; outdated?: boolean }
   | { status: 'not-found' }
   | { status: 'unavailable' };
 
@@ -60,7 +76,7 @@ export type SeriesLoad =
 export type DetailSeries = {
   title: string;
   occurrences: { id: string; url: string; date: string; start_time: string | null;
-    end_time: string | null; cancelled: boolean; selected: boolean }[];
+    end_time: string | null; cancelled: boolean; selected: boolean; past: boolean }[];
 };
 
 type Payload = {
@@ -210,26 +226,33 @@ export async function loadDetail(
     // An unsupported identifier and an unknown event are the same answer here.
     if (response.status === 400 || response.status === 404) return { status: 'not-found' };
     if (!response.ok) return { status: 'unavailable' };
-    const payload = parseDetailPayload(await response.json());
+    const raw: unknown = await response.json();
+    const payload = parseDetailPayload(raw);
     if (!payload) return { status: 'not-found' };
+    let event: DetailEvent | null = null;
+    try { event = parseDetail(raw, payload.id); } catch { /* The browser renders the body, as before. */ }
 
     const canonical = `${config.origin}${detailPath(config, canonicalIdentifier(payload))}`;
-    const description = truncate(plainText(payload.description)) || FALLBACK_DESCRIPTION;
+    const english = config.locale === 'en';
+    const fallbackTitle = english ? FALLBACK_COPY_EN.title : FALLBACK_TITLE;
+    const fallbackDescription = english ? FALLBACK_COPY_EN.description : FALLBACK_DESCRIPTION;
+    const description = truncate(plainText(payload.description)) || fallbackDescription;
     const noindex = beyondHorizon(payload.date);
     return {
       status: 'ready',
       noindex,
       heading: payload.title,
+      event,
       bootstrap: { id: payload.id, identifier, canonicalUrl: canonical },
       meta: {
-        title: `${payload.title || FALLBACK_TITLE} | Mielenosoitukset.fi`,
+        title: `${payload.title || fallbackTitle} | Mielenosoitukset.fi`,
         description,
         robots: noindex ? 'noindex, follow' : 'index, follow',
         canonical,
         // An organizer's own picture wins; then the generated preview; else the site default.
         image: absolute(config, payload.uploadedImage) ?? absolute(config, payload.previewImage) ?? null,
       },
-      jsonLd: jsonLd(config, payload, canonical, plainText(payload.description) || FALLBACK_DESCRIPTION),
+      jsonLd: jsonLd(config, payload, canonical, plainText(payload.description) || fallbackDescription),
       parent: payload.parent,
       slug: payload.slug,
       occurrence: {
@@ -256,12 +279,66 @@ export async function loadDetailHead(
   config: AppConfig,
   apiBase: string = config.apiBase,
 ): Promise<DetailLoad> {
-  const key = `${apiBase}\n${config.locale}\n${identifier}`;
+  const key = headKey(identifier, config, apiBase);
   const cached = heads.get(key);
   if (cached) return cached;
+  const since = cacheGeneration();
   const loaded = await loadDetail(identifier, config, apiBase);
-  if (loaded.status === 'ready') heads.set(key, loaded);
+  if (loaded.status === 'ready') heads.set(key, loaded, since);
   return loaded;
+}
+
+function headKey(identifier: string, config: AppConfig, apiBase: string) {
+  return `${apiBase}\n${config.locale}\n${identifier}`;
+}
+
+/**
+ * The read for a page whose body the server renders. The body shows whether the
+ * event is cancelled and offers the reminder and attendance actions, and the
+ * API's caches are cleared when an event is cancelled, restored or moved; a copy
+ * kept in this process would not be. So the event is read on every request, and
+ * a successful read also refreshes the head cache. When the read fails but a
+ * recent head is cached, the page keeps that head without the event, so the
+ * browser renders the body, instead of answering 503 for a brief API hiccup.
+ */
+export async function loadDetailPage(
+  identifier: string,
+  config: AppConfig,
+  apiBase: string = config.apiBase,
+): Promise<DetailLoad> {
+  const key = headKey(identifier, config, apiBase);
+  const since = cacheGeneration();
+  const loaded = await loadDetail(identifier, config, apiBase);
+  if (loaded.status === 'ready') heads.set(key, loaded, since);
+  if (loaded.status !== 'unavailable') return loaded;
+  const cached = heads.get(key);
+  return cached ? { ...cached, event: null } : loaded;
+}
+
+const RELATED_TIMEOUT_MS = 250;
+
+/**
+ * Linked demonstrations for a server-rendered page, so the list is in place
+ * before the first paint instead of pushing the page down later. Optional: a
+ * slow or failed read returns null and the browser reads them as before. Not
+ * cached here: a linked event's cancellation clears the API's caches, which a
+ * copy in this process would miss, and the browser does not read rows the
+ * server already supplied.
+ */
+export async function loadRelated(id: string, config: AppConfig, apiBase: string = config.apiBase): Promise<RelatedDemo[] | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), RELATED_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${apiBase}/demonstrations/${encodeURIComponent(id)}/related?lang=${encodeURIComponent(config.locale)}`, {
+      signal: controller.signal, credentials: 'omit', headers: { Accept: 'application/json' },
+    });
+    if (!response.ok) return null;
+    return parseRelated(await response.json());
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Series membership changes when occurrences are generated, so the TTL is short. */
@@ -353,6 +430,7 @@ export async function loadSeries(
   const key = `${apiBase}\n${config.locale}\n${parent}`;
   const cached = seriesCache.get(key);
   if (cached) return cached;
+  const since = cacheGeneration();
   const url = `${apiBase}/series/${encodeURIComponent(parent)}?lang=${encodeURIComponent(config.locale)}`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), HEAD_TIMEOUT_MS);
@@ -369,14 +447,16 @@ export async function loadSeries(
       .filter((entry): entry is SeriesOccurrence => entry !== null);
     const windowStart = isoDay(-365);
     const windowEnd = isoDay(NOINDEX_HORIZON_DAYS);
+    const outdated = sentNoStore(response);
     const loaded = {
       status: 'ready' as const,
       parent,
       occurrences,
+      outdated,
       indexable: occurrences.some((occurrence) => !occurrence.cancelled && occurrence.date !== null
         && occurrence.date >= windowStart && occurrence.date <= windowEnd),
     };
-    seriesCache.set(key, loaded);
+    if (!outdated) seriesCache.set(key, loaded, since);
     return loaded;
   } catch {
     return { status: 'unavailable' };
@@ -397,11 +477,11 @@ export function seriesNavigation(
 ): DetailSeries {
   const now = helsinkiNow();
   const dated = series.occurrences.filter((occurrence) => occurrence.date !== null);
-  const upcoming = dated
-    .filter((occurrence) => !occurrence.cancelled && (occurrenceEnd(occurrence) ?? '') >= now)
+  const isPast = (occurrence: SeriesOccurrence) => (occurrenceEnd(occurrence) ?? '') < now;
+  // A cancelled date still ahead stays with the upcoming ones and says Peruttu.
+  const upcoming = dated.filter((occurrence) => !isPast(occurrence))
     .sort((left, right) => occurrenceOrder(left).localeCompare(occurrenceOrder(right)));
-  const past = dated
-    .filter((occurrence) => occurrence.cancelled || (occurrenceEnd(occurrence) ?? '') < now)
+  const past = dated.filter(isPast)
     .sort((left, right) => occurrenceOrder(right).localeCompare(occurrenceOrder(left)));
   return {
     title,
@@ -413,6 +493,7 @@ export function seriesNavigation(
       end_time: occurrence.endTime,
       cancelled: occurrence.cancelled,
       selected: occurrence.id === selectedId,
+      past: isPast(occurrence),
     })),
   };
 }

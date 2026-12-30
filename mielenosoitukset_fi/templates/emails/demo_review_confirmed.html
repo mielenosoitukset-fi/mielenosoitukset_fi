@@ -2,7 +2,7 @@
 <html lang="fi">
 <head>
     <meta charset="UTF-8">
-    <title>Hylkäys on tarkistettu</title>
+    <title>{% trans trimmed %}Hylkäys on tarkistettu{% endtrans %}</title>
     <style>
         body { font-family: Arial, sans-serif; line-height: 1.6; background-color: #f8f8f8; color: #333; padding: 20px; }
         .container { max-width: 700px; margin: 0 auto; background-color: #fff; border-radius: 8px; padding: 30px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
@@ -12,18 +12,18 @@
 </head>
 <body>
     <div class="container">
-        <h2>Hylkäys on tarkistettu</h2>
-        <p>Ylläpidon toimintaryhmä tarkisti ilmoituksesi hylkäyksen ja vahvisti sen. Perustelu:</p>
+        <h2>{% trans trimmed %}Hylkäys on tarkistettu{% endtrans %}</h2>
+        <p>{% trans trimmed %}Ylläpidon toimintaryhmä tarkisti ilmoituksesi hylkäyksen ja vahvisti sen. Perustelu:{% endtrans %}</p>
         <div class="message">{{ message }}</div>
-{% if final %}        <p>Tämä oli uudelleenarvioinnin ratkaisu, ja se on lopullinen.</p>
-{% else %}        <p>Jos olet eri mieltä, voit pyytää uudelleenarviointia osoitteesta <a href="mailto:hallinto@mielenosoitukset.fi">hallinto@mielenosoitukset.fi</a>. Pyynnön ratkaisee joku muu kuin alkuperäisen päätöksen tekijä, viimeistään 30 päivän kuluessa.</p>
+{% if final %}        <p>{% trans trimmed %}Tämä oli uudelleenarvioinnin ratkaisu, ja se on lopullinen.{% endtrans %}</p>
+{% else %}        <p>{% trans trimmed %}Jos olet eri mieltä, voit pyytää uudelleenarviointia osoitteesta <a href="mailto:hallinto@mielenosoitukset.fi">hallinto@mielenosoitukset.fi</a>. Pyynnön ratkaisee joku muu kuin alkuperäisen päätöksen tekijä, viimeistään 30 päivän kuluessa.{% endtrans %}</p>
 {% endif %}
         <div class="details">
-            <p><strong>Otsikko:</strong> {{ title }}</p>
-            <p><strong>Päivämäärä:</strong> {{ date }}</p>
-            <p><strong>Kaupunki:</strong> {{ city }}</p>
+            <p><strong>{{ _("Otsikko:") }}</strong> {{ title }}</p>
+            <p><strong>{{ _("Päivämäärä:") }}</strong> {{ date }}</p>
+            <p><strong>{{ _("Kaupunki:") }}</strong> {{ city }}</p>
         </div>
-        <p>Ystävällisin terveisin<br>Mielenosoitukset.fi-tiimi</p>
+        <p>{% trans trimmed %}Ystävällisin terveisin<br>Mielenosoitukset.fi-tiimi{% endtrans %}</p>
     </div>
 </body>
 </html>

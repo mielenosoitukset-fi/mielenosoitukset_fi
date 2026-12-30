@@ -1,0 +1,1 @@
+- English UI: year calendar, organization fill, suggest-change and status pages now read in English, settings keep the chosen language on save, and page titles, dates and phone layout were corrected.

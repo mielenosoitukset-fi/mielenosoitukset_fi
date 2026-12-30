@@ -1,0 +1,1 @@
+- The "Hae tiedot Facebookista" import on the submission form is now limited to 5 tries a minute and 30 an hour per visitor, and 300 a day for the whole site, so nobody can run up the import service's cost or tie up the site with it. A visitor who hits the limit sees the existing "Liian monta Facebook-tuontipyyntöä" message and can still fill in the form by hand.

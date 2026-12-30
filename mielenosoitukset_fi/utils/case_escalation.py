@@ -9,8 +9,9 @@ it is never left unprocessed:
   running), skipped when nobody is on duty;
 * level 2: the national moderation team (national admin team and national
   moderators);
-* level 3: OT (the approvers of the duty-shift appointments, whom Hallinto
-  sends), skipped when none are known;
+* level 3: OT, never skipped: OT decides in Hallinto, so the case goes there
+  even when no OT account is known to Flask (the approvers of the duty-shift
+  appointments, whom Hallinto sends, are only the ones mailed);
 * level 4: Johtoryhmä, the last level. Nothing goes above it.
 
 ``meta.superior_needed`` stays the "escalated" flag the rest of the site reads;
@@ -25,8 +26,10 @@ from bson import ObjectId
 
 from mielenosoitukset_fi.utils.logger import logger
 from mielenosoitukset_fi.utils.time_utils import utcnow
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 MAX_LEVEL = 4
+OT_LEVEL = 3
 LEVEL_NAMES = {
     0: "Ensimmäinen tarkistaja",
     1: "Päivystävä moderaattori",
@@ -71,13 +74,14 @@ def clean_reason(value) -> str:
 def next_target(db, level):
     """(level, users) the case goes to next: the first higher level that has someone.
 
-    Every level with nobody to tell is skipped (no one on duty, no OT member
-    known, an empty team), so the chain stays short. Only the last level is
-    never skipped, even when no account is found: the case must still move up.
+    Levels with nobody to tell are skipped only for the duty moderator and the
+    national team. OT and Johtoryhmä are bodies that decide in Hallinto, so
+    they are never skipped, even when no account is found for them in Flask:
+    the case must still pass through each of them.
     """
     for candidate in range(level + 1, MAX_LEVEL + 1):
         users = _level_users(db, candidate)
-        if users or candidate == MAX_LEVEL:
+        if users or candidate >= OT_LEVEL:
             return candidate, users
     return MAX_LEVEL, []
 
@@ -208,7 +212,7 @@ def notify_level(db, case_doc, level, users, *, reason="", from_user=""):
             try:
                 _email_sender().queue_email(
                     template_name="admin_case_escalated.html",
-                    subject=f"Tapaus #{payload.get('running_num') or ''} eskaloitu sinulle (taso {level})",
+                    subject=email_subject("Tapaus #%(running_num)s eskaloitu sinulle (taso %(level)s)", running_num=payload.get('running_num') or '', level=level),
                     recipients=[email],
                     context={
                         "running_num": payload.get("running_num") or "", "level": level,
@@ -216,6 +220,7 @@ def notify_level(db, case_doc, level, users, *, reason="", from_user=""):
                         "reason": reason, "from_user": from_user or "Moderaattori",
                         "case_link": f"{SITE_URL}/admin/case/{case_doc['_id']}/",
                     },
+                    track={"case_id": case_doc["_id"], "user_id": doc["_id"]},
                 )
             except Exception:
                 logger.exception("Could not queue escalation mail for case %s", case_doc.get("_id"))
@@ -225,7 +230,7 @@ def notify_level(db, case_doc, level, users, *, reason="", from_user=""):
 
 # --- Hallinto: OT and Johtoryhmä decide escalated cases there -----------------
 
-OT_LEVEL, JORY_LEVEL = 3, 4
+JORY_LEVEL = 4
 HALLINTO_LEVEL_KEYS = {OT_LEVEL: "ot", JORY_LEVEL: "jory"}
 HALLINTO_ACTIONS = ("approve", "reject", "escalate")
 
@@ -278,7 +283,8 @@ def hallinto_list(db, base_url, limit=100):
     return items
 
 
-def hallinto_update(db, case_id, action, *, reason, message, actor, base_url, email_sender):
+def hallinto_update(db, case_id, action, *, reason, message, actor, base_url, email_sender,
+                    reason_key="", duplicate_of=""):
     """Decide an escalated case as a person who holds the power in Hallinto.
 
     ``actor`` is ``{"id", "name"}`` of the signed-in account. Approve and
@@ -317,9 +323,10 @@ def hallinto_update(db, case_id, action, *, reason, message, actor, base_url, em
         history = {}
         if decision == "rejected":
             try:
+                # Hallinto sends a key from the fixed list; older callers send only text.
                 history, schema = case_reasons.parse_reason(
-                    {"reason_key": "other", "note": reason or ""}, case_reasons.REJECT_KEYS, db,
-                    demo_id=str(demo["_id"]))
+                    {"reason_key": reason_key or "other", "note": reason or "", "duplicate_of": duplicate_of},
+                    case_reasons.REJECT_KEYS, db, demo_id=str(demo["_id"]))
             except case_reasons.ReasonError as exc:
                 raise HallintoCaseError("invalid_request", 400) from exc
         apply_demo_decision(
@@ -327,6 +334,7 @@ def hallinto_update(db, case_id, action, *, reason, message, actor, base_url, em
             actor={"user_id": actor["id"], "username": actor["name"], "via": "hallinto_escalation"},
             source="hallinto_escalation", email_sender=email_sender,
             public_url=url_for("demonstration_detail", demo_id=str(demo["_id"]), _external=True),
+            **({"reason": history["reason"], "reason_details": history} if history else {}),
         )
         now = utcnow()
         entry = {"timestamp": now,

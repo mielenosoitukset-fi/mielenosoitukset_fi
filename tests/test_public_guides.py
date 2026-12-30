@@ -18,4 +18,4 @@ def test_submit_page_links_to_guides_for_submission_help(client):
     body = response.get_data(as_text=True)
     assert 'href="/ohjeet#submit-help"' in body or 'href="/ohjeet/#submit-help"' in body
     assert "Jos lähetys takkuaa, katso ohjeet" in body
-    assert "vähintään 1200 × 675 px" in body
+    assert "Vaakasuuntainen kuva näkyy parhaiten" in body

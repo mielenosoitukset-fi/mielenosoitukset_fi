@@ -7,7 +7,7 @@ import { ThemeToggle } from './ThemeToggle';
 import { UserMenu } from './UserMenu';
 import { NotificationMenu } from './NotificationMenu';
 
-export function SiteHeader(props: HeaderProps & { hydrating?: boolean }) {
+export function SiteHeader(props: HeaderProps & { hydrating?: boolean; skipLink?: boolean }) {
   const { messages: text, account } = props;
   // Server rendering has no viewport; the client measures after hydration.
   const [mobile, setMobile] = useState(() => !props.hydrating && typeof window !== 'undefined'
@@ -55,13 +55,13 @@ export function SiteHeader(props: HeaderProps & { hydrating?: boolean }) {
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
   }
   return <div className="public-header-ready" onKeyDown={keydown}>
-    <a href="#main-content" className="skip-link">{text.skip}</a>
+    {props.skipLink !== false && <a href="#main-content" className="skip-link">{text.skip}</a>}
     <header className={`top-header public-site-header${props.fundraising ? ' public-site-header--fundraising' : ''}`} role="banner">
       <div className="container"><div className="branding">
         <a href={props.home} className="logo" aria-label={text.home}>{props.brand}</a>
       </div>
-      {props.fundraising && <a className="fundraising-header-link" href={props.fundraising} lang="fi">
-        <i className="fas fa-heart" aria-hidden="true" /> Tutustu pienkeräykseen
+      {props.fundraising && <a className="fundraising-header-link" href={props.fundraising} lang={text.fundraisingLang ?? 'fi'}>
+        <i className="fas fa-heart" aria-hidden="true" /> {text.fundraising ?? 'Tutustu pienkeräykseen'}
       </a>}
       <LanguageSwitcher languages={props.languages} messages={text} />
       </div>

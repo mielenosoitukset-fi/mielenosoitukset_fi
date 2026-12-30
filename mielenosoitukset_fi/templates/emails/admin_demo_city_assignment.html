@@ -1,77 +1,69 @@
 {% extends "admin_email_base.html" %}
-{% set eyebrow = "Moderointipyyntö" %}
-{% set heading = "Uusi mielenosoitus odottaa käsittelyä" %}
+{% set eyebrow = _("Moderointipyyntö") %}
+{% set heading = _("Uusi mielenosoitus odottaa käsittelyä") %}
 
-{% block subject %}Uusi mielenosoitus odottaa käsittelyä: {{ city }}{% endblock %}
+{% block subject %}{% trans trimmed %}Uusi mielenosoitus odottaa käsittelyä: {{ city }}{% endtrans %}{% endblock %}
 
 {% block body %}
 
 <p>
-    Kaupunkisi alueelle on ilmoitettu uusi mielenosoitus, joka odottaa hyväksyntääsi.
+    {% trans trimmed %}Kaupunkisi alueelle on ilmoitettu uusi mielenosoitus, joka odottaa hyväksyntääsi.{% endtrans %}
 </p>
 
 <p>
-    <strong>Tarkista ilmoitus ensin esikatselun kautta.</strong>
-    Varmista, että kaikki ilmoituksen tiedot ovat kunnossa ja näyttävät oikein.
-    Tarkista erityisesti tapahtuman perustiedot, ajankohta ja sijainti sekä ilmoittajan,
-    järjestäjän ja mahdollisten organisaatioiden tiedot. Varmista myös, ettei ilmoituksessa
-    ole selvästi virheellisiä, puutteellisia tai epäasiallisia tietoja.
+    <strong>{{ _("Tarkista ilmoitus ensin esikatselun kautta.") }}</strong>
+    {% trans trimmed %}Varmista, että kaikki ilmoituksen tiedot ovat kunnossa ja näyttävät oikein. Tarkista erityisesti tapahtuman perustiedot, ajankohta ja sijainti sekä ilmoittajan, järjestäjän ja mahdollisten organisaatioiden tiedot. Varmista myös, ettei ilmoituksessa ole selvästi virheellisiä, puutteellisia tai epäasiallisia tietoja.{% endtrans %}
 </p>
 
 <p>
-    Kun olet tarkistanut ilmoituksen ja kaikki näyttää olevan kunnossa, voit hyväksyä sen.
-    Mikäli ilmoituksessa on hyväksymisen estävä ongelma, voit hylätä sen.
-    Hyväksyntä ja hylkäys tehdään ylläpidossa: Avaa tapaus -linkki vaatii kirjautumisen.
+    {% trans trimmed %}Kun olet tarkistanut ilmoituksen ja kaikki näyttää olevan kunnossa, voit hyväksyä sen. Mikäli ilmoituksessa on hyväksymisen estävä ongelma, voit hylätä sen. Hyväksyntä ja hylkäys tehdään ylläpidossa: Avaa tapaus -linkki vaatii kirjautumisen.{% endtrans %}
 </p>
 
 <ul class="data-list">
     <li>
-        <strong>Otsikko</strong>
+        <strong>{{ _("Otsikko") }}</strong>
         {{ title }}
     </li>
     <li>
-        <strong>Päivämäärä</strong>
+        <strong>{{ _("Päivämäärä") }}</strong>
         {{ date }}
     </li>
     <li>
-        <strong>Kaupunki</strong>
+        <strong>{{ _("Kaupunki") }}</strong>
         {{ city }}
     </li>
     <li>
-        <strong>Osoite</strong>
+        <strong>{{ _("Osoite") }}</strong>
         {{ address }}
     </li>
 </ul>
 
-<h2>Ilmoittajan tiedot</h2>
+<h2>{{ _("Ilmoittajan tiedot") }}</h2>
 <ul class="data-list">
     <li>
-        <strong>Nimi</strong>
+        <strong>{{ _("Nimi") }}</strong>
         {{ submitter_name }}
     </li>
     <li>
-        <strong>Sähköposti</strong>
+        <strong>{{ _("Sähköposti") }}</strong>
         {{ submitter_email }}
     </li>
     <li>
-        <strong>Rooli</strong>
+        <strong>{{ _("Rooli") }}</strong>
         {{ submitter_role }}
     </li>
 </ul>
 
 <div class="btn-group">
-    <a href="{{ preview_link }}" class="btn btn-muted">Esikatsele ilmoitusta</a>
-    <a href="{{ approve_link }}" class="btn btn-primary">Avaa tapaus</a>
+    <a href="{{ preview_link }}" class="btn btn-muted">{{ _("Esikatsele ilmoitusta") }}</a>
+    <a href="{{ approve_link }}" class="btn btn-primary">{{ _("Avaa tapaus") }}</a>
 </div>
 
 <div class="meta">
     <p>
-        <strong>Huomio:</strong> Tarkista ilmoitus aina esikatselusta ennen hyväksymistä.
-        Mielenosoitusta ei käsitellä kansallisessa tiimissä automaattisesti.
-        Mikäli moderointipäätöstä ei ole tehty {{ escalate_after_hours }} tunnin kuluessa,
-        ilmoitus siirtyy kansallisen tiimin käsiteltäväksi.
+        <strong>{{ _("Huomio:") }}</strong> {% trans trimmed %}Tarkista ilmoitus aina esikatselusta ennen hyväksymistä. Mielenosoitusta ei käsitellä kansallisessa tiimissä automaattisesti. Mikäli moderointipäätöstä ei ole tehty {{ escalate_after_hours }} tunnin kuluessa, ilmoitus siirtyy kansallisen tiimin käsiteltäväksi.{% endtrans %}
         {% if review_deadline_at %}
-        Käsittelyn määräaika: {{ review_deadline_at.strftime('%Y-%m-%d %H:%M UTC') }}.
+        {% trans trimmed deadline=review_deadline_at.strftime('%Y-%m-%d %H:%M UTC') %}Käsittelyn määräaika: {{ deadline }}.{% endtrans %}
         {% endif %}
     </p>
 </div>

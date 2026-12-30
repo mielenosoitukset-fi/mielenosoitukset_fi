@@ -78,9 +78,14 @@ APPEND_ONLY_LOGS = frozenset(
         "board_audit_logs",
         "demo_edit_history",
         "background_job_runs",
+        "background_job_changes",  # full change record of job runs, never expires
         "token_usage_logs",
     }
 )
+
+# Job runs also record their own inserts into append-only logs (in
+# background_job_changes only), except the job bookkeeping itself.
+_JOB_BOOKKEEPING_LOGS = frozenset({"background_job_runs", "background_job_changes"})
 
 # Credential stores: only keys, ids, timestamps and flags are kept.
 SECRET_COLLECTIONS = frozenset(
@@ -136,6 +141,30 @@ def _scrub_invitation_emails(value, collection):
         return node
 
     return walk(value)
+PRIVATE_MASK = "[henkilötieto]"
+
+
+def mask_private_objects(value):
+    """Hide a private organizer (an object with ``is_private: true``) in a trail entry.
+
+    Every string in such an object, except ids and codes, becomes ``[henkilötieto]``
+    at any depth, so the name, e-mail and link of someone who asked not to be listed
+    do not sit in a two-year log. Applies to new events only.
+    """
+    if isinstance(value, dict):
+        private = value.get("is_private") is True
+        out = {}
+        for k, v in value.items():
+            if private and isinstance(v, str) and not _ID_KEY.search(str(k)) and v != REDACTED:
+                out[k] = PRIVATE_MASK
+            else:
+                out[k] = mask_private_objects(v)
+        return out
+    if isinstance(value, list):
+        return [mask_private_objects(v) for v in value]
+    return value
+
+
 MAX_STRING = 300
 MAX_LIST = 50
 MAX_DEPTH = 8
@@ -356,8 +385,14 @@ def _filter_ids(flt: Any) -> list:
     return []
 
 
-def describe_command(command_name: str, command: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    """Return the audit body for a write command, or None for reads/skips."""
+def describe_command(command_name: str, command: Dict[str, Any], *,
+                     include_logs: bool = False) -> Optional[Dict[str, Any]]:
+    """Return the audit body for a write command, or None for reads/skips.
+
+    ``include_logs``: inside a background job run, inserts into append-only logs
+    are described too (marked ``job_only``; they go to the job change record,
+    not to audit_events).
+    """
     name = command_name
     if name == "aggregate":
         stages = command.get("pipeline") or []
@@ -386,14 +421,18 @@ def describe_command(command_name: str, command: Dict[str, Any]) -> Optional[Dic
     secret = collection in SECRET_COLLECTIONS
 
     if name == "insert":
+        job_only = False
         if collection in APPEND_ONLY_LOGS:
-            return None
+            if not include_logs or collection in _JOB_BOOKKEEPING_LOGS:
+                return None
+            job_only = True
         docs = command.get("documents") or []
         return {
+            **({"job_only": True} if job_only else {}),
             "op": "insert",
             "collection": collection,
             "doc_ids": _doc_ids(docs),
-            "change": [redact(d, secret_collection=secret) for d in docs[:20]],
+            "change": [mask_private_objects(redact(d, secret_collection=secret)) for d in docs[:20]],
             "count": len(docs),
         }
     if name == "update":
@@ -403,8 +442,9 @@ def describe_command(command_name: str, command: Dict[str, Any]) -> Optional[Dic
             "collection": collection,
             "doc_ids": [i for u in updates for i in _filter_ids(u.get("q"))][:MAX_LIST],
             "filter": [redact(u.get("q"), filter_mode=True) for u in updates[:20]],
-            "change": [_scrub_invitation_emails(redact(u.get("u"), secret_collection=secret), collection)
-                       for u in updates[:20]],
+            "change": [mask_private_objects(
+                _scrub_invitation_emails(redact(u.get("u"), secret_collection=secret), collection))
+                for u in updates[:20]],
             "multi": any(u.get("multi") for u in updates),
             "upsert": any(u.get("upsert") for u in updates),
             "count": len(updates),
@@ -429,7 +469,7 @@ def describe_command(command_name: str, command: Dict[str, Any]) -> Optional[Dic
             "count": 1,
         }
         if not command.get("remove"):
-            body["change"] = [redact(command.get("update"), secret_collection=secret)]
+            body["change"] = [mask_private_objects(redact(command.get("update"), secret_collection=secret))]
         return body
     # DDL: schema and index changes from migrations and scripts.
     body = {"op": f"ddl:{name}", "collection": collection}
@@ -526,8 +566,29 @@ class _Sink:
             collection.create_index([("collection", 1), ("doc_ids", 1), ("at", -1)],
                                     name="audit_by_document")
             collection.create_index([("actor.user_id", 1), ("at", -1)], name="audit_by_actor")
+            # Job run changes are kept for good: indexes, but no TTL.
+            changes = collection.database["background_job_changes"]
+            changes.create_index([("job_key", 1), ("run_id", 1), ("at", -1)], name="job_changes_by_run")
+            changes.create_index([("collection", 1), ("doc_ids", 1), ("at", -1)], name="job_changes_by_document")
         except Exception:
             logger.warning("Could not ensure audit_events indexes", exc_info=True)
+
+    def read_docs(self, db_name: str, collection: str, flt: Dict[str, Any], limit: int):
+        """Stored documents matching ``flt`` (job runs read around each write); None on failure."""
+        try:
+            cursor = self._get_client()[db_name][collection].find(flt, max_time_ms=1500).limit(limit)
+            return list(cursor)
+        except Exception:
+            logger.warning("Job change capture could not read %s", collection, exc_info=True)
+            return None
+
+    def write_job_change(self, db_name: str, change: Dict[str, Any]) -> None:
+        try:
+            database = self._get_client()[db_name]
+            self._ensure_indexes(database[AUDIT_COLLECTION], db_name)
+            database["background_job_changes"].insert_one(change)
+        except Exception:
+            logger.error("JOB_CHANGE_FALLBACK %s", json.dumps(change, default=str)[:8000])
 
     def write(self, db_name: str, event: Dict[str, Any]) -> None:
         try:
@@ -553,7 +614,9 @@ class AuditCommandListener(monitoring.CommandListener):
         try:
             if getattr(_local, "busy", False):
                 return
-            body = describe_command(event.command_name, event.command)
+            scope = _scope.get()
+            in_job = bool(scope) and scope.get("kind") == "job"
+            body = describe_command(event.command_name, event.command, include_logs=in_job)
             if body is None:
                 return
             entry = {
@@ -564,6 +627,14 @@ class AuditCommandListener(monitoring.CommandListener):
                 **body,
                 **_context(),
             }
+            if in_job and not body.get("op", "").startswith("ddl:") and not job_capture_disabled():
+                from mielenosoitukset_fi.utils import job_changes
+
+                entry["_before"] = job_changes.capture_before(
+                    self._sink, event.database_name, body["collection"], event.command_name, event.command
+                )
+            elif in_job:
+                entry["_before"] = {"docs": {}, "truncated": False, "known": False}
             with self._lock:
                 self._pending[(event.request_id, event.connection_id)] = entry
         except Exception:  # pragma: no cover - never break the write
@@ -578,9 +649,20 @@ class AuditCommandListener(monitoring.CommandListener):
         entry["duration_ms"] = round(getattr(event, "duration_micros", 0) / 1000, 2)
         if _changed_nothing(entry["op"], outcome):
             return
+        before = entry.pop("_before", None)
+        job_only = entry.pop("job_only", False)
         _local.busy = True
         try:
-            self._sink.write(entry["db"], entry)
+            if not job_only:
+                self._sink.write(entry["db"], entry)
+            if (entry.get("via") or {}).get("kind") == "job" and hasattr(self._sink, "write_job_change"):
+                from mielenosoitukset_fi.utils import job_changes
+
+                change = job_changes.build_change(entry, before or {}, self._sink, entry["db"])
+                if change:
+                    self._sink.write_job_change(entry["db"], change)
+        except Exception:  # pragma: no cover - never break the write
+            logger.exception("Job change capture failed for %s", entry.get("collection"))
         finally:
             _local.busy = False
 
@@ -596,6 +678,11 @@ class AuditCommandListener(monitoring.CommandListener):
             self._finish(event, {"ok": False, "error_code": int(failure.get("code", 0) or 0)})
         except Exception:  # pragma: no cover
             logger.exception("Audit listener failed to record failed %s", event.command_name)
+
+
+def job_capture_disabled() -> bool:
+    """Kill switch for the before/after reads of job runs (extra queries per write)."""
+    return os.environ.get("JOB_CHANGE_CAPTURE_DISABLED", "").strip().lower() in ("1", "true", "yes")
 
 
 def audit_disabled() -> bool:

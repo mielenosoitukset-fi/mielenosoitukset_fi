@@ -802,7 +802,7 @@ def test_audit_and_developer_pages_use_canonical_hero_navigation():
     route_start = route.index('def submission_errors_dashboard():')
     route_end = route.index('admin_demo_api_bp = Blueprint', route_start)
     route_block = route[route_start - 160:route_end]
-    assert '@permission_required("VIEW_LOGS")' in route_block
+    assert '@global_permission_required("VIEW_LOGS")' in route_block
     assert 'parse_admin_pagination(args)' in route_block
     assert '("_id", DESCENDING)' in route_block
     assert '.skip(pagination["slice_start"])' in route_block
@@ -1072,7 +1072,8 @@ def test_every_full_admin_v2_page_uses_canonical_hero_macro():
     # to the 51-page baseline after the media workspace was retired, and the
     # security incident screen adds one more. The organization change history
     # (built from audit_events) adds another, the duty shift page (Vuorot)
-    # one more, and so does the Hallinto appointment approval page.
+    # one more, and so do the Hallinto appointment approval page and the
+    # Ohjeet video guide page.
     assert Path('mielenosoitukset_fi/templates/admin_V2/user/account_status.html') in pages
     assert Path('mielenosoitukset_fi/templates/admin_V2/user/history.html') in pages
     assert Path('mielenosoitukset_fi/templates/admin_V2/cities/review_dashboard.html') in pages
@@ -1083,7 +1084,14 @@ def test_every_full_admin_v2_page_uses_canonical_hero_macro():
     # The combined sign-up lists page (Ilmoittautumiset) and its delete confirmation add two more.
     assert Path('mielenosoitukset_fi/templates/admin_V2/kampanja/signups.html') in pages
     assert Path('mielenosoitukset_fi/templates/admin_V2/kampanja/signup_delete.html') in pages
-    assert len(pages) == 57
+    assert Path('mielenosoitukset_fi/templates/admin_V2/guides.html') in pages  # Ohjeet: video guides
+    # The retention preview (read-only dry run of the log retention job) adds one more.
+    assert Path('mielenosoitukset_fi/templates/admin_V2/retention_preview.html') in pages
+    # The pseudonym lookup (global admins find old records of one IP or email) adds one more.
+    assert Path('mielenosoitukset_fi/templates/admin_V2/pseudonym_lookup.html') in pages
+    # The moderator rules pages (list, view, history, edit) add four more.
+    # The shared notification settings page (e-mail, Bark, SMS) adds one more.
+    assert len(pages) == 65
     for locale in ("en", "fi", "sv"):
         catalog = Path(
             f"mielenosoitukset_fi/translations/{locale}/LC_MESSAGES/messages.po"
@@ -1405,8 +1413,8 @@ def test_background_job_detail_uses_shared_code_and_disclosure_components():
 
     assert "<style" not in template
     assert "style=" not in template
-    assert template.count('class="admin-disclosure') == 3
-    assert template.count('class="admin-code-block') == 3
+    assert template.count('class="admin-disclosure') == 4
+    assert template.count('class="admin-code-block') == 4
     assert "metadata-block" not in template
     assert "admin_page_hero, admin_pagination" in template
     assert 'class="jobs-container admin-page"' in template

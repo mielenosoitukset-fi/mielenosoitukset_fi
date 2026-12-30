@@ -79,7 +79,8 @@ def test_continuous_grid_eviction_preserves_card_anchor_and_keyboard_focus(live_
         browser_page.set_viewport_size({'width': resize_width, 'height': 1000})
         browser_page.wait_for_function('column => getComputedStyle(document.querySelector("[data-list-page=\\"2\\"] .demo-card")).gridColumnStart === column', arg=column)
         assert browser_page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
-    first = browser_page.locator('[data-list-page="2"] .demo-card').first
+    # The card itself is not a tab stop; its title link is the keyboard stop.
+    first = browser_page.locator('[data-list-page="2"] .demo-card .demo-card-title a').first
     first.focus()
     first.evaluate('e => Promise.all(e.getAnimations().map(a => a.finished.catch(() => {})))')
     assert browser_page.evaluate('publicListWindow.canExtend(false, true)') is False
@@ -147,7 +148,8 @@ def test_end_only_card_clock_is_localized(app, client, db, seeded_data, live_ser
     browser_page.goto(live_server + '/set_language/' + locale)
     browser_page.goto(live_server + '/tag/null-clock-test', wait_until='domcontentloaded')
     clock = browser_page.locator(f'[data-demo-id="{seeded_data["demo_id"]}"] .demo-card-time')
-    expect(clock).to_have_text(f'{label}: 14.00')
+    # English writes the clock with a colon, Finnish and Swedish with a full stop.
+    expect(clock).to_have_text(f'{label}: 14:00' if locale == 'en' else f'{label}: 14.00')
 
 
 def exercise_listing_scroll(page):

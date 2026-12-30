@@ -23,6 +23,7 @@ LABELS = {
     "out_of_scope": "Ei kuulu palveluun",
     "not_enough_info": "Puutteelliset tiedot",
     "other": "Muu syy",
+    "already_done": "Muutos on jo tehty",
     # Not a fixed choice: offered first when Johtoryhmä has already decided
     # against this demonstration (see ``reject_choices``).
     "jory_decision": "Johtoryhmän päätös",
@@ -31,6 +32,8 @@ LABELS = {
 # Rejecting a demonstration and closing a case share most reasons; only a case
 # can be closed as handled.
 REJECT_KEYS = ("jory_decision", "duplicate", "spam", "out_of_scope", "not_enough_info", "other")
+# Rejecting a suggested change to a demonstration or organisation.
+SUGGESTION_KEYS = ("already_done", "not_enough_info", "spam", "out_of_scope", "other")
 CLOSE_KEYS = ("handled", "duplicate", "spam", "out_of_scope", "not_enough_info", "other")
 
 
@@ -41,6 +44,20 @@ class ReasonError(ValueError):
 def choices(keys):
     """The fixed choices. The Johtoryhmä decision is never fixed: see ``reject_choices``."""
     return [(key, LABELS[key]) for key in keys if key != "jory_decision"]
+
+
+def hallinto_reject_choices():
+    """The list Hallinto offers: the same fixed reasons as the case page.
+
+    Flask owns the one list; Hallinto reads it with every escalated-case list.
+    A duplicate is flagged ``needs_original``: Hallinto asks for the original
+    demonstration and Flask checks it. A Johtoryhmä decision is found by the
+    server and offered only on the case page.
+    """
+    return [
+        {"key": key, "label": label, **({"needs_original": True} if key == "duplicate" else {})}
+        for key, label in choices(REJECT_KEYS)
+    ]
 
 
 def reject_choices(db, demo):
@@ -74,7 +91,38 @@ def _case_by_reference(db, reference):
     return None
 
 
-def parse_reason(payload, keys, db, *, case_id=None, demo_id=None, can_view_case=None):
+def demo_by_reference(db, reference):
+    """Find a demonstration from what a person pasted, or ``None``.
+
+    Accepts the id, the running number, the Lyhytlinkki (slug), the address of
+    the public page (``/demonstration/<id, number or slug>``) and an admin
+    address that holds the id. A public link is enough: no admin access needed.
+    """
+    from urllib.parse import unquote, urlsplit
+
+    from mielenosoitukset_fi.utils.react_detail import resolve_any
+
+    text = str(reference or "").strip()
+    if not text or len(text) > 300:
+        return None
+    candidates = []
+    if "/" in text:
+        path = urlsplit(text if "://" in text else "//" + text).path
+        segments = [unquote(part) for part in path.split("/") if part]
+        for index, part in enumerate(segments[:-1]):
+            if part.lower() in ("demonstration", "demonstrations"):
+                candidates.append(segments[index + 1])
+        candidates += re.findall(r"\b[0-9a-f]{24}\b", path.lower())
+    else:
+        candidates.append(text.lstrip("#").strip())
+    for candidate in candidates:
+        found = candidate and resolve_any(db, candidate)
+        if found:
+            return found
+    return None
+
+
+def parse_reason(payload, keys, db, *, case_id=None, demo_id=None, can_view_case=None, allow_rules=True):
     """Return the reason metadata for a request body, or raise ReasonError.
 
     ``keys`` is ``REJECT_KEYS`` or ``CLOSE_KEYS``. A duplicate of a case needs
@@ -117,9 +165,9 @@ def parse_reason(payload, keys, db, *, case_id=None, demo_id=None, can_view_case
     if key == "duplicate":
         reference = str(payload.get("duplicate_of") or "").strip()
         if demo_id is not None:
-            if not ObjectId.is_valid(reference):
+            if not reference:
                 raise ReasonError("Valitse alkuperäinen mielenosoitus.")
-            original = db.demonstrations.find_one({"_id": ObjectId(reference)}, {"_id": 1, "title": 1})
+            original = demo_by_reference(db, reference)
             if not original:
                 raise ReasonError("Alkuperäistä mielenosoitusta ei löytynyt.")
             if str(original["_id"]) == str(demo_id):
@@ -144,5 +192,17 @@ def parse_reason(payload, keys, db, *, case_id=None, demo_id=None, can_view_case
 
     if note:
         summary += f" – {note}"
+    # Optional link to a moderator rule; stores the version in force now.
+    from mielenosoitukset_fi.utils import moderation_rules
+
+    if payload.get("rule_slug") and not allow_rules:
+        raise ReasonError("Et voi liittää päätöstä sääntöön.")
+    try:
+        rule = moderation_rules.rule_ref(db, payload.get("rule_slug"))
+    except moderation_rules.RuleError as error:
+        raise ReasonError(str(error))
+    if rule:
+        metadata["rule"] = rule
+        schema["rule"] = "object"
     metadata["reason"] = summary
     return metadata, schema

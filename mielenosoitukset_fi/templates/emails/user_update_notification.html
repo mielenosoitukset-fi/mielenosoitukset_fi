@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Käyttäjätietojen päivitys</title>
+    <title>{{ _("Käyttäjätietojen päivitys") }}</title>
     <style>
         body {
 
@@ -49,23 +49,23 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>Käyttäjätietojasi on muutettu</h1>
+            <h1>{% trans trimmed %}Käyttäjätietojasi on muutettu{% endtrans %}</h1>
         </div>
         <div class="content">
-            <p>Hei {{ user_name }},</p>
-            <p>Tilisi tietoja on päivitetty seuraavasti:</p>
+            <p>{% trans trimmed %}Hei {{ user_name }},{% endtrans %}</p>
+            <p>{% trans trimmed %}Tilisi tietoja on päivitetty seuraavasti:{% endtrans %}</p>
             <ul>
-                <li><span class="strong">Roolisi:</span> {{ role }}</li>
-                <li><span class="strong">Sähköposti:</span> {{ updated_email }}</li>
-                <li><span class="strong">Organisaatiot:</span> {{ organization_names }}</li>
-                <li><span class="strong">Oikeudet:</span> {{ permissions_summary }}</li>
-                <li><span class="strong">Muutoksen tyyppi:</span> {{ action }}</li>
+                <li><span class="strong">{{ _("Roolisi:") }}</span> {{ role }}</li>
+                <li><span class="strong">{{ _("Sähköposti:") }}</span> {{ updated_email }}</li>
+                <li><span class="strong">{{ _("Organisaatiot:") }}</span> {{ organization_names }}</li>
+                <li><span class="strong">{{ _("Oikeudet:") }}</span> {{ permissions_summary }}</li>
+                <li><span class="strong">{{ _("Muutoksen tyyppi:") }}</span> {{ action }}</li>
             </ul>
-            <p>Jos et ole pyytänyt tätä muutosta, ota heti yhteyttä tukeen tai kirjaudu sisään tarkistaaksesi tilisi tietoja: <a href="{{ login_link }}">Kirjaudu sisään</a>.</p>
-            <p>Ystävällisin terveisin<br>Tiimimme</p>
+            <p>{% trans trimmed %}Jos et ole pyytänyt tätä muutosta, ota heti yhteyttä tukeen tai kirjaudu sisään tarkistaaksesi tilisi tietoja: <a href="{{ login_link }}">Kirjaudu sisään</a>.{% endtrans %}</p>
+            <p>{% trans trimmed %}Ystävällisin terveisin<br>Tiimimme{% endtrans %}</p>
         </div>
         <div class="footer">
-            <p>Tämä on automaattinen viesti. Älä vastaa tähän sähköpostiin.</p>
+            <p>{% trans trimmed %}Tämä on automaattinen viesti. Älä vastaa tähän sähköpostiin.{% endtrans %}</p>
         </div>
     </div>
 </body>

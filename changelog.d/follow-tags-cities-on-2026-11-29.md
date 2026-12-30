@@ -1,0 +1,1 @@
+- You can now follow a city or a tag by e-mail at `/seuraa` (also linked in the footer, #117, #121). You confirm your address first, get one digest instead of one mail per demonstration (weekly on Monday morning, or in batches at most three times a day if you pick instant), and every mail has a one-click unsubscribe link.

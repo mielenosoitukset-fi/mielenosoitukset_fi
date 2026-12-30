@@ -1,0 +1,1 @@
+- Admins can opt in to Bark push notifications on their phone for new cases (case list, "Bark-ilmoitukset puhelimeen"). The push shows only the case number and type, never submitter details. Off until switched on in the server environment.

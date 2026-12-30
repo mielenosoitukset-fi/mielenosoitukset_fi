@@ -3,6 +3,7 @@
 from email import message_from_string
 
 from jinja2 import Environment, FileSystemLoader
+from mielenosoitukset_fi.emailer.environment import make_email_environment
 from markupsafe import Markup
 
 from mielenosoitukset_fi.scripts.process_support_tickets import queue_admin_reply
@@ -104,9 +105,7 @@ def test_admin_reply_keeps_existing_template_and_has_distinct_multipart_bodies(d
     assert "**Hei!**" not in captured["plain_body"]
     assert "ohje (https://mielenosoitukset.fi/ohje)" in captured["plain_body"]
 
-    environment = Environment(
-        loader=FileSystemLoader("mielenosoitukset_fi/templates/emails")
-    )
+    environment = make_email_environment()
     html = environment.get_template(captured["template_name"]).render(
         captured["context"]
     )
@@ -122,9 +121,7 @@ def test_email_sender_uses_plain_override_only_when_explicitly_requested(monkeyp
 
     sender = object.__new__(EmailSender)
     sender._instance_id = "test-instance"
-    sender._env = Environment(
-        loader=FileSystemLoader("mielenosoitukset_fi/templates/emails")
-    )
+    sender._env = make_email_environment()
     queued = []
     sender._queue_collection = type(
         "Queue",
@@ -142,7 +139,8 @@ def test_email_sender_uses_plain_override_only_when_explicitly_requested(monkeyp
     )
 
     assert queued[0]["body"] == "PLAIN"
-    assert "<div class=\"message\"><p>HTML</p></div>" in queued[0]["html"]
+    assert "<p>HTML</p>" in queued[0]["html"]
+    assert "mfi-card" in queued[0]["html"]
 
 
 def test_support_reply_delivery_is_multipart_plain_and_html(monkeypatch):

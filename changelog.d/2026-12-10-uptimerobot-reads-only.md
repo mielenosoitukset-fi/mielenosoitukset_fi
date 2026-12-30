@@ -1,0 +1,1 @@
+- The rate-limit exemption for uptime monitor addresses now covers GET and HEAD requests only, so login and form posts stay limited.

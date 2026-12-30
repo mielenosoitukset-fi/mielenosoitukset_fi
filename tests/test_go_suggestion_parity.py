@@ -159,10 +159,9 @@ def _repr_free(value):
 
 
 def _email_env():
-    return Environment(
-        loader=FileSystemLoader(str(EMAIL_DIR)),
-        autoescape=select_autoescape(enabled_extensions=("html", "htm", "xml"), default_for_string=True),
-    )
+    from mielenosoitukset_fi.emailer.environment import make_email_environment
+
+    return make_email_environment(loader=FileSystemLoader(str(EMAIL_DIR)))
 
 
 def _post_data(form):
@@ -262,10 +261,10 @@ def _generate(client, db, seeded_data, captured_mail):
         case = cases[0]
         mail = captured_mail[0]
         assert mail["template"] == "admin_org_suggestion_notification.html"
-        assert mail["context"]["review_link"].endswith(f"/admin/organization/{org_id}/suggestion/{stored['_id']}")
+        assert mail["context"]["review_link"].endswith(f"/admin/case/{case['_id']}/")
         context = dict(mail["context"])
         # The Go side builds its own absolute link from the configured origin.
-        context.update(review_link="https://mielenosoitukset.fi/admin/organization/ORG/suggestion/SUGGESTION", submitted_at="2026-11-17 10:20 UTC", ip=FIXED_IP, user_agent=FIXED_AGENT)
+        context.update(review_link="https://mielenosoitukset.fi/admin/case/CASE/", submitted_at="2026-11-17 10:20 UTC", ip=FIXED_IP, user_agent=FIXED_AGENT)
         assert context["fields"] == stored["fields"]
         # The case links the suggestion by id and does not copy it (no IP or agent).
         assert case["meta"]["suggestion_id"] == str(stored["_id"])

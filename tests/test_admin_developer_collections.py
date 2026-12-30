@@ -147,3 +147,35 @@ def test_developer_templates_use_shared_collection_contract():
     assert 'class="admin-filter-bar"' in requests
     assert 'class="admin-section-tabs"' in requests
     assert "alert(" not in requests
+
+
+def test_access_request_is_decided_only_in_its_case(admin_client, db, seeded_data):
+    db.api_token_requests.delete_many({})
+    request_doc = _access_request(0, seeded_data["user_id"])
+    db.api_token_requests.insert_one(request_doc)
+
+    listing = admin_client.get("/admin/developer/requests?kind=access&status=pending")
+    assert listing.status_code == 200
+    assert 'data-request-url' not in listing.get_data(as_text=True)
+    case = db.cases.find_one({"type": "developer_access_request"})
+    assert case is not None
+    assert db.api_token_requests.find_one({"_id": request_doc["_id"]})["case_id"] == case["_id"]
+    # The old direct approve/deny routes are gone.
+    assert admin_client.post(f"/admin/developer/access/{request_doc['_id']}/approve").status_code == 404
+
+    denied_without_reason = admin_client.post(
+        f"/admin/case/{case['_id']}/developer_decision/", data={"decision": "deny", "reason": ""}
+    )
+    assert denied_without_reason.status_code == 302
+    assert db.api_token_requests.find_one({"_id": request_doc["_id"]})["status"] == "pending"
+
+    approved = admin_client.post(
+        f"/admin/case/{case['_id']}/developer_decision/", data={"decision": "deny", "reason": "Ei tarvetta"}
+    )
+    assert approved.status_code == 302
+    stored = db.api_token_requests.find_one({"_id": request_doc["_id"]})
+    assert stored["status"] == "denied"
+    assert stored["decision_reason"] == "Ei tarvetta"
+    closed = db.cases.find_one({"_id": case["_id"]})
+    assert closed["meta"]["closed"] is True
+    assert closed["case_history"][-1]["mech_action"] == "developer_request_decision"

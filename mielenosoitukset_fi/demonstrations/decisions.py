@@ -16,6 +16,7 @@ from mielenosoitukset_fi.utils.city_assignment import (
     CITY_ASSIGNMENT_FIELD,
     clear_city_assignment,
 )
+from mielenosoitukset_fi.utils import public_cache
 from mielenosoitukset_fi.utils.logger import logger
 from mielenosoitukset_fi.utils.time_utils import utcnow
 
@@ -283,6 +284,15 @@ def _queue_submitter_notification(
         context["url"] = public_url
     if decision == "taken_down":
         context["reason"] = decision_meta.get("reason") or ""
+    if decision == "rejected":
+        # The submitter is told the fixed reason. The moderator's note stays
+        # internal, except for "other" where it is the reason the moderator
+        # was asked to write for them.
+        key = decision_meta.get("reason_key")
+        context["reason"] = (
+            decision_meta.get("reason") or "" if key in (None, "other")
+            else decision_meta.get("reason_label") or decision_meta.get("reason") or ""
+        )
     from mielenosoitukset_fi.utils.moderation_reviews import notices_enabled
 
     if decision in ("rejected", "taken_down") and notices_enabled():
@@ -328,7 +338,9 @@ def apply_demo_decision(
     public_url: str | None = None,
     used_token_id=None,
     reason: str | None = None,
+    reason_details: dict | None = None,
     notify_submitter: bool = True,
+    only_if: dict | None = None,
 ) -> DemoDecisionResult:
     """Apply one terminal moderation decision and reconcile its side effects.
 
@@ -367,12 +379,23 @@ def apply_demo_decision(
             {"moderation_decision.status": {"$ne": decision}},
         ],
     }
+    if only_if:
+        # Extra preconditions of the caller, checked in the same atomic transition
+        # (the AI precheck approves only a demonstration nobody has decided).
+        transition_filter.update(only_if)
     extra_fields = {}
     if decision == "expired":
         # Only an undecided demo expires; a decided one keeps its decision.
         transition_filter["approved"] = {"$ne": True}
         transition_filter["rejected"] = {"$ne": True}
         extra_fields = {"expired_at": now}
+    if decision == "rejected" and (reason or "").strip():
+        # A structured rejection reason (see utils.case_reasons) stays with the
+        # decision and goes to the submitter. A later decision replaces it.
+        decision_meta["reason"] = reason.strip()[:TAKE_DOWN_REASON_MAX]
+        for key in ("reason_key", "reason_label", "note", "duplicate_of_demo_id"):
+            if (reason_details or {}).get(key):
+                decision_meta[key] = reason_details[key]
     if decision == "taken_down":
         reason = (reason or "").strip()
         if not reason:
@@ -410,10 +433,24 @@ def apply_demo_decision(
         update,
         return_document=ReturnDocument.BEFORE,
     )
+    if before is not None:
+        # The decision is committed. Moderation bumps only last_modified, which
+        # the Go API's change watch does not read, so drop the demonstration from
+        # the public caches now: before any follow-up write that could fail.
+        public_cache.invalidate_public_demo(demo_oid)
     if before is None:
         current = db.demonstrations.find_one({"_id": demo_oid})
         if not current:
             raise LookupError("Demonstration not found")
+        if only_if and not current.get("moderation_decision"):
+            # The caller's precondition failed and nothing was decided: touch nothing
+            # (no token revocation, no projection, no audit of a decision never saved).
+            return DemoDecisionResult(
+                demo=current, decision_id="", changed=False, cases_updated=0, tokens_revoked=0, notification_queued=False,
+            )
+        # Another decision committed first, or the state already matched; this
+        # call still reconciles it, so refresh the public caches as well.
+        public_cache.invalidate_public_demo(demo_oid)
         decision_meta = current.get("moderation_decision") or decision_meta
         # A different decision can commit between the conditional transition
         # and this read. Reconcile the snapshot we actually read, not a mixture
@@ -640,6 +677,9 @@ def undo_demo_approval(db, demo_id, *, actor: dict, source: str, minutes=None) -
         if not db.demonstrations.find_one({"_id": demo_oid}, {"_id": 1}):
             raise LookupError("Demonstration not found")
         raise UndoWindowClosed("The approval can no longer be undone")
+    # The undo is committed and the demonstration is no longer public: drop it
+    # from the public caches now, before any follow-up write that could fail.
+    public_cache.invalidate_public_demo(demo_oid)
 
     undone = before.get("moderation_decision") or {}
     undone_id = undone.get("id")

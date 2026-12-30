@@ -66,8 +66,8 @@ def test_second_run_changes_nothing(db, seeded_data):
 
 
 def test_apology_template_renders():
-    from jinja2 import Environment, FileSystemLoader
+    from mielenosoitukset_fi.emailer.environment import make_email_environment
 
-    env = Environment(loader=FileSystemLoader("mielenosoitukset_fi/templates/emails"))
+    env = make_email_environment()
     html = env.get_template("demo_submitter_expired.html").render(title="Ilmastomarssi", date="2026-11-15", city="Helsinki")
     assert "Pahoittelemme" in html and "Ilmastomarssi" in html and "ei hylätty" in html

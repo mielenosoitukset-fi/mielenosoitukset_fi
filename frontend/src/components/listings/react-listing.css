@@ -17,6 +17,12 @@
   display: contents;
 }
 
+/* Results arrive from the API after hydration. Keep the footer below the first screen so
+   it does not jump (CLS) when the cards render. */
+.public-react-list {
+  min-height: 100svh;
+}
+
 .public-react-list .public-search-toggle {
   display: none;
 }
@@ -69,15 +75,14 @@
 
 .public-react-list .public-search-form input[type="text"]:focus,
 .public-react-list button:focus-visible,
-.public-react-list a:focus-visible,
-.public-react-list [role="link"]:focus-visible {
+.public-react-list a:focus-visible {
   outline: 3px solid var(--product-primary);
   outline-offset: 3px;
   box-shadow: none;
 }
 
 @media (max-width: 560px) {
-  .public-react-list .public-search-toggle {
+  .js .public-react-list .public-search-toggle {
     display: inline-flex;
     flex-basis: 100%;
   }
@@ -90,7 +95,7 @@
     min-width: 0;
   }
 
-  .public-react-list .public-search-secondary[data-collapsed="true"] {
+  .js .public-react-list .public-search-secondary[data-collapsed="true"] {
     display: none;
   }
 }

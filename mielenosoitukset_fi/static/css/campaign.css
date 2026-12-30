@@ -1,7 +1,7 @@
 /* Campaign and fundraising content only; base.html owns the shared site shell. */
 .campaign-page {
   --secondary-orange: var(--product-accent);
-  font-family: Roboto, sans-serif;
+  font-family: Roboto, 'Inter Fallback', sans-serif;
   color: var(--product-text);
   line-height: 1.6;
   max-width: 1120px;
@@ -10,7 +10,7 @@
 }
 .campaign-page *, .campaign-page *::before, .campaign-page *::after { box-sizing: border-box; }
 .campaign-page h1, .campaign-page h2, .campaign-page h3, .campaign-page h4 {
-  font-family: Montserrat, sans-serif; font-weight: 700; color: var(--product-primary);
+  font-family: Montserrat, 'Inter Fallback', sans-serif; font-weight: 700; color: var(--product-primary);
   text-align: left; letter-spacing: normal; line-height: 1.2;
 }
 .campaign-page p { margin: 0 0 1rem; }
@@ -110,7 +110,7 @@
 }
 
 /* The campaign and fundraising content use the existing site shell and brand type. */
-.campaign-page.public-content { font-family: Roboto, sans-serif; line-height: 1.6; }
+.campaign-page.public-content { font-family: Roboto, 'Inter Fallback', sans-serif; line-height: 1.6; }
 .campaign-page .public-content__card { box-shadow: none; }
 .campaign-page .public-content__card h2 { font-size: 1.5rem; }
 .campaign-page .public-content__card h3 { font-size: 1.125rem; }

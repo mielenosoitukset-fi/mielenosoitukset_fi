@@ -1,0 +1,1 @@
+- English is now available on the public site. The language links in the header offer Finnish and English; the interface text was translated with AI and reviewed. Mails to people who follow tags or cities and some account refusals stay Finnish for now.

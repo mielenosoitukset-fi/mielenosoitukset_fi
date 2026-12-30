@@ -1,0 +1,1 @@
+- Email subjects can now be translated into English and Swedish: the subject lines of about 30 emails are marked for translation and have English and Swedish text. The newsletter subject, which was English, is now Finnish like the rest of the mail. Recipients still get Finnish until a language is published.

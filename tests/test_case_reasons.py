@@ -105,3 +105,43 @@ def test_reject_needs_a_reason(app, db, seeded_data):
     response = client.post(f"/admin/case/{seeded_data['case_id']}/demo_action", json={"action": "reject"})
     assert response.status_code == 400
     assert not db.demonstrations.find_one({"_id": seeded_data["pending_demo_id"]}).get("rejected")
+
+
+def test_reject_api_needs_a_reason_on_every_path(app, db, seeded_data):
+    client = _admin(app, seeded_data)
+    path = f"/api/admin/demo/{seeded_data['pending_demo_id']}/deny"
+    assert client.post(path).status_code == 400
+    assert client.post(path, json={"reason_key": "other"}).status_code == 400
+    assert not db.demonstrations.find_one({"_id": seeded_data["pending_demo_id"]}).get("rejected")
+
+
+@pytest.mark.parametrize("payload, shown", [
+    ({"reason_key": "not_enough_info", "note": "Sisäinen huomio"}, "Puutteelliset tiedot"),
+    ({"reason_key": "other", "note": "Tapahtuma on jo ohi"}, "Muu syy – Tapahtuma on jo ohi"),
+])
+def test_reject_reason_is_kept_and_the_submitter_sees_only_what_was_meant(app, db, seeded_data, monkeypatch, payload, shown):
+    from tests.test_demo_decision_service import _capture_decision_email
+
+    queued = _capture_decision_email(monkeypatch)
+    client = _admin(app, seeded_data)
+    response = client.post(f"/api/admin/demo/{seeded_data['pending_demo_id']}/deny", json=payload)
+    assert response.status_code == 200, response.get_json()
+    meta = db.demonstrations.find_one({"_id": seeded_data["pending_demo_id"]})["moderation_decision"]
+    assert meta["reason_key"] == payload["reason_key"] and meta["note"] == payload["note"]
+    # The note is kept internally; the submitter gets it only for "other".
+    assert [mail["context"]["reason"] for mail in queued] == [shown]
+
+
+def test_suggestion_rejection_needs_a_fixed_reason(app, db, seeded_data):
+    assert case_reasons.SUGGESTION_KEYS and "handled" not in case_reasons.SUGGESTION_KEYS
+    meta, _schema = case_reasons.parse_reason({"reason_key": "already_done"}, case_reasons.SUGGESTION_KEYS, db)
+    assert meta["reason"] == "Muutos on jo tehty"
+    with pytest.raises(case_reasons.ReasonError):
+        case_reasons.parse_reason({"reason_key": "duplicate"}, case_reasons.SUGGESTION_KEYS, db)
+
+
+def test_hallinto_reject_list_is_the_case_page_list():
+    offered = case_reasons.hallinto_reject_choices()
+    assert [row["key"] for row in offered] == [key for key, _label in case_reasons.choices(case_reasons.REJECT_KEYS)]
+    assert all(row["label"] == case_reasons.LABELS[row["key"]] for row in offered)
+    assert [row["key"] for row in offered if row.get("needs_original")] == ["duplicate"]

@@ -1,0 +1,1 @@
+- English pages: a failed email-follow removal says the address has not been removed, wrong password and wrong code answers show in English (new codes `wrong_password`, `wrong_code`, `wrong_mfa_code`, `mfa_code_required`). The cancel-link confirmation now shows on the token page, not as a banner that any event URL could trigger.

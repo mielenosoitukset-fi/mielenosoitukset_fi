@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { focusTargetFor } from './confirm-focus';
-import { confirmEmail, emailConfirmCopy as c, type EmailConfirmOutcome } from './email-confirm';
+import { confirmEmail, emailConfirmCopyFor, type EmailConfirmOutcome } from './email-confirm';
+import type { AppLocale } from './config';
 import './information/information.css';
 import './suggest-change/suggest-change.css';
 
 type Phase = 'idle' | 'working' | EmailConfirmOutcome;
 
-export default function EmailConfirmScreen({ token, loginUrl }: { token: string; loginUrl: string }) {
+export default function EmailConfirmScreen({ token, loginUrl, locale = 'fi' }: { token: string; loginUrl: string; locale?: AppLocale }) {
+  const c = emailConfirmCopyFor(locale);
   const [phase, setPhase] = useState<Phase>('idle');
   const button = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);

@@ -75,6 +75,12 @@
                aria-label="{{ _('Avaa julkinen sivu') }}: {{ demo.title }}">
                 <i class="fa-solid fa-eye" aria-hidden="true"></i>
             </a>
+            <button type="button" class="btn btn-sm btn-outline-secondary"
+                    data-copy-public-link="{{ url_for('demonstration_detail', demo_id=(demo.slug or demo._id), _external=True) }}"
+                    title="{{ _('Kopioi julkinen linkki') }}"
+                    aria-label="{{ _('Kopioi julkinen linkki') }}: {{ demo.title }}">
+                <i class="fa-solid fa-copy" aria-hidden="true"></i>
+            </button>
             {% else %}
             <a class="btn btn-sm btn-outline-primary"
                href="{{ url_for('admin_demo.preview_demo', demo_id=demo._id) }}"
@@ -97,7 +103,7 @@
                     data-demo-edit-link-trigger data-demo-id="{{ demo._id }}" data-demo-title="{{ demo.title }}"
                     title="{{ _('Luo ja kopioi muokkauslinkki') }}"
                     aria-label="{{ _('Luo ja kopioi muokkauslinkki') }}: {{ demo.title }}">
-                <i class="fa-solid fa-link" aria-hidden="true"></i>
+                <i class="fa-solid fa-share-nodes" aria-hidden="true"></i>
             </button>
             {% endif %}
             <div class="dropdown">

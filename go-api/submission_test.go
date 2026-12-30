@@ -88,7 +88,7 @@ func TestMongoSubmissionTokenOutlivesFingerprintWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer client.Disconnect(context.Background())
-	db := client.Database("moso_go_submission_lifetime_" + bson.NewObjectID().Hex())
+	db := ciMongoDB(t, client, "moso_go_submission_lifetime_"+bson.NewObjectID().Hex(), "main")
 	defer db.Drop(context.Background())
 	_, err = db.Collection("demo_submission_tokens").Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "token", Value: 1}}, Options: options.Index().SetUnique(true)})
 	if err != nil {
@@ -232,7 +232,7 @@ func TestMongoSubmissionConcurrencyAndRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer client.Disconnect(context.Background())
-	db := client.Database("moso_go_submission_test_" + bson.NewObjectID().Hex())
+	db := ciMongoDB(t, client, "moso_go_submission_test_"+bson.NewObjectID().Hex(), "main")
 	defer db.Drop(context.Background())
 	if checkSubmissionIndexes(ctx, db) == nil {
 		t.Fatal("missing unique index accepted")
@@ -347,7 +347,7 @@ func TestSubmissionErrorsNameTheFailedCheck(t *testing.T) {
 	}{
 		{map[string]string{"address": " "}, "SUBMIT_MISSING_FIELDS", "osoite"},
 		{map[string]string{"type": ""}, "SUBMIT_MISSING_FIELDS", "tyyppi"},
-		{map[string]string{"accept_terms": ""}, "SUBMIT_MISSING_FIELDS", "käyttöehdot"},
+		{map[string]string{"accept_terms": ""}, "SUBMIT_TERMS_NOT_ACCEPTED", "käyttöehdot"},
 		{map[string]string{"city": "Atlantis"}, "SUBMIT_INVALID_FIELD", "Kaupunkia"},
 		{map[string]string{"submitter_email": "person@localhost"}, "SUBMIT_INVALID_FIELD", "Sähköpostiosoitteesi"},
 		{map[string]string{"organizer_name_1": "Ryhmä", "organizer_email_1": "not-an-email"}, "SUBMIT_INVALID_FIELD", "Järjestäjän 1"},

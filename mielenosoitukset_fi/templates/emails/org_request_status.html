@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Organisaatiotilihakemus</title>
+    <title>{{ _("Organisaatiotilihakemus") }}</title>
     <style>
         body { background: #f4f4f4; color: #333333; margin: 0; padding: 0; }
         .container { width: 100%; max-width: 600px; padding: 20px; background: #ffffff; margin: 0 auto; border-radius: 8px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1); }
@@ -16,35 +16,35 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>Organisaatiotilihakemus</h1>
+            <h1>{{ _("Organisaatiotilihakemus") }}</h1>
         </div>
         <div class="content">
-            <p>Hei {{ applicant_name }},</p>
+            <p>{% trans trimmed %}Hei {{ applicant_name }},{% endtrans %}</p>
             {% if recovery %}
             {% if status == "approved" %}
-            <p>Pyyntösi organisaation <strong>{{ organization_name }}</strong> tilin käytöstä on hyväksytty. Henkilö saa kutsun sähköpostiinsa.</p>
+            <p>{% trans trimmed %}Pyyntösi organisaation <strong>{{ organization_name }}</strong> tilin käytöstä on hyväksytty. Henkilö saa kutsun sähköpostiinsa.{% endtrans %}</p>
             {% elif status == "rejected" %}
-            <p>Pyyntöäsi organisaation <strong>{{ organization_name }}</strong> tilin käytöstä ei hyväksytty. Pääsyä ei annettu.</p>
-            {% if message %}<p>Perustelu:</p><p class="reason">{{ message }}</p>{% endif %}
+            <p>{% trans trimmed %}Pyyntöäsi organisaation <strong>{{ organization_name }}</strong> tilin käytöstä ei hyväksytty. Pääsyä ei annettu.{% endtrans %}</p>
+            {% if message %}<p>{% trans trimmed %}Perustelu:{% endtrans %}</p><p class="reason">{{ message }}</p>{% endif %}
             {% else %}
-            <p>Pyyntösi organisaation <strong>{{ organization_name }}</strong> tilin käytöstä tarvitsee lisätietoja.</p>
+            <p>{% trans trimmed %}Pyyntösi organisaation <strong>{{ organization_name }}</strong> tilin käytöstä tarvitsee lisätietoja.{% endtrans %}</p>
             {% if message %}<p class="reason">{{ message }}</p>{% endif %}
             {% endif %}
             {% elif status == "approved" %}
-            <p>Hakemuksesi organisaatiolle <strong>{{ organization_name }}</strong> on hyväksytty. Saat erillisen viestin, kun organisaatiotili on valmis.</p>
+            <p>{% trans trimmed %}Hakemuksesi organisaatiolle <strong>{{ organization_name }}</strong> on hyväksytty. Saat erillisen viestin, kun organisaatiotili on valmis.{% endtrans %}</p>
             {% elif status == "rejected" %}
-            <p>Hakemuksesi organisaatiolle <strong>{{ organization_name }}</strong> on hylätty. Tiliä ei luotu.</p>
-            {% if message %}<p>Perustelu:</p><p class="reason">{{ message }}</p>{% endif %}
-            <p>Voit hakea uudelleen, kun hylkäyksen syy on korjattu.</p>
+            <p>{% trans trimmed %}Hakemuksesi organisaatiolle <strong>{{ organization_name }}</strong> on hylätty. Tiliä ei luotu.{% endtrans %}</p>
+            {% if message %}<p>{% trans trimmed %}Perustelu:{% endtrans %}</p><p class="reason">{{ message }}</p>{% endif %}
+            <p>{% trans trimmed %}Voit hakea uudelleen, kun hylkäyksen syy on korjattu.{% endtrans %}</p>
             {% else %}
-            <p>Hakemuksesi organisaatiolle <strong>{{ organization_name }}</strong> tarvitsee lisätietoja.</p>
+            <p>{% trans trimmed %}Hakemuksesi organisaatiolle <strong>{{ organization_name }}</strong> tarvitsee lisätietoja.{% endtrans %}</p>
             {% if message %}<p class="reason">{{ message }}</p>{% endif %}
-            <p>Vastaa tähän viestiin liittyvän hakemuksen tilasivun kautta tai lähetä uusi hakemus.</p>
+            <p>{% trans trimmed %}Vastaa tähän viestiin liittyvän hakemuksen tilasivun kautta tai lähetä uusi hakemus.{% endtrans %}</p>
             {% endif %}
-            <p>Ystävällisin terveisin<br>Tiimimme</p>
+            <p>{% trans trimmed %}Ystävällisin terveisin<br>Tiimimme{% endtrans %}</p>
         </div>
         <div class="footer">
-            <p>Tämä on automaattinen viesti. Älä vastaa tähän sähköpostiin.</p>
+            <p>{% trans trimmed %}Tämä on automaattinen viesti. Älä vastaa tähän sähköpostiin.{% endtrans %}</p>
         </div>
     </div>
 </body>

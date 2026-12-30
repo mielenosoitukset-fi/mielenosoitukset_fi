@@ -50,11 +50,13 @@ Cancellation notices remain accessible. Canonical series redirects and selected
 occurrence URLs continue to use the current parent/chooser logic.
 
 Title, description, canonical, OpenGraph, Twitter, Event JSON-LD and noindex rules
-are present in the HTML before JavaScript. This is metadata SSR, not duplicate
-SSR of the page body. No-JS visitors receive a readable summary and a a link to the listing and calendar; network failures offer same-view retry. An API404 is
-shown as unavailable, not replaced with stale metadata. Search indexing of a
-client-rendered body still depends on crawler JavaScript support; no equivalence
-to full SSR indexing is claimed.
+are present in the HTML before JavaScript. On the React host the page body is
+also server-rendered from the same read and hydrated in the browser (see
+[react-ssr-app.md](react-ssr-app.md#server-rendered-event-page)), so crawlers and
+no-JS visitors get the event itself. The Flask island (`entries/detail.tsx`)
+still renders the body in the browser; its no-JS visitors receive a readable
+summary and a link to the listing and calendar. Network failures offer same-view
+retry. An API 404 is shown as unavailable, not replaced with stale metadata.
 
 There is one public detail view for both authenticated and anonymous users.
 Classic/overview cookies and old public layout parameters do not select another

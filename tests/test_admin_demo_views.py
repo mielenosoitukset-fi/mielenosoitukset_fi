@@ -619,7 +619,7 @@ def test_global_admin_handles_suggestions_in_cases(admin_client, list_admin_clie
     db.cases.insert_one({"_id": suggestion_id, "type": "demo_edit_suggestion",
                          "demo_id": str(seeded_data["demo_id"]), "meta": {}})
     rejected = admin_client.post(f"/admin/demo/suggestions/{suggestion_id}/status",
-                                 data={"status": "rejected"})
+                                 data={"status": "rejected", "reason_key": "spam"})
     assert rejected.headers["Location"].endswith(f"/admin/case/{suggestion_id}/")
 def test_demo_suggestions_list_shows_demo_title_when_title_unchanged(
     list_admin_client, db, seeded_data

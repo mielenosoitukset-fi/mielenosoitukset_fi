@@ -1,0 +1,1 @@
+- A failed email-follow removal now always says the address has not been removed and what to do next, in Finnish and English. The cancel-link confirmation is rendered by the server, so it shows without a red "link already used" flash and without JavaScript.

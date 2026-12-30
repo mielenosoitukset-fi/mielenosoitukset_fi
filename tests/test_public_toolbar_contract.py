@@ -298,3 +298,46 @@ def test_toolbar_fits_public_detail_in_both_themes(
     if viewport["width"] <= 560:
         assert expanded_box["y"] >= 0
         assert expanded_box["x"] >= 0
+
+
+@pytest.mark.e2e
+@pytest.mark.integration
+@pytest.mark.consent_bar
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_cookie_bar_does_not_block_toolbox_on_phone(
+    admin_client,
+    seeded_data,
+    live_server,
+    browser_page,
+    theme,
+):
+    """The consent bar (#596) must leave the toolbox reachable on small screens."""
+    session_cookie = admin_client.get_cookie("session")
+    browser_page.context.add_cookies(
+        [{"name": "session", "value": session_cookie.value, "url": live_server}]
+    )
+    browser_page.set_viewport_size({"width": 390, "height": 568})
+    browser_page.add_init_script(f"localStorage.setItem('theme', {json.dumps(theme)})")
+    browser_page.goto(
+        f"{live_server}/demonstration/{seeded_data['demo_id']}?force_reload=1",
+        wait_until="domcontentloaded",
+    )
+
+    bar = browser_page.locator("#moso-consent")
+    bar.wait_for(state="visible")
+    toggle = browser_page.locator("#toolbox-sidebar .collapse-toggle")
+    toggle_box = toggle.bounding_box()
+    bar_box = bar.bounding_box()
+    assert toggle_box["y"] + toggle_box["height"] <= bar_box["y"] + 1
+
+    toggle.click()
+    assert toggle.get_attribute("aria-expanded") == "true"
+    expanded = browser_page.locator("#toolbox-sidebar").bounding_box()
+    assert expanded["y"] >= 0
+    assert expanded["y"] + expanded["height"] <= bar_box["y"] + 1
+
+    browser_page.locator('#moso-consent button[data-choice="denied"]').click()
+    assert browser_page.locator("#moso-consent").count() == 0
+    assert browser_page.evaluate(
+        "document.documentElement.style.getPropertyValue('--moso-consent-h')"
+    ) == ""

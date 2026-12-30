@@ -1,0 +1,1 @@
+- Ylläpidon muutokset jättävät nyt jäljen kaikissa poluissa: sarjan lapsitapahtuman jäädytys ja vapautus, jäädytys joukkopäivityksessä, ehdotuksen käyttöönotto ja hylkääminen sekä esikatselukuvan päivitys kirjautuvat mielenosoituksen muutoshistoriaan, ja toistuvan mielenosoituksen poisto tallentaa poistetun sarjan tiedot lokiin.

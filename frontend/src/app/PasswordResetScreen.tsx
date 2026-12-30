@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import type { AppConfig } from './config';
 import { FlashNotices, useFlashNotices } from './flash-notices';
 import { generatePassword, passwordChecks } from './register-route';
-import { passwordResetCopy as copy, passwordResetStatusApi, readResetStatus } from './password-reset-token-route';
+import { passwordResetCopyFor, passwordResetStatusApi, readResetStatus } from './password-reset-token-route';
 import type { LinkState } from './password-reset-token-route';
 import './information/information.css';
 import './auth-pages/auth-pages.css';
@@ -14,6 +14,7 @@ import './auth-pages/auth-pages.css';
  * unchanged Flask handler, so it also works without JavaScript.
  */
 export default function PasswordResetScreen({ config, token }: { config: AppConfig; token: string }) {
+  const copy = passwordResetCopyFor(config.locale);
   const notices = useFlashNotices();
   const [link, setLink] = useState<LinkState>('checking');
   const [password, setPassword] = useState('');

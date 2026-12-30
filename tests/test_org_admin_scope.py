@@ -107,3 +107,8 @@ def test_org_owner_with_user_role_reaches_admin_panel_for_own_org(app, db, seede
     assert client.get(f"/admin/organization/view/{org_id}").status_code == 200
     assert client.get(f"/admin/organization/view/{seeded_data['org_id']}").status_code == 403
     assert client.get("/admin/status").status_code == 403
+
+
+def test_org_admin_cannot_read_other_unapproved_demo_ics(org_owner_client, seeded_data):
+    response = org_owner_client.get(f"/demonstration/{seeded_data['pending_demo_id']}/ics")
+    assert response.status_code == 401

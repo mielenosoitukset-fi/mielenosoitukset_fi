@@ -738,7 +738,7 @@ func contactTestMongo(t *testing.T) (*mongo.Database, *mongo.Database) {
 		t.Fatal(err)
 	}
 	suffix := hex.EncodeToString([]byte(t.Name()))[:16]
-	db, limits := client.Database("ct_"+suffix), client.Database("ctl_"+suffix)
+	db, limits := ciMongoDB(t, client, "ct_"+suffix, "main"), ciMongoDB(t, client, "ctl_"+suffix, "limits")
 	ctx := context.Background()
 	_ = db.Drop(ctx)
 	_ = limits.Drop(ctx)
@@ -836,5 +836,20 @@ func TestContactEndToEndAgainstMongo(t *testing.T) {
 	}
 	if n, _ := db.Collection("site_analytics").CountDocuments(ctx, bson.M{"event": "contact_message"}); n != 1 {
 		t.Fatalf("counted %d events", n)
+	}
+}
+
+func TestContactRateLimitedPageForBrowsers(t *testing.T) {
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", contactPath, nil)
+	req.Header.Set("Accept", "text/html,application/xhtml+xml")
+	writeContactRateLimited(rec, req)
+	if rec.Code != 429 || !strings.Contains(rec.Body.String(), "Liian monta yritystä") || strings.HasPrefix(rec.Body.String(), "{") {
+		t.Fatalf("browser got %d %q", rec.Code, rec.Body.String())
+	}
+	rec = httptest.NewRecorder()
+	writeContactRateLimited(rec, httptest.NewRequest("POST", contactPath, nil))
+	if rec.Code != 429 || !strings.Contains(rec.Body.String(), "too many requests") {
+		t.Fatalf("api got %d %q", rec.Code, rec.Body.String())
 	}
 }

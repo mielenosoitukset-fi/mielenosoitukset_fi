@@ -1,3 +1,5 @@
+import { useLocale } from '../locale';
+import { AboutContentEn } from './en';
 const facts = [
   { value: '2024', label: 'Perustettu' },
   { value: 'Riippumaton', label: 'Ei sidoksissa puolueisiin tai järjestöihin' },
@@ -6,6 +8,7 @@ const facts = [
 
 /** `campaign` is true when the campaign page is public or the visitor can preview it. */
 export function AboutContent({ campaign = false }: { campaign?: boolean }) {
+  if (useLocale() === 'en') return <AboutContentEn campaign={campaign} />;
   return <>
     <dl className="about-facts">
       {facts.map(fact => <div key={fact.value} className="about-fact">

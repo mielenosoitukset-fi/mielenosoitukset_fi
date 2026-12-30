@@ -16,6 +16,12 @@ export type PublicListingProps = ListingProps & {
   initialSearch?: string;
   /** Deliberate first-page searches, independent of the public content cache. */
   onSearch?: (search: string) => void;
+  /**
+   * Load the first card's picture eagerly at high priority. Set it only where the
+   * first card is on the first screen (the listing and Today pages); elsewhere an
+   * early off-screen picture would compete with the page's own largest content.
+   */
+  priorityFirst?: boolean;
 };
 
 const MAX_PAGES = 5;
@@ -43,7 +49,7 @@ type LoadOptions = { params: ListParams; page: number; append?: boolean; previou
 
 /** React owns filters, URL history, bounded page batches and every card. */
 export function PublicListingPage(props: PublicListingProps) {
-  const initial = useRef(listingQuery(props.initialSearch ?? window.location.search, props.fixed)).current;
+  const initial = useRef(listingQuery(props.initialSearch ?? (typeof window === 'undefined' ? '' : window.location.search), props.fixed)).current;
   const [values, setValues] = useState(() => formValues(initial.params));
   const [params, setParams] = useState(initial.params);
   const [pages, setPages] = useState<Page[]>(() => props.initialData ? [props.initialData] : []);
@@ -59,8 +65,13 @@ export function PublicListingPage(props: PublicListingProps) {
   const pagesRef = useRef(pages);
   const paramsRef = useRef(params);
   const failureRef = useRef(failure);
-  const scrollHost = useRef<HTMLElement | Window>(window);
+  // Only effects read this, and effects never run during server rendering.
+  const scrollHost = useRef<HTMLElement | Window>((typeof window === 'undefined' ? undefined : window) as Window);
   const anchor = useRef<{ node: Element; top: number } | null>(null);
+  // Result number of the first card of the batch a list started with. The grid's first
+  // column is counted from it, so a list that opens on page N (a deep link, or back
+  // navigation) renders the same in the server HTML and after hydration.
+  const origin = useRef<number | null>(null);
   const latestSearch = useRef(props.onSearch);
   latestSearch.current = props.onSearch;
   pagesRef.current = pages; paramsRef.current = params; failureRef.current = failure;
@@ -90,6 +101,7 @@ export function PublicListingPage(props: PublicListingProps) {
     if (options.append && (loadingRef.current || !canExtend(Boolean(options.previous), Boolean(options.manual)))) return;
     if (!options.append) {
       generation.current++; request.current?.abort(); request.current = new AbortController();
+      origin.current = null;
       setPages([]); setParams(options.params); paramsRef.current = options.params;
     }
     const current = generation.current;
@@ -161,7 +173,9 @@ export function PublicListingPage(props: PublicListingProps) {
       element.style.removeProperty('--public-list-first-column');
       const columns = getComputedStyle(element).gridTemplateColumns.split(/\s+/).filter(Boolean).length || 1;
       const start = pagesRef.current[0]?.result_start || 1;
-      const next = (start - 1) % columns + 1;
+      if (origin.current === null && pagesRef.current.length) origin.current = start;
+      // Cards keep their column when a batch is added or dropped at the top.
+      const next = (((start - (origin.current ?? start)) % columns) + columns) % columns + 1;
       element.style.setProperty('--public-list-first-column', String(next));
       setColumn(next);
     };
@@ -233,14 +247,14 @@ export function PublicListingPage(props: PublicListingProps) {
     <ListingTools props={props} filters={<ReactSearchFilters props={props} values={values} change={setValues} submit={submit}
       removeCity={city => submit({ ...values, city: values.city.split(',').filter(value => value !== city).join(',') })} />} />
     {props.notice}
-    <section className="public-list-results" aria-labelledby="listing-title">
+    <section className="public-list-results" aria-label={text.results}>
       <button ref={previous} id="load-previous-btn" type="button" className="detail-button load-more"
         hidden={!first || first.page <= 1} disabled={loading}
         onClick={() => void load({ params, page: first.page - 1, append: true, previous: true, manual: true })}>{text.previous}</button>
       <div ref={grid} id="demos-grid" className="demos-grid public-list-window" aria-busy={loading}
         hidden={!loading && !count} style={{ '--public-list-first-column': column } as CSSProperties}>
         {pages.map(batch => <div key={batch.page} className="demos-grid public-list-page" data-list-page={batch.page}>
-          <DemonstrationCards events={batch.results} props={props} />
+          <DemonstrationCards events={batch.results} props={props} priorityFirst={props.priorityFirst === true && batch === first} />
         </div>)}
         {loading && !pages.length && <p className="loading-container" role="status">{text.loading}</p>}
       </div>

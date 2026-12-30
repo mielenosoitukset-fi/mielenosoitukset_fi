@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kiitos osallistumisestasi</title>
+    <title>{{ _("Kiitos osallistumisestasi") }}</title>
     <style>
         body {
             background: #f4f4f4;
@@ -53,21 +53,21 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>Kiitos osallistumisestasi</h1>
+            <h1>{% trans trimmed %}Kiitos osallistumisestasi{% endtrans %}</h1>
         </div>
         <div class="content">
-            <p>Hei,</p>
-            <p>Kiitos, että vahvistit osallistumisesi "{{ action.name }}" -aktioon. Olemme iloisia, että olet mukana!</p>
-            <p>Jos haluat peruuttaa osallistumisesi, napsauta alla olevaa linkkiä:</p>
+            <p>{% trans trimmed %}Hei,{% endtrans %}</p>
+            <p>{% trans trimmed action_name=action.name %}Kiitos, että vahvistit osallistumisesi "{{ action_name }}" -aktioon. Olemme iloisia, että olet mukana!{% endtrans %}</p>
+            <p>{% trans trimmed %}Jos haluat peruuttaa osallistumisesi, napsauta alla olevaa linkkiä:{% endtrans %}</p>
             <p style="text-align: center;">
-                <a href="{{ cancellation_link }}" class="btn">Peruuta osallistuminen</a>
+                <a href="{{ cancellation_link }}" class="btn">{% trans trimmed %}Peruuta osallistuminen{% endtrans %}</a>
             </p>
-            <p>Jos sinulla on kysyttävää, voit ottaa meihin yhteyttä alla olevaan sähköpostiosoitteeseen:
+            <p>{% trans trimmed %}Jos sinulla on kysyttävää, voit ottaa meihin yhteyttä alla olevaan sähköpostiosoitteeseen:{% endtrans %}
                 <address>{{ info_email }}</address></p>
-            <p>Ystävällisin terveisin,<br>Järjestäjätiimi</p>
+            <p>{% trans trimmed %}Ystävällisin terveisin,<br>Järjestäjätiimi{% endtrans %}</p>
         </div>
         <div class="footer">
-            <p>&copy; 2023 Järjestäjätiimi. Kaikki oikeudet pidätetään.</p>
+            <p>{% trans trimmed %}&copy; 2023 Järjestäjätiimi. Kaikki oikeudet pidätetään.{% endtrans %}</p>
         </div>
     </div>
 </body>

@@ -7,11 +7,22 @@ from email.mime.text import MIMEText
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from mielenosoitukset_fi.database_manager import DatabaseManager
 from .EmailJob import EmailJob
+from .polish import polish_html
+from .environment import make_email_environment, recipient_locale, translate_subject
+from .render import render_email
 import time
 import uuid
 import pymongo
 from config import Config
 from mielenosoitukset_fi.utils.logger import logger
+
+_PRIVATE_LINK = re.compile(r"(/vastaa[#/])[A-Za-z0-9_-]{20,128}")
+
+
+def scrub_private_links(text):
+    """Replace the token of a reporter's answer link (/vastaa) with a placeholder."""
+    return _PRIVATE_LINK.sub(r"\1[poistettu]", text)
+
 
 EMAIL_MAX_ATTEMPTS = 30
 EMAIL_RETRY_COOLDOWN_SECONDS = 60
@@ -56,13 +67,7 @@ class EmailSender:
         self._db = self._db_manager.get_db()
         self._queue_collection = self._db["email_queue"]
         self._cases_collection = self._db["cases"]
-        self._env = Environment(
-            loader=FileSystemLoader("mielenosoitukset_fi/templates/emails"),
-            autoescape=select_autoescape(
-                enabled_extensions=("html", "htm", "xml"),
-                default_for_string=True,
-            ),
-        )
+        self._env = make_email_environment()
         self._logger = logger
         self._mailer_name = getattr(self._config, "MAILER_NAME", "MielenosoituksetMail")
         self._mailer_version = getattr(self._config, "MAILER_VERSION", "1.0")
@@ -178,9 +183,11 @@ class EmailSender:
                 job_doc.get("_id"),
             )
             try:
+                # A delivered job never needs its private links again: blank them out.
+                scrubbed = {key: scrub_private_links(job_doc[key]) for key in ("body", "html") if isinstance(job_doc.get(key), str)}
                 self._queue_collection.update_one(
                     {"_id": job_doc["_id"]},
-                    {"$set": {"status": "sent", "sent_at": datetime.now(timezone.utc)}},
+                    {"$set": {"status": "sent", "sent_at": datetime.now(timezone.utc), **scrubbed}},
                 )
             except Exception:
                 # The claim stays in_flight; the stale-claim sweep is the only
@@ -418,7 +425,9 @@ class EmailSender:
             if email_job.body:
                 alt_part.attach(MIMEText(email_job.body, "plain"))
             if email_job.html:
-                alt_part.attach(MIMEText(email_job.html, "html"))
+                # Jobs queued as finished HTML (e.g. by the Go API) get the shared
+                # layout here; already-wrapped mail passes through unchanged.
+                alt_part.attach(MIMEText(polish_html(email_job.html), "html"))
 
             # Attachments
             if has_attachments:
@@ -458,18 +467,27 @@ class EmailSender:
                 raise
             return False
 
+    def _resolve_locale(self, recipients, locale):
+        """An explicit ``locale`` wins; otherwise the only recipient's stored language."""
+        if locale:
+            return locale
+        return recipient_locale(
+            getattr(self, "_db", None), recipients,
+            getattr(getattr(self, "_config", None), "BABEL_PUBLIC_LOCALES", None),
+        )
+
     def queue_email(
         self, template_name, subject, recipients, context,
         sender=None, attachments=None, extra_headers=None, plain_body=None,
-        require_acknowledged=False,
+        require_acknowledged=False, track=None, locale=None,
     ):
         """Queue an email; strict callers require an insert receipt without retries."""
-        template = self._env.get_template(template_name)
-        html_body = template.render(context)
+        locale = self._resolve_locale(recipients, locale)
+        html_body, text_body = render_email(self._env, getattr(self, "_db", None), template_name, context, track, locale=locale)
         email_job = EmailJob(
-            subject=subject,
+            subject=translate_subject(subject, locale),
             recipients=recipients,
-            body=plain_body if plain_body is not None else html_body,
+            body=plain_body if plain_body is not None else text_body,
             html=html_body,
             sender=sender,
             attachments=attachments,
@@ -499,16 +517,17 @@ class EmailSender:
 
     def send_now(
         self, template_name, subject, recipients, context,
-        sender=None, attachments=None, extra_headers=None, raise_on_error=False
+        sender=None, attachments=None, extra_headers=None, raise_on_error=False,
+        track=None, locale=None,
     ):
         """Send email immediately without queueing"""
-        template = self._env.get_template(template_name)
-        body = template.render(context)
+        locale = self._resolve_locale(recipients, locale)
+        html_body, text_body = render_email(self._env, getattr(self, "_db", None), template_name, context, track, locale=locale)
         email_job = EmailJob(
-            subject=subject,
+            subject=translate_subject(subject, locale),
             recipients=recipients,
-            body=body,
-            html=body,
+            body=text_body,
+            html=html_body,
             sender=sender,
             attachments=attachments,
             extra_headers=extra_headers,

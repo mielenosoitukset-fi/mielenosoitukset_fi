@@ -12,7 +12,8 @@ function inline(text: string): ReactNode[] {
   });
 }
 
-export default function MarkdownPreview({ value }: { value: string }) {
+export default function MarkdownPreview({ value, locale = 'fi' }: { value: string; locale?: string }) {
+  const en = locale === 'en';
   const lines = value.trim().split(/\r?\n/);
   const blocks: ReactNode[] = [];
   let index = 0;
@@ -43,7 +44,7 @@ export default function MarkdownPreview({ value }: { value: string }) {
     while (index < lines.length && lines[index].trim() && !/^(#{1,6}\s+|>\s+|-\s+|\d+\.\s+)/.test(lines[index].trim())) paragraph.push(lines[index++]);
     blocks.push(<p key={start}>{inline(paragraph.join('\n'))}</p>);
   }
-  return <section className="suggest-change-preview" aria-label="Esikatselu">
-    <h3>Esikatselu</h3>{value.trim() ? blocks : <p>Kirjoita kuvaus, niin näet sen tässä.</p>}
+  return <section className="suggest-change-preview" aria-label={en ? 'Preview' : 'Esikatselu'}>
+    <h3>{en ? 'Preview' : 'Esikatselu'}</h3>{value.trim() ? blocks : <p>{en ? 'Write a description to see it here.' : 'Kirjoita kuvaus, niin näet sen tässä.'}</p>}
   </section>;
 }

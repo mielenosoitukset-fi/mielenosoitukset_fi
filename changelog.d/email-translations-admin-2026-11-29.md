@@ -1,0 +1,1 @@
+- Moderation emails to administrators (new case, escalation, demonstration and suggestion notices) are now translatable into English and Swedish. Everyone still receives them in Finnish until a recipient language is stored, so no email changes yet.

@@ -63,8 +63,28 @@ URL and CollectionPage metadata. Query variants are noindex/follow. No-JS output
 lists populated dates linking to selected-day calendar URLs. An explicit day
 URL reads one cached Go listing batch and renders actual event-detail links and
 pagination in the no-JavaScript fallback. React reuses that inlined batch without
-another browser fetch. The plain month URL still loads only its summary before
-the first paint. This preserves discovery without new Flask markup. Global pageview/Matomo
+another browser fetch. This preserves discovery without new Flask markup.
+
+The month view (`/calendar/<year>/<month>/` and its city variants, not the year
+view) is server-rendered: the host renders `CalendarScreen` with
+`renderToString` and the client hydrates it, so the grid and the selected day's
+cards are in the first response and a day link's `#calendar-agenda` scroll lands
+on the final layout. For the plain month URL the selected day's batch is
+optional: for the current month the host reads today's batch alongside the
+summary, for other months after it, and waits at most 250 ms. A slow or failed
+optional read leaves the day to the browser, as before, and the page still
+answers 200. A failed read for an explicit `?day=` URL is still a 503, and the
+host then sends no server markup; the client hydrates only when the bootstrap
+has a summary and no failed day read, the same test the server uses. The "today
+is" line reads the clock during render and carries `suppressHydrationWarning`,
+since it can differ across midnight. The screen scrolls to the agenda and
+focuses its heading after the window `load` event, not on hydration: the
+server-rendered page can hydrate before the asynchronously loaded `style.css`
+makes `<body>` the scroll container, and a scroll made before that is lost
+(about one load in ten in the lab). The rendered month works without
+JavaScript (its day, month and page controls are links), so a server-rendered
+month sends no `<noscript>` fallback copy; the fallback stays for the year view
+and for a 503. Global pageview/Matomo
 tracking uses the existing standalone application path.
 
 ## Rollout

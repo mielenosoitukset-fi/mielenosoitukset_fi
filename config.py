@@ -5,6 +5,10 @@ from typing import Any, Dict
 import yaml
 
 
+# English is published: separate visual review said SHIP on 30 Nov 2026 (round 9).
+REVIEWED_PUBLIC_LOCALES = ("en",)
+
+
 class Config:
     """Configuration class to load and manage application settings.
 
@@ -116,10 +120,16 @@ class Config:
             "SUPPORTED_LOCALES",
             ["fi", "en"],
         )
-        cls.BABEL_PUBLIC_LOCALES = cls.BABEL_CONFIG.get(
-            "PUBLIC_LOCALES",
-            [cls.BABEL_DEFAULT_LOCALE],
+        cls.BABEL_PUBLIC_LOCALES = list(
+            cls.BABEL_CONFIG.get("PUBLIC_LOCALES", [cls.BABEL_DEFAULT_LOCALE])
         )
+        # Catalogs reviewed complete are published by the code itself, so switching a
+        # language on is a pull request and deploy, not a server edit. Roll back by
+        # reverting this or by setting `BABEL: HIDE_REVIEWED_LOCALES: true` in config.yaml.
+        if not cls.BABEL_CONFIG.get("HIDE_REVIEWED_LOCALES", False):
+            for locale in REVIEWED_PUBLIC_LOCALES:
+                if locale in cls.BABEL_SUPPORTED_LOCALES and locale not in cls.BABEL_PUBLIC_LOCALES:
+                    cls.BABEL_PUBLIC_LOCALES.append(locale)
         cls.BABEL_LANGUAGES = cls.BABEL_CONFIG.get(
             "LANGUAGES",
             {"fi": "Suomi", "en": "English"},
@@ -129,13 +139,29 @@ class Config:
             "DEEPL_API_URL",
             "https://api-free.deepl.com/v2/translate",
         )
+        # Claude machine translation of demonstrations nobody translated. On by
+        # default (2026-12-20) and a no-op without the key (a credential: set in server config only).
+        cls.DEMO_AUTO_TRANSLATE_ENABLED = bool(config.get("DEMO_AUTO_TRANSLATE_ENABLED", True))
+        cls.ANTHROPIC_API_KEY = config.get("ANTHROPIC_API_KEY", "")
+        # Only for a key that is not scoped to a workspace (sent as anthropic-workspace-id).
+        cls.ANTHROPIC_WORKSPACE_ID = config.get("ANTHROPIC_WORKSPACE_ID", "")
+        cls.DEMO_AUTO_TRANSLATE_MODEL = config.get("DEMO_AUTO_TRANSLATE_MODEL", "claude-sonnet-5-5")
+        cls.DEMO_AUTO_TRANSLATE_LANGUAGES = config.get("DEMO_AUTO_TRANSLATE_LANGUAGES", ["en"])
+        cls.DEMO_AUTO_TRANSLATE_GRACE_HOURS = config.get("DEMO_AUTO_TRANSLATE_GRACE_HOURS", 24)
+        cls.DEMO_AUTO_TRANSLATE_DAILY_LIMIT = config.get("DEMO_AUTO_TRANSLATE_DAILY_LIMIT", 100)
+        cls.DEMO_AUTO_TRANSLATE_BATCH = config.get("DEMO_AUTO_TRANSLATE_BATCH", 5)
+        # AI precheck of new demonstrations (Claude). Notes on by default; no-op without the key.
+        cls.DEMO_AI_PRECHECK_MODE = config.get("DEMO_AI_PRECHECK_MODE", "notes")
+        cls.DEMO_AI_PRECHECK_MODEL = config.get("DEMO_AI_PRECHECK_MODEL", "claude-sonnet-5-5")
+        cls.DEMO_AI_PRECHECK_AUTO_CITIES = config.get("DEMO_AI_PRECHECK_AUTO_CITIES", ["helsinki"])
+        cls.DEMO_AI_PRECHECK_MONTHLY_CAP_USD = config.get("DEMO_AI_PRECHECK_MONTHLY_CAP_USD", 40)
+        cls.DEMO_AI_PRECHECK_DAILY_LIMIT = config.get("DEMO_AI_PRECHECK_DAILY_LIMIT", 80)
+        cls.DEMO_AI_PRECHECK_PRICE_INPUT = config.get("DEMO_AI_PRECHECK_PRICE_INPUT", 3.0)
+        cls.DEMO_AI_PRECHECK_PRICE_OUTPUT = config.get("DEMO_AI_PRECHECK_PRICE_OUTPUT", 15.0)
         # Free geocoding API used to resolve demonstration address coordinates.
-        # Keep the legacy key as the default so existing deployments keep
-        # working until they add their own GEOCODE_API_KEY to config.
-        cls.GEOCODE_API_KEY = config.get(
-            "GEOCODE_API_KEY",
-            "66df12ce96495339674278ivnc82595",
-        )
+        # No default: set GEOCODE_API_KEY in config.yaml. Without it, lookups run
+        # keyless (geocode.maps.co may rate-limit or refuse them).
+        cls.GEOCODE_API_KEY = config.get("GEOCODE_API_KEY", "")
         # Public key (PEM) that seals a deleted account's identity; the private key is
         # kept offline. Unset: no seal is stored. See docs/account-erasure.md.
         cls.ERASURE_SEAL_PUBLIC_KEY = config.get("ERASURE_SEAL_PUBLIC_KEY", "")
@@ -226,7 +252,6 @@ class Config:
         cls.CONTACT_FORM_ENABLED = bool(config.get("CONTACT_FORM_ENABLED", True))
         # Admin rights (role, global permissions, city grants) are decided in
         # Hallinto: the site admin shows them read-only. Rollback: set false.
-        cls.ADMIN_RIGHTS_IN_HALLINTO = bool(config.get("ADMIN_RIGHTS_IN_HALLINTO", True))
         # Optional link to Hallinto shown in the "change rights" dialog.
         cls.HALLINTO_URL = config.get("HALLINTO_URL") or None
         # Off by default: lets /api/session answer the Go/React auth bridge's
@@ -331,12 +356,34 @@ class Config:
         # Outbound organization invitations from Hallinto (O6). Off until OT and the maintainer switch it on.
         cls.ORG_OUTREACH_ENABLED = config.get("ORG_OUTREACH_ENABLED", False)
         cls.ORG_RECOVERY_ENABLED = config.get("ORG_RECOVERY_ENABLED", False)
+        # The 7-day objection notice mailed to a suggested organization (Hallinto O3). Off until Olivia says yes.
+        cls.ORG_NOTICE_ENABLED = config.get("ORG_NOTICE_ENABLED", False)
+        # org_admin role follows owner/admin membership (Olivia, 22 Nov 2026). The
+        # grants carry no rights beyond the membership role until the cutover, so
+        # the sync is on by default; Hallinto's end route is a separate, off switch.
+        cls.ORG_ADMIN_ROLE_ENABLED = config.get("ORG_ADMIN_ROLE_ENABLED", True)
+        cls.ORG_ADMIN_HALLINTO_ENABLED = config.get("ORG_ADMIN_HALLINTO_ENABLED", False)
+        # Organisation right to approve its own demos (Hallinto grants it). Off until all Flask parts are live.
+        cls.ORG_APPROVAL_RIGHT_ENABLED = config.get("ORG_APPROVAL_RIGHT_ENABLED", False)
+        # SMS login code exceptions granted from Hallinto decisions (Olivia, 29 Nov 2026). Off: routes answer 404.
+        cls.SMS_LOGIN_EXCEPTION_HALLINTO_ENABLED = config.get("SMS_LOGIN_EXCEPTION_HALLINTO_ENABLED", False)
+        # Org invitations to an address without an account carry a single-use link that creates the account (#387). On since Olivia approved the new mail (29 Nov 2026); config.yaml can still switch it off.
+        cls.ORG_INVITE_ACCOUNT_CREATION_ENABLED = config.get("ORG_INVITE_ACCOUNT_CREATION_ENABLED", True)
         # Hätäsulku ordered from Hallinto (decision recorded there). Off: the order route answers 404. The Flask page always works.
         cls.HALLINTO_LOCKDOWN_ORDERS_ENABLED = config.get("HALLINTO_LOCKDOWN_ORDERS_ENABLED", False)
         # Hallinto server egress IPs: their /hallinto-oidc/ backchannel calls skip the per-IP rate limit.
         cls.HALLINTO_BACKCHANNEL_IPS = list(config.get("HALLINTO_BACKCHANNEL_IPS") or [])
         # Superadmin and god appointments carried out from Hallinto decisions (H8). Off: those routes answer 404.
         cls.HALLINTO_ELEVATED_ENABLED = config.get("HALLINTO_ELEVATED_ENABLED", False)
+        # Admin account review (access_review.py). Off: nothing lapses. Protected ids never lapse.
+        cls.ACCESS_REVIEW_ENFORCE = config.get("ACCESS_REVIEW_ENFORCE", False)
+        cls.ACCESS_REVIEW_PROTECTED = config.get("ACCESS_REVIEW_PROTECTED", "")
+        cls.ACCESS_REVIEW_CONTACT_ENABLED = config.get("ACCESS_REVIEW_CONTACT_ENABLED", False)
+        cls.ACCESS_REVIEW_REMINDERS_ENABLED = config.get("ACCESS_REVIEW_REMINDERS_ENABLED", False)
+        cls.ACCESS_REVIEW_REPLY_TO = config.get("ACCESS_REVIEW_REPLY_TO", "hallinto@mielenosoitukset.fi")
+        cls.ACCESS_REVIEW_REPLY_BASE = config.get("ACCESS_REVIEW_REPLY_BASE", "https://mielenosoitukset.fi")
+        # OT notice mail for escalated cases (admin/escalation_notices.py); off unless true.
+        cls.ESCALATION_OT_NOTICES_ENABLED = config.get("ESCALATION_OT_NOTICES_ENABLED", False)
         cls.GOD_AUTH_ORIGIN = config.get("GOD_AUTH_ORIGIN", "https://mielenosoitukset.fi")
         cls.GOD_EMERGENCY_ENABLED = config.get("GOD_EMERGENCY_ENABLED", False)
         cls.GOD_EMERGENCY_PANEL_KEYS = config.get("GOD_EMERGENCY_PANEL_KEYS", {})
@@ -365,6 +412,16 @@ class Config:
         cls.SITE_ANALYTICS_VISITORS_ENABLED = bool(
             config.get("SITE_ANALYTICS_VISITORS_ENABLED", True)
         )
+
+        # Web Vitals from browsers that announce automation (webdriver or a
+        # headless client hint) are kept out of the field histograms and only
+        # counted. Set to false to observe without excluding: the counters keep
+        # running and the samples are recorded as before (field population 1).
+        # A quoted "false" (or "0", "no", "off") also switches it off.
+        exclude_automated = config.get("WEB_VITALS_EXCLUDE_AUTOMATED", True)
+        if isinstance(exclude_automated, str):
+            exclude_automated = exclude_automated.strip().lower() not in {"0", "false", "no", "off"}
+        cls.WEB_VITALS_EXCLUDE_AUTOMATED = bool(exclude_automated)
 
         # ---- Matomo (optional, client-side) ----------------------------------
         # The legacy client-side Matomo tracker in base.html can be turned off

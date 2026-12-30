@@ -1,0 +1,1 @@
+- The follow form (/seuraa) no longer clips its labels, fields and hints at 320 px width with very large text.

@@ -4,6 +4,9 @@
  * rename and revoke do, and the shared step-up dialog handles that. Pure logic, no React:
  * MfaCard.tsx is the interface.
  */
+import type { AppLocale } from './config';
+
+import { serverMessage } from './server-messages.ts';
 
 export const mfaApi = '/users/auth/api/v2/mfa';
 export const mfaRenameApi = '/users/auth/api/v2/mfa_device_rename';
@@ -25,9 +28,9 @@ export const mfaCopy = {
   verifying: 'Vahvistetaan…',
   starting: 'Haetaan…',
   cancel: 'Peruuta',
-  codeRequired: 'Syötä koodi!',
-  startFailed: 'Virhe MFA:n aloittamisessa',
-  verifyFailed: 'Virhe MFA:n vahvistamisessa',
+  codeRequired: 'Syötä koodi.',
+  startFailed: 'MFA:n käyttöönotto epäonnistui',
+  verifyFailed: 'MFA:n vahvistaminen epäonnistui',
   rename: 'Nimeä',
   renamePrompt: 'Uusi nimi laitteelle',
   renameSave: 'Tallenna nimi',
@@ -39,6 +42,45 @@ export const mfaCopy = {
   removeFailed: 'Laitteen poistaminen epäonnistui',
   refreshFailed: 'Laitelistan päivitys epäonnistui. Lataa sivu uudelleen.',
 } as const;
+
+export const mfaCopyEn: Record<keyof typeof mfaCopy, string> = {
+  enable: 'Enable two-factor authentication',
+  addDevice: 'Add a device',
+  scanTitle: 'Two-factor authentication QR code',
+  scan: 'Scan this QR code with your authenticator app and enter the code to confirm.',
+  qrAlt: 'Two-factor authentication QR code',
+  secretHelp: 'If you cannot scan the code, enter this key in the app:',
+  codeLabel: 'Verification code',
+  codePlaceholder: '6-digit code',
+  nameLabel: 'Device name',
+  verify: 'Verify',
+  verifying: 'Verifying…',
+  starting: 'Loading…',
+  cancel: 'Cancel',
+  codeRequired: 'Enter the code.',
+  startFailed: 'Could not enable two-factor authentication',
+  verifyFailed: 'Could not verify the code',
+  rename: 'Rename',
+  renamePrompt: 'New name for the device',
+  renameSave: 'Save name',
+  renameFailed: 'Could not rename the device',
+  nameRequired: 'Give the device a name.',
+  remove: 'Remove',
+  removeTitle: 'Remove authenticator device',
+  removeAsk: 'Do you want to remove this device?',
+  removeFailed: 'Could not remove the device',
+  refreshFailed: 'Could not refresh the device list. Reload the page.',
+};
+export const mfaCopyFor = (locale: AppLocale): Record<keyof typeof mfaCopy, string> => locale === 'en' ? mfaCopyEn : mfaCopy;
+
+/** The account-settings strings this card shows, in English (the Finnish ones stay in accountCopy). */
+export const mfaAccountCopyEn: Record<'mfaTitle' | 'mfaLead' | 'mfaOn' | 'mfaOff' | 'mfaDevice', string> = {
+  mfaTitle: 'Two-factor authentication',
+  mfaLead: 'Manage two-factor authentication and your authenticator devices.',
+  mfaOn: 'Two-factor authentication is on',
+  mfaOff: 'Two-factor authentication is off',
+  mfaDevice: 'Authenticator device',
+};
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -93,6 +135,7 @@ export async function readMfaResult(response: Response | null, fallback: string)
   let body: unknown = null;
   try { body = await response.json(); } catch { /* HTML or empty answer */ }
   const raw = isObject(body) ? body : {};
-  const message = typeof raw.message === 'string' && raw.message ? raw.message.slice(0, 300) : fallback;
+  const text = typeof raw.message === 'string' && raw.message ? raw.message.slice(0, 300) : fallback;
+  const message = serverMessage(typeof document === 'undefined' ? 'fi' : document.documentElement.lang, raw.code, text);
   return { ok: response.ok && raw.status === 'success', message, body: raw };
 }

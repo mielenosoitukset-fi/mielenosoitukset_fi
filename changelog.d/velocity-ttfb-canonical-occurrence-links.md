@@ -1,0 +1,1 @@
+- Links to an occurrence of a recurring demonstration in the "related" list on event pages, in the series page's structured data, and in cancellation and series-update notifications now open the series page directly instead of going through a redirect first. Old occurrence links keep working.

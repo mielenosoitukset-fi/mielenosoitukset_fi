@@ -1,0 +1,1 @@
+- English public pages: follow refusals now say what is wrong, correction banners and the volunteer form no longer show Finnish text, the submit form tells a missing field from unaccepted terms (new code `SUBMIT_TERMS_NOT_ACCEPTED`; unknown follow tag has `FOLLOW_TAG_UNKNOWN`).

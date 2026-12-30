@@ -2,6 +2,7 @@
 
 from mielenosoitukset_fi.database_manager import DatabaseManager
 from mielenosoitukset_fi.utils.public_pagination import ensure_public_demo_pagination_index
+from mielenosoitukset_fi.scripts.ensure_follow_subscription_indexes import main as ensure_follow_subscription_indexes
 from mielenosoitukset_fi.utils.step_up import ensure_step_up_failure_indexes
 
 
@@ -22,6 +23,8 @@ def main():
     ensure_public_demo_pagination_index(db)
     ensure_step_up_failure_indexes(db)
     ensure_organization_request_indexes(db)
+    # Unique e-mail index for /seuraa (docs/follow-subscriptions.md); the Go routes stay off without it.
+    ensure_follow_subscription_indexes(db)
 
 
 if __name__ == "__main__":

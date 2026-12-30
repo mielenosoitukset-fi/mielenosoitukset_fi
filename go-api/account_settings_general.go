@@ -100,7 +100,7 @@ func parseGeneralSettings(raw map[string]json.RawMessage) (values map[string]any
 			values[key] = text
 		case "language":
 			var text string
-			if json.Unmarshal(value, &text) != nil || text != "fi" {
+			if json.Unmarshal(value, &text) != nil || (text != "fi" && text != "en") {
 				return nil, bad
 			}
 			values[key] = text
@@ -115,6 +115,21 @@ func parseGeneralSettings(raw map[string]json.RawMessage) (values map[string]any
 		}
 	}
 	return values, ""
+}
+
+// settingsRefusalCode names a refusal from parseGeneralSettings so the page can word it in its own language.
+func settingsRefusalCode(message string) string {
+	switch message {
+	case settingsReservedText:
+		return "settings_name_reserved"
+	case "Näyttönimessä saa olla 1–40 merkkiä.":
+		return "settings_name_length"
+	case "Näyttönimi sisältää kiellettyjä merkkejä.":
+		return "settings_name_chars"
+	case "Valitse kaupunki luettelosta.":
+		return "settings_city_unknown"
+	}
+	return "settings_bad_request"
 }
 
 // settingsMailValue is {{ values.old if values.old is not none else "ei asetettu" }}.
@@ -146,12 +161,12 @@ func (a *accountWrites) updateGeneral(ctx context.Context, w http.ResponseWriter
 		err = json.Unmarshal(data, &raw)
 	}
 	if err != nil || raw == nil {
-		writeError(w, http.StatusBadRequest, "Virheellinen pyyntö.")
+		writeCodedError(w, http.StatusBadRequest, "settings_bad_request", "Virheellinen pyyntö.")
 		return nil
 	}
 	values, message := parseGeneralSettings(raw)
 	if message != "" {
-		writeError(w, http.StatusBadRequest, message)
+		writeCodedError(w, http.StatusBadRequest, settingsRefusalCode(message), message)
 		return nil
 	}
 	state, err := a.store.LoadSettings(ctx, owner)
@@ -189,7 +204,7 @@ func (a *accountWrites) updateGeneral(ctx context.Context, w http.ResponseWriter
 		fields = append(fields, field)
 	}
 	if len(changed) == 0 {
-		writeJSON(w, http.StatusOK, map[string]any{"status": "success", "message": "Ei muutoksia asetuksissa.", "changed_fields": map[string]any{}})
+		writeJSON(w, http.StatusOK, map[string]any{"status": "success", "code": "settings_no_changes", "message": "Ei muutoksia asetuksissa.", "changed_fields": map[string]any{}})
 		return nil
 	}
 	insert := bson.M{}
@@ -222,7 +237,7 @@ func (a *accountWrites) updateGeneral(ctx context.Context, w http.ResponseWriter
 	doc := bson.M{"user_id": owner, "action": "settings updated", "fields": fields, "ip_address": submissionClientAddress(r),
 		"timestamp": bson.NewDateTimeFromTime(a.guard.now().UTC()), "source": "go-api"}
 	_ = a.store.Audit(ctx, doc)
-	writeJSON(w, http.StatusOK, map[string]any{"status": "success", "message": "Asetukset päivitetty ja ilmoitus lähetetty.", "changed_fields": changed})
+	writeJSON(w, http.StatusOK, map[string]any{"status": "success", "code": "settings_saved", "message": "Asetukset päivitetty ja ilmoitus lähetetty.", "changed_fields": changed})
 	return nil
 }
 

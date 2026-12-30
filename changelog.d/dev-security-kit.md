@@ -1,0 +1,1 @@
+- Development: every pull request is now scanned for leaked secrets and analysed with CodeQL, and dependency updates arrive automatically. No change for site visitors.

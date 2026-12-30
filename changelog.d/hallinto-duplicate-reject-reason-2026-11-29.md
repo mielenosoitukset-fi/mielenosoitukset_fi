@@ -1,0 +1,1 @@
+- Hallinto's reject of an escalated case now offers the same reasons as the case page, including "Kaksoiskappale" with the original demonstration. Flask checks that the original exists and is not the case itself. "Johtoryhmän päätös" stays on the case page only, because the server finds that decision itself.

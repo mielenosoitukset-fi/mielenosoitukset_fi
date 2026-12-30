@@ -283,6 +283,9 @@ def test_preview_job_uploads_to_existing_demo_preview_path(app, monkeypatch):
         job.run()
 
     assert uploads == [(f"{DEMO['_id']}.png", "demo_preview", render_preview_png(DEMO))]
-    assert updates == [
-        ({"_id": DEMO["_id"]}, {"$set": {"preview_image": "https://cdn.example/DEM/demo_preview-1.jpg"}})
-    ]
+    assert len(updates) == 1
+    query, update = updates[0]
+    assert query == {"_id": DEMO["_id"]}
+    # updated_at versions the page for the public caches' change watch.
+    assert set(update["$set"]) == {"preview_image", "updated_at"}
+    assert update["$set"]["preview_image"] == "https://cdn.example/DEM/demo_preview-1.jpg"

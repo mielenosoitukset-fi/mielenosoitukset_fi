@@ -281,8 +281,8 @@ Auth: **logged-in session required**
 
 Developer access & apps
 -----------------------
-- The Developer panel (`/developer`) is locked by default. Request access via the lock screen with a justification; admins review/approve in Kehittäjähallinta.
-- New apps start with `read` scope only. Additional scopes (`write`, `submit_demonstrations`, `admin`) must be requested from the app page; admins approve/deny in Kehittäjähallinta.
+- The Developer panel (`/developer`) is locked by default. Request access via the lock screen with a justification; admins review/approve in the developer administration.
+- New apps start with `read` scope only. Additional scopes (`write`, `submit_demonstrations`, `admin`) must be requested from the app page; admins approve/deny in the developer administration.
 - Token creation UI enforces the app’s allowed scopes; tokens cannot include scopes that are not approved for that app.
 
 ### POST `/token/renew`

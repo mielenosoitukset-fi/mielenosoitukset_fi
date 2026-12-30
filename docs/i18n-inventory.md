@@ -65,7 +65,7 @@ The script reads files only and works from any working directory.
 
 Gettext source catalogs are
 `mielenosoitukset_fi/translations/{fi,en,sv}/LC_MESSAGES/messages.po`; sibling
-`messages.mo` files are committed runtime catalogs. `messages.pot` is the source
+`messages.mo` files are runtime catalogs built from the `.po` files by `scripts/compile_translations.py`; they are not committed. `messages.pot` is the source
 message template. `babel.cfg` extracts Python, Jinja HTML and
 `static/js/**/*.js`, **not `frontend/src` TypeScript/TSX**.
 

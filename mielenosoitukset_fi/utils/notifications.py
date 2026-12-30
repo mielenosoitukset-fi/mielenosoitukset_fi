@@ -43,7 +43,7 @@ def fetch_notifications(user_id, limit: int = 20):
 
 
 def _notice_visible(doc, user_id, user_cache):
-    if doc.get("type") == "new_case":
+    if doc.get("type") in ("new_case", "case_answer"):
         # Case notices follow the live case scope and hide once the case closes.
         from mielenosoitukset_fi.utils.case_notifications import notice_visible
         return notice_visible(mongo, doc, user_id, user_cache)
@@ -158,6 +158,11 @@ def serialize_notification(doc: dict) -> dict:
         if payload.get("demo_title"):
             message += ": " + payload["demo_title"]
         icon = "fa-solid fa-folder-open"
+    elif n_type == "case_answer":
+        message = _("Ilmoittaja vastasi tapauksessa") + f" #{payload.get('running_num') or ''}"
+        if payload.get("demo_title"):
+            message += ": " + payload["demo_title"]
+        icon = "fa-solid fa-comment-dots"
     elif n_type == "recurring_demo_update":
         message = _("Seuraamasi mielenosoitussarja päivittyi: ") + payload.get("demo_title", "")
         icon = "fa-solid fa-arrows-rotate"

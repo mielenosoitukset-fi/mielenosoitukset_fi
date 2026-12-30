@@ -1,0 +1,1 @@
+- `robots.txt` now has a ShapBot (Parallel Web Systems crawler) group with `Crawl-delay: 5`. It keeps the private and login disallows and stays open to public demonstration pages.

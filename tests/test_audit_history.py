@@ -111,8 +111,11 @@ def test_backfill_copies_old_org_events_once_and_history_shows_them(admin_client
     monkeypatch.delenv("ORG_HISTORY_BACKFILL_DISABLED", raising=False)
     org_id = ObjectId(seeded_data["org_id"])
     now = datetime.now(timezone.utc)
-    db.audit_events.delete_many({})
     db.maintenance_markers.delete_many({"_id": backfill.MARKER_ID})
+    db.maintenance_markers.delete_many({"_id": backfill.IMPORT_DONE_ID})
+    assert backfill.main(db=db) == {"waiting_for": backfill.IMPORT_DONE_ID}  # waits for the old logs
+    db.maintenance_markers.insert_one({"_id": backfill.IMPORT_DONE_ID})
+    db.audit_events.delete_many({})
     db.audit_events.insert_one(_event(org_id, now - timedelta(hours=1), "update", [{"$set": {"name": "Nyt"}}],
                                       {"kind": "user", "user_id": str(seeded_data["admin_id"])}))
     _legacy_logs(db, org_id, now)
@@ -120,12 +123,12 @@ def test_backfill_copies_old_org_events_once_and_history_shows_them(admin_client
     assert backfill.main(db=db, dry_run=True)["events_seen"] == 4
     assert db.audit_events.count_documents({"legacy": True}) == 0
 
-    result = backfill.main(db=db)
+    result = backfill.main(db=db)["events"]
     assert result["written"] == 4 and result["no_org_id"] == 0
     assert db.audit_events.count_documents({"legacy": True, "collection": "organizations", "doc_ids": org_id}) == 3
     assert backfill.main(db=db) == {"already_done": True}
     db.maintenance_markers.delete_many({"_id": backfill.MARKER_ID})
-    assert backfill.main(db=db)["already_there"] == 4  # idempotent
+    assert backfill.main(db=db)["events"]["already_there"] == 4  # idempotent
     assert db.audit_events.count_documents({"legacy": True, "collection": "organizations"}) == 4
 
     stored = db.audit_events.find_one({"source.id": str(db.admin_logs.find_one({"event": "organization_verified_changed"})["_id"])})
@@ -139,3 +142,97 @@ def test_backfill_copies_old_org_events_once_and_history_shows_them(admin_client
     from mielenosoitukset_fi.admin.audit_history import first_event_at
     assert db.audit_events.find_one({"legacy": {"$ne": True}})["at"] == first_event_at(db)
     assert "Organisaatio luotu" in page
+
+
+@pytest.mark.integration
+def test_history_shows_estimated_creation_time_when_no_creator_is_recorded(admin_client, db, seeded_data):
+    org_id = ObjectId(seeded_data["org_id"])
+    db.audit_events.delete_many({})
+    page = admin_client.get(f"/admin/organization/history/{org_id}").get_data(as_text=True)
+    assert "Tekijä ei tiedossa" in page and "Luontiaika arvioitu" in page
+    assert helsinki_time(org_id.generation_time, seconds=True) in page
+
+    db.audit_events.insert_one(_event(org_id, datetime.now(timezone.utc), "insert", [{"_id": org_id, "name": "X"}],
+                                      {"kind": "user", "user_id": str(seeded_data["admin_id"])}))
+    page = admin_client.get(f"/admin/organization/history/{org_id}").get_data(as_text=True)
+    assert "Luontiaika arvioitu" not in page
+
+def test_backfill_adds_sent_field_names_and_collapses_double_logged_edits(db, seeded_data, monkeypatch):
+    from mielenosoitukset_fi.scripts import backfill_org_history as backfill
+
+    monkeypatch.delenv("ORG_HISTORY_BACKFILL_DISABLED", raising=False)
+    monkeypatch.setattr(backfill, "FIELDS_FIRST_DAY", datetime(2026, 11, 1))
+    monkeypatch.setattr(backfill, "FIELDS_MARKER_ID", backfill.FIELDS_MARKER_ID)
+    monkeypatch.setattr(backfill, "PAUSE", 0, raising=False)
+    org_id = ObjectId(seeded_data["org_id"])
+    actor = str(seeded_data["admin_id"])
+    at = datetime(2026, 11, 10, 12, 0, 0)
+    db.audit_events.delete_many({})
+    db.admin_logs.delete_many({})
+    db.maintenance_markers.delete_many({})
+    db.audit_events.insert_one(_event(org_id, datetime.now(timezone.utc), "update", [{"$set": {"x": 1}}],
+                                      {"kind": "user", "user_id": actor}))
+    path = f"/admin/organization/edit/{org_id}"
+    form_row = {"actor": {"user_id": actor}, "request": {"method": "POST", "path": path,
+                "form_keys": ["name", "website", "csrf_token", "password"]}}
+    db.admin_logs.insert_many([
+        {"event": "organization_update", "timestamp": at + timedelta(seconds=2), "actor": {"id": actor},
+         "details": {"org_id": str(org_id)}},
+        {**form_row, "timestamp": at},
+        {**form_row, "timestamp": at + timedelta(seconds=1)},  # logged twice
+        {**form_row, "timestamp": at + timedelta(days=2), "request": {**form_row["request"], "form_keys": ["email"]}},
+        {**form_row, "timestamp": at + timedelta(days=3), "request": {"method": "POST", "path": "/admin/demo/edit/x",
+                                                                      "form_keys": ["name"]}},
+    ])
+    db.maintenance_markers.update_one({"_id": backfill.IMPORT_DONE_ID}, {"$set": {"x": 1}}, upsert=True)
+    result = backfill.main(db=db)
+    assert result["fields"]["matched_events"] == 2 and result["fields"]["new_rows"] == 1
+    legacy = list(db.audit_events.find({"legacy": True, "collection": "organizations"}))
+    edit = [e for e in legacy if e.get("reason") == "Organisaation tietoja muokattu"]
+    assert sorted(tuple(e["legacy_fields"]) for e in edit) == [("email",), ("name", "website")]
+    assert "csrf_token" not in str(legacy) and "password" not in str(legacy)
+    assert backfill.main(db=db) == {"already_done": True}
+
+
+@pytest.mark.integration
+def test_backfill_gives_admin_form_creations_their_creator(db, monkeypatch):
+    from mielenosoitukset_fi.scripts import backfill_org_history as backfill
+
+    monkeypatch.delenv("ORG_HISTORY_BACKFILL_DISABLED", raising=False)
+    monkeypatch.setattr(backfill, "FIELDS_FIRST_DAY", datetime(2025, 3, 1))
+    monkeypatch.setattr(backfill, "PAUSE", 0)
+    when = datetime(2025, 3, 5, 9, 30, 0)
+    org_id = ObjectId.from_datetime(when + timedelta(seconds=2))
+    db.organizations.insert_one({"_id": org_id, "name": "Vanha järjestö"})
+    for coll in ("audit_events", "admin_logs", "maintenance_markers"):
+        db[coll].delete_many({})
+    db.audit_events.insert_one(_event(ObjectId(), datetime.now(timezone.utc), "update", [{"$set": {"x": 1}}],
+                                      {"kind": "system"}))
+    db.admin_logs.insert_many([
+        {"timestamp": when, "user": {"_id": "u-creator", "username": "x"},
+         "request": {"method": "POST", "path": "/admin/organization/create"}},
+        {"timestamp": when, "user": {"_id": "u-creator"},  # a second org created far from this request
+         "request": {"method": "POST", "path": "/admin/organization/create"}},
+    ])
+    db.maintenance_markers.update_one({"_id": backfill.IMPORT_DONE_ID}, {"$set": {"x": 1}}, upsert=True)
+    try:
+        result = backfill.main(db=db)["fields"]
+        assert result["new_rows"] == 1 and result["create_rows"] == 2 and result["create_unmatched"] == 0
+        row = db.audit_events.find_one({"legacy": True, "doc_ids": org_id})
+        assert row["op"] == "insert" and row["actor"] == {"kind": "user", "user_id": "u-creator"}
+        assert row["at"].replace(tzinfo=None) == when
+    finally:
+        db.organizations.delete_one({"_id": org_id})
+
+
+@pytest.mark.integration
+def test_history_lists_checked_sources_when_no_creator(admin_client, db, seeded_data):
+    org_id = ObjectId(seeded_data["org_id"])
+    db.audit_events.delete_many({"doc_ids": org_id})
+    page = admin_client.get(f"/admin/organization/history/{org_id}").get_data(as_text=True)
+    assert "Tarkistetut lähteet" in page
+    assert "Täydennysajoa ei ole vielä suoritettu" in page
+    db.maintenance_markers.insert_one({"_id": "org_history_backfill_2026_11", "written": 3,
+                                       "finished_at": datetime.now(timezone.utc)})
+    page = admin_client.get(f"/admin/organization/history/{org_id}").get_data(as_text=True)
+    assert "written=3" in page

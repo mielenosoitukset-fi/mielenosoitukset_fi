@@ -1,0 +1,4 @@
+- API apps can no longer request or hold the `admin` and `mcp.admin` scopes; tokens with those scopes stop working when the owner loses full permissions and cannot be renewed.
+- Wrong two-factor codes now count toward the login failure limit, and codes are accepted within a narrower time window.
+- Changing the password in settings signs out all other sessions.
+- Chat sockets accept only the site's own origins.

@@ -1,7 +1,7 @@
 // Public app host: server-owned document metadata and the React client bundle.
 //
-// Information pages include server-rendered React markup. Event routes keep
-// their client-rendered bodies and load data through the public API.
+// Most public pages, event pages included, carry server-rendered React markup
+// that the client hydrates; see docs/react-ssr-app.md for the rendering split.
 import { createServer } from 'node:http';
 import { isIP } from 'node:net';
 import { readFileSync, existsSync } from 'node:fs';
@@ -9,6 +9,7 @@ import { readFile, realpath, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { availabilityReader } from './public-availability.mjs';
+import { createTiming, timedFetch, timingStore } from './server-timing.mjs';
 
 const root = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const clientDir = join(root, 'dist', 'client');
@@ -16,11 +17,27 @@ const manifestPath = join(clientDir, '.vite', 'manifest.json');
 
 const port = Number(process.env.APP_PORT || 8090);
 const origin = (process.env.APP_ORIGIN || `http://127.0.0.1:${port}`).replace(/\/+$/, '');
-const apiBase = (process.env.PUBLIC_API_BASE || 'https://api.mielenosoitukset.fi/api').replace(/\/+$/, '');
+// The API address has no default. A default to production once sent every local
+// and test host's reads to the live API, so a host started without it refuses
+// to start. Production sets it in deploy/public-app/environment.
+const apiBaseSetting = (process.env.PUBLIC_API_BASE || '').trim();
+if (!apiBaseSetting) {
+  console.error('PUBLIC_API_BASE is not set. Set it to the public API address the browser uses, '
+    + 'for example a local fixture API for tests and labs. The host has no default.');
+  process.exit(1);
+}
+const apiBase = apiBaseSetting.replace(/\/+$/, '');
 // Server-side reads prefer a local API address, so the host does not pay a
 // public round trip to itself. Browsers keep using PUBLIC_API_BASE.
 const apiReadBase = (process.env.PUBLIC_API_LOCAL || apiBase).replace(/\/+$/, '');
+// Reads made while a request is served are timed for its Server-Timing header.
+const timings = timingStore();
+globalThis.fetch = timedFetch(globalThis.fetch, timings, apiReadBase);
 const publicAvailable = availabilityReader(apiReadBase);
+// Served during a lockdown: god sign-in, the status page and the campaign the
+// maintenance page links to.
+const lockdownExempt = (path) => ['/auth/god', '/status', '/kampanja/'].includes(path)
+  || path.startsWith('/kampanja/confirm/');
 const flaskOrigin = (process.env.FLASK_API_ORIGIN || 'http://127.0.0.1:8000').replace(/\/+$/, '');
 const sessionUrl = process.env.SESSION_URL || `${flaskOrigin}/api/session`;
 const flaskSocketPath = process.env.FLASK_SOCKET_PATH || undefined;
@@ -61,6 +78,8 @@ function assetTags(manifest) {
       + [...styles].map(file => `<link rel="stylesheet" href="/app-assets/${file}">`).join('');
   }
   return {
+    home: routeAssets('src/pages/HomePage.tsx'),
+    detail: routeAssets('src/app/DetailRoute.tsx'),
     listing: routeAssets('src/app/ListingScreen.tsx'),
     organization: routeAssets('src/app/OrganizationScreen.tsx'),
     cities: routeAssets('src/pages/CitiesPage.tsx'),
@@ -74,6 +93,7 @@ function assetTags(manifest) {
     campaign: routeAssets('src/app/CampaignScreen.tsx'),
     fundraising: routeAssets('src/app/FundraisingScreen.tsx'),
     contact: routeAssets('src/app/ContactScreen.tsx'),
+    follow: routeAssets('src/app/FollowScreen.tsx'),
     cityAdmin: routeAssets('src/app/CityAdminApplyScreen.tsx'),
     orgRequest: routeAssets('src/app/OrgRequestScreen.tsx'),
     orgRequestStatus: routeAssets('src/app/OrgRequestStatusScreen.tsx'),
@@ -93,6 +113,7 @@ function assetTags(manifest) {
     login: routeAssets('src/app/LoginScreen.tsx'),
     register: routeAssets('src/app/RegisterScreen.tsx'),
     passwordReset: routeAssets('src/app/PasswordResetScreen.tsx'),
+    caseAnswer: routeAssets('src/app/CaseAnswerScreen.tsx'),
     forcedPassword: routeAssets('src/app/ForcedPasswordScreen.tsx'),
     forcedIdentity: routeAssets('src/app/ForcedIdentityScreen.tsx'),
     registerNextSteps: routeAssets('src/app/RegisterNextStepsScreen.tsx'),
@@ -106,7 +127,11 @@ function assetTags(manifest) {
 
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
 const assets = assetTags(manifest);
-const { renderPage } = await import(new URL('./dist/server/render.js', import.meta.url));
+const { renderPage, edgeHeaders, sessionCookieHeader, clearServerCaches } = await import(new URL('./dist/server/render.js', import.meta.url));
+// Edge caching of anonymous public pages: off unless EDGE_HTML_CACHE=on, and
+// effective only with the reviewed Cloudflare rule (docs/performance/velocity/html-edge-cache.md).
+const edgeEnabled = process.env.EDGE_HTML_CACHE === 'on';
+const edgeTtlSetting = process.env.EDGE_HTML_TTL;
 
 const types = {
   '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -148,13 +173,22 @@ async function serveAsset(pathname, response, headOnly, prefix = '/app-assets/',
   }
 }
 
-const server = createServer(async (request, response) => {
+const server = createServer((request, response) => {
+  const timing = createTiming();
+  return timings.run(timing, () => handle(request, response, timing));
+});
+
+async function handle(request, response, timing) {
   const headOnly = request.method === 'HEAD';
   let url;
   try { url = new URL(request.url ?? '/', 'http://localhost'); }
   catch {
     response.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
     response.end(headOnly ? undefined : 'invalid request URL');
+    return;
+  }
+  if (url.pathname === '/internal/cache/clear') {
+    clearCaches(request, response);
     return;
   }
   if (request.method !== 'GET' && !headOnly) {
@@ -187,6 +221,8 @@ const server = createServer(async (request, response) => {
     const cfCandidate = request.headers['cf-connecting-ipv6'] ?? request.headers['cf-connecting-ip'];
     const cloudflareIp = localProxy && typeof cfCandidate === 'string' && isIP(cfCandidate)
       ? cfCandidate : undefined;
+    const publicUnavailable = lockdownExempt(url.pathname) ? false : !await publicAvailable();
+    const renderStarted = timing.now();
     const result = await renderPage({
       path: url.pathname, search: url.search, origin, apiBase, apiReadBase, sessionUrl, flaskSocketPath,
       cookie: request.headers.cookie,
@@ -194,8 +230,10 @@ const server = createServer(async (request, response) => {
       clientIp,
       cloudflareIp,
       doNotTrack: request.headers.dnt === '1',
-      publicUnavailable: ['/auth/god', '/status'].includes(url.pathname) ? false : !await publicAvailable(),
+      publicUnavailable,
+      timing: (name, milliseconds, description) => timing.add(name, milliseconds, description),
     }, assets);
+    timing.finishRender(renderStarted);
     if (result.redirect) {
       // A site-relative preview target stays on the same public origin; the web
       // server decides which handler owns the flagged request.
@@ -203,17 +241,43 @@ const server = createServer(async (request, response) => {
       response.writeHead(result.status, {
         ...(result.headers ?? {}),
         Location: result.redirect, 'Content-Length': '0', 'Cache-Control': 'no-store', Vary: 'Cookie',
+        'Server-Timing': timing.header(),
       });
       response.end();
       return;
     }
-    sendHTML(response, result.status, result.html, headOnly, result.headers);
+    const edge = edgeHeaders({ enabled: edgeEnabled, method: request.method, candidate: result.edge, status: result.status,
+      sessionCookie: Boolean(sessionCookieHeader(request.headers.cookie)), doNotTrack: request.headers.dnt === '1',
+      publicUnavailable, responseHeaders: result.headers, ttlSetting: edgeTtlSetting });
+    sendHTML(response, result.status, result.html, headOnly, { ...result.headers, ...edge, 'Server-Timing': timing.header() });
   } catch (error) {
     console.error('Page rendering failed', error);
-    sendHTML(response, 503, '<!DOCTYPE html><title>Palvelu ei ole juuri nyt käytettävissä</title>'
-      + '<h1>Palvelu ei ole juuri nyt käytettävissä</h1>', headOnly);
+    sendHTML(response, 503, '<!DOCTYPE html><html lang="fi"><meta name="viewport" content="width=device-width, initial-scale=1">'
+      + '<title>Palvelu ei ole juuri nyt käytettävissä</title>'
+      + '<style>body{margin:0;font:1rem/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f5f7fb;color:#1a2233}main{max-width:36rem;margin:12vh auto 0;padding:0 1.25rem}h1{font-size:1.6rem;line-height:1.25;margin:0 0 1rem}p{margin:0 0 1rem}a{color:#0a3a9f;font-weight:600}a:focus-visible{outline:3px solid #0a3a9f;outline-offset:3px}@media (prefers-color-scheme:dark){body{background:#12151c;color:#e8ecf4}a{color:#9db8ff}a:focus-visible{outline-color:#9db8ff}}</style>'
+      + '<main><h1>Palvelu ei ole juuri nyt käytettävissä</h1>'
+      + '<p>Yritä hetken kuluttua uudelleen.</p></main>', headOnly, { 'Server-Timing': timing.header() });
   }
-});
+}
+
+// The Go API empties these in-process caches before it purges edge copies, so a
+// refill is never rendered from an older copy. Only a direct loopback call may
+// do it: anything that came through the web server carries forwarding headers
+// and gets the same 404 as an unknown path.
+function clearCaches(request, response) {
+  const peer = request.socket.remoteAddress;
+  const loopback = peer === '127.0.0.1' || peer === '::1' || peer === '::ffff:127.0.0.1';
+  const forwarded = ['x-forwarded-for', 'x-forwarded-host', 'forwarded', 'cf-connecting-ip', 'x-real-ip']
+    .some((name) => request.headers[name] !== undefined);
+  if (!loopback || forwarded || request.method !== 'POST') {
+    response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+    response.end('not found');
+    return;
+  }
+  const cleared = clearServerCaches();
+  response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  response.end(JSON.stringify({ status: 'success', cleared }));
+}
 
 server.listen(port, process.env.APP_ADDR || '127.0.0.1', () => {
   console.log(`Public app listening on ${process.env.APP_ADDR || '127.0.0.1'}:${port} for ${origin}`);

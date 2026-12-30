@@ -35,9 +35,9 @@ export function FundraisingBar({ bar, fundraisingUrl, text }: {
     document.querySelector<HTMLElement>('.public-site-header .logo')?.focus();
   }
   const open = phase === 'open';
-  const long = open ? text.openUntil.replace('{date}', shortDate(bar.end)) : text.opens.replace('{date}', shortDate(bar.start));
+  const long = open ? text.openUntil.replace('{date}', shortDate(bar.end, text.lang)) : text.opens.replace('{date}', shortDate(bar.start, text.lang));
   const short = open ? text.openShort : long;
-  return <aside className="fundraising-bar" aria-label={text.label} lang="fi">
+  return <aside className="fundraising-bar" aria-label={text.label} lang={text.lang ?? 'fi'}>
     <div className="fundraising-bar__inner">
       <p className="fundraising-bar__text">
         <span className="fundraising-bar__long">{long}</span><span className="fundraising-bar__short">{short}</span>

@@ -1,4 +1,5 @@
-import { informationPages } from './information';
+import { documentDatesEn, informationPageText, informationUiEn } from './information';
+import { useLocale } from './locale';
 import type { InformationPage } from './information';
 import type { SessionSummary } from './session';
 import { AboutContent } from './information/AboutContent';
@@ -9,16 +10,17 @@ import { TranslationContent } from './information/TranslationContent';
 import './information/information.css';
 
 const documentDates = {
-  privacy: { iso: '2026-11-20', label: '20.11.2026' },
-  terms: { iso: '2025-10-12', label: '12.10.2025' },
+  privacy: { iso: '2026-11-26', label: '26.11.2026' },
+  terms: { iso: '2026-12-01', label: '1.12.2026' },
 };
 
 export default function InformationScreen({ page, session, campaign = false }: {
   page: InformationPage; session: SessionSummary; campaign?: boolean;
 }) {
+  const locale = useLocale();
   if (page === 'guides') return <GuidesContent />;
-  const { title, description } = informationPages[page];
-  const date = page === 'privacy' || page === 'terms' ? documentDates[page] : null;
+  const { title, description } = informationPageText(page, locale);
+  const date = page === 'privacy' || page === 'terms' ? (locale === 'en' ? documentDatesEn : documentDates)[page] : null;
   const titleId = page === 'terms' ? 'terms-title' : 'information-title';
   return <article className="public-page-shell information-page" aria-labelledby={titleId}>
     <header className="public-page-header">
@@ -27,7 +29,7 @@ export default function InformationScreen({ page, session, campaign = false }: {
         <p className="public-page-header__description">{description}</p>
       </div>
       {date && <div className="public-page-header__meta">
-        <span>Päivitetty <time dateTime={date.iso}>{date.label}</time></span>
+        <span>{locale === 'en' ? informationUiEn.updated : 'Päivitetty'} <time dateTime={date.iso}>{date.label}</time></span>
       </div>}
     </header>
     <div className="public-content-stack">

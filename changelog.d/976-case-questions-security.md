@@ -1,0 +1,1 @@
+- Case-answer links now put the token in the URL fragment (/vastaa#token) so it stays out of access logs; sending to a reporter is locked per case against double sends (issue #976).

@@ -6,6 +6,8 @@ export type HeaderMessages = {
   theme: string; lightTheme: string; darkTheme: string; adminWarning: string;
   notifications: string; markRead: string; all: string; empty: string; loading: string;
   loadError: string; markError: string;
+  /** Text and language of the fundraising link; absent means the Finnish source text. */
+  fundraising?: string; fundraisingLang?: string;
 };
 export type HeaderProps = {
   brand: string; home: string; path: string; role: string; links: HeaderLink[];

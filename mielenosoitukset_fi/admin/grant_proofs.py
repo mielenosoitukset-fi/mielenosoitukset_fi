@@ -36,6 +36,12 @@ ACTION_MODERATOR_V1 = "national_moderator_v1"
 ACTION_MODERATOR_END_V1 = "national_moderator_end_v1"
 ACTION_ORG_INVITATION_V1 = "org_invitation_v1"
 ACTION_ORG_RECOVERY_V1 = "org_recovery_v1"
+ACTION_ORG_ADMIN_END_V1 = "org_admin_end_v1"
+ACTION_ORG_RIGHT_V1 = "org_right_v1"
+ACTION_ORG_RIGHT_REFUSAL_V1 = "org_right_refusal_v1"
+ACTION_ORG_RIGHT_END_V1 = "org_right_end_v1"
+ACTION_SMS_EXCEPTION_V1 = "sms_login_exception_v1"
+ACTION_SMS_EXCEPTION_END_V1 = "sms_login_exception_end_v1"
 
 
 def _hash(token: str) -> str:

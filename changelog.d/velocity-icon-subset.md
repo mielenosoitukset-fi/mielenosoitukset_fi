@@ -1,0 +1,1 @@
+- Public pages load only the Font Awesome icons they use (about 20 KB instead of about 330 KB of icon fonts and styles), so pages finish loading sooner on slow connections. The icons look the same.

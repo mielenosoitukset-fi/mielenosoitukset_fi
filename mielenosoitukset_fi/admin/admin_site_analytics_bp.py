@@ -8,7 +8,7 @@ routes are restricted to the existing ``VIEW_ANALYTICS`` permission.
 from datetime import timedelta
 
 from bson.objectid import ObjectId
-from flask import Blueprint, abort, render_template, request
+from flask import Blueprint, abort, jsonify, render_template, request
 from flask_babel import _
 from flask_login import login_required
 
@@ -36,7 +36,11 @@ from mielenosoitukset_fi.utils.site_analytics import (
     get_web_vitals_explorer,
     _match_window,
 )
-from mielenosoitukset_fi.utils.wrappers import admin_required, permission_required
+from mielenosoitukset_fi.utils.wrappers import (
+    admin_required,
+    global_permission_required,
+    permission_required,
+)
 from mielenosoitukset_fi.admin.utils import _ADMIN_TEMPLATE_FOLDER, log_admin_action_V2
 
 admin_site_analytics_bp = Blueprint(
@@ -48,12 +52,25 @@ admin_site_analytics_bp = Blueprint(
 _VALID_RANGES = {"7", "14", "30", "90"}
 
 
-def _parse_range():
+def _parse_range(*, allow_year=False):
     """Read the ?range=days query parameter (default 30 days)."""
     raw = str(request.args.get("range", "30"))
-    if raw not in _VALID_RANGES:
+    if raw not in _VALID_RANGES and not (allow_year and raw == "365"):
         return 30
     return int(raw)
+
+
+def _helsinki_label(value):
+    """Format a stored UTC ISO time as Helsinki "11.12.2026 klo 9.05"."""
+    from datetime import datetime, timezone
+
+    import pytz
+
+    moment = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    local = moment.astimezone(pytz.timezone("Europe/Helsinki"))
+    return f"{local.day}.{local.month}.{local.year} klo {local.hour}.{local.minute:02d}"
 
 
 def _parse_days(requested):
@@ -129,9 +146,13 @@ def _page_views_endpoint(page_type, resource_id):
 @admin_site_analytics_bp.route("/")
 @login_required
 @admin_required
-@permission_required("VIEW_ANALYTICS")
+@global_permission_required("VIEW_ANALYTICS")
 def site_overview():
-    """Site-wide analytics dashboard built from aggregate counters."""
+    """Site-wide analytics dashboard built from aggregate counters.
+
+    Needs a global VIEW_ANALYTICS grant: an organization membership's
+    analytics right covers only that organization's demonstrations.
+    """
     days = _parse_range()
     try:
         overview = get_overview(days=days)
@@ -164,6 +185,21 @@ def site_overview():
         vitals_explorer = get_web_vitals_explorer(days=days, metric=vitals_metric)
     except Exception:
         logger.exception("Failed to read Web Vitals page trends")
+
+    from mielenosoitukset_fi.utils import web_vitals_report
+
+    vitals_window = request.args.get("vitals_window", "28d")
+    if vitals_window not in web_vitals_report.WINDOWS:
+        vitals_window = "28d"
+    field_report = field_quality = None
+    try:
+        field_report = web_vitals_report.field_report(page_type=vitals_page or None)
+        field_quality = web_vitals_report.data_quality(days=28)
+        for release in field_quality["releases"]:
+            release["first_seen_local"] = _helsinki_label(release["first_seen"])
+    except Exception:
+        logger.exception("Failed to read the Web Vitals field report")
+        field_report = field_quality = None
 
     campaign_error = False
     try:
@@ -216,6 +252,9 @@ def site_overview():
         vitals_page=vitals_page,
         vitals_metric=vitals_metric,
         vitals_explorer=vitals_explorer,
+        vitals_window=vitals_window,
+        field_report=field_report,
+        field_quality=field_quality,
         campaigns=campaigns,
         campaign_error=campaign_error,
         recovered_pages=recovered_pages,
@@ -228,13 +267,42 @@ def site_overview():
     )
 
 
+@admin_site_analytics_bp.route("/vitals/export.json")
+@login_required
+@admin_required
+@global_permission_required("VIEW_ANALYTICS")
+def web_vitals_export():
+    """Aggregate Web Vitals field data as JSON for the VELOCITY field report.
+
+    Needs a global VIEW_ANALYTICS grant, because the export covers the whole
+    site. The response holds only the daily histogram aggregates and pageview
+    counters the dashboard already reads.
+    """
+    from mielenosoitukset_fi.utils import web_vitals_report
+
+    try:
+        days = max(1, min(int(request.args.get("days", 28)), web_vitals_report.EXPORT_MAX_DAYS))
+    except (TypeError, ValueError):
+        days = 28
+    try:
+        payload = web_vitals_report.export(days=days)
+    except Exception:
+        logger.exception("Failed to export Web Vitals field data")
+        abort(503)
+    log_admin_action_V2("EXPORT_WEB_VITALS", None)
+    response = jsonify(payload)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Content-Disposition"] = 'attachment; filename="web-vitals-field.json"'
+    return response
+
+
 @admin_site_analytics_bp.route("/demonstration/<demo_id>")
 @login_required
 @admin_required
 @permission_required("VIEW_ANALYTICS", _type="DEMONSTRATION")
 def site_demo_analytics(demo_id):
     """Analytics for a single demonstration (built-in counters)."""
-    days = _parse_range()
+    days = _parse_range(allow_year=True)
     mongo = DatabaseManager().get_instance().get_db()
     identifiers = get_demonstration_identifiers(demo_id)
     demo_doc = None

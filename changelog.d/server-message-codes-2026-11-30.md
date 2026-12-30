@@ -1,0 +1,1 @@
+- Messages from the Go API and the account settings answers now carry a stable `code` next to the unchanged Finnish `message`, and the English pages (submit, organization request and recovery, city admin application, developer panel, account settings, reminder and volunteer links) word them in English from the code. Finnish text and status codes are unchanged.

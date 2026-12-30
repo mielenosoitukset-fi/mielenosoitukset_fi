@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, request, redirect, url_for
+from flask import Blueprint, abort, render_template, request, redirect, session, url_for
 from flask_login import current_user
 from bson.objectid import ObjectId
 from mielenosoitukset_fi.database_manager import DatabaseManager
@@ -6,6 +6,8 @@ from mielenosoitukset_fi.utils.flashing import flash_message
 from mielenosoitukset_fi.utils.classes import Organization
 from mielenosoitukset_fi.utils.invitations import invitation_expired, invitation_for, invited_role
 from mielenosoitukset_fi.admin import org_recovery
+from mielenosoitukset_fi.utils import invite_tokens
+from mielenosoitukset_fi.utils.validators import normalize_email
 
 mongo = DatabaseManager().get_instance().get_db()
 
@@ -39,6 +41,45 @@ def _get_invited_emails(org_inv):
         # else ignore anything else (None, unexpected types)
     
     return emails
+
+INVITE_CLAIM_KEY = "org_invite_claim"
+
+
+@user_orgs_bp.route("/join/<organization_id>/<token>", methods=["GET"])
+def join_invite(organization_id, token):
+    """Landing page of a single-use invitation link (issue #387).
+
+    Nothing is created here. A person without an account is sent to the ordinary
+    registration with the invitation remembered in the session; the account and
+    the membership are made when that form is submitted with the invited address.
+    """
+    if not invite_tokens.enabled():
+        abort(404)
+    organization, invitation = invite_tokens.find_invitation(mongo, organization_id, token)
+    if not invitation:
+        flash_message("Kutsu on vanhentunut tai se on jo käytetty.", "warning")
+        return redirect(url_for("index"))
+    email = normalize_email(invitation["email"])
+    if current_user.is_authenticated:
+        if normalize_email(current_user.email) == email:
+            return redirect(url_for("users.user_orgs.accept_invite", organization_id=organization_id))
+        flash_message("Kutsu on lähetetty toiselle sähköpostiosoitteelle. Kirjaudu ulos ja avaa linkki uudelleen.", "warning")
+        return redirect(url_for("index"))
+    if invite_tokens.account_exists(mongo, email):
+        flash_message("Osoitteella on jo tili. Kirjaudu sisään liittyäksesi organisaatioon.", "info")
+        return redirect(url_for(
+            "users.auth.login",
+            next=url_for("users.user_orgs.accept_invite", organization_id=organization_id),
+        ))
+    session[INVITE_CLAIM_KEY] = {"organization_id": str(organization_id), "token": token}
+    flash_message(
+        "Sinut on kutsuttu organisaatioon %(organization)s. Luo tili osoitteella %(email)s, niin liityt organisaatioon samalla.",
+        "info",
+        organization=organization.get("name", ""),
+        email=email,
+    )
+    return redirect(url_for("users.auth.register"))
+
 
 @user_orgs_bp.route("/accept_invite", methods=["GET"])
 def accept_invite():

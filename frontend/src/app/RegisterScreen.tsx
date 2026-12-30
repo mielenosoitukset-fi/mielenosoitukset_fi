@@ -3,17 +3,13 @@ import type { FormEvent } from 'react';
 import type { AppConfig } from './config';
 import { FlashNotices, useFlashNotices } from './flash-notices';
 import {
-  generatePassword, normalizeUsername, passwordChecks, readUsernameFree, registerCopy as copy, registerPath,
+  generatePassword, normalizeUsername, passwordChecks, readUsernameFree, registerCopyFor, registerPath,
   usernameFreeApi, usernameShapeOk,
 } from './register-route';
 import type { UsernameState } from './register-route';
 import './information/information.css';
 import './auth-pages/auth-pages.css';
 
-const usernameText: Record<UsernameState, string> = {
-  idle: '', checking: copy.checking, available: copy.available, taken: copy.taken,
-  invalid: copy.invalidUsername, failed: copy.checkFailed,
-};
 
 /**
  * Registration page. A plain form posting to the unchanged Flask handler, so it works without
@@ -21,6 +17,11 @@ const usernameText: Record<UsernameState, string> = {
  * next-steps page (or back here with a flash). The live checks only guide the visitor.
  */
 export default function RegisterScreen({ config }: { config: AppConfig }) {
+  const copy = registerCopyFor(config.locale);
+  const usernameText: Record<UsernameState, string> = {
+    idle: '', checking: copy.checking, available: copy.available, taken: copy.taken,
+    invalid: copy.invalidUsername, failed: copy.checkFailed,
+  };
   const notices = useFlashNotices();
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');

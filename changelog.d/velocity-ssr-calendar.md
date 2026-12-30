@@ -1,0 +1,1 @@
+- The demonstration calendar now arrives with the month and the selected day's demonstrations already on the page, instead of drawing them after the page's JavaScript runs. Links to a single day open at the day's list without the page jumping.

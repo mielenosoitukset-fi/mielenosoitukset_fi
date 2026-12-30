@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { PublicListingPage } from './PublicListingPage';
-import { organizationCopy as text } from '../components/organization/copy';
+import { organizationCopyFor } from '../components/organization/copy';
 import type { OrganizationPageProps, OrganizationPermissions, OrganizationUrls } from '../components/organization/types';
 import '../components/organization/organization.css';
 import '../../../mielenosoitukset_fi/static/css/toolbox.css';
@@ -20,7 +20,7 @@ function publicLink(value: string | null | undefined): string | null {
   } catch { return null; }
 }
 
-function Tool({ permissions, urls, name }: { permissions: OrganizationPermissions; urls: OrganizationUrls; name: string }) {
+function Tool({ permissions, urls, name, text }: { permissions: OrganizationPermissions; urls: OrganizationUrls; name: string; text: ReturnType<typeof organizationCopyFor> }) {
   const [collapsed, collapse] = useState(() => {
     if (window.matchMedia('(max-width: 35rem)').matches) return true;
     try { return window.sessionStorage.getItem('publicToolboxCollapsed') !== 'false'; }
@@ -63,7 +63,7 @@ function Tool({ permissions, urls, name }: { permissions: OrganizationPermission
   </aside>;
 }
 
-function BackToTop() {
+function BackToTop({ text }: { text: ReturnType<typeof organizationCopyFor> }) {
   const host = useRef<HTMLElement | Window>(window);
   const marker = useRef<HTMLButtonElement>(null);
   const [visible, show] = useState(false);
@@ -82,7 +82,9 @@ function BackToTop() {
 }
 
 /** Complete public profile. Public card data and private actions have separate contracts. */
-export function OrganizationPage({ organization: org, authenticated, privateState, urls, listing }: OrganizationPageProps) {
+export function OrganizationPage({ organization: org, authenticated, privateState, urls, listing, locale = listing.locale }: OrganizationPageProps) {
+  const text = organizationCopyFor(locale);
+  const tag = locale === 'en' ? 'en' : 'fi';
   const [following, follow] = useState(privateState?.following ?? false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
@@ -141,7 +143,7 @@ export function OrganizationPage({ organization: org, authenticated, privateStat
         <button type="button" className={`follow-pill-button${following ? ' is-following' : ''}`} id="org-follow-btn"
           aria-pressed={following} aria-busy={pending} disabled={pending || !privateState} onClick={() => void changeFollow()}>
           <span className={`follow-icon ${following ? 'fa-solid' : 'fa-regular'} fa-star`} aria-hidden="true" />
-          <span className="follow-label" aria-live="polite">{!privateState ? text.loading : following ? text.following.toLocaleUpperCase('fi') : text.follow.toLocaleUpperCase('fi')}</span>
+          <span className="follow-label" aria-live="polite">{!privateState ? text.loading : following ? text.following.toLocaleUpperCase(tag) : text.follow.toLocaleUpperCase(tag)}</span>
         </button>
         {error && <p className="org-action-error" role="alert">{text.followError}</p>}
       </> : <p className="org-follow-login">{text.loginPrompt} <a href={urls.login}>{text.login}</a></p>}</div>
@@ -181,7 +183,7 @@ export function OrganizationPage({ organization: org, authenticated, privateStat
       <a href={urls.fill} className="help-us-button"><Icon name="pen-to-square" />{text.fill}</a>
     </section>}
     <section id="demos"><PublicListingPage {...listing} /></section>
-    {authenticated && privateState && <Tool permissions={privateState.permissions} urls={urls} name={org.name} />}
-    <BackToTop />
+    {authenticated && privateState && <Tool permissions={privateState.permissions} urls={urls} name={org.name} text={text} />}
+    <BackToTop text={text} />
   </article>;
 }

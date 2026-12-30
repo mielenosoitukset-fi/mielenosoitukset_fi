@@ -178,3 +178,36 @@ def test_recurring_control_excludes_unrenderable_records_from_counts(
     assert "Broken recurring series" not in body
     assert "Broken created_until series" not in body
     assert "Näytetään 1–1 / 1" in body
+
+
+def test_recu_demo_delete_leaves_snapshot_in_audit_log(admin_client, db, seeded_data):
+    demo_id = seeded_data["recu_demo_id"]
+
+    response = admin_client.post(
+        f"/admin/recu_demo/delete_recu_demo/{demo_id}",
+        json={"confirm_delete": True},
+    )
+
+    assert response.status_code == 200
+    entry = db.admin_logs.find_one({"event": "delete_recu_demo"})
+    assert entry is not None
+    assert entry["entity_id"] == str(demo_id)
+    assert entry["snapshot"]["title"] == "Recurring Test Series"
+
+
+def test_freeze_and_unfreeze_child_write_demo_audit_entries(admin_client, db, seeded_data):
+    parent_id = seeded_data["recu_demo_id"]
+    child_id = ObjectId()
+    db.demonstrations.insert_one(
+        {"_id": child_id, "title": "Child", "parent": parent_id, "approved": True}
+    )
+
+    assert admin_client.post(f"/admin/demo/demo/{child_id}/freeze").status_code == 200
+    assert admin_client.post(f"/admin/demo/demo/{child_id}/unfreeze").status_code == 200
+
+    actions = [
+        entry["action"]
+        for entry in db.demo_audit_logs.find({"demo_id": str(child_id)})
+    ]
+    # Entries can be stored out of insertion order (same-timestamp ids); compare as a set.
+    assert sorted(actions) == ["freeze_demo", "unfreeze_demo"]

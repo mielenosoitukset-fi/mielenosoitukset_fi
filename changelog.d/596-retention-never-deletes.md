@@ -1,0 +1,1 @@
+- The personal log retention job no longer deletes any rows. Submission errors (90 days), reminder IP (90 days) and reset-link visits (30 days) are pseudonymised like the security logs: IP cut to its network plus a keyed token, User-Agent removed. Reminder subscriptions are no longer capped at 24 months for now (#596).

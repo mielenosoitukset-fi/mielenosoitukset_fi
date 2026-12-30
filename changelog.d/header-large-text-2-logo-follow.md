@@ -1,0 +1,1 @@
+- At large text sizes on narrow screens the site name in the header no longer shrinks below 0.9rem; it wraps onto more lines beside the menu button instead. Long menu words in the open drawer now wrap instead of being cut off, and the "Seuraa mielenosoituksia sähköpostilla" heading no longer splits "mielenosoituksia" in the middle of the word.

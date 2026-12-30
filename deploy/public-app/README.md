@@ -19,7 +19,7 @@ npm ci
 python3 -m pip install "$(sed -n '/^Markdown==/p' requirements.txt)"
 npm run app:build
 node scripts/verify_public_host.mjs
-tar -czf /tmp/app.tar.gz frontend/server.mjs frontend/public-availability.mjs frontend/dist
+tar -czf /tmp/app.tar.gz frontend/server.mjs frontend/public-availability.mjs frontend/server-timing.mjs frontend/dist
 sha256sum /tmp/app.tar.gz
 ```
 

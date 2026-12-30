@@ -45,7 +45,7 @@ def test_mcp_content_patch_cannot_change_moderation(
     queued = _capture_decision_email(monkeypatch)
     demo_id = seeded_data["pending_demo_id"]
     endpoint = "approve" if status == "approved" else "deny"
-    assert admin_client.post(f"/api/admin/demo/{demo_id}/{endpoint}").status_code == 200
+    assert admin_client.post(f"/api/admin/demo/{demo_id}/{endpoint}", json={"reason_key": "spam"}).status_code == 200
     client, token, _ = _mcp_client(app_factory, seeded_data)
     before = db.demonstrations.find_one({"_id": demo_id})
     before_case = db.cases.find_one({"_id": seeded_data["case_id"]})
@@ -71,7 +71,7 @@ def test_model_content_save_preserves_moderation_state(
     queued = _capture_decision_email(monkeypatch)
     demo_id = seeded_data["pending_demo_id"]
     endpoint = "approve" if status == "approved" else "deny"
-    assert admin_client.post(f"/api/admin/demo/{demo_id}/{endpoint}").status_code == 200
+    assert admin_client.post(f"/api/admin/demo/{demo_id}/{endpoint}", json={"reason_key": "spam"}).status_code == 200
     before = db.demonstrations.find_one({"_id": demo_id})
     model = Demonstration.from_dict(before)
     model.title = "Updated content, same moderation decision"
@@ -83,7 +83,7 @@ def test_model_content_save_preserves_moderation_state(
     assert after.get("moderation_decision") == before["moderation_decision"]
     assert after.get("approved") is (status == "approved")
     assert after.get("rejected") is (status == "rejected")
-    repeated = admin_client.post(f"/api/admin/demo/{demo_id}/{endpoint}")
+    repeated = admin_client.post(f"/api/admin/demo/{demo_id}/{endpoint}", json={"reason_key": "spam"})
     assert repeated.status_code == 200
     assert repeated.get_json()["changed"] is False
     assert len(queued) == 1

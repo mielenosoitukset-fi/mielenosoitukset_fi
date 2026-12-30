@@ -1,0 +1,1 @@
+- The lead paragraph on the follow page (/seuraa) no longer clips its last word at 320 px width with very large text.

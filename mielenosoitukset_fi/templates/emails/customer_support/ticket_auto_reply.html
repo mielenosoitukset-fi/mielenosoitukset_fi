@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kiitos yhteydenotostasi</title>
+    <title>{{ _("Kiitos yhteydenotostasi") }}</title>
     <style>
         body {
             background: #f4f4f4;
@@ -65,19 +65,19 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>Kiitos yhteydenotostasi</h1>
+            <h1>{% trans trimmed %}Kiitos yhteydenotostasi{% endtrans %}</h1>
         </div>
         <div class="content">
-            <p>Hei!</p>
-            <p>Olemme vastaanottaneet yhteydenottosi ja se on nyt käsittelyssä. Viestisi on tallennettu tukipyyntönä, jonka tunnus on:</p>
+            <p>{% trans trimmed %}Hei!{% endtrans %}</p>
+            <p>{% trans trimmed %}Olemme vastaanottaneet yhteydenottosi ja se on nyt käsittelyssä. Viestisi on tallennettu tukipyyntönä, jonka tunnus on:{% endtrans %}</p>
             <div class="ticket-box">{{ ticket_id }}</div>
-            <p>Vastaamme yhteydenottoon yleensä <strong>alle {{ sla_hours }} tunnin</strong> kuluessa.</p>
-            <p>Kun vastaat tähän viestiin, vastauksesi liitetään automaattisesti samaan tukipyyntöön ({{ ticket_id }}).</p>
-            <p>Jos asiasi on <strong>kiireellinen</strong>, kirjoita vastauksesi alkuun sana <strong>{{ urgent_keyword }}</strong> — se ohjataan välittömästi kiireellisenä eteenpäin.</p>
-            <p>Kiitos kärsivällisyydestäsi!</p>
+            <p>{% trans trimmed %}Vastaamme yhteydenottoon yleensä <strong>alle {{ sla_hours }} tunnin</strong> kuluessa.{% endtrans %}</p>
+            <p>{% trans trimmed %}Kun vastaat tähän viestiin, vastauksesi liitetään automaattisesti samaan tukipyyntöön ({{ ticket_id }}).{% endtrans %}</p>
+            <p>{% trans trimmed %}Jos asiasi on <strong>kiireellinen</strong>, kirjoita vastauksesi alkuun sana <strong>{{ urgent_keyword }}</strong> — se ohjataan välittömästi kiireellisenä eteenpäin.{% endtrans %}</p>
+            <p>{% trans trimmed %}Kiitos kärsivällisyydestäsi!{% endtrans %}</p>
         </div>
         <div class="footer">
-            <p>Tämä on automaattinen vastaus. Voit vastata tähän viestiin — vastauksesi liitetään tukipyyntöösi {{ ticket_id }}.</p>
+            <p>{% trans trimmed %}Tämä on automaattinen vastaus. Voit vastata tähän viestiin — vastauksesi liitetään tukipyyntöösi {{ ticket_id }}.{% endtrans %}</p>
         </div>
     </div>
 </body>

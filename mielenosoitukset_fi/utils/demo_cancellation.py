@@ -19,6 +19,8 @@ from flask import url_for
 from mielenosoitukset_fi.database_manager import DatabaseManager
 from mielenosoitukset_fi.emailer.EmailSender import EmailSender
 from mielenosoitukset_fi.utils.logger import logger
+from mielenosoitukset_fi.utils.public_cache import invalidate_public_demo
+from mielenosoitukset_fi.utils.public_links import occurrence_page_url
 from mielenosoitukset_fi.utils.notifications import create_notification
 from mielenosoitukset_fi.utils.classes import Case
 
@@ -178,6 +180,8 @@ def request_cancellation_case(
     update_doc = {
         "cancellation_requested": True,
         "cancellation_requested_at": utcnow(),
+        # The public read cache is versioned on updated_at.
+        "updated_at": utcnow(),
         "cancellation_request_source": source,
         "cancellation_requested_by": {
             "email": requester_email,
@@ -188,6 +192,7 @@ def request_cancellation_case(
         update_doc["cancellation_reason"] = reason
 
     mongo.demonstrations.update_one({"_id": demo_id}, {"$set": update_doc})
+    invalidate_public_demo(demo_id)
 
     case_id = demo_doc.get("cancellation_case_id")
     if case_id:
@@ -244,8 +249,16 @@ def trigger_cancellation_notifications(demo_doc: dict, kind: str = "cancelled") 
     demo_id = _object_id(demo.get("_id"))
     recipients = set()
 
+    # An occurrence of a public series links to its series page directly; the
+    # occurrence path would only redirect there. A failed lookup keeps the
+    # demonstration's own absolute link.
     try:
-        detail_link = url_for("demonstration_detail", demo_id=str(demo_id), _external=True)
+        series_link = occurrence_page_url(demo, mongo, external=True)
+    except Exception:
+        logger.warning("Series link lookup failed for demonstration %s", demo_id)
+        series_link = None
+    try:
+        detail_link = series_link or url_for("demonstration_detail", demo_id=str(demo_id), _external=True)
     except Exception:
         detail_link = f"/demonstration/{demo_id}"
 
@@ -328,6 +341,8 @@ def cancel_demo(
     update_doc = {
         "cancelled": True,
         "cancelled_at": utcnow(),
+        # The public read cache is versioned on updated_at.
+        "updated_at": utcnow(),
         "cancelled_by": cancelled_by,
         "cancellation_requested": False,
     }
@@ -335,6 +350,7 @@ def cancel_demo(
         update_doc["cancellation_reason"] = reason
 
     mongo.demonstrations.update_one({"_id": demo_id}, {"$set": update_doc})
+    invalidate_public_demo(demo_id)
 
     case = None
     if create_case:
@@ -399,6 +415,7 @@ def restore_demo(
             "$set": {
                 "cancelled": False,
                 "cancellation_requested": False,
+                "updated_at": now,
                 "restored_at": now,
                 "restored_by": restored_by,
                 "restore_reason": reason,
@@ -418,6 +435,7 @@ def restore_demo(
     )
     if result.modified_count != 1:
         return False
+    invalidate_public_demo(demo_id)
 
     case_id = current.get("cancellation_case_id")
     if case_id:

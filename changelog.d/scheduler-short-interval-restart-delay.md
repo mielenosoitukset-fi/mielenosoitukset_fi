@@ -1,0 +1,1 @@
+- Background jobs that run every hour or more often (mail delivery and similar) now restart within a minute after a deploy instead of waiting several minutes, so confirmation mails are not delayed by frequent deploys.

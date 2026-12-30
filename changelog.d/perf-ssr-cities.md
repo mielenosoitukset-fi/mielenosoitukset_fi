@@ -1,0 +1,1 @@
+- Kaupunkisivu (/cities) piirtyy nyt palvelimelta valmiina, joten kaupunkilista näkyy heti ilman että selaimen tarvitsee ensin ladata ja ajaa JavaScript. Suodatetut osoitteet (?q=, ?today=1) piirretään edelleen selaimessa.

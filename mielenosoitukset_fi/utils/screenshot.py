@@ -94,6 +94,8 @@ def trigger_screenshot(demo_id, wait=False, force=False):
     bool, str
         True/False for success, message.
     """
+    app = current_app._get_current_object() if has_app_context() else None
+
     def create_screenshot_thread(demo_id, force_generate):
         from mielenosoitukset_fi.utils.classes.Demonstration import Demonstration
         from mielenosoitukset_fi.utils.s3 import upload_image_fileobj
@@ -146,6 +148,11 @@ def trigger_screenshot(demo_id, wait=False, force=False):
             # Update DB record
             try:
                 mongo.demonstrations.update_one({"_id": ObjectId(demo_id)}, {"$set": {"preview_image": s3_url}})
+                if app is not None:
+                    # The preview image is part of the public page's head.
+                    from mielenosoitukset_fi.utils import public_cache
+                    with app.app_context():
+                        public_cache.invalidate_public_demo(demo_id)
                 logger.info(f"Database updated with preview URL for demo {demo_id}")
             except Exception as e:
                 logger.error(f"Uploaded preview but failed to update DB for demo {demo_id}: {e}")

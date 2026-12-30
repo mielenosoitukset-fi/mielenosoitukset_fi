@@ -80,17 +80,17 @@ body {
   <section class="hero-error">
     <h2>
       <span aria-hidden="true"><i class="fa-solid fa-triangle-exclamation"></i></span>
-      404 Ei löydy
+      404 {{ _('Ei löydy') }}
     </h2>
     <p>
-      Anteeksi, etsimääsi sivua ei löytynyt.<br>
-      Se on voinut poistua tai olet saattanut syöttää virheellisen URL-osoitteen.
+      {{ _('Anteeksi, etsimääsi sivua ei löytynyt.') }}<br>
+      {{ _('Se on voinut poistua tai olet saattanut syöttää virheellisen URL-osoitteen.') }}
     </p>
     <a class="button button-primary" href="{{ request.referrer or '/' }}">
-      <span aria-hidden="true"><i class="fa-solid fa-arrow-left"></i></span> Mene takaisin
+      <span aria-hidden="true"><i class="fa-solid fa-arrow-left"></i></span> {{ _('Mene takaisin') }}
     </a>
     <a class="button button-primary" href="/">
-      <span aria-hidden="true"><i class="fa-solid fa-house"></i></span> Palaa etusivulle
+      <span aria-hidden="true"><i class="fa-solid fa-house"></i></span> {{ _('Palaa etusivulle') }}
     </a>
   </section>
 </div>

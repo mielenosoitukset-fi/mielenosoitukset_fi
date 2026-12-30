@@ -1,0 +1,32 @@
+{% extends 'admin_base.html' %}
+{% from 'admin_V2/macros.html' import admin_page_hero %}
+{% set page_title = _('Muokkaa sääntöä') if rule else _('Lisää sääntö') %}
+{% block title %}{{ page_title }} – Mielenosoitukset.fi{% endblock %}
+{% block main_content %}
+<section class="admin-page admin-workspace">
+  {{ admin_page_hero(
+    page_title,
+    _('Jokainen tallennus luo uuden version. Kirjoita muutosmerkintä: mitä muutit ja miksi.'),
+    _('Moderaattoriohjeet'),
+    [(_('Hallintapaneeli'), url_for('admin.admin_dashboard')), (_('Moderaattoriohjeet'), url_for('admin_moderation_rules.index')), (page_title, none)],
+    back_url=url_for('admin_moderation_rules.view', slug=rule.slug) if rule else url_for('admin_moderation_rules.index'),
+    back_label=_('Sääntö') if rule else _('Moderaattoriohjeet'),
+  ) }}
+  {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" class="admin-stack rule-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token_value }}">
+    {% if rule %}<input type="hidden" name="version" value="{{ form.version }}">{% endif %}
+    {% if not rule %}
+    <div class="admin-field"><label for="rule-slug">{{ _('Tunnus (osoitteessa)') }}</label>
+      <input id="rule-slug" name="slug" class="form-control" value="{{ form.slug }}" required pattern="[a-z0-9][a-z0-9\-]{1,62}" placeholder="esim. ei-vihapuhetta"></div>
+    {% endif %}
+    <div class="admin-field"><label for="rule-title">{{ _('Otsikko') }}</label>
+      <input id="rule-title" name="title" class="form-control" value="{{ form.title }}" maxlength="120" required></div>
+    <div class="admin-field"><label for="rule-body">{{ _('Teksti') }}</label>
+      <textarea id="rule-body" name="body" class="form-control" rows="14" maxlength="20000" required>{{ form.body }}</textarea></div>
+    <div class="admin-field"><label for="rule-note">{{ _('Muutosmerkintä') }}</label>
+      <input id="rule-note" name="note" class="form-control" value="{{ form.note }}" maxlength="300" required placeholder="{{ _('Mitä muutit ja miksi?') }}"></div>
+    <div><button type="submit" class="btn btn-primary">{{ _('Tallenna uusi versio') if rule else _('Lisää sääntö') }}</button></div>
+  </form>
+</section>
+{% endblock %}

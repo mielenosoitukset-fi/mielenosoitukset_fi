@@ -10,6 +10,29 @@ import time
 import uuid
 import hashlib
 from mielenosoitukset_fi.utils.public_gate import PublicGate
+from mielenosoitukset_fi.utils.public_links import parent_series_publicly_visible
+
+# Served during a lockdown: Hallinto sign-in (OIDC issuer and the internal
+# backchannel) and the campaign pages the maintenance page links to.
+CALENDAR_BLOCKED_BOTS = (
+    "GPTBot",
+    "ChatGPT-User",
+    "OAI-SearchBot",
+    "meta-externalagent",
+    "meta-externalfetcher",
+    "ClaudeBot",
+    "CCBot",
+    "Bytespider",
+    "Amazonbot",
+    "PerplexityBot",
+    "Applebot-Extended",
+)
+LOCKDOWN_EXEMPT_PREFIXES = ("/hallinto-oidc", "/internal/hallinto", "/kampanja", "/keräys")
+
+
+def lockdown_exempt(path):
+    """Whether ``path`` is one of the exempt prefixes or below one (not ``/kampanjaX``)."""
+    return any(path == p or path.startswith(p + "/") for p in LOCKDOWN_EXEMPT_PREFIXES)
 from mielenosoitukset_fi.utils.site_lock import site_locked
 from mielenosoitukset_fi.utils.time_utils import utcnow
 from mielenosoitukset_fi.utils.logout_token import make_logout_token
@@ -35,6 +58,7 @@ from flask import (
     jsonify,
     session,
     current_app,
+    make_response,
 )
 from flask_login import current_user, login_required
 from bson.objectid import ObjectId
@@ -50,8 +74,9 @@ from mielenosoitukset_fi.utils.city_assignment import (
     active_city_admins_for_city,
     assign_demo_to_city,
 )
-from mielenosoitukset_fi.utils.city_settings import enabled_city_names
+from mielenosoitukset_fi.utils.city_settings import enabled_city_names, listed_city_names
 from mielenosoitukset_fi.utils.flashing import flash_message
+from mielenosoitukset_fi.utils.user_language import remember_language
 from mielenosoitukset_fi.utils.database import DEMO_FILTER
 from mielenosoitukset_fi.utils.public_pagination import (
     PUBLIC_DEMONSTRATION_ORDER, public_page_args, public_page_metadata,
@@ -64,6 +89,7 @@ from mielenosoitukset_fi.utils.site_analytics import (
     record_web_vital,
 )
 from mielenosoitukset_fi.utils.wrappers import (
+    can_view_unpublished_demo,
     has_demo_permission,
     permission_required,
 )
@@ -81,6 +107,7 @@ from mielenosoitukset_fi.utils.cache import (
     skip_cache_public_only,
 )
 from mielenosoitukset_fi.utils import VERSION
+from mielenosoitukset_fi.utils import public_cache as _public_cache
 from mielenosoitukset_fi.utils.logger import logger
 from mielenosoitukset_fi.utils.demo_localization import (
     demo_has_tag,
@@ -168,6 +195,7 @@ mongo["admin_logs"].create_index("timestamp", background=True)
 mongo["super_audit_logs"].create_index("timestamp", background=True)
 
 from mielenosoitukset_fi.utils import moderation_reviews as _moderation_reviews  # noqa: E402
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 _moderation_reviews.ensure_indexes(mongo)
 
@@ -189,6 +217,9 @@ def ensure_audit_pagination_indexes(database):
 ensure_audit_pagination_indexes(mongo)
 mongo["magic_links"].create_index("token_hash", unique=True, background=True)
 mongo["magic_links"].create_index("demo_id", background=True)
+mongo["case_answer_links"].create_index("token_hash", unique=True, background=True)
+mongo["case_answer_links"].create_index([("case_id", 1), ("revoked_at", 1)], background=True)
+mongo["case_questions"].create_index([("case_id", 1), ("created_at", 1)], background=True)
 # Additive. Revert: db.used_password_change_tokens.dropIndex("token_hash_unique")
 mongo["used_password_change_tokens"].create_index(
     "token_hash",
@@ -285,24 +316,7 @@ def _demo_detail_identifier(demo):
 
 def _parent_series_publicly_visible(parent_id):
     """Whether the recurring parent series is publicly visible (sitemap rule)."""
-    if not parent_id or not ObjectId.is_valid(str(parent_id)):
-        return False
-
-    parent_oid = ObjectId(str(parent_id))
-    cache = None
-    if has_app_context():
-        cache = getattr(g, "_series_visibility_cache", None)
-        if cache is None:
-            cache = g._series_visibility_cache = {}
-        elif str(parent_oid) in cache:
-            return cache[str(parent_oid)]
-
-    visible = bool(
-        mongo.recu_demos.find_one({"_id": parent_oid, **DEMO_FILTER}, {"_id": 1})
-    )
-    if cache is not None:
-        cache[str(parent_oid)] = visible
-    return visible
+    return parent_series_publicly_visible(parent_id, mongo)
 
 
 def _demo_public_path(demo):
@@ -1277,12 +1291,42 @@ def init_routes(app):
 
     @app.route("/robots.txt")
     def robots_txt():
+        year = date.today().year
+        # A named group replaces "*" for that bot, so private/auth disallows
+        # are repeated in every named group below.
+        private_rules = (
+            "Disallow: /admin/\n"
+            "Disallow: /ohjeet/k/\n"
+            "Disallow: /users/auth/login/\n"
+            "Disallow: /users/auth/register/\n"
+            "Disallow: /users/auth/forgot/\n"
+        )
+        calendar_rules = (
+            f"Allow: /calendar/{year}/\n"
+            f"Allow: /city/*/calendar/{year}/\n"
+            "Disallow: /calendar/\n"
+            "Disallow: /city/*/calendar/\n"
+        )
+        # TODO(calendar crawl trap): calendar pages link to every day, including
+        # empty days, for all municipalities, so crawlers can walk an unbounded
+        # URL space. Robots rules only mitigate it; fix the links themselves
+        # (omit/nofollow empty days and far years). Not fixed yet.
         txt = (
             "User-agent: *\n"
             "    Disallow: /admin/\n"
+            "    Disallow: /ohjeet/k/\n"
             "    Disallow: /users/auth/login/\n"
             "    Disallow: /users/auth/register/\n"
             "    Disallow: /users/auth/forgot/\n"
+            "\n"
+            + "".join(f"User-agent: {bot}\n" for bot in CALENDAR_BLOCKED_BOTS)
+            + calendar_rules
+            + "\n"
+            "User-agent: ShapBot\n"
+            "Crawl-delay: 5\n"
+            + private_rules
+            + calendar_rules
+            + "\n"
             "Sitemap: https://mielenosoitukset.fi/sitemap.xml\n"
         )
         return Response(txt, mimetype="text/plain")
@@ -1381,7 +1425,7 @@ def init_routes(app):
             md = markdown.Markdown(
                 extensions=["fenced_code", "tables", "toc"],
                 extension_configs={
-                    "toc": {"permalink": True}
+                    "toc": {"permalink": True, "baselevel": 2}
                 },
             )
             api_doc_html = md.convert(docs_text)
@@ -1612,7 +1656,7 @@ def init_routes(app):
 
             enabled_city_keys_for_sitemap = {
                 normalize_city_key(city)
-                for city in enabled_city_names(mongo)
+                for city in listed_city_names(mongo)
                 if normalize_city_key(city) in CITY_KEY_TO_NAME
             }
             for city_key in sorted(
@@ -2040,14 +2084,19 @@ def init_routes(app):
         description, verified, logo } ... ], total_pages }
         """
         page, per_page = public_page_args(request.args)
+        max_search_length = 100
         search = (request.args.get("search") or "").strip()
+        if len(search) > max_search_length:
+            return jsonify({"error": _("Hakuteksti on liian pitkä.")}), 400
 
         query = {}
         if search:
+            # Treat visitor input as text, never as a caller-controlled regular expression.
+            pattern = re.escape(search)
             query = {
                 "$or": [
-                    {"name": {"$regex": search, "$options": "i"}},
-                    {"email": {"$regex": search, "$options": "i"}},
+                    {"name": {"$regex": pattern, "$options": "i"}},
+                    {"email": {"$regex": pattern, "$options": "i"}},
                 ]
             }
 
@@ -2428,18 +2477,6 @@ def init_routes(app):
                 # do not abort the workflow — demo exists, but warn admins
                 flash_message("Varoitus: ilmoittajan tiedot eivät tallentuneet oikein.", "warning")
 
-             # --- Create Admin Case ---
-            try:
-                Case.create_new(
-                    case_type="new_demo",
-                    demo_id=demo_id,
-                    submitter=submitter_doc,
-                    submitter_id=current_user._id if current_user else None, # or ObjectId of submitter doc if you want
-                    meta={"urgency": "high"}  # optional, can be extended
-                )
-            except Exception as e:
-                logger.exception("Failed to create admin case: %s", e)
-            
             # --- Generate secure admin magic links (single-use, IP-bound) ---
             try:
                 # generate_demo_* helpers will create registry records and return external URLs
@@ -2455,7 +2492,7 @@ def init_routes(app):
                 try:
                     email_sender.queue_email(
                         template_name="demo_submitter_confirmation.html",
-                        subject="Kiitos mielenosoituksen ilmoittamisesta",
+                        subject=email_subject("Kiitos mielenosoituksen ilmoittamisesta"),
                         recipients=[submitter_email],
                         context={
                             "title": title,
@@ -2490,7 +2527,7 @@ def init_routes(app):
                         city_key,
                         city_admins,
                         template_name="admin_demo_city_assignment.html",
-                        subject=f"Uusi mielenosoitus odottaa hyväksyntää: {city}",
+                        subject=email_subject("Uusi mielenosoitus odottaa hyväksyntää: %(city)s", city=city),
                         escalate_after_hours=current_app.config.get(
                             "CITY_ASSIGNMENT_ESCALATION_HOURS", 24
                         ),
@@ -2562,6 +2599,18 @@ def init_routes(app):
                         "Failed to queue notification job for demo %s: %s", demo_id, e
                     )
 
+            # Publish the case after queuing moderation so case mail can skip its recipients.
+            try:
+                Case.create_new(
+                    case_type="new_demo",
+                    demo_id=demo_id,
+                    submitter=submitter_doc,
+                    submitter_id=current_user._id if current_user else None, # or ObjectId of submitter doc if you want
+                    meta={"urgency": "high"}  # optional, can be extended
+                )
+            except Exception as e:
+                logger.exception("Failed to create admin case: %s", e)
+
             # --- Send organiser cancellation links ---
             try:
                 queue_cancellation_links_for_demo(demonstration.to_dict(json=False))
@@ -2611,7 +2660,32 @@ def init_routes(app):
             default_demo_language=app.config.get("BABEL_DEFAULT_LOCALE", "fi"),
         )
 
+    def _facebook_import_limit_reached(_request_limit):
+        """Answer a rate-limited import in the JSON shape the form expects."""
+        return make_response(
+            jsonify(
+                success=False,
+                error=_(
+                    "Liian monta Facebook-tuontipyyntöä. Odota hetki ja yritä uudelleen."
+                ),
+                code="rate_limited",
+            ),
+            429,
+        )
+
+    # Each import is a paid, slow call to an outside service that holds a worker
+    # while it runs, so it is bounded per visitor and for the site as a whole.
     @app.route("/submit/facebook_import", methods=["POST"])
+    @_optional_limit(
+        app.config.get("FACEBOOK_IMPORT_PER_IP_LIMIT", "5 per minute; 30 per hour"),
+        on_breach=_facebook_import_limit_reached,
+    )
+    @_optional_shared_limit(
+        app.config.get("FACEBOOK_IMPORT_GLOBAL_LIMIT", "60 per hour; 300 per day"),
+        scope="facebook-import",
+        key_func=lambda: "global",
+        on_breach=_facebook_import_limit_reached,
+    )
     def submit_facebook_import():
         """AJAX helper behind the "Hae tiedot Facebookista" button.
 
@@ -3164,8 +3238,8 @@ def init_routes(app):
         if not demo_obj:
             abort(404)
 
-        if (not demo_obj.approved and not current_user.has_permission("VIEW_DEMO")) or \
-            (demo_obj.hide and not current_user.has_permission("VIEW_DEMO")):
+        if (not demo_obj.approved and not can_view_unpublished_demo(current_user, demo_obj._id)) or \
+            (demo_obj.hide and not can_view_unpublished_demo(current_user, demo_obj._id)):
             abort(401)
 
         recurring_parent_id = getattr(demo_obj, "parent", None)
@@ -3183,7 +3257,9 @@ def init_routes(app):
                     and not recurring_parent.get("hide")
                     and not recurring_parent.get("rejected")
                 )
-                or current_user.has_permission("VIEW_DEMO")
+                or can_view_unpublished_demo(
+                    current_user, recurring_parent_id, collection="recu_demos"
+                )
             )
         )
         if (
@@ -3579,8 +3655,8 @@ def init_routes(app):
             abort(404)
 
         # Respect visibility rules — unpublished demos only for admins
-        if (not demo_obj.approved and not current_user.has_permission("VIEW_DEMO")) or \
-           (demo_obj.hide and not current_user.has_permission("VIEW_DEMO")):
+        if (not demo_obj.approved and not can_view_unpublished_demo(current_user, demo_obj._id)) or \
+           (demo_obj.hide and not can_view_unpublished_demo(current_user, demo_obj._id)):
             abort(401)
 
         if not demo_obj.date or not demo_obj.start_time:
@@ -3727,7 +3803,7 @@ def init_routes(app):
                 try:
                     email_sender.queue_email(
                         template_name='admin_suggestion_notification.html',
-                        subject=f'Uusi ehdotus mielenosoitukselle: {demo_doc.get("title")}',
+                        subject=email_subject("Uusi ehdotus mielenosoitukselle: %(title)s", title=demo_doc.get("title")),
                         recipients=['tuki@mielenosoitukset.fi'],
                         context={'demo': demo_doc, 'suggestion_doc': doc},
                     )
@@ -3802,6 +3878,7 @@ def init_routes(app):
                                 reason=reason,
                             )
                             flash_message(_("Mielenosoitus on merkitty perutuksi."), "success")
+                            notice_flag = "cancelled"
                         else:
                             request_cancellation_case(
                                 demo,
@@ -3811,9 +3888,14 @@ def init_routes(app):
                                 source="organizer_link",
                             )
                             flash_message(_("Peruutuspyyntö on lähetetty ylläpidolle."), "info")
+                            notice_flag = "cancel_requested"
 
                         mark_token_used(token_doc.get("_id"), reason or "submitted")
-                        return redirect(url_for("demonstration_detail", demo_id=token_doc.get("demo_id")))
+                        # The React page cannot read Flask's flash, so the outcome
+                        # travels in the query string. It goes back to the token
+                        # page, which only shows it for a link that was really used,
+                        # so an event URL cannot be made to claim a cancellation.
+                        return redirect(url_for("cancel_demo_with_token", token=token, done=notice_flag))
                     except Exception:
                         release_cancellation_token(token_doc.get("_id"))
                         logger.exception("Failed to handle cancellation from token")
@@ -3865,6 +3947,7 @@ def init_routes(app):
                 },
             )
             if result.matched_count:
+                _public_cache.invalidate_public_demo(demo._id)
                 demo.latitude, demo.longitude = coordinates
                 demo.last_modified = modified_at
             else:
@@ -3900,7 +3983,7 @@ def init_routes(app):
             not parent_doc.get("approved")
             or parent_doc.get("hide")
             or parent_doc.get("rejected")
-        ) and not current_user.has_permission("VIEW_DEMO"):
+        ) and not can_view_unpublished_demo(current_user, parent_id, collection="recu_demos"):
             abort(401)
 
         # Share visibility checks with explicit selection, but keep date/size
@@ -4260,7 +4343,7 @@ def init_routes(app):
 
             email_sender.queue_email(
                 template_name="customer_support/new_ticket.html",
-                subject="Uusi tukipyyntö!",
+                subject=email_subject("Uusi tukipyyntö!"),
                 recipients=["tuki@mielenosoitukset.fi"],
                 context={
                     "name": name,
@@ -4287,6 +4370,89 @@ def init_routes(app):
             contact_message_min_length=app.config.get("CONTACT_MESSAGE_MIN_LENGTH", 10),
             contact_message_max_length=app.config.get("CONTACT_MESSAGE_MAX_LENGTH", 5000),
         )
+
+
+    @app.route("/valitus", methods=["GET", "POST"])
+    @_optional_limit(
+        app.config.get("APPEAL_PER_IP_LIMIT", "3 per 10 minutes; 10 per day"),
+        methods=["POST"],
+    )
+    @_optional_shared_limit(
+        app.config.get("APPEAL_GLOBAL_LIMIT", "25 per 10 minutes; 100 per day"),
+        scope="public-appeal-ingress",
+        key_func=lambda: "global",
+        methods=["POST"],
+    )
+    def appeal_form():
+        """Public valitus / oikaisuvaatimus form. Hallinto decides it (docs/appeals.md)."""
+        from flask import make_response
+        from mielenosoitukset_fi.utils import appeals as appeals_store
+
+        def _back(category, message):
+            flash_message(message, category)
+            response = redirect(url_for("appeal_form"))
+            response.headers["Cache-Control"] = "no-store"
+            return response
+
+        if request.method == "POST":
+            request.max_content_length = 32768
+            if (request.content_length or 0) > 32768:
+                abort(413)
+            supplied_token = request.form.get("csrf_token", "")
+            entry = _take_contact_form_token(supplied_token)
+            expected = entry.get("token", "")
+            issued = entry.get("issued_at", 0)
+            age = int(time.time()) - issued if isinstance(issued, int) else -1
+            if not (
+                expected and supplied_token and hmac.compare_digest(expected, supplied_token)
+                and app.config.get("CONTACT_MIN_FORM_SECONDS", 2) <= age <= 7200 and _consume_contact_form_token(supplied_token)
+            ):
+                abort(400)
+            if request.form.get("website", "").strip():
+                return _back("success", "Valitus vastaanotettu.")
+            if request.form.get("ack_reconsideration") != "yes":
+                return _back("error", "Vahvista, että olet lukenut ohjeen ennen valituksen lähettämistä.")
+            kind = request.form.get("kind", "")
+            try:
+                appeals_store.create(
+                    mongo,
+                    {
+                        "kind": kind,
+                        "title": request.form.get("title", ""),
+                        "reference": request.form.get("reference", ""),
+                        "text": request.form.get("text", "").strip(),
+                        "name": request.form.get("name", "").strip(),
+                        "email": request.form.get("email", ""),
+                    },
+                    by="public",
+                    source="public-form",
+                )
+            except appeals_store.AppealError:
+                return _back("error", "Tarkista lomakkeen tiedot ja yritä uudelleen.")
+            return _back(
+                "success",
+                "Valitus vastaanotettu. Lähetimme vahvistuksen sähköpostiisi. Päätös tulee samaan osoitteeseen.",
+            )
+        response = make_response(render_template("appeal_form.html", csrf_token=_new_contact_form_token()))
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+
+    @app.route("/valitus/tila/<token>")
+    @_optional_limit(app.config.get("APPEAL_STATUS_LIMIT", "30 per 10 minutes"))
+    def appeal_status(token):
+        """The complainant's own link: the stage of the valitus, nothing else."""
+        from flask import make_response
+        from mielenosoitukset_fi.utils import appeals as appeals_store
+
+        status = appeals_store.public_status(mongo, token)
+        if status is None:
+            abort(404)
+        response = make_response(render_template("appeal_status.html", status=status))
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["X-Robots-Tag"] = "noindex, nofollow"
+        return response
 
 
     DEMOS_PER_PAGE = 6  # adjust how many demos per page
@@ -4389,7 +4555,7 @@ def init_routes(app):
         # The case links the organisation and the suggestion by id. It does
         # not copy the suggestion, so the submitter's IP and user agent stay
         # only on the suggestion record (purged by purge_suggestion_ips).
-        Case.create_new(
+        org_suggestion_case = Case.create_new(
             case_type="organization_edit_suggestion",
             organization_id=ObjectId(org_id),
             submitter_id=getattr(current_user, "_id", None) if current_user.is_authenticated else None,
@@ -4398,10 +4564,11 @@ def init_routes(app):
         )
 
         # --- 💌 Email notifications ---
+        # Others' requests are decided inside the case; the case links on to
+        # the field-by-field review.
         review_link = url_for(
-            "admin_org.review_suggestion",
-            org_id=org_id,
-            suggestion_id=suggestion_id,
+            "admin_case.single_case",
+            case_id=str(org_suggestion_case._id),
             _external=True
         )
 
@@ -4417,7 +4584,7 @@ def init_routes(app):
 
         email_sender.queue_email(
             template_name="admin_org_suggestion_notification.html",
-            subject=f"Uusi organisaatiotietojen muokkauspyyntö: {_org.get('name')}",
+            subject=email_subject("Uusi organisaatiotietojen muokkauspyyntö: %(name)s", name=_org.get('name')),
             recipients=["tuki@mielenosoitukset.fi"],
             context=ctx_admin,
         )
@@ -4499,11 +4666,21 @@ def init_routes(app):
         session["locale"] = lang
         session.modified = True
         record_event_for_request("language_change", resource_id=lang)
+        if current_user.is_authenticated:
+            # Mail follows the saved language (emailer.environment.recipient_locale).
+            try:
+                remember_language(mongo.users, current_user._id, lang)
+            except Exception:
+                logger.exception("Could not save the language of the signed-in user")
 
         next_target = (request.args.get("next") or "").strip()
         if next_target:
             parsed = urlsplit(next_target)
-            if not parsed.scheme and not parsed.netloc and next_target.startswith("/"):
+            # Same rule as the post-login redirect: an origin-relative path only.
+            # Backslashes and control characters are read as a host by some browsers.
+            if (not parsed.scheme and not parsed.netloc and next_target.startswith("/")
+                    and not next_target.startswith("//") and "\\" not in next_target
+                    and not any(ord(c) < 32 or ord(c) == 127 for c in next_target)):
                 return redirect(next_target)
 
         referrer = request.referrer or ""
@@ -4763,6 +4940,16 @@ def init_routes(app):
         weekday_names = [localized_days[index] for index in range(7)]
         return locale, month_names, weekday_names
 
+    def _calendar_year_noindex(year, today):
+        """Only last, current and next year are indexable; the rest is empty grid."""
+        return not (today.year - 1 <= year <= today.year + 1)
+
+    def _calendar_response(html, noindex):
+        response = make_response(html)
+        if noindex:
+            response.headers["X-Robots-Tag"] = "noindex, nofollow"
+        return response
+
     # ============================
     # Month view
     # ============================
@@ -4783,8 +4970,7 @@ def init_routes(app):
             year = today.year
             return redirect(url_for("calendar_month_view", year=year, month=month))
         
-        if year < 2000 or year > 2100:
-            noindex_nofollow = True
+        noindex_nofollow = _calendar_year_noindex(year, today)
 
         # Haetaan kaikki demonstraatiot
         demonstrations = list(demonstrations_collection.find(DEMO_FILTER))
@@ -4817,7 +5003,7 @@ def init_routes(app):
         
         template_name = "demo_views/calendar_grid_old.html" if old_view else "demo_views/calendar_grid.html"
         
-        return render_template(
+        return _calendar_response(render_template(
             template_name,
             year=year,
             month=month,
@@ -4831,7 +5017,7 @@ def init_routes(app):
             next_year=next_year,
             next_month=next_month,
             noindex_nofollow=noindex_nofollow
-        )
+        ), noindex_nofollow)
 
     # ============================
     # Year view
@@ -4841,10 +5027,8 @@ def init_routes(app):
         # Haetaan kaikki demonstraatiot
         demonstrations = list(demonstrations_collection.find(DEMO_FILTER))
 
-        noindex_nofollow = False
-        if year < 2000 or year > 2100:
-            noindex_nofollow = True
-            
+        noindex_nofollow = _calendar_year_noindex(year, date.today())
+
         # Valmistellaan tietorakenne: month -> {weeks, days}
         year_demos = {}
         cal = calendar.Calendar(firstweekday=0)  # Monday
@@ -4867,7 +5051,7 @@ def init_routes(app):
 
         calendar_locale, month_names, weekday_names = _localized_calendar_labels()
 
-        return render_template(
+        return _calendar_response(render_template(
             "demo_views/calendar_year.html",
             year=year,
             month_names=month_names,
@@ -4875,7 +5059,7 @@ def init_routes(app):
             weekday_names=weekday_names,
             year_demos=year_demos,
             noindex_nofollow=noindex_nofollow
-        )
+        ), noindex_nofollow)
 
     @app.context_processor
     def inject_current_year():
@@ -4954,6 +5138,10 @@ def init_routes(app):
         # Administration, authentication and diagnostics remain available for
         # recovery. Read current shared state rather than a worker-local flag.
         if request.path.startswith(("/admin", "/board", "/users/auth", "/auth/god", "/static", "/health")):
+            return None
+        # Hallinto sign-in and its backchannel keep working, so a lockdown can be
+        # decided and lifted in Hallinto; the campaign the page links to stays open.
+        if lockdown_exempt(request.path):
             return None
         if _public_gate.locked():
             return render_template("heavy.html"), 503, {"Cache-Control": "no-store", "Retry-After": "60", "X-Robots-Tag": "noindex"}

@@ -1,8 +1,10 @@
 import hmac
 
 from bson import ObjectId
-from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
+
+from mielenosoitukset_fi.utils.flashing import flash_message
 
 from mielenosoitukset_fi.utils.wrappers import (
     admin_required, permission_required, global_permission_required,
@@ -50,7 +52,7 @@ def security():
                 if not lockdown and not target:
                     raise ValueError("Käyttäjää ei löytynyt.")
                 open_case(mongo, current_user, target["_id"] if target else None, request.form.get("reason"), lockdown=lockdown)
-            flash("Päätös tai osahyväksyntä kirjattu. Ilmoitukset lähetetään sähköpostityöntekijällä.", "success")
+            flash_message("Päätös tai osahyväksyntä kirjattu. Ilmoitukset lähetetään sähköpostityöntekijällä.", "success")
             return redirect(url_for("admin_governance.security"), code=303)
         except PermissionError as exc:
             error, status = str(exc), 403
@@ -67,19 +69,6 @@ def security():
                            site_locked=site_locked(mongo),
                            hallinto_orders=current_app.config.get("HALLINTO_LOCKDOWN_ORDERS_ENABLED") is True,
                            governance_csrf_token=governance_csrf_token()), status
-
-
-@admin_governance_bp.route("/")
-@login_required
-@admin_required
-def dashboard():
-    """The overview moved to Hallinto; the technical pages stay as unlinked routes."""
-    from flask import current_app
-
-    target = current_app.config.get("HALLINTO_URL")
-    if isinstance(target, str) and target.startswith("https://"):
-        return redirect(target, code=302)
-    return redirect(url_for("admin.admin_dashboard"), code=302)
 
 
 @admin_governance_bp.route("/clearances")
@@ -141,7 +130,7 @@ def clearances():
 @admin_governance_bp.route("/audit")
 @login_required
 @admin_required
-@permission_required("VIEW_CLEARANCE_AUDIT")
+@global_permission_required("VIEW_CLEARANCE_AUDIT")
 def audit_log():
     all_events = audit_rows()
     total_count = len(all_events)

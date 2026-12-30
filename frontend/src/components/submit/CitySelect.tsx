@@ -68,6 +68,12 @@ export function CitySelect({
     setActiveIndex(0);
   }, [query]);
 
+  // Keep the highlighted town in view while the arrow keys move through ~300 of them.
+  useEffect(() => {
+    if (!open) return;
+    document.getElementById(`${listId}-option-${activeIndex}`)?.scrollIntoView({ block: 'nearest' });
+  }, [open, activeIndex, listId]);
+
   const choose = (city: string) => {
     onChange(city);
     setOpen(false);
@@ -96,7 +102,14 @@ export function CitySelect({
       <label id={`${id}-label`} htmlFor={`${id}-trigger`}>
         {label}{required && <span className="required-asterisk" aria-hidden="true">*</span>}
       </label>
-      <div className="submit-city" ref={containerRef}>
+      <div
+        className="submit-city"
+        ref={containerRef}
+        onBlur={(event) => {
+          // Tab out of the panel closes it, so the list never holds the keyboard.
+          if (open && !containerRef.current?.contains(event.relatedTarget as Node | null)) setOpen(false);
+        }}
+      >
         <button
           type="button"
           id={`${id}-trigger`}
@@ -106,11 +119,11 @@ export function CitySelect({
           aria-haspopup="listbox"
           aria-expanded={open}
           aria-controls={open ? listId : undefined}
-          aria-labelledby={`${id}-label`}
+          aria-labelledby={`${id}-label ${id}-current`}
           aria-describedby={describedBy}
           onClick={() => setOpen((current) => !current)}
         >
-          <span>{value || messages.cityPlaceholder}</span>
+          <span id={`${id}-current`}>{value || messages.cityPlaceholder}</span>
           <i className="fa-solid fa-chevron-down" aria-hidden="true" />
         </button>
 
@@ -123,16 +136,22 @@ export function CitySelect({
               value={query}
               placeholder={messages.citySearch}
               aria-label={messages.citySearch}
+              role="combobox"
+              aria-expanded="true"
+              aria-autocomplete="list"
               aria-controls={listId}
+              aria-activedescendant={visible[activeIndex] ? `${listId}-option-${activeIndex}` : undefined}
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={onSearchKeyDown}
             />
-            <ul className="submit-city__list" role="listbox" id={listId} ref={listRef} aria-labelledby={`${id}-label`}>
+            <ul className="submit-city__list" role="listbox" id={listId} ref={listRef} tabIndex={-1} aria-labelledby={`${id}-label`}>
               {visible.map((city, index) => (
                 <li key={city} role="none">
                   <button
                     type="button"
                     role="option"
+                    id={`${listId}-option-${index}`}
+                    tabIndex={-1}
                     aria-selected={city === value}
                     className={`submit-city__option${index === activeIndex ? ' is-active' : ''}${city === value ? ' is-selected' : ''}`}
                     onMouseEnter={() => setActiveIndex(index)}

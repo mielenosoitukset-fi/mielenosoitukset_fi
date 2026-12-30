@@ -1,0 +1,1 @@
+- Kampanjasivun aikajanan tekstit, organisaatiosivun kirjautumislinkki ja huoltosivun linkit näkyvät nyt selvemmin (parempi kontrasti).

@@ -1,0 +1,1 @@
+- Admins get one page, "Ilmoitusasetukset", for waiting-work alerts: e-mail, Bark and SMS number with a confirmation code. The case list links to it.

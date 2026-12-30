@@ -1,0 +1,24 @@
+{% extends 'admin_base.html' %}
+{% from 'admin_V2/macros.html' import admin_page_hero %}
+{% set shown = version or rule %}
+{% block title %}{{ shown.title }} – {{ _('Moderaattoriohjeet') }} – Mielenosoitukset.fi{% endblock %}
+{% block main_content %}
+<section class="admin-page admin-workspace">
+  {{ admin_page_hero(
+    shown.title,
+    _('Versio %(n)s', n=shown.version),
+    _('Moderaattoriohjeet'),
+    [(_('Hallintapaneeli'), url_for('admin.admin_dashboard')), (_('Moderaattoriohjeet'), url_for('admin_moderation_rules.index')), (shown.title, none)],
+    back_url=url_for('admin_moderation_rules.index'),
+    back_label=_('Moderaattoriohjeet'),
+  ) }}
+  {% if version and version.version != rule.version %}
+  <div class="alert alert-warning" role="status">{{ _('Tämä on vanha versio %(n)s.', n=version.version) }} <a href="{{ url_for('admin_moderation_rules.view', slug=rule.slug) }}">{{ _('Näytä nykyinen versio %(n)s', n=rule.version) }}</a></div>
+  {% endif %}
+  <p class="muted">{{ _('Päivitetty') }} {{ (version.at if version else rule.updated_at)|datetimeformat("%d.%m.%Y %H:%M") }} · {{ version.author if version else rule.updated_by }}
+    · <a href="{{ url_for('admin_moderation_rules.history', slug=rule.slug) }}">{{ _('Versiohistoria') }}</a>
+    {% if can_edit and not version %} · <a href="{{ url_for('admin_moderation_rules.edit', slug=rule.slug) }}">{{ _('Muokkaa') }}</a>{% endif %}
+    · {{ _('Linkitetty tapauksiin: %(n)s', n=case_count) }}</p>
+  <article class="admin-section-card"><div class="admin-section-card__body rule-text">{{ shown.body }}</div></article>
+</section>
+{% endblock %}

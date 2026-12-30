@@ -15,11 +15,8 @@ def _governance_csrf_headers(client):
 def test_governance_overview_lives_in_hallinto(app, db, seeded_data):
     client = _client_for_user(app, seeded_data["admin_id"])
 
-    app.config["HALLINTO_URL"] = None
-    assert client.get("/admin/governance/").headers["Location"].endswith("/admin/dashboard")
     app.config["HALLINTO_URL"] = "https://hallinto.example.test/"
-    response = client.get("/admin/governance/")
-    assert response.status_code == 302 and response.headers["Location"] == "https://hallinto.example.test/"
+    assert client.get("/admin/governance/").status_code == 404
 
     page = client.get("/admin/dashboard").get_data(as_text=True)
     assert 'href="https://hallinto.example.test/"' in page
@@ -69,7 +66,7 @@ def test_legacy_board_pages_redirect_to_governance(app, seeded_data):
     assert audit_response.headers["Location"].endswith("/admin/governance/audit")
 
 
-def test_city_management_explains_unsaved_and_risky_changes(app, seeded_data):
+def test_city_management_has_no_switch_to_save(app, seeded_data):
     client = _client_for_user(app, seeded_data["admin_id"])
 
     response = client.get("/admin/cities/")
@@ -77,9 +74,9 @@ def test_city_management_explains_unsaved_and_risky_changes(app, seeded_data):
     assert response.status_code == 200
     page = response.get_data(as_text=True)
     assert "Käytössä tai sisältöä" in page
-    assert "Vain käytössä olevat" in page
-    assert "Tallentamattomia muutoksia" in page
-    assert "Olet poistamassa käytöstä kaupunkeja" in page
+    assert "Vain käytössä olevat" not in page
+    assert "Tallentamattomia muutoksia" not in page
+    assert "Olet poistamassa käytöstä kaupunkeja" not in page
 
 
 def test_admin_management_views_share_workspace_design(app, seeded_data):

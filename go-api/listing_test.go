@@ -99,10 +99,20 @@ func TestListingCacheCoalescingFreshnessAndBounds(t *testing.T) {
 	if _, stale, err := cache.get(ctx, query); err != nil || !stale {
 		t.Fatalf("failed refresh did not retain bounded stale result: stale=%t err=%v", stale, err)
 	}
-	if _, _, err := cache.get(ctx, query); err != nil || source.loads.Load() != 2 {
-		t.Fatal("failure backoff did not avoid another database read")
+	// The stale copy is answered at once; one background load runs and fails.
+	for source.loads.Load() < 2 {
+		time.Sleep(time.Millisecond)
 	}
-	cache.now = func() time.Time { return now.Add(121 * time.Second) }
+	time.Sleep(20 * time.Millisecond)
+	if _, _, err := cache.get(ctx, query); err != nil || source.loads.Load() != 2 {
+		t.Fatalf("failure backoff did not avoid another database read (loads=%d)", source.loads.Load())
+	}
+	// Older than the serve-stale window the copy is only used when the database fails.
+	cache.now = func() time.Time { return now.Add(listingServeStaleTTL + 10*time.Second) }
+	if _, stale, err := cache.get(ctx, query); err != nil || !stale {
+		t.Fatalf("old copy was not kept while the database failed: stale=%t err=%v", stale, err)
+	}
+	cache.now = func() time.Time { return now.Add(listingHardTTL + time.Second) }
 	if _, _, err := cache.get(ctx, query); err == nil {
 		t.Fatal("hard-expired public result was served")
 	}
@@ -137,7 +147,7 @@ func TestMongoListingVisibilityFiltersAndPagination(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer client.Disconnect(context.Background())
-	db := client.Database("moso_go_listing_test_" + bson.NewObjectID().Hex())
+	db := ciMongoDB(t, client, "moso_go_listing_test_"+bson.NewObjectID().Hex(), "main")
 	defer db.Drop(context.Background())
 	store := mongoStore{db.Collection("demonstrations"), client}
 	parent := bson.NewObjectID()
@@ -202,7 +212,7 @@ func TestMongoListingPagesWalkWithoutDuplicatesOrGaps(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer client.Disconnect(context.Background())
-	db := client.Database("moso_go_walk_test_" + bson.NewObjectID().Hex())
+	db := ciMongoDB(t, client, "moso_go_walk_test_"+bson.NewObjectID().Hex(), "main")
 	defer db.Drop(context.Background())
 	store := mongoStore{db.Collection("demonstrations"), client}
 	organization := bson.NewObjectID()

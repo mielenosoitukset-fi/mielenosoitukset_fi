@@ -1,0 +1,1 @@
+- Overdue and never-run background jobs now start 1 to 5 minutes after a restart instead of up to 17, so frequent deploys no longer keep pushing the last daily jobs (pride banner, fundraising reminders, campaign volunteers, preview) away.

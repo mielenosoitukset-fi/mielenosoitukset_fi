@@ -11,6 +11,7 @@ from datetime import timedelta
 from bson import ObjectId
 from pymongo import ReturnDocument
 
+from mielenosoitukset_fi.utils import public_cache
 from mielenosoitukset_fi.utils.time_utils import utcnow
 
 
@@ -148,11 +149,13 @@ def request_take_down(db, demo_id, user, reason, *, urgent, apply, actor):
     )
     if claimed is None:
         raise TakeDownReviewError("open", "A take-down request is already open")
+    public_cache.invalidate_public_demo(demo_oid)
     if urgent:
         try:
             apply(review["reason"])
         except Exception:
             db.demonstrations.update_one({"_id": demo_oid}, {"$unset": {REVIEW_FIELD: ""}})
+            public_cache.invalidate_public_demo(demo_oid)
             raise
         note = f"Kiireellinen poisto julkaisusta. Toisen ylläpitäjän vahvistus tarvitaan. Syy: {review['reason']}"
     else:
@@ -187,6 +190,7 @@ def confirm_take_down(db, demo_id, user, *, apply, actor):
         if review.get("status") in OPEN_STATES and review.get("requested_by") == user_id:
             raise TakeDownReviewError("same_admin", "The second admin must be someone else")
         raise TakeDownReviewError("no_request", "No take-down request is waiting")
+    public_cache.invalidate_public_demo(demo_oid)
     review = before[REVIEW_FIELD]
     if review["status"] == REQUESTED:
         try:
@@ -198,6 +202,7 @@ def confirm_take_down(db, demo_id, user, *, apply, actor):
                  "$unset": {f"{REVIEW_FIELD}.confirmed_by": "", f"{REVIEW_FIELD}.confirmed_by_name": "",
                             f"{REVIEW_FIELD}.confirmed_at": ""}},
             )
+            public_cache.invalidate_public_demo(demo_oid)
             raise
     _note(db, demo_oid, "take_down_confirmed",
           f"Toinen ylläpitäjä ({username}) vahvisti poiston julkaisusta.", actor,
@@ -220,6 +225,7 @@ def cancel_take_down_request(db, demo_id, user, *, actor):
     )
     if before is None:
         raise TakeDownReviewError("no_request", "No take-down request is waiting")
+    public_cache.invalidate_public_demo(demo_oid)
     review = before[REVIEW_FIELD]
     own = review.get("requested_by") == user_id
     note = (f"{username} perui poistopyyntönsä." if own

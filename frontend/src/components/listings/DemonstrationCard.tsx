@@ -1,13 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { clockLabel } from '../detail/content';
+import { clockLabel } from '../../lib/clock-label';
+import { formatIsoDate } from '../../app/format-date';
 import type { Demonstration, Friend, ListingProps } from './types';
-import { imageCandidates } from '../../lib/event-image';
+import { CARD_SIZES, cardVariants, imageCandidates } from '../../lib/event-image';
 
 /** Server rendering has no location; the render entry supplies the public origin. */
 function pageOrigin() {
   if (typeof window !== 'undefined') return window.location.origin;
   return (globalThis as { __MOSO_ORIGIN__?: string }).__MOSO_ORIGIN__ ?? '';
 }
+/**
+ * The site's "today" is Helsinki's day, as in the API: the server renders the
+ * badge by it, and a visitor's browser in another time zone hydrates the same.
+ */
+const helsinkiDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Helsinki' });
 export function internalHref(value: string) {
   try {
     const url = new URL(value, pageOrigin());
@@ -25,56 +31,90 @@ function inviteHref(href: string) {
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
-export type CardProps = Pick<ListingProps, 'seriesUrl' | 'detailUrl' | 'tagUrl' | 'authenticated' | 'attendanceEndpoint'> & {
+export type CardProps = Pick<ListingProps, 'seriesUrl' | 'detailUrl' | 'tagUrl' | 'authenticated' | 'attendanceEndpoint' | 'locale'> & {
   messages: Pick<ListingProps['messages'], 'startingFrom' | 'endTime' | 'cancelled' | 'today' | 'loginPrompt' | 'loadingFriends' | 'attendingSuffix' | 'invite'>;
 };
 
 /** Card image that tries the next stored image when one fails and drops the
- * image area when none load, instead of showing a broken picture (#579). */
-export function CardImage({ sources, alt }: { sources: string[]; alt: string }) {
+ * image area when none load, instead of showing a broken picture (#579).
+ *
+ * `priority` marks the list's first card, whose image is normally the page's
+ * largest contentful paint. A lazy image is requested only after the
+ * stylesheets have loaded and the page has been laid out; on a slow mobile
+ * connection that wait, plus competing downloads at the default low priority,
+ * delayed the first picture by several seconds (docs/performance/velocity/lcp-tail.md).
+ *
+ * `variants` are smaller copies of `variantsFor` (the card API's cover_image).
+ * They replace that picture only; if a copy fails, the original is tried next,
+ * then the remaining sources. `display: contents` keeps the img the flex item
+ * the card styles size. */
+/** Originals whose card copy failed in this page. A card mounted again, for
+ * example after a filter, goes straight to the original instead of asking for
+ * the failed copy once more. Only the browser adds to it (on an image error). */
+const failedCopies = new Set<string>();
+
+export function CardImage({ sources, alt, priority = false, variants, variantsFor }: {
+  sources: string[]; alt: string; priority?: boolean; variants?: unknown; variantsFor?: string;
+}) {
   const [index, setIndex] = useState(0);
+  const [variantFailed, setVariantFailed] = useState(false);
   const image = useRef<HTMLImageElement>(null);
   const src = sources[index];
+  const copies = !variantFailed && src !== undefined && src === variantsFor && !failedCopies.has(src)
+    ? cardVariants(variants) : null;
+  const fail = () => {
+    if (copies) { failedCopies.add(src!); setVariantFailed(true); } else setIndex(current => current + 1);
+  };
   useEffect(() => {
     // A server-rendered image may already have failed before hydration.
     const element = image.current;
-    if (element && element.complete && element.naturalWidth === 0) setIndex(current => current + 1);
-  }, [src]);
+    if (element && element.complete && element.naturalWidth === 0) fail();
+  }, [src, copies?.src]);
   if (!src) return null;
-  return <div className="demo-card-image"><img ref={image} src={src} alt={alt} loading="lazy"
-    onError={() => setIndex(current => current + 1)} /></div>;
+  const loading = priority ? 'eager' : 'lazy';
+  const fetchPriority = priority ? 'high' : undefined;
+  if (copies) {
+    return <div className="demo-card-image"><picture style={{ display: 'contents' }}>
+      <source type="image/webp" srcSet={copies.srcSet} sizes={CARD_SIZES} />
+      <img ref={image} src={copies.src} width={copies.width} height={copies.height} alt={alt}
+        loading={loading} fetchPriority={fetchPriority} onError={fail} />
+    </picture></div>;
+  }
+  return <div className="demo-card-image"><img ref={image} src={src} alt={alt}
+    loading={loading} fetchPriority={fetchPriority} onError={fail} /></div>;
 }
 
-export function DemonstrationCard({ event, props, friends }: {
-  event: Demonstration; props: CardProps; friends: Friend[] | null;
+export function DemonstrationCard({ event, props, friends, priority = false }: {
+  event: Demonstration; props: CardProps; friends: Friend[] | null; priority?: boolean;
 }) {
   const text = props.messages;
   const tags = Array.isArray(event.tags) ? event.tags.filter(tag => typeof tag === 'string') : [];
   const pride = tags.some(tag => tag.toLowerCase() === 'pride');
   const covers = imageCandidates(event);
   const href = eventHref(event, props);
-  const start = clockLabel(event.start_time_display) || clockLabel(event.start_time);
-  const end = clockLabel(event.end_time_display) || clockLabel(event.end_time);
+  const start = clockLabel(event.start_time_display, props.locale) || clockLabel(event.start_time, props.locale);
+  const end = clockLabel(event.end_time_display, props.locale) || clockLabel(event.end_time, props.locale);
   const clock = start ? (end ? `${start}–${end}` : `${start} ${text.startingFrom}`)
     : end ? `${text.endTime}: ${end}` : '';
-  const today = new Date();
-  const localDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-  return <div className={`grid-item demo-card${pride ? ' demo-card-pride' : ''}`}
-    data-demo-id={event._id} data-href={href} tabIndex={0} role="link" aria-label={event.title}
-    onKeyDown={event => { if (event.target === event.currentTarget && event.key === 'Enter') window.location.assign(href); }}
+  const today = helsinkiDate.format(new Date());
+  // The card is an article, not a link: its title link is the single keyboard stop, and the
+  // date, place and cancelled badge stay readable. The click handler only widens the mouse target.
+  return <article className={`grid-item demo-card${pride ? ' demo-card-pride' : ''}`}
+    data-demo-id={event._id} data-href={href}
     onClick={event => {
       if (!(event.target as Element).closest('a, button')) window.location.assign(href);
     }}>
     <div className="demo-card-badges">
       {event.cancelled && <span className="demo-badge cancelled-badge">{text.cancelled}</span>}
-      {event.date === localDate && <span className="demo-badge today-badge">{text.today}</span>}
+      {event.date === today && <span className="demo-badge today-badge">{text.today}</span>}
       {pride && <span className="demo-badge pride-badge">Pride</span>}
     </div>
-    {covers.length > 0 && <CardImage key={covers.join('\n')} sources={covers} alt={event.title || ''} />}
+    {covers.length > 0 && <CardImage key={covers.join('\n')} sources={covers} alt={event.title || ''} priority={priority}
+      variants={event.cover_variants} variantsFor={event.cover_image} />}
     <div className="demo-card-title"><a href={href}><span>{event.title}</span></a></div>
     <div className="demo-card-details">
       <div className="demo-card-date-time">
-        <span className="demo-card-date"><i className="fa-regular fa-calendar" aria-hidden="true" /> {event.formatted_date || event.date_display || event.date}</span>
+        <span className="demo-card-date"><i className="fa-regular fa-calendar" aria-hidden="true" /> {props.locale === 'en' && event.date ? formatIsoDate('en', event.date) : event.formatted_date || event.date_display || event.date}</span>
         {clock && <span className="demo-card-time"><i className="fa-regular fa-clock" aria-hidden="true" /> {clock}</span>}
       </div>
       <div className="demo-card-location-row">
@@ -92,11 +132,15 @@ export function DemonstrationCard({ event, props, friends }: {
           <span className="friends-text">{friends[0].name} {text.attendingSuffix}</span></div>
         : <a className="demo-card-no-friends" href={inviteHref(href)}><span className="plus-avatar">+</span><span className="invite-text">{text.invite}</span></a>}
     </div>}
-  </div>;
+  </article>;
 }
 
-/** One batch per mounted page. Eviction/unmount aborts only that page's request. */
-export function DemonstrationCards({ events, props }: { events: Demonstration[]; props: CardProps }) {
+/** One batch per mounted page. Eviction/unmount aborts only that page's request.
+ * `priorityFirst` loads the first card's image eagerly at high priority; pass it
+ * only for the batch at the top of the list, never for appended pages. */
+export function DemonstrationCards({ events, props, priorityFirst = false }: {
+  events: Demonstration[]; props: CardProps; priorityFirst?: boolean;
+}) {
   const [friends, setFriends] = useState<Record<string, Friend[]> | null>(null);
   useEffect(() => {
     if (!props.authenticated || !events.length) return;
@@ -125,6 +169,6 @@ export function DemonstrationCards({ events, props }: { events: Demonstration[];
     void load();
     return () => controller.abort();
   }, [events, props]);
-  return <>{events.map(event => <DemonstrationCard key={event._id} event={event} props={props}
-    friends={friends ? friends[event._id] || [] : null} />)}</>;
+  return <>{events.map((event, index) => <DemonstrationCard key={event._id} event={event} props={props}
+    friends={friends ? friends[event._id] || [] : null} priority={priorityFirst && index === 0} />)}</>;
 }

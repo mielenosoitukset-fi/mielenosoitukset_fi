@@ -1,0 +1,1 @@
+- When the public site is closed for a lockdown with edge caching on, only cached pages are emptied at Cloudflare, not every cached image.

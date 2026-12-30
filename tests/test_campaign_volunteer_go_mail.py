@@ -14,10 +14,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_go_welcome_mail_fixtures_match_the_flask_template():
-    env = Environment(
-        loader=FileSystemLoader(ROOT / "mielenosoitukset_fi/templates/emails"),
-        autoescape=select_autoescape(enabled_extensions=("html", "htm", "xml"), default_for_string=True),
-    )
+    from mielenosoitukset_fi.emailer.environment import make_email_environment
+
+    env = make_email_environment(loader=FileSystemLoader(ROOT / "mielenosoitukset_fi/templates/emails"))
     template = env.get_template("kampanja/welcome.html")
     cases = json.loads((ROOT / "go-api/testdata/campaign_volunteer_welcome.json").read_text(encoding="utf-8"))
     assert cases

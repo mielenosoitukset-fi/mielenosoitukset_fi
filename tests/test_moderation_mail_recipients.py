@@ -25,7 +25,7 @@ def test_escalation_retry_keeps_personal_links_and_skips_acknowledged_recipients
     from types import SimpleNamespace
     from mielenosoitukset_fi.scripts.escalate_city_assignments import _queue_escalation_email
     from mielenosoitukset_fi.utils.time_utils import utcnow
-    from jinja2 import Environment, FileSystemLoader
+    from mielenosoitukset_fi.emailer.environment import make_email_environment
     monkeypatch.setattr('mielenosoitukset_fi.utils.moderation_mail.national_recipients', lambda db: [
         {'email': 'alice@example.test'}, {'email': 'bob@example.test'}])
     demo_id = seeded_data['pending_demo_id']
@@ -37,7 +37,7 @@ def test_escalation_retry_keeps_personal_links_and_skips_acknowledged_recipients
         if len(attempts) == 2:
             raise RuntimeError('temporary delivery failure')
         return True
-    sender = SimpleNamespace(_instance_id='qa', _env=Environment(loader=FileSystemLoader('mielenosoitukset_fi/templates/emails')),
+    sender = SimpleNamespace(_instance_id='qa', _env=make_email_environment(),
                              send_email=send)
     with app.test_request_context():
         assert not _queue_escalation_email(sender, db, demo, 24)
@@ -47,3 +47,20 @@ def test_escalation_retry_keeps_personal_links_and_skips_acknowledged_recipients
     assert attempts == ['alice@example.test', 'bob@example.test', 'bob@example.test']
     final = db.demonstrations.find_one({'_id': demo_id})['city_assignment']['escalation_delivery']
     assert final['messages'] == saved['messages'] and final['delivered_indices'] == [0, 1]
+
+
+def test_only_delivered_recipients_are_covered_after_retries_run_out(db, seeded_data):
+    from mielenosoitukset_fi.utils.moderation_mail import MAX_ATTEMPTS, initial_recipients
+
+    demo_id = seeded_data["pending_demo_id"]
+    db.demo_notifications_queue.insert_one({
+        "demo_id": str(demo_id), "notification_type": "initial_submission",
+        "status": "error", "attempts": MAX_ATTEMPTS, "delivered_indices": [0],
+        "messages": [{"recipients": ["alice@example.test"]}, {"recipients": ["bob@example.test"]}],
+    })
+    for kind in ("go_confirmation", "admin_pending_reminder"):
+        db.demo_notifications_queue.insert_one({
+            "demo_id": demo_id, "notification_type": kind, "status": "completed",
+            "messages": [{"recipients": ["bob@example.test"]}],
+        })
+    assert initial_recipients(db, demo_id) == {"alice@example.test"}

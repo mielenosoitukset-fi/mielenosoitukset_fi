@@ -1,0 +1,1 @@
+- Ilmoituslomake: jokaisessa vaiheessa kerrotaan, että tähdellä merkityt kentät ovat pakollisia. Nimi ja sähköposti täyttyvät puhelimen ehdotuksista. Ruudunlukija ei enää lue tähteä erikseen. Päällekkäisyysikkunan painike on nyt "Peruuta lähetys", jotta se ei näytä ilmoituksen poistamiselta. Ohjeteksteissä sana "tagit" on vaihdettu sanaan "aiheet".

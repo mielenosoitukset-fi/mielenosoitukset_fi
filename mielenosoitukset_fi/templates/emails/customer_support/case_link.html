@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ _("Uusi linkki ilmoituksesi viesteihin") }}</title>
+    <style>
+        body { font-family: Arial, sans-serif; line-height: 1.6; background-color: #f8f8f8; color: #333; padding: 20px; }
+        .container { max-width: 700px; margin: 0 auto; background-color: #fff; border-radius: 8px; padding: 30px; }
+        .button { display: inline-block; background-color: #0033A0; color: #ffffff; padding: 12px 20px; border-radius: 6px; text-decoration: none; }
+        .small { font-size: 13px; color: #555; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>{{ _("Uusi linkki ilmoituksesi viesteihin") }}</h2>
+        {% if demo_title %}
+        <p>{% trans trimmed %}Hei! Pyysit uuden linkin ilmoituksesi "{{ demo_title }}" viesteihin.{% endtrans %}</p>
+        {% else %}
+        <p>{% trans trimmed %}Hei! Pyysit uuden linkin ilmoituksesi viesteihin.{% endtrans %}</p>
+        {% endif %}
+        <p><a class="button" href="{{ page_url }}">{{ _("Avaa viestit") }}</a></p>
+        <p class="small">{% trans trimmed %}Linkki on henkilökohtainen ja voimassa {{ valid_days }} päivää. Älä jaa sitä muille: sillä näkee tämän ilmoituksen viestit ja vastaukset ja voi vastata niihin. Aiemmat linkit lakkasivat toimimasta.{% endtrans %}</p>
+        <p class="small">{% trans trimmed %}Tämä viesti liittyy ilmoitukseesi (tapaus #{{ running_num }}). Jos et pyytänyt uutta linkkiä, voit jättää viestin huomiotta.{% endtrans %}</p>
+        <p>{% trans trimmed %}Ystävällisin terveisin<br>Mielenosoitukset.fi-tiimi{% endtrans %}</p>
+    </div>
+</body>
+</html>

@@ -103,9 +103,8 @@ def test_ordinary_and_scoped_users_cannot_publish(user_client, admin_client, app
     db.memberships.update_one(
         {'user_id': seeded_data['user_id']}, {'$addToSet': {'permissions': 'KAMPANJA'}}
     )
-    page = scoped.get('/admin/kampanja/')
-    assert page.status_code == 200
-    assert 'name="publication"' not in page.get_data(as_text=True)
+    # The campaign is site-wide, so a membership right no longer opens its admin page either.
+    assert scoped.get('/admin/kampanja/').status_code == 403
     assert _publish(scoped, token='scoped-session-token').status_code == 403
     assert db.campaign_settings.find_one({'_id': 'public_pages'}) is None
 

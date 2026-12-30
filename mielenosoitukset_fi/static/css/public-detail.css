@@ -12,6 +12,12 @@
   font-size:1rem;
   line-height:1.6
 }
+/* The event loads after the shell paints. Reserve the viewport in every state so
+   the footer never shows above the fold and then jumps when the event arrives. */
+.public-detail-main:not(.demo-preview-embed) > .public-detail {
+  min-height:100vh;
+  min-height:100svh
+}
 .public-detail * {
   box-sizing:border-box
 }
@@ -283,7 +289,17 @@
 .detail-organizers a {
   display:inline-flex;
   gap:.5rem;
-  align-items:center
+  align-items:center;
+  min-height:44px
+}
+.detail-organizers a.detail-organizer__mail {
+  flex-wrap:wrap;
+  min-height:44px;
+  overflow-wrap:anywhere
+}
+.detail-organizer__address {
+  color:var(--product-text-muted);
+  font-size:.9rem
 }
 .detail-tags {
   display:flex;
@@ -292,6 +308,9 @@
   margin:1.5rem 0
 }
 .detail-tags a {
+  display:inline-flex;
+  align-items:center;
+  min-height:44px;
   background:var(--product-primary-soft);
   border-radius:6px;
   padding:.35rem .65rem;
@@ -305,6 +324,11 @@
 }
 .detail-route li+li {
   margin-top:.6rem
+}
+.detail-location > a {
+  display:inline-flex;
+  align-items:center;
+  min-height:44px
 }
 .detail-aside .detail-button {
   width:100%;
@@ -357,10 +381,15 @@
   background:var(--product-surface-muted);
   cursor:zoom-in
 }
+/* Keep room for the picture before its size is known. On a first screen the
+   gallery starts low enough that a 4:3 box already puts the description below
+   the fold, so the picture arriving moves nothing in view. Once the picture's
+   own size is known it is used, so every picture keeps the full width. */
 .detail-gallery__cover img {
   display:block;
   width:100%;
   height:auto;
+  aspect-ratio:auto 4 / 3;
   max-height:530px;
   object-fit:contain
 }
@@ -416,23 +445,101 @@
   overflow-wrap:anywhere
 }
 .detail-series {
-  margin-bottom:1.5rem
+  margin:1rem 0 1.5rem
 }
-.detail-series h2 {
-  font-size:1rem;
-  margin-bottom:.75rem
+.detail-related {
+  margin:1rem 0 .5rem;
+  padding:.75rem 1rem;
+  border:1px solid var(--product-border);
+  border-left:4px solid var(--product-primary);
+  border-radius:8px;
+  background:var(--product-surface);
+  color:var(--product-text)
+}
+.detail-related ul {
+  display:flex;
+  flex-direction:column;
+  gap:.4rem;
+  margin:.4rem 0 0;
+  padding:0;
+  list-style:none
+}
+.detail-related li {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:baseline;
+  gap:.15rem .75rem
+}
+.detail-related a {
+  display:inline-block;
+  min-height:44px;
+  padding:.65rem 0;
+  font-weight:650;
+  overflow-wrap:anywhere
+}
+.detail-related a.is-cancelled {
+  text-decoration:line-through
+}
+.detail-related small {
+  color:var(--product-text-muted);
+  opacity:.85
+}
+.detail-series__next {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:.5rem .9rem;
+  margin:0 0 .75rem
+}
+.detail-series__more,.detail-series__past {
+  margin:.25rem 0 0
+}
+.detail-series summary {
+  list-style:none;
+  display:flex;
+  align-items:center;
+  min-height:44px;
+  padding:.4rem .2rem;
+  cursor:pointer;
+  font-weight:650;
+  color:var(--product-text)
+}
+.detail-series__past {
+  margin-left:.25rem
 }
 .detail-series__items {
   display:flex;
+  flex-wrap:wrap;
   gap:.6rem;
-  overflow:auto;
   padding:.3rem .15rem .65rem
 }
-.detail-series__items a {
+.detail-series summary::before {
+  content:"";
+  flex:0 0 auto;
+  width:.55rem;
+  height:.55rem;
+  margin-right:.7rem;
+  border-right:3px solid currentColor;
+  border-bottom:3px solid currentColor;
+  transform:rotate(-45deg)
+}
+.detail-series details[open]>summary::before {
+  transform:rotate(45deg)
+}
+.detail-series summary::-webkit-details-marker {
+  display:none
+}
+.detail-series summary:focus-visible {
+  outline:3px solid var(--product-primary);
+  outline-offset:2px;
+  border-radius:8px
+}
+.detail-series a {
   display:flex;
   flex-direction:column;
   flex:0 0 auto;
   gap:.1rem;
+  min-height:44px;
   padding:.65rem .9rem;
   border:1px solid var(--product-border);
   border-radius:8px;
@@ -441,16 +548,16 @@
   color:var(--product-text);
   font-weight:650
 }
-.detail-series__items a[aria-current] {
+.detail-series a[aria-current] {
   border-color:var(--product-primary);
   background:var(--product-primary-soft)
 }
-.detail-series__items small {
+.detail-series small {
   font-weight:400;
   color:var(--product-text-muted)
 }
-.detail-series__items .is-cancelled {
-  opacity:.7
+.detail-series .is-cancelled {
+  border-style:dashed
 }
 .detail-error,.detail-loading {
   padding:2rem;
@@ -569,7 +676,7 @@
 .detail-form input:not([type=checkbox]),.detail-form textarea { width:100%;min-height:44px;padding:.7rem;border:1px solid var(--product-border);border-radius:7px;background:var(--product-surface);color:var(--product-text);font:inherit; }
 .detail-form textarea { resize:vertical; }
 .detail-checkbox { display:flex;align-items:center;gap:.7rem;min-height:44px;font-weight:400!important; }
-.detail-checkbox input { flex-shrink:0;width:18px;height:18px;accent-color:var(--product-primary); }
+.detail-checkbox input { flex-shrink:0;width:24px;height:24px;accent-color:var(--product-primary); }
 .detail-friend-list { max-height:40vh;overflow-y:auto; }
 .detail-feedback { padding:.75rem 0;margin:.75rem 0 0;overflow-wrap:anywhere; }
 .detail-feedback.is-success { color:var(--product-success); }

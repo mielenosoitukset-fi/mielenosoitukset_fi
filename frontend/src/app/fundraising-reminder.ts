@@ -1,3 +1,7 @@
+import type { AppLocale } from './config';
+import { serverMessage } from './server-messages.ts';
+import { copyFor, type Widen } from './locale.ts';
+
 /**
  * Fundraising opening reminder: copy and request helpers. The consent text
  * version must match `reminderConsentVersion` in go-api/fundraising_reminder.go;
@@ -32,20 +36,35 @@ export function readReminderLink(search: string, hash: string): { mode: Reminder
 
 export type ReminderResult = { ok: boolean; status: number; message: string };
 
-async function post(path: string, body: Record<string, unknown>): Promise<ReminderResult> {
+async function post(path: string, body: Record<string, unknown>, locale: AppLocale = 'fi'): Promise<ReminderResult> {
   try {
     const response = await fetch(path, {
       method: 'POST', credentials: 'omit', cache: 'no-store',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(body),
     });
-    const data = await response.json().catch(() => ({})) as { message?: unknown };
-    return { ok: response.ok, status: response.status, message: typeof data.message === 'string' ? data.message : '' };
+    const data = await response.json().catch(() => ({})) as { message?: unknown; code?: unknown };
+    return { ok: response.ok, status: response.status, message: typeof data.message === 'string' ? serverMessage(locale, data.code, data.message) : '' };
   } catch {
     return { ok: false, status: 0, message: '' };
   }
 }
 
-export const confirmReminder = (token: string) => post(`${reminderPath}/confirm`, { token });
+export const confirmReminder = (token: string, locale: AppLocale = 'fi') => post(`${reminderPath}/confirm`, { token }, locale);
 
-export const removeReminder = (token: string) => post(`${reminderPath}/unsubscribe`, { token });
+export const removeReminder = (token: string, locale: AppLocale = 'fi') => post(`${reminderPath}/unsubscribe`, { token }, locale);
+
+const reminderCopyEn: Widen<typeof reminderCopy> = {
+  error: 'The subscription could not be sent. Try again in a moment.',
+  confirmTitle: 'Confirm the reminder subscription',
+  confirmIntro: 'Confirm the subscription by pressing the button. After that you will get one message when the fundraiser starts.',
+  confirmButton: 'Confirm subscription',
+  confirmed: 'The subscription is confirmed. We will send you one message when the fundraiser starts.',
+  removeTitle: 'Delete your email address',
+  removeIntro: 'When you press the button, we delete your address and all the data linked to it. You will no longer get messages from this subscription.',
+  removeButton: 'Delete my address',
+  removed: 'Your address has been deleted. You will no longer get messages from this subscription.',
+  badLink: 'The link is not valid. Open it again from the email message.',
+};
+
+export const reminderCopyFor = (locale: AppLocale) => copyFor(locale, reminderCopy, reminderCopyEn);

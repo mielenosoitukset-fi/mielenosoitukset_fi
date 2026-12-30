@@ -1,0 +1,17 @@
+# p95 field budgets per route family (page_type in web_vitals_daily).
+# Low-volume routes are judged by synthetic runs until they reach the sample
+# minimums in acceptance-criteria.yaml. Routes already inside budget must not
+# regress.
+routes:
+  - {route: "/", page_type: index, TTFB: 300, LCP: 1500, INP: 100, CLS: 0.05, ssr: false}
+  - {route: "/demonstration/:id", page_type: demonstration, TTFB: 350, LCP: 1500, INP: 100, CLS: 0.05, ssr: false}
+  - {route: "/demonstrations", page_type: demonstrations, TTFB: 350, LCP: 1500, INP: 100, CLS: 0.10, ssr: true}
+  - {route: "/city/:city", page_type: city, TTFB: 350, LCP: 1500, INP: 100, CLS: 0.10, ssr: true}
+  - {route: "/calendar/*", page_type: calendar, TTFB: 400, LCP: 1500, INP: 100, CLS: 0.10, ssr: false}
+  - {route: "/mielenosoitukset-tanaan", page_type: today, TTFB: 300, LCP: 1500, INP: 100, CLS: 0.10, ssr: false}
+  - {route: "/organization/:id", page_type: organization, TTFB: 500, LCP: 1500, INP: 100, CLS: 0.10, ssr: unknown}
+  - {route: "/tag/:tag", page_type: tag, TTFB: 500, LCP: 1500, INP: 100, CLS: 0.10, ssr: true}
+  - {route: "/submit", page_type: submit, TTFB: 500, LCP: 1500, INP: 150, CLS: 0.10, ssr: false}
+  - {route: "/cities", page_type: cities, TTFB: 350, LCP: 1200, INP: 100, CLS: 0.10, ssr: true}
+# "ssr" = whether production HTML contained the page's essential text on
+# 2026-12-11 (checked with curl; script and noscript stripped).

@@ -1,0 +1,2 @@
+- Pienkeräyksen palkin teksti ei enää mene painikkeiden päälle kapealla puhelimella (320 px); teksti rivittyy kahdelle riville.
+- Ilmoituslomakkeen kuvauskentän työkalurivin painikkeet (lihavointi, kursivointi, linkki, lainaus, listat) on nimetty suomeksi ruudunlukijalle englannin sijaan.

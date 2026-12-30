@@ -1,0 +1,1 @@
+- »Siirry sisältöön» -linkki on nyt ensimmäinen kohde näppäimistöllä ja ruudunlukijalla, myös keräysbannerin edellä.

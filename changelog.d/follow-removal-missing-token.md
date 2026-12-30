@@ -1,0 +1,1 @@
+- A cut or incomplete follow-removal link now says that the address was not removed and gives the support address, in English and Finnish. The Finnish text now also says the address was not removed.

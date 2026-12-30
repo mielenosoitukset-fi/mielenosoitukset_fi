@@ -1,0 +1,1 @@
+- Questions to reporters inside cases are now on by default. A reporter whose link expired or was replaced can ask for a new link to the address already on the case; links stop working when the case closes (issue #976).

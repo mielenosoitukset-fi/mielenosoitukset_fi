@@ -135,6 +135,7 @@ func (a *API) handler() http.Handler {
 	mux.HandleFunc("GET /api/calendar/{year}/{month}", a.getCalendar)
 	mux.HandleFunc("GET /api/calendar/{year}", a.getCalendar)
 	mux.HandleFunc("GET /api/demonstrations/{id}", a.getDemonstrationCached)
+	mux.HandleFunc("GET /api/demonstrations/{id}/related", a.getRelated)
 	mux.HandleFunc("GET /api/series/{parent}", a.getSeries)
 	mux.HandleFunc("GET /api/organizations/{id}", a.getOrganization)
 	mux.HandleFunc("GET /api/home", a.getHomeCached)
@@ -211,7 +212,7 @@ func main() {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	// Every write through this client is recorded in audit_events (audit_trail.go).
-	client, err := mongo.Connect(options.Client().ApplyURI(uri).SetMaxPoolSize(20).SetServerSelectionTimeout(3 * time.Second).SetMonitor(audit.monitor()))
+	client, err := mongo.Connect(options.Client().ApplyURI(uri).SetMaxPoolSize(20).SetServerSelectionTimeout(3 * time.Second).SetMonitor(combineMonitors(audit.monitor(), timingMonitor())))
 	if err == nil {
 		err = client.Ping(ctx, nil)
 	}
@@ -232,6 +233,13 @@ func main() {
 	// stop before the client closes.
 	cache := newCachedDetailStore(mongoStore{client.Database(database).Collection("demonstrations"), client})
 	defer cache.Close()
+	// Edge-cached public HTML (off unless EDGE_PURGE_ENABLED=on). Detail pages
+	// whose public version changed, or that stopped being public, are purged
+	// from the batch comparison, so writers that only bump updated_at are
+	// covered too.
+	purger := newEdgePurger(edgePurgeConfigFromEnv())
+	detailsChanged := func(ids []bson.ObjectID) { purger.purgeDemonstrations(ids) }
+	cache.detailsChanged.Store(&detailsChanged)
 	if err := cache.StartBatchRefresh(); err != nil {
 		log.Print("Batch refresh disabled: ", err)
 	}
@@ -252,6 +260,36 @@ func main() {
 		shared = redisCache
 	}
 
+	// Any change to a demonstration, from any writer, refreshes the public caches within seconds.
+	var changeHooks []func()
+	if clearer, ok := shared.(namespaceClearer); ok {
+		changeHooks = append(changeHooks, func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+			defer cancel()
+			if err := clearer.clear(ctx); err != nil {
+				log.Print("Cache watch: shared cache clear failed")
+			}
+		})
+	}
+	// Any watched change empties every cached event page.
+	changeHooks = append(changeHooks, func() { purger.purgeTags("html-events") })
+	warmerOrigin := ""
+	// The most-read pages are asked for again once the purge has run (off
+	// unless EDGE_WARM_ENABLED=on; warming without purging is never safe to
+	// rely on, so it needs the purger).
+	if purger != nil && len(purger.cfg.FrontURLs) > 0 {
+		warmerOrigin = purger.cfg.FrontURLs[0]
+	}
+	if warmer := newEdgeWarmer(edgeWarmEnabledFromEnv() && purger != nil, warmerOrigin); warmer != nil {
+		warmCtx, stopWarm := context.WithCancel(context.Background())
+		defer stopWarm()
+		warmer.run(warmCtx)
+		changeHooks = append(changeHooks, warmer.contentChanged)
+	}
+	if err := cache.StartChangeWatch(changeHooks...); err != nil {
+		log.Print("Cache watch disabled: ", err)
+	}
+
 	submissionConfig, err := submissionConfigFromEnv()
 	if err != nil {
 		log.Fatal("Public submission configuration is invalid")
@@ -263,6 +301,7 @@ func main() {
 	reminder := startFundraisingReminder(client.Database(database), submissionConfig)
 	handler = fundraisingReminderHandler(handler, client.Database(database), submissionConfig, reminder)
 	handler = prideBannerHandler(handler, client.Database(database), submissionConfig, startPrideBannerSignup(client.Database(database), submissionConfig))
+	handler = followHandler(handler, client.Database(database), submissionConfig, startFollowSignup(client.Database(database), submissionConfig))
 	handler = openingInterestHandler(handler, client.Database(database), submissionConfig, startOpeningInterestSignup(client.Database(database), submissionConfig))
 	authConfig, err := authBridgeConfigFromEnv()
 	if err != nil {
@@ -281,7 +320,7 @@ func main() {
 	handler = fundraisingDetails(handler, os.Getenv("FUNDRAISING_DETAILS_FILE"), reminder)
 	handler = campaignPublication(handler, readCampaignPublication(client.Database(database)))
 	handler = cancellationLinkHandler(handler, readCancellationLink(client.Database(database)))
-	handler = publicAvailability(handler, readPublicLockdown(client.Database(database)))
+	handler = publicAvailability(handler, readPublicLockdown(client.Database(database)), purger.purgeLockdown)
 	if submissionConfig.Origin != "" {
 		indexContext, cancelIndexCheck := context.WithTimeout(context.Background(), 3*time.Second)
 		indexError := checkSubmissionIndexes(indexContext, client.Database(database))
@@ -293,7 +332,10 @@ func main() {
 		defer stopRecovery()
 		go runSubmissionRecovery(withAuditJob(recoveryContext, "submission-recovery"), client.Database(database))
 	}
+	handler = cacheInvalidateHandler(handler, cacheInvalidateTokenFromEnv(), cache, shared, invalidatePurgeHook(purger))
+	handler = edgePurgeTriggerHandler(handler, cacheInvalidateTokenFromEnv(), purger)
 	handler = auditRequestHandler(handler)
+	handler = serverTimingHandler(handler)
 	server := &http.Server{Addr: env("API_ADDR", "127.0.0.1:8080"), Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024}
 	shutdownDone := make(chan struct{})
 	stopped := make(chan os.Signal, 1)
@@ -314,8 +356,15 @@ func main() {
 func writeError(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, map[string]string{"error": message})
 }
+
+// writeCodedError is writeError plus a stable snake_case `code` the React pages word per language.
+func writeCodedError(w http.ResponseWriter, status int, code, message string) {
+	writeJSON(w, status, map[string]string{"error": message, "code": code})
+}
 func writeJSON(w http.ResponseWriter, status int, value any) {
+	started := time.Now()
 	data, err := json.Marshal(value)
+	recordEncode(w, time.Since(started))
 	if err != nil {
 		status = 500
 		data = []byte(`{"error":"response unavailable"}`)

@@ -4,6 +4,9 @@
 <link rel="preload" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
 {% endblock %}
+{% block title %}{{ _('Tulevat mielenosoitukset Suomessa | Mielenosoitukset.fi') }}{% endblock %}
+{% block og_title %}{{ _('Tulevat mielenosoitukset Suomessa | Mielenosoitukset.fi') }}{% endblock %}
+{% block twitter_title %}{{ _('Tulevat mielenosoitukset Suomessa | Mielenosoitukset.fi') }}{% endblock %}
 {% block main_class %}public-layout-wide{% endblock %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">{% endblock %}
 {% block content %}

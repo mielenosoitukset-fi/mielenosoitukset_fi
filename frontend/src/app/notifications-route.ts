@@ -1,6 +1,7 @@
 // The "all notifications" page, GET /api/notifications/all (the URL the header menu links to).
 // The list and the mark-read action stay on the unchanged Flask JSON endpoints; Flask
 // decides which notices the signed-in account may see (case scope, assignments).
+import { formatDateTimeEn } from './format-date.ts';
 export const notificationsPath = '/api/notifications/all';
 /** How many notices the page asks for; the Flask list endpoint caps `limit` at the same value. */
 export const notificationsPageLimit = 50;
@@ -20,6 +21,27 @@ export const notificationsCopy = {
   unread: 'Lukematon',
   noscript: 'Ilmoitukset näkyvät, kun JavaScript on käytössä.',
 };
+
+export type NotificationsCopy = { [K in keyof typeof notificationsCopy]: string };
+
+/** English copy. Swedish keeps the Finnish copy until a translator supplies it. */
+export const notificationsCopyEn: NotificationsCopy = {
+  title: 'All notifications',
+  lead: 'Notifications about invitations, friend requests and changes to demonstrations you follow.',
+  loading: 'Loading notifications…',
+  empty: 'No notifications',
+  unavailable: 'Could not load notifications.',
+  retry: 'Try again',
+  loginLead: 'Sign in to see your notifications.',
+  login: 'Sign in',
+  markRead: 'Mark all as read',
+  marking: 'Marking…',
+  markError: 'Could not mark notifications as read.',
+  unread: 'Unread',
+  noscript: 'Notifications are shown when JavaScript is enabled.',
+};
+
+export const notificationsCopyFor = (locale: string = 'fi'): NotificationsCopy => locale === 'en' ? notificationsCopyEn : notificationsCopy;
 
 export type Notice = { id: string; type: string; link: string; message: string; time: string; read: boolean };
 
@@ -57,5 +79,6 @@ export function classifyNoticesResponse(response: { status: number; type?: strin
 export function formatNoticeTime(value: string, locale: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
+  if (locale === 'en') return formatDateTimeEn(date);
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Helsinki' }).format(date);
 }

@@ -7,6 +7,7 @@ from io import BytesIO
 
 from flask import current_app
 
+from mielenosoitukset_fi.utils import public_cache
 from mielenosoitukset_fi.utils.time_utils import utcnow
 from mielenosoitukset_fi.utils.cities import normalize_city_key
 from mielenosoitukset_fi.utils.city_assignment import active_city_admins_for_city, assign_demo_to_city
@@ -14,6 +15,7 @@ from mielenosoitukset_fi.utils.classes import Case
 from mielenosoitukset_fi.utils.demo_cancellation import cancellation_link_messages
 from mielenosoitukset_fi.utils.s3 import upload_image_fileobj
 from mielenosoitukset_fi.utils.moderation_mail import personalize_moderation_messages
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 
 def _prepare_media(db, record, demo):
@@ -41,6 +43,7 @@ def _prepare_media(db, record, demo):
             {"$set": {"img": photo, "cover_picture": photo, "gallery_images": [photo],
                       "cover_source": "user", "last_modified": utcnow()}},
         )
+        public_cache.invalidate_public_demo(demo["_id"])
 
 
 def _prepare_messages(db, record, demo, submitter):
@@ -60,7 +63,7 @@ def _prepare_messages(db, record, demo, submitter):
         assignment = assign_demo_to_city(
             db, demo["_id"], city, admins,
             template_name="admin_demo_city_assignment.html",
-            subject=f"Uusi mielenosoitus odottaa hyväksyntää: {demo.get('city', '')}",
+            subject=email_subject("Uusi mielenosoitus odottaa hyväksyntää: %(city)s", city=demo.get('city', '')),
             context=context,
             escalate_after_hours=current_app.config.get("CITY_ASSIGNMENT_ESCALATION_HOURS", 24),
         )

@@ -55,10 +55,9 @@ SCENARIOS = [
 
 
 def _env():
-    return Environment(
-        loader=FileSystemLoader(str(EMAIL_DIR)),
-        autoescape=select_autoescape(enabled_extensions=("html", "htm", "xml"), default_for_string=True),
-    )
+    from mielenosoitukset_fi.emailer.environment import make_email_environment
+
+    return make_email_environment(loader=FileSystemLoader(str(EMAIL_DIR)))
 
 
 @pytest.fixture

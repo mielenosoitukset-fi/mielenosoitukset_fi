@@ -1,9 +1,11 @@
 // Login page, GET /users/auth/login. Only the page moves to React: the password POST, the
 // MFA step, throttling, the passkey API, the god flow and every redirect after sign-in stay
 // in Flask, which still decides where a signed-in visitor goes (see loginLegacyLocation).
+import type { AppLocale } from './config';
 export const loginPath = '/users/auth/login';
 export const loginApi = {
   mfaCheck: '/users/auth/2fa_check',
+  smsCode: '/users/auth/sms_code',
   resendConfirmation: '/users/auth/resend_confirmation',
   passwordReset: '/users/auth/password_reset_request',
   passkeyOptions: '/users/auth/api/v2/passkeys/login/options',
@@ -24,7 +26,7 @@ export const loginCopy = {
   remember: 'Muista minut',
   forgot: 'Unohtuiko salasana?',
   submit: 'Kirjaudu sisään',
-  helpTitle: 'Tarvitsetko apua tilillesi pääsyssä?',
+  helpTitle: 'Tarvitsetko apua kirjautumisessa?',
   register: 'Luo uusi tili',
   resend: 'Lähetä uusi vahvistuslinkki',
   resendLead: 'Syötä sähköposti tai käyttäjänimi. Lähetämme uuden vahvistuslinkin, jos tili löytyy.',
@@ -37,9 +39,14 @@ export const loginCopy = {
   mfaLabel: 'Vahvistuskoodi',
   mfaHint: 'Avaa todennussovelluksesi ja syötä näkyvä koodi.',
   mfaSubmit: 'Vahvista ja kirjaudu',
+  sms: 'Lähetä koodi tekstiviestinä',
+  smsBusy: 'Lähetetään…',
+  smsHint: 'Käytä tätä, jos et pääse todennussovellukseesi. Koodi lähetetään tilillesi vahvistettuun numeroon.',
+  smsSent: 'Jos tilillesi on vahvistettu puhelinnumero, lähetimme siihen koodin. Se on voimassa 5 minuuttia. Syötä se samaan kenttään.',
+  smsFailed: 'Koodin lähetys epäonnistui. Kirjaudu uudelleen ja yritä hetken kuluttua.',
   back: 'Takaisin kirjautumiseen',
   unsupportedPasskey: 'Selaimesi ei tue passkey-kirjautumista.',
-  loginSuccess: 'Kirjautuminen onnistui! Ohjataan…',
+  loginSuccess: 'Kirjautuminen onnistui. Ohjataan eteenpäin…',
   invalidCredentials: 'Virheellinen käyttäjänimi tai salasana',
   loginError: 'Kirjautumisessa tapahtui virhe. Yritä uudelleen.',
   unverified: 'Sähköposti on vahvistamatta. Lähetimme uuden vahvistuslinkin.',
@@ -47,6 +54,50 @@ export const loginCopy = {
   passkeyOptionsFailed: 'Passkey-asetuksia ei saatu haettua',
   passkeyFailed: 'Kirjautuminen passkeyllä epäonnistui',
 };
+
+export const loginCopyEn: Record<keyof typeof loginCopy, string> = {
+  title: 'Sign in',
+  lead: 'Sign in to manage your submissions, organizations and account.',
+  passkey: 'Continue with a passkey',
+  passkeyHint: 'If a passkey is saved on your device, your browser may also suggest it in the username field.',
+  divider: 'or with a password',
+  username: 'Username',
+  usernamePlaceholder: 'Enter your username',
+  password: 'Password',
+  passwordPlaceholder: 'Password',
+  showPassword: 'Show password',
+  remember: 'Remember me',
+  forgot: 'Forgot your password?',
+  submit: 'Sign in',
+  helpTitle: 'Need help signing in?',
+  register: 'Create a new account',
+  resend: 'Send a new confirmation link',
+  resendLead: 'Enter your email or username. We will send a new confirmation link if the account exists.',
+  resendLabel: 'Email or username',
+  resendSubmit: 'Send link',
+  close: 'Close',
+  resendHint: 'Check your spam folder too. The link expires, so we always send a new one.',
+  mfaTitle: 'Two-factor authentication',
+  mfaLead: 'Enter the 6-digit code from your authenticator app.',
+  mfaLabel: 'Verification code',
+  mfaHint: 'Open your authenticator app and enter the code shown.',
+  mfaSubmit: 'Verify and sign in',
+  sms: 'Send the code by text message',
+  smsBusy: 'Sending…',
+  smsHint: 'Use this if you cannot reach your authenticator app. The code is sent to the verified number on your account.',
+  smsSent: 'If your account has a verified phone number, we sent a code to it. It is valid for 5 minutes. Enter it in the same field.',
+  smsFailed: 'Sending the code failed. Sign in again and try again in a moment.',
+  back: 'Back to sign-in',
+  unsupportedPasskey: 'Your browser does not support passkey sign-in.',
+  loginSuccess: 'Signed in. Redirecting…',
+  invalidCredentials: 'Incorrect username or password',
+  loginError: 'Something went wrong while signing in. Please try again.',
+  unverified: 'Your email is not confirmed. We sent you a new confirmation link.',
+  throttled: 'Too many failed sign-in attempts. Try again in 15 minutes.',
+  passkeyOptionsFailed: 'Could not load the passkey options',
+  passkeyFailed: 'Passkey sign-in failed',
+};
+export const loginCopyFor = (locale: AppLocale): Record<keyof typeof loginCopy, string> => locale === 'en' ? loginCopyEn : loginCopy;
 
 /** Same-origin path or "/". Defence in depth: Flask already normalises its own redirects. */
 export function safeRedirect(value: unknown): string {
@@ -103,6 +154,11 @@ export function classifyMfaCheck(status: number, value: unknown): MfaCheck {
   return 'invalid';
 }
 
+/** True only when Flask's /2fa_check answer says the verified account may be offered an SMS code. */
+export function smsOffered(value: unknown): boolean {
+  return !!value && typeof value === 'object' && (value as Record<string, unknown>).sms_available === true;
+}
+
 function bufferToB64url(buffer: ArrayBuffer): string {
   const bytes = new Uint8Array(buffer);
   let text = '';
@@ -153,15 +209,16 @@ async function postJson(url: string, body: unknown, fetcher: typeof fetch): Prom
 
 /** The login half of static/js/webauthn.js, returning a same-origin redirect. */
 export async function signInWithPasskey(username: string, next: string,
-  extra: { mediation?: CredentialMediationRequirement; signal?: AbortSignal } = {}, fetcher: typeof fetch = fetch): Promise<string> {
+  extra: { mediation?: CredentialMediationRequirement; signal?: AbortSignal; locale?: AppLocale } = {}, fetcher: typeof fetch = fetch): Promise<string> {
+  const words = loginCopyFor(extra.locale ?? 'fi');
   const options = await postJson(loginApi.passkeyOptions, { username }, fetcher);
-  if (options.status !== 'success') throw new Error(typeof options.message === 'string' ? options.message : loginCopy.passkeyOptionsFailed);
+  if (options.status !== 'success') throw new Error(typeof options.message === 'string' ? options.message : words.passkeyOptionsFailed);
   const request: CredentialRequestOptions = { publicKey: decodeRequestOptions(options.options) };
   if (extra.mediation) request.mediation = extra.mediation;
   if (extra.signal) request.signal = extra.signal;
   const assertion = await navigator.credentials.get(request) as PublicKeyCredential | null;
-  if (!assertion) throw Object.assign(new Error(loginCopy.passkeyFailed), { name: 'NotAllowedError' });
+  if (!assertion) throw Object.assign(new Error(words.passkeyFailed), { name: 'NotAllowedError' });
   const verified = await postJson(loginApi.passkeyVerify, { credential: formatAssertion(assertion), next }, fetcher);
-  if (verified.status !== 'success') throw new Error(typeof verified.message === 'string' ? verified.message : loginCopy.passkeyFailed);
+  if (verified.status !== 'success') throw new Error(typeof verified.message === 'string' ? verified.message : words.passkeyFailed);
   return safeRedirect(verified.redirect ?? '/');
 }

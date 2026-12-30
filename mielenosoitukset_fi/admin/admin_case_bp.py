@@ -18,15 +18,18 @@ from mielenosoitukset_fi.utils.database import DEMO_FILTER, stringify_object_ids
 from mielenosoitukset_fi.utils.flashing import flash_message
 from mielenosoitukset_fi.utils.variables import CITY_LIST
 from mielenosoitukset_fi.utils.cities import normalize_city_key
-from mielenosoitukset_fi.utils import case_reasons
+from mielenosoitukset_fi.utils import case_reasons, moderation_rules, public_cache
 from mielenosoitukset_fi.utils.wrappers import admin_required, permission_required, has_demo_approval_permission
 from .utils import mongo, log_admin_action_V2, AdminActParser, _ADMIN_TEMPLATE_FOLDER
 from mielenosoitukset_fi.utils.demo_cancellation import cancel_demo
 from mielenosoitukset_fi.utils.case_access import (
-    case_scope_query, can_access_case, global_case_permission,
+    case_scope_query, can_access_case, global_case_permission, is_org_scope_only,
+    managed_organization_ids,
 )
 from mielenosoitukset_fi.utils import city_admin_applications as applications
-from mielenosoitukset_fi.utils import case_notifications
+from mielenosoitukset_fi.utils import case_notifications, admin_alerts, sms_gateway
+from mielenosoitukset_fi.utils import case_questions
+from mielenosoitukset_fi.utils import developer_requests
 
 from mielenosoitukset_fi.emailer.EmailSender import EmailSender
 from mielenosoitukset_fi.utils.logger import logger
@@ -55,7 +58,7 @@ def _approves_new_demo(case_id):
     return bool(demo) and has_demo_approval_permission(current_user, demo)
 
 
-def case_permission(permission, *, allow_city=False, approver=False):
+def case_permission(permission, *, allow_city=False, approver=False, org_notes=False):
     """Declare capability, city boundary and target checks on the route itself."""
     def decorate(function):
         @wraps(function)
@@ -76,7 +79,7 @@ def case_permission(permission, *, allow_city=False, approver=False):
                 # decision right themselves (``_link_gate``).
                 log_admin_action_V2(AdminActParser().log_request_info(request.__dict__, current_user))
                 return function(*args, **kwargs)
-            scope = case_scope_query(current_user, required)
+            scope = case_scope_query(current_user, required, org_notes=org_notes)
             if scope is None or (scope and not allow_city):
                 abort(403)
             case_id = kwargs.get('case_id')
@@ -133,6 +136,8 @@ def _case_type_label(case_type):
         "support_ticket": _("Tukipyyntö"),
         "city_admin_application": _("Kaupunkiadminhakemus"),
         "account_deletion_request": _("Tilin poistopyyntö"),
+        "organization_right_request": _("Hyväksymisoikeuspyyntö"),
+        "developer_access_request": _("Kehittäjäpyyntö"),
     }
     return labels.get(case_type, str(case_type).replace("_", " ").capitalize())
 
@@ -203,6 +208,31 @@ def _undo_deadline(demo):
     return deadline.replace(tzinfo=timezone.utc).astimezone(ZoneInfo("Europe/Helsinki")).strftime("%H:%M")
 
 
+def _latest_ai_precheck(case_obj):
+    """The newest AI precheck note of a case, shaped for the banner, or None."""
+    from mielenosoitukset_fi.utils import demo_ai_precheck as precheck
+
+    if (case_obj.meta or {}).get("closed"):
+        return None  # a decided or closed case no longer needs the suggestion on top
+    for event in reversed(case_obj.case_history or []):
+        if event.get("mech_action") != "ai_precheck":
+            continue
+        meta = event.get("metadata") or {}
+        verdict = meta.get("verdict")
+        flags = [precheck.ALL_FLAGS[f] for f in meta.get("flags") or [] if f in precheck.ALL_FLAGS]
+        if meta.get("outcome") == "auto_approve":
+            label, tone = _("Tekoäly hyväksyi"), "success"
+        elif verdict == "reject":
+            label, tone = _("Tekoäly ehdottaa hylkäämistä"), "danger"
+        elif verdict == "approve" and not flags:
+            label, tone = _("Tekoäly ehdottaa hyväksyntää"), "success"
+        else:
+            label, tone = _("Tekoäly pyytää tarkistusta"), "warning"
+        detail = (_("Huomiot") + ": " + "; ".join(flags) + ". " if flags else "") + (meta.get("summary") or "")
+        return {"label": label, "tone": tone, "flags": flags, "reason": detail.strip() or meta.get("reason") or "", "at": event.get("timestamp")}
+    return None
+
+
 def _stringify_demo(demo):
     if not demo:
         return {}
@@ -264,6 +294,10 @@ def _build_case_row(case_obj, demo_doc=None, org_doc=None):
             ]
             if part
         )
+    elif case_obj.case_type == "demo_error_report" and (case_obj.meta or {}).get("recurring_parent_id"):
+        title = _("Toistuvan mielenosoituksen tiedot puutteelliset")
+        description = (case_obj.error_report or {}).get("error") or _("Ei lisätietoja")
+        meta_line = (case_obj.meta or {}).get("recurring_parent_title") or _("Toistuva mielenosoitus")
     elif case_obj.case_type == "demo_error_report":
         title = _("Virheilmoitus")
         description = (case_obj.error_report or {}).get("error") or _("Ei lisätietoja")
@@ -288,6 +322,17 @@ def _build_case_row(case_obj, demo_doc=None, org_doc=None):
         title = _("Kaupunkiadminhakemus")
         description = ", ".join(applications.city_names((case_obj.meta or {}).get("city_keys")))
         meta_line = submitter.get("submitter_name") or ""
+    elif case_obj.case_type == "organization_right_request":
+        org_doc = mongo.organizations.find_one({"_id": _safe_objectid(case_obj.organization_id)}, {"name": 1}) if case_obj.organization_id else None
+        title = _("Hyväksymisoikeuspyyntö: {name}").format(name=(org_doc or {}).get("name") or "")
+        description = (case_obj.meta or {}).get("note") or _("Organisaatio pyytää oikeutta hyväksyä omat mielenosoituksensa.")
+        meta_line = submitter.get("submitter_name") or ""
+    elif case_obj.case_type == developer_requests.CASE_TYPE:
+        kind = (case_obj.meta or {}).get("kind")
+        title = _("API-avainten käyttöpyyntö") if kind == "access" else _("Scope-pyyntö")
+        description = _("Kehittäjäpyyntö odottaa päätöstä.") if not closed else _("Kehittäjäpyyntö on käsitelty.")
+        submitter = {"submitter_name": _account_owner_label(case_obj.submitter_id)}
+        meta_line = submitter["submitter_name"]
     elif case_obj.case_type == "account_deletion_request":
         title = _("Tilin poistopyyntö")
         description = ((case_obj.meta or {}).get("reason") or _("Ei perustelua"))[:200]
@@ -379,6 +424,7 @@ def cases():
     elsewhere are closed by the auto_close_cases background job.
     """
     scope = case_scope_query(current_user, "LIST_CASES")
+    has_org_scope = bool(scope) and bool(managed_organization_ids(current_user))
     state = request.args.get("tila", "open")
     if state not in CASE_LIST_STATES:
         state = "open"
@@ -425,20 +471,23 @@ def cases():
             org_doc = mongo.organizations.find_one({"_id": _safe_objectid(case.organization_id)}, {"name": 1, "updated_at": 1})
         if case.case_type == "demo_edit_suggestion" and not _can_edit_suggested_demo(demo_doc):
             _hide_suggestion_reporter(case)
-        case_rows.append(_build_case_row(case, demo_doc=demo_doc, org_doc=org_doc))
+        org_view = has_org_scope and is_org_scope_only(current_user, "LIST_CASES", case._id)
+        if org_view:
+            _hide_suggestion_reporter(case)
+        row = _build_case_row(case, demo_doc=demo_doc, org_doc=org_doc)
+        if org_view:
+            row["submitter_label"] = _("Piilotettu")
+            if case.case_type in {"organization_edit_suggestion", "organization_right_request"}:
+                row["meta_line"] = ""
+        case_rows.append(row)
 
     def page_url(number):
         args = {"tila": state, "tyyppi": case_type or None, "q": query_text or None, "sivu": number if number > 1 else None}
         return url_for("admin_case.cases", **{key: value for key, value in args.items() if value})
 
-    always_emailed = global_case_permission(current_user, "VIEW_CASE")
-    user_doc = mongo.users.find_one({"_id": _safe_objectid(current_user.id)}, {"case_notice_emails": 1}) or {}
     return render_template(
         f"{_ADMIN_TEMPLATE_FOLDER}cases/all.html",
         case_rows=case_rows,
-        case_email_always=always_emailed,
-        case_emails_enabled=case_notifications.is_enabled() and case_notifications.emails_enabled(),
-        case_email_opt_in=user_doc.get("case_notice_emails") is True,
         counts=counts,
         state=state,
         case_type=case_type,
@@ -468,7 +517,99 @@ def email_notices():
         else _("Et saa enää sähköpostia uusista tapauksista."),
         "success",
     )
-    return redirect(url_for("admin_case.cases"))
+    return redirect(url_for("admin_case.notification_settings"))
+
+
+@admin_case_bp.route("/bark_alerts/", methods=["POST"])
+@login_required
+@case_permission("LIST_CASES", allow_city=True)
+def bark_alerts():
+    """Save or remove the admin's own Bark device key for new-case pushes.
+
+    The key is a credential: it is stored on the admin's own account only, is
+    never echoed back and never logged. Removing it switches the push off.
+    """
+    if not admin_alerts.is_enabled():
+        abort(404)
+    user_id = _safe_objectid(current_user.id)
+    if request.form.get("action") == "remove":
+        mongo.users.update_one({"_id": user_id}, {"$unset": {"bark_key": "", "bark_case_alerts": ""}})
+        flash_message(_("Bark-ilmoitukset poistettu käytöstä."), "success")
+        return redirect(url_for("admin_case.notification_settings"))
+    key = (request.form.get("bark_key") or "").strip()
+    if not admin_alerts.valid_key(key):
+        flash_message(_("Bark-avain ei kelpaa. Kopioi se Bark-sovelluksesta sellaisenaan."), "error")
+        return redirect(url_for("admin_case.notification_settings"))
+    mongo.users.update_one({"_id": user_id}, {"$set": {"bark_key": key, "bark_case_alerts": True}})
+    flash_message(_("Saat jatkossa Bark-ilmoituksen uusista tapauksista."), "success")
+    return redirect(url_for("admin_case.notification_settings"))
+
+
+@admin_case_bp.route("/notifications/", methods=["GET"])
+@login_required
+@case_permission("LIST_CASES", allow_city=True)
+def notification_settings():
+    """One page for an admin's own waiting-work alerts: e-mail, Bark and SMS."""
+    user_doc = mongo.users.find_one(
+        {"_id": _safe_objectid(current_user.id)},
+        {"case_notice_emails": 1, "bark_key": 1, "bark_case_alerts": 1, "phone": 1, "phone_pending": 1, "sms_case_notices": 1},
+    ) or {}
+    phone = user_doc.get("phone") or {}
+    pending = user_doc.get("phone_pending") or {}
+    pending_live = bool(pending) and pending.get("expires_at") is not None and pending["expires_at"] > utcnow()
+    return render_template(
+        f"{_ADMIN_TEMPLATE_FOLDER}cases/notifications.html",
+        email_always=global_case_permission(current_user, "VIEW_CASE"),
+        email_available=case_notifications.is_enabled() and case_notifications.emails_enabled(),
+        email_opt_in=user_doc.get("case_notice_emails") is True,
+        bark_available=admin_alerts.is_enabled(),
+        bark_active=admin_alerts.wants_bark(user_doc),
+        sms_available=sms_gateway.is_enabled(),
+        sms_number=sms_gateway.mask(phone.get("number")) if phone.get("number") else None,
+        sms_pending=pending_live,
+        sms_pending_number=sms_gateway.mask(pending.get("number")) if pending_live else None,
+        sms_opt_in=user_doc.get("sms_case_notices") is True,
+    )
+
+
+@admin_case_bp.route("/notifications/sms/", methods=["POST"])
+@login_required
+@case_permission("LIST_CASES", allow_city=True)
+def sms_settings():
+    """Verify, enable, disable or remove the admin's own SMS number.
+
+    Only the signed-in admin's own account is touched. The number is shown
+    masked, the code is checked against a keyed hash and nothing is logged.
+    """
+    if not sms_gateway.is_enabled():
+        abort(404)
+    user_id = _safe_objectid(current_user.id)
+    user_doc = mongo.users.find_one({"_id": user_id}) or {}
+    action = request.form.get("action")
+    back = redirect(url_for("admin_case.notification_settings"))
+    if action == "start":
+        if sms_gateway.start_verification(mongo, user_doc, request.form.get("number")):
+            flash_message(_("Vahvistuskoodi lähetettiin tekstiviestillä."), "success")
+        else:
+            flash_message(_("Numero ei kelpaa tai koodia ei voitu lähettää juuri nyt."), "error")
+    elif action == "confirm":
+        if sms_gateway.confirm_verification(mongo, user_doc, request.form.get("code")):
+            mongo.users.update_one({"_id": user_id}, {"$set": {"sms_case_notices": True}})
+            flash_message(_("Numero vahvistettu. Saat jatkossa tekstiviestin uusista tapauksista."), "success")
+        else:
+            flash_message(_("Koodi ei kelpaa tai se on vanhentunut."), "error")
+    elif action == "toggle" and (user_doc.get("phone") or {}).get("number"):
+        enabled = request.form.get("enabled") == "1"
+        mongo.users.update_one({"_id": user_id}, {"$set": {"sms_case_notices": enabled}})
+        flash_message(
+            _("Saat jatkossa tekstiviestin uusista tapauksista.") if enabled
+            else _("Et saa enää tekstiviestiä uusista tapauksista."),
+            "success",
+        )
+    elif action == "remove":
+        sms_gateway.remove_number(mongo, user_id)
+        flash_message(_("Puhelinnumero poistettu."), "success")
+    return back
 
 
 @admin_case_bp.route("/demo_search/", methods=["GET"])
@@ -594,7 +735,7 @@ def single_case(case_id):
         or (case.submitter or {}).get("email")
         or _("Ei tiedossa"),
     }
-    if case.case_type == "account_deletion_request":
+    if case.case_type in {"account_deletion_request", developer_requests.CASE_TYPE}:
         case_data["submitter_label"] = _account_owner_label(case.submitter_id)
 
     # Handle different case types
@@ -604,8 +745,8 @@ def single_case(case_id):
         case_data["demo"] = _stringify_demo(demo)
         case_data["submitter"] = stringify_object_ids(submitter) if submitter else {}
 
-    elif case.case_type == "demo_error_report" and case.demo_id:
-        demo = mongo.demonstrations.find_one({"_id": _safe_objectid(case.demo_id)})
+    elif case.case_type == "demo_error_report":
+        demo = mongo.demonstrations.find_one({"_id": _safe_objectid(case.demo_id)}) if case.demo_id else None
         case_data["demo"] = _stringify_demo(demo)
         case_data["error_report"] = stringify_object_ids(case.error_report or {})
 
@@ -683,7 +824,8 @@ def single_case(case_id):
             "requested_by": (demo or {}).get("cancellation_requested_by")
             or (case.meta or {}).get("requested_by"),
             "source": (demo or {}).get("cancellation_request_source")
-            or (case.meta or {}).get("source"),
+            or (case.meta or {}).get("source")
+            or ((case.meta or {}).get("cancelled_by") or {}).get("source"),
             "cancelled": bool((demo or {}).get("cancelled")),
             "cancelled_at": (demo or {}).get("cancelled_at"),
         }
@@ -733,9 +875,36 @@ def single_case(case_id):
                 "decision_statuses": [(key, applications.STATUS_LABELS[key]) for key in applications.DECISION_STATUSES],
             }
 
+    elif case.case_type == developer_requests.CASE_TYPE:
+        kind = (case.meta or {}).get("kind")
+        collection = developer_requests.COLLECTIONS.get(kind)
+        req = mongo[collection].find_one({"_id": _safe_objectid((case.meta or {}).get("request_id"))}) if collection else None
+        if req:
+            user_doc = mongo.users.find_one({"_id": req.get("user_id")}, {"username": 1}) or {}
+            app_doc = mongo.developer_apps.find_one({"_id": req.get("app_id")}, {"name": 1}) if kind == "scope" and req.get("app_id") else None
+            case_data["developer_request"] = {
+                "kind": kind,
+                "status": req.get("status") or "pending",
+                "reason": req.get("reason") or "",
+                "scopes": req.get("scopes") or [],
+                "current_scopes": req.get("current_scopes") or [],
+                "app_name": (app_doc or {}).get("name") or "",
+                "username": user_doc.get("username") or "",
+                "user_id": str(req.get("user_id") or ""),
+                "requested_at": req.get("requested_at"),
+                "decision_reason": req.get("decision_reason") or "",
+            }
+
     notice_doc = mongo.cases.find_one({"_id": case._id}, {"notified_users": 1, "notified_at": 1}) or {}
     case_data["notified_users"] = notice_doc.get("notified_users") or []
     case_data["notified_at"] = notice_doc.get("notified_at")
+    try:
+        from mielenosoitukset_fi.emailer.open_tracking import opens_for_case
+        opens = opens_for_case(mongo, case._id)
+    except Exception:
+        opens = {}
+    for notified in case_data["notified_users"]:
+        notified["opened"] = opens.get(str(notified.get("user_id")))
 
     link = getattr(g, "case_link", None)
     demo_for_rights = mongo.demonstrations.find_one({"_id": _safe_objectid(case.demo_id)}) if case.demo_id else None
@@ -747,9 +916,43 @@ def single_case(case_id):
     # The email link, and an approver without case rights, see what is needed to
     # decide: no submitter contact details, notes, history or other admins.
     restricted = bool(link) or not can_access_case(current_user, "VIEW_CASE", case._id)
-    if restricted:
+    # An organisation admin reads its own cases without other people's contact
+    # details: submitter, reporters and the notified admins stay hidden.
+    org_view = not restricted and is_org_scope_only(current_user, "VIEW_CASE", case._id)
+    if restricted or org_view:
         case_data["submitter"] = {}
         case_data["submitter_label"] = _("Piilotettu")
+    if org_view:
+        case_data["notified_users"] = []
+        case_data["notified_at"] = None
+        _hide_suggestion_reporter(case)
+        if case_data.get("demo_suggestion"):
+            case_data["demo_suggestion"]["reporter_email"] = ""
+            case_data["demo_suggestion"]["comment"] = ""
+        if case_data.get("error_report"):
+            case_data["error_report"] = {
+                key: value for key, value in case_data["error_report"].items()
+                if key not in {"user", "ip", "reporter_email", "email", "user_agent"}
+            }
+        if case_data.get("cancellation"):
+            case_data["cancellation"]["requested_by"] = None
+        # Moderators' internal notes and names stay with moderators; the
+        # organisation sees its own notes and what happened, not who did it.
+        case.action_logs = [entry for entry in (case.action_logs or []) if entry.get("org_note")]
+        case.case_history = [{**event, "user": None} for event in (case.case_history or [])]
+    submitter_questions = None
+    if (case.case_type in case_questions.TYPE_LABELS and case.case_type not in case_questions.EXCLUDED_TYPES and not link and not restricted and not org_view
+            and can_access_case(current_user, "EDIT_CASE", case._id)):
+        raw = mongo.cases.find_one({"_id": case._id}) or {}
+        active = case_questions.active_link(mongo, case._id)
+        submitter_questions = {
+            "enabled": case_questions.is_enabled(),
+            "can_ask": case_questions.can_ask(raw) and bool(case_questions.submitter_email(mongo, raw)),
+            "state": (raw.get("meta") or {}).get("info_state"),
+            "link_expires_at": (active or {}).get("expires_at"),
+            "max_length": case_questions.MAX_BODY,
+            "messages": list(reversed(list(mongo.case_questions.find({"case_id": case._id}).sort([("created_at", -1), ("_id", -1)]).limit(200)))),
+        }
     if link:
         from mielenosoitukset_fi.utils import case_links
 
@@ -758,12 +961,15 @@ def single_case(case_id):
         f"{_ADMIN_TEMPLATE_FOLDER}cases/case.html",
         case=case,
         case_data=case_data,
+        submitter_questions=submitter_questions,
         case_link_mode=bool(link),
         restricted_view=restricted,
         link_factor=link_factor,
         link_ended=bool(link and link["ended"]),
         can_decide_demo=can_decide_demo,
         can_edit_case=False if link else can_access_case(current_user, "EDIT_CASE", case._id),
+        can_add_note=False if link else can_access_case(current_user, "EDIT_CASE", case._id, org_notes=True),
+        org_view=org_view,
         global_case_controls=False if link else global_case_permission(current_user, "EDIT_CASE"),
         escalation_level=_esc.current_level(case.meta),
         escalation_name=_esc.LEVEL_NAMES[_esc.current_level(case.meta)],
@@ -776,6 +982,9 @@ def single_case(case_id):
         reject_reasons=case_reasons.reject_choices(
             mongo, mongo.demonstrations.find_one({"_id": ObjectId(str(case.demo_id))}) if case.demo_id and ObjectId.is_valid(str(case.demo_id)) else None),
         close_reasons=case_reasons.choices(case_reasons.CLOSE_KEYS),
+        can_read_rules=moderation_rules.can_read(current_user),
+        rule_choices=moderation_rules.choices(mongo) if not link and moderation_rules.can_read(current_user) else [],
+        ai_precheck=None if link or restricted else _latest_ai_precheck(case),
     )
 
 
@@ -783,7 +992,7 @@ def single_case(case_id):
 @admin_case_bp.route("/<case_id>/add_action/", methods=["POST"])
 @login_required
 @admin_required
-@case_permission("EDIT_CASE", allow_city=True)
+@case_permission("EDIT_CASE", allow_city=True, org_notes=True)
 def add_action(case_id):
     case = Case.get(case_id)
     if not case:
@@ -803,6 +1012,21 @@ def add_action(case_id):
         "reason": reason,
         "timestamp": utcnow()
     }
+    rule_slug = request.form.get("rule_slug", "")
+    if rule_slug:
+        if not moderation_rules.can_read(current_user):
+            abort(403)
+        try:
+            action_entry["rule"] = moderation_rules.rule_ref(mongo, rule_slug)
+        except moderation_rules.RuleError as error:
+            flash_message(str(error), "warning")
+            return redirect(url_for("admin_case.single_case", case_id=case_id))
+    if is_org_scope_only(current_user, "VIEW_CASE", ObjectId(case_id)):
+        # Written by an organisation admin: shown to the organisation too.
+        action_entry["org_note"] = True
+        action_entry["organization_ids"] = [
+            str(org_id) for org_id in managed_organization_ids(current_user)
+        ]
 
     mongo.cases.update_one(
         {"_id": ObjectId(case_id)},
@@ -997,6 +1221,62 @@ def reply_to_ticket(case_id):
     return redirect(url_for("admin_case.single_case", case_id=case_id))
 
 
+@admin_case_bp.route("/<case_id>/ask_submitter/", methods=["POST"])
+@login_required
+@admin_required
+@case_permission("EDIT_CASE", allow_city=True)
+def ask_submitter(case_id):
+    """Ask the submitter of a demonstration for more information (issue #976)."""
+    if getattr(g, "case_link", None):
+        # The e-mail link of a case only decides its demonstration; it never writes to the submitter.
+        abort(403)
+    back = redirect(url_for("admin_case.single_case", case_id=case_id) + "#submitter-questions")
+    if not case_questions.is_enabled():
+        abort(404)
+    case_doc = mongo.cases.find_one({"_id": ObjectId(case_id)})
+    if not case_doc:
+        abort(404)
+    author = {"id": current_user._id, "label": getattr(current_user, "username", None) or str(current_user)}
+    messages = {
+        "empty": _("Kirjoita viesti ennen lähettämistä."),
+        "too_long": _("Viesti on liian pitkä."),
+        "not_available": _("Tähän tapaukseen ei voi lähettää viestiä ilmoittajalle."),
+        "no_recipient": _("Ilmoittajan sähköpostiosoitetta ei löydy."),
+        "duplicate": _("Sama viesti lähetettiin juuri. Tarkista tapauksen tila ennen uutta yritystä."),
+        "rate_limited": _("Tähän tapaukseen on lähetetty tänään jo enimmäismäärä viestejä. Yritä huomenna uudelleen."),
+        "busy": _("Toinen viesti on juuri lähdössä tähän tapaukseen. Yritä hetken kuluttua uudelleen."),
+        "queue_failed": _("Viestin jonotusta ei voitu vahvistaa. Mitään ei lähetetty."),
+    }
+    try:
+        case_questions.ask(mongo, case_doc, author, request.form.get("question"), email_sender)
+    except case_questions.QuestionError as error:
+        flash_message(messages.get(error.code, _("Viestiä ei voitu lähettää.")), "warning")
+        return back
+    log_admin_action_V2(f"{current_user.username} esitti ilmoittajalle kysymyksen tapauksessa {case_doc.get('running_num')}", case_id)
+    flash_message(_("Viesti lisätty lähetysjonoon. Toimitusta ei ole vielä vahvistettu."), "success")
+    return back
+
+
+@admin_case_bp.route("/<case_id>/revoke_submitter_link/", methods=["POST"])
+@login_required
+@admin_required
+@case_permission("EDIT_CASE", allow_city=True)
+def revoke_submitter_link(case_id):
+    """End the submitter's access to the answer page."""
+    if getattr(g, "case_link", None):
+        abort(403)
+    case_doc = mongo.cases.find_one({"_id": ObjectId(case_id)})
+    if not case_doc:
+        abort(404)
+    author = {"id": current_user._id, "label": getattr(current_user, "username", None) or str(current_user)}
+    if case_questions.revoke(mongo, case_doc, author):
+        log_admin_action_V2(f"{current_user.username} peruutti ilmoittajan vastauslinkin tapauksessa {case_doc.get('running_num')}", case_id)
+        flash_message(_("Vastauslinkki peruttu. Uusi viesti luo uuden linkin."), "success")
+    else:
+        flash_message(_("Voimassa olevaa vastauslinkkiä ei ole."), "info")
+    return redirect(url_for("admin_case.single_case", case_id=case_id) + "#submitter-questions")
+
+
 @admin_case_bp.route("/<case_id>/application_status/", methods=["POST"])
 @login_required
 @admin_required
@@ -1020,6 +1300,37 @@ def set_application_status(case_id):
     return redirect(url_for("admin_case.single_case", case_id=case_id))
 
 
+@admin_case_bp.route("/<case_id>/developer_decision/", methods=["POST"])
+@login_required
+@admin_required
+@case_permission("EDIT_CASE", allow_city=True)
+def developer_decision(case_id):
+    """Decide an API access or scope request. Only global user admins decide."""
+    if not global_case_permission(current_user, "EDIT_CASE") or not current_user.has_permission("EDIT_USER"):
+        abort(403)
+    case_oid = _safe_objectid(case_id)
+    ok, error = developer_requests.decide(
+        mongo, case_oid, request.form.get("decision", ""), request.form.get("reason", ""),
+        current_user.username, current_user._id,
+    )
+    if not ok:
+        messages = {
+            "unknown_decision": _("Tuntematon päätös."),
+            "reason_required": _("Hylkäämiseen tarvitaan perustelu."),
+            "already_decided": _("Pyyntö on jo käsitelty."),
+            "not_found": _("Pyyntöä ei löytynyt."),
+        }
+        flash_message(messages.get(error, _("Päätöstä ei voitu tallentaa.")), "error")
+        return redirect(url_for("admin_case.single_case", case_id=case_id))
+    log_admin_action_V2(
+        {"event": "developer_request_decision", "entity_type": "case", "entity_id": str(case_id),
+         "decision": request.form.get("decision"), "reason": (request.form.get("reason") or "").strip()},
+        case_id,
+    )
+    flash_message(_("Päätös tallennettu."), "success")
+    return redirect(url_for("admin_case.single_case", case_id=case_id))
+
+
 @admin_case_bp.route("/<case_id>/close/", methods=["POST"])
 @login_required
 @admin_required
@@ -1034,6 +1345,7 @@ def close_case(case_id):
     try:
         metadata, schema = case_reasons.parse_reason(
             request.get_json(silent=True), case_reasons.CLOSE_KEYS, mongo, case_id=case._id,
+            allow_rules=moderation_rules.can_read(current_user),
             can_view_case=lambda other_id: can_access_case(current_user, "VIEW_CASE", other_id),
         )
     except case_reasons.ReasonError as error:
@@ -1117,8 +1429,9 @@ def update_demo(case_id):
 
     mongo.demonstrations.update_one(
         {"_id": ObjectId(case.demo_id)},
-        {"$set": {"name": name, "date": date, "description": description}}
+        {"$set": {"name": name, "date": date, "description": description, "updated_at": utcnow()}}
     )
+    public_cache.invalidate_public_demo(case.demo_id)
 
     log_admin_action_V2(f"{current_user.username} päivitti demoa: {demo['_id']}", case_id)
     flash_message(_("Demo päivitetty!"), "success")
@@ -1248,6 +1561,14 @@ def demo_action(case_id):
             return jsonify({"error": _("Tapaus on siirretty ylemmälle tasolle. Päätöksen tekee se taso.")}), 403
 
     response_status = ""
+    # A decision made only because of the organisations' approval right is marked in the case history.
+    right_names = []
+    if data["action"] in {"accept", "reject", "undo_approval"}:
+        from mielenosoitukset_fi.utils import org_approval_right
+        from mielenosoitukset_fi.utils.wrappers import has_site_demo_approval_permission
+
+        if not has_site_demo_approval_permission(current_user, demo):
+            right_names = org_approval_right.approving_names(current_user, demo)
 
     if data["action"] == "accept":
         failed = _decision_failed(approve_demo(demo_id=case.demo_id))
@@ -1260,6 +1581,7 @@ def demo_action(case_id):
         try:
             metadata, schema = case_reasons.parse_reason(
                 data, case_reasons.REJECT_KEYS, mongo, demo_id=case.demo_id,
+                allow_rules=moderation_rules.can_read(current_user),
             )
         except case_reasons.ReasonError as error:
             return jsonify({"error": str(error)}), 400
@@ -1279,6 +1601,7 @@ def demo_action(case_id):
                         "action_type": "reject_reason",
                         "reason": metadata["reason"],
                         "timestamp": now,
+                        **({"rule": metadata["rule"]} if metadata.get("rule") else {}),
                     },
                     "case_history": {
                         "timestamp": now,
@@ -1317,6 +1640,12 @@ def demo_action(case_id):
 
     else:
         return jsonify({"error": _("Tuntematon toiminto.")}), 400
+    if right_names:
+        mongo.cases.update_one({"_id": case._id}, {"$push": {"case_history": {
+            "timestamp": utcnow(),
+            "action": "Päätös tehty organisaation " + ", ".join(right_names) + " hyväksymisoikeudella",
+            "user": current_user.username, "mech_action": "org_right_decision",
+            "metadata": {"organizations": right_names}, "meta_schema": {"organizations": "list"}}}})
     flash_message(_("Mielenosoituksen tila päivitettiin."), "success")
     return jsonify({"success": True, "status": response_status})
 

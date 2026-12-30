@@ -240,8 +240,8 @@ def test_global_admins_always_mailed_city_admins_opt_in(app, db, seeded_data):
 
 def test_email_template_renders():
     # A bare Jinja environment: constructing EmailSender would reset the test database manager.
-    from jinja2 import Environment, FileSystemLoader, select_autoescape
-    env = Environment(loader=FileSystemLoader("mielenosoitukset_fi/templates/emails"), autoescape=select_autoescape(["html"]))
+    from mielenosoitukset_fi.emailer.environment import make_email_environment
+    env = make_email_environment()
     html = env.get_template("admin_case_notification.html").render(
         running_num=100123, type_label="Muutosehdotus", demo_title="Testi",
         case_link="https://mielenosoitukset.fi/admin/case/abc/",
@@ -254,14 +254,14 @@ def test_city_admin_toggles_case_emails(app, db, seeded_data, monkeypatch):
     monkeypatch.setenv("CASE_NOTIFICATION_EMAILS_ENABLED", "1")
     city = _create_scoped_admin(db, ["helsinki"], ["LIST_CASES", "VIEW_CASE"])
     client = _client_for_user(app, city)
-    assert "Tilaa sähköpostit uusista tapauksista" in client.get("/admin/case/").get_data(as_text=True)
+    assert "Tilaa sähköpostit uusista tapauksista" in client.get("/admin/case/notifications/").get_data(as_text=True)
     assert client.post("/admin/case/email_notices/", data={"enabled": "1"}).status_code == 302
     assert db.users.find_one({"_id": city})["case_notice_emails"] is True
-    assert "Lopeta sähköpostit uusista tapauksista" in client.get("/admin/case/").get_data(as_text=True)
+    assert "Lopeta sähköpostit uusista tapauksista" in client.get("/admin/case/notifications/").get_data(as_text=True)
     client.post("/admin/case/email_notices/", data={"enabled": "0"})
     assert db.users.find_one({"_id": city})["case_notice_emails"] is False
     # Global admins are always mailed and get no toggle.
-    admin_page = _client_for_user(app, seeded_data["admin_id"]).get("/admin/case/").get_data(as_text=True)
+    admin_page = _client_for_user(app, seeded_data["admin_id"]).get("/admin/case/notifications/").get_data(as_text=True)
     assert "sähköpostit uusista tapauksista" not in admin_page
 
 
@@ -290,3 +290,129 @@ def test_reporter_details_need_demo_edit_right(app, db, seeded_data):
     assert "Käsittele ehdotus" not in _client_for_user(app, viewer).get(case_url).get_data(as_text=True)
     assert "Salainen kommentti" in _client_for_user(app, editor).get(case_url).get_data(as_text=True)
 
+
+
+def test_bark_push_is_opt_in_private_and_capped(app, db, seeded_data, monkeypatch):
+    from mielenosoitukset_fi.utils import admin_alerts
+
+    pushes = []
+    monkeypatch.setattr(admin_alerts, "send_bark", lambda *args, **kwargs: pushes.append(args))
+    monkeypatch.setenv("BARK_CASE_ALERTS_ENABLED", "1")
+    admin_id = seeded_data["admin_id"]
+    key = "AbCdEfGhIjKlMn"
+
+    # Not opted in: no push, even with the switch on.
+    _run(db)
+    assert pushes == []
+
+    # Opted in: one push per new notice, privacy-safe, urgent type is time sensitive.
+    db.users.update_one({"_id": admin_id}, {"$set": {"bark_key": key, "bark_case_alerts": True}})
+    db.notifications.delete_many({"payload.case_id": seeded_data["suggestion_id"]})
+    db.cases.update_one({"_id": seeded_data["suggestion_id"]}, {"$unset": {"notified_at": ""}})
+    _run(db)
+    assert pushes, "opted-in admin gets a push"
+    sent = [p for p in pushes if p[0] == key]
+    assert sent and all(f"/admin/case/" in p[3] for p in sent)
+    assert "rep@" not in str(sent) and "demo_title" not in str(sent)
+    count = len(pushes)
+
+    # Rerun does not push again for an existing notice.
+    db.cases.update_one({"_id": seeded_data["suggestion_id"]}, {"$unset": {"notified_at": ""}})
+    _run(db)
+    assert len(pushes) == count
+
+    # Switch off, bad key, urgency levels.
+    monkeypatch.delenv("BARK_CASE_ALERTS_ENABLED")
+    assert admin_alerts.is_enabled() is True  # on by default
+    for value in ("0", "false", "No", " off "):
+        assert admin_alerts.is_enabled({"BARK_CASE_ALERTS_ENABLED": value}) is False
+    assert admin_alerts.valid_key(key) and not admin_alerts.valid_key("short") and not admin_alerts.valid_key("a/b" * 5)
+    assert admin_alerts.level_for("demo_error_report") == "timeSensitive"
+    assert admin_alerts.level_for("new_demo") == "active"
+
+
+def test_admin_saves_and_removes_bark_key(app, db, seeded_data, monkeypatch):
+    city = _create_scoped_admin(db, ["helsinki"], ["LIST_CASES", "VIEW_CASE"])
+    client = _client_for_user(app, city)
+    # Switch off: route and form are hidden.
+    monkeypatch.setenv("BARK_CASE_ALERTS_ENABLED", "0")
+    assert client.post("/admin/case/bark_alerts/", data={"bark_key": "AbCdEfGhIjKlMn"}).status_code == 404
+    monkeypatch.setenv("BARK_CASE_ALERTS_ENABLED", "1")
+    assert "Bark-ilmoitukset puhelimeen" in client.get("/admin/case/notifications/").get_data(as_text=True)
+    # Bad key is refused, nothing stored.
+    client.post("/admin/case/bark_alerts/", data={"bark_key": "a/b"})
+    assert "bark_key" not in db.users.find_one({"_id": city})
+    # Good key is stored, never echoed back; removal clears it.
+    client.post("/admin/case/bark_alerts/", data={"bark_key": "AbCdEfGhIjKlMn"})
+    doc = db.users.find_one({"_id": city})
+    assert doc["bark_key"] == "AbCdEfGhIjKlMn" and doc["bark_case_alerts"] is True
+    assert "AbCdEfGhIjKlMn" not in client.get("/admin/case/notifications/").get_data(as_text=True)
+    client.post("/admin/case/bark_alerts/", data={"action": "remove"})
+    doc = db.users.find_one({"_id": city})
+    assert "bark_key" not in doc and "bark_case_alerts" not in doc
+
+
+def test_notification_page_sms_flow_is_own_account_only(app, db, seeded_data, monkeypatch):
+    from mielenosoitukset_fi.utils import sms_gateway
+    city = _create_scoped_admin(db, ["helsinki"], ["LIST_CASES", "VIEW_CASE"])
+    other = _create_scoped_admin(db, ["helsinki"], ["LIST_CASES", "VIEW_CASE"])
+    client = _client_for_user(app, city)
+    page = client.get("/admin/case/notifications/")
+    assert page.status_code == 200
+    body = page.get_data(as_text=True)
+    assert "Sähköposti" in body and "Tekstiviesti" in body
+    # Gateway off: the SMS route does not exist for the admin.
+    monkeypatch.delenv(sms_gateway.ENV_FLAG, raising=False)
+    assert client.post("/admin/case/notifications/sms/", data={"action": "remove"}).status_code == 404
+    monkeypatch.setenv(sms_gateway.ENV_FLAG, "1")
+    # Verified number shows masked and can be switched off and removed; the other admin is untouched.
+    db.users.update_one({"_id": city}, {"$set": {"phone": {"number": "+358401234567"}, "sms_case_notices": True}})
+    db.users.update_one({"_id": other}, {"$set": {"phone": {"number": "+358407654321"}, "sms_case_notices": True}})
+    body = client.get("/admin/case/notifications/").get_data(as_text=True)
+    assert "+358401234567" not in body and "+358407654321" not in body
+    client.post("/admin/case/notifications/sms/", data={"action": "toggle", "enabled": "0"})
+    assert db.users.find_one({"_id": city})["sms_case_notices"] is False
+    client.post("/admin/case/notifications/sms/", data={"action": "remove"})
+    assert "phone" not in db.users.find_one({"_id": city})
+    assert db.users.find_one({"_id": other})["sms_case_notices"] is True
+
+
+def test_new_demo_case_mail_only_goes_to_uncovered_admins(db, seeded_data):
+    opted_in, _ = _helsinki_admins(db, seeded_data)
+    demo_id = seeded_data["pending_demo_id"]
+    db.demonstrations.update_one({"_id": demo_id}, {"$set": {"city": "Helsinki", "city_key": "helsinki"}})
+    admin = db.users.find_one({"_id": seeded_data["admin_id"]})["email"]
+    city = db.users.find_one({"_id": opted_in})["email"]
+    db.demo_notifications_queue.insert_one({
+        "demo_id": demo_id, "notification_type": "initial_submission", "status": "completed",
+        "messages": [{"recipients": [f" {admin.upper()} "]}],
+    })
+    sender = FakeSender()
+    case_id = seeded_data["case_id"]
+    deliver_case_notices.main(db=db, environ=EMAILS_ON, email_sender=sender)
+    mails = [m for m in sender.sent if f"/admin/case/{case_id}/" in m["context"]["case_link"]]
+    assert [m["recipients"] for m in mails] == [[city]]
+    assert db.notifications.find_one({"_id": f"case:{case_id}:{seeded_data['admin_id']}"})
+    assert all(row["emailed"] for row in db.cases.find_one({"_id": case_id})["notified_users"]
+               if row["user_id"] in (opted_in, seeded_data["admin_id"]))
+
+
+def test_case_worker_waits_for_go_city_mail_and_keeps_inbox_notice(db, seeded_data):
+    case_id = seeded_data["case_id"]
+    demo_id = seeded_data["pending_demo_id"]
+    admin_id = seeded_data["admin_id"]
+    email = db.users.find_one({"_id": admin_id})["email"]
+    sender = FakeSender()
+    parent = db.demo_notifications_queue.insert_one({
+        "demo_id": demo_id, "notification_type": "go_submission_prepare", "status": "processing",
+    }).inserted_id
+    deliver_case_notices.main(db=db, environ=EMAILS_ON, email_sender=sender)
+    assert "notified_at" not in db.cases.find_one({"_id": case_id})
+    db.demo_notifications_queue.insert_one({
+        "demo_id": demo_id, "notification_type": "city_assignment", "status": "pending",
+        "messages": [{"recipients": [email]}],
+    })
+    db.demo_notifications_queue.update_one({"_id": parent}, {"$set": {"status": "completed"}})
+    deliver_case_notices.main(db=db, environ=EMAILS_ON, email_sender=sender)
+    assert not any(f"/admin/case/{case_id}/" in m["context"]["case_link"] for m in sender.sent)
+    assert db.notifications.find_one({"_id": f"case:{case_id}:{admin_id}"})["emailed"]

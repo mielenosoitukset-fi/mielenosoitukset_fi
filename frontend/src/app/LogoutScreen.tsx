@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { AppConfig } from './config';
 import type { SessionSummary } from './session';
-import { logoutCopy as copy, logoutPath } from './logout-route';
+import { logoutCopyFor, logoutPath } from './logout-route';
 import './information/information.css';
 import './auth-pages/auth-pages.css';
 
@@ -11,6 +11,7 @@ import './auth-pages/auth-pages.css';
  * page again with a fresh one.
  */
 export default function LogoutScreen({ config, session }: { config: AppConfig; session: SessionSummary }) {
+  const copy = logoutCopyFor(config.locale);
   const [busy, setBusy] = useState(false);
   // A page restored by Back from the cache keeps its state: let the visitor submit again.
   useEffect(() => {

@@ -166,11 +166,12 @@
 .fundraising-qr figcaption { margin-top: .3rem; font-size: .85rem; color: var(--product-text-muted); }
 @media (min-width: 900px) { .fundraising-qr { display: block; } }
 .fundraising-fields { margin: 0; }
-.fundraising-field { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .65rem 0; border-bottom: 1px solid var(--product-border); }
-.fundraising-field__text { min-width: 0; }
+.fundraising-field { padding: .65rem 0; border-bottom: 1px solid var(--product-border); }
 .fundraising-field dt { color: var(--product-text-muted); font-size: .85rem; font-weight: 600; }
-.fundraising-field dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.fundraising-field dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+.fundraising-field__value { min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
 .fundraising-field .fundraising-copy { margin: 0; flex: none; }
+.fundraising-field .fundraising-copy__status { flex-basis: 100%; margin-top: 0; }
 .fundraising-copy--ghost { background: transparent; color: var(--product-primary); border: 2px solid var(--product-primary); }
 .fundraising-copy--ghost:hover { background: var(--product-primary-soft); color: var(--product-primary-strong); }
 .fundraising-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; padding: 0; list-style: none; }
@@ -208,7 +209,8 @@
   .fundraising-page { padding-bottom: 4.5rem; }
 }
 @media (prefers-reduced-motion: reduce) { .fundraising-sticky { transition: none; } }
-.fundraising-page .campaign-fundraising-intro h1 { font-size: clamp(1.5rem, 7vw, 2.6rem); overflow-wrap: anywhere; hyphens: auto; }
+.fundraising-page .campaign-fundraising-intro h1 { font-size: clamp(1.5rem, 7vw, 2.6rem); overflow-wrap: break-word; hyphens: manual; }
+@media (max-width: 30rem) { .fundraising-page .campaign-fundraising-intro h1 { font-size: clamp(1.35rem, 6.2vw, 1.75rem); } }
 @media (max-width: 480px) { .fundraising-page .public-content__card { padding: 1rem; } }
 .fundraising-why { margin: 0; padding-left: 1.25rem; }
 .fundraising-why li { margin-bottom: .5rem; }

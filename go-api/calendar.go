@@ -149,17 +149,21 @@ func (a *API) getCalendar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	source, ok := a.store.(interface {
-		FindCalendarJSON(context.Context, calendarMonth) ([]byte, error)
+		FindCalendarJSON(context.Context, calendarMonth) ([]byte, bool, error)
 	})
 	if !ok {
 		writeError(w, 503, "service unavailable")
 		return
 	}
-	data, err := source.FindCalendarJSON(r.Context(), month)
+	data, changed, err := source.FindCalendarJSON(r.Context(), month)
 	if err != nil {
 		writeError(w, 503, "service unavailable")
 		return
 	}
-	w.Header().Set("Cache-Control", "public, max-age=60, s-maxage=300")
+	// A copy from before the latest change keeps the default no-store, so no
+	// shared cache (Redis, the edge) stores it while the reload runs.
+	if !changed {
+		w.Header().Set("Cache-Control", "public, max-age=60, s-maxage=300")
+	}
 	writeJSONBytes(w, 200, data)
 }

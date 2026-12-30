@@ -1,0 +1,1 @@
+- The daily `purge_personal_logs` job is now on by default (set `PERSONAL_LOG_RETENTION_ENABLED=0` to switch it off) (#596). Security logs are pseudonymised, not deleted, and that part waits for the pseudonym key; submission errors, reminder IP/User-Agent and reset-link visits follow the periods in the privacy notice.

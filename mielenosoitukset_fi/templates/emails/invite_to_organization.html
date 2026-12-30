@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kutsu organisaatioon</title>
+    <title>{{ _("Kutsu organisaatioon") }}</title>
     <style>
         body {
             background-color: #f4f4f4;
@@ -63,21 +63,28 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>Kutsu liittyä organisaatioon: "{{ organization_name }}"</h1>
+            <h1>{% trans trimmed %}Kutsu liittyä organisaatioon: "{{ organization_name }}"{% endtrans %}</h1>
         </div>
         <div class="content">
-            <p>Hei,</p>
-            <p>Sinut on kutsuttu liittymään organisaatioon "{{ organization_name }}".</p>
-            <p>Kutsun on lähettänyt: <b>{{ inviter_name }}</b></p>
-            <p>Klikkaa alla olevaa painiketta hyväksyäksesi kutsun:</p>
+            <p>{% trans trimmed %}Hei,{% endtrans %}</p>
+            <p>{% trans trimmed %}Sinut on kutsuttu liittymään organisaatioon "{{ organization_name }}".{% endtrans %}</p>
+            <p>{% trans trimmed %}Kutsun on lähettänyt: <b>{{ inviter_name }}</b>{% endtrans %}</p>
+            {% if new_account %}
+            <p>{% trans trimmed %}Tälle sähköpostiosoitteelle ei ole vielä tiliä. Painikkeesta pääset luomaan tilin, ja liityt organisaatioon samalla. Linkki toimii kerran ja vanhenee 7 päivässä.{% endtrans %}</p>
             <p style="text-align: center;">
-                <a href="{{ invite_url }}" class="btn">Hyväksy kutsu</a>
+                <a href="{{ invite_url }}" class="btn">{% trans trimmed %}Luo tili ja liity{% endtrans %}</a>
             </p>
-            <p>Jos et halua liittyä organisaatioon, voit jättää tämän viestin huomiotta.</p>
-            <p>Ystävällisin terveisin<br>Tiimimme</p>
+            {% else %}
+            <p>{% trans trimmed %}Klikkaa alla olevaa painiketta hyväksyäksesi kutsun:{% endtrans %}</p>
+            <p style="text-align: center;">
+                <a href="{{ invite_url }}" class="btn">{% trans trimmed %}Hyväksy kutsu{% endtrans %}</a>
+            </p>
+            {% endif %}
+            <p>{% trans trimmed %}Jos et halua liittyä organisaatioon, voit jättää tämän viestin huomiotta.{% endtrans %}</p>
+            <p>{% trans trimmed %}Ystävällisin terveisin<br>Tiimimme{% endtrans %}</p>
         </div>
         <div class="footer">
-            <p>Tämä on automaattinen viesti. Älä vastaa tähän sähköpostiin.</p>
+            <p>{% trans trimmed %}Tämä on automaattinen viesti. Älä vastaa tähän sähköpostiin.{% endtrans %}</p>
         </div>
     </div>
 </body>

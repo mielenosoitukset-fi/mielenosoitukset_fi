@@ -31,10 +31,9 @@ CASES = {
 
 def environment():
     # Same settings as EmailSender._env.
-    return Environment(
-        loader=FileSystemLoader("mielenosoitukset_fi/templates/emails"),
-        autoescape=select_autoescape(enabled_extensions=("html", "htm", "xml"), default_for_string=True),
-    )
+    from mielenosoitukset_fi.emailer.environment import make_email_environment
+
+    return make_email_environment()
 
 
 def render(context):

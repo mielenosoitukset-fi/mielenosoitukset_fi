@@ -1,0 +1,1 @@
+- The "Tänään" badge on demonstration cards now follows the date in Finland, so it is right just after midnight and for visitors in other time zones.

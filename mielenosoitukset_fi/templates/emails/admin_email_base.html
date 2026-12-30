@@ -2,7 +2,7 @@
 <html lang="fi">
 <head>
     <meta charset="UTF-8">
-    <title>{% block subject %}Mielenosoitukset.fi - Ilmoitus ylläpidolle{% endblock %}</title>
+    <title>{% block subject %}{{ _("Mielenosoitukset.fi - Ilmoitus ylläpidolle") }}{% endblock %}</title>
     <style>
         :root {
             color-scheme: light;
@@ -143,11 +143,11 @@
 <body>
     <div class="email-wrapper">
         <div class="email-card">
-            <p class="eyebrow">{{ eyebrow|default("Ylläpitoilmoitus") }}</p>
-            <h1>{{ heading|default("Tärkeä ilmoitus ylläpidolle") }}</h1>
+            <p class="eyebrow">{{ eyebrow|default(_("Ylläpitoilmoitus")) }}</p>
+            <h1>{{ heading|default(_("Tärkeä ilmoitus ylläpidolle")) }}</h1>
             {% block body %}{% endblock %}
         </div>
-        <p class="footer">Mielenosoitukset.fi ylläpito</p>
+        <p class="footer">{{ _("Mielenosoitukset.fi ylläpito") }}</p>
     </div>
 </body>
 </html>

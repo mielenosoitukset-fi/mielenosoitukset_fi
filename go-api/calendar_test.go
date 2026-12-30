@@ -42,7 +42,7 @@ func TestCalendarCacheAndHTTP(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if _, err := store.FindCalendarJSON(context.Background(), calendarMonth{Year: 2026, Month: 11}); err != nil {
+			if _, _, err := store.FindCalendarJSON(context.Background(), calendarMonth{Year: 2026, Month: 11}); err != nil {
 				t.Error(err)
 			}
 		}()
@@ -89,7 +89,7 @@ func TestCalendarCacheAndHTTP(t *testing.T) {
 	}
 	source.fail.Store(false)
 	for month := 0; month < 70; month++ {
-		_, err := store.FindCalendarJSON(context.Background(), calendarMonth{Year: 2020 + month/12, Month: month%12 + 1})
+		_, _, err := store.FindCalendarJSON(context.Background(), calendarMonth{Year: 2020 + month/12, Month: month%12 + 1})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -111,7 +111,7 @@ func TestMongoCalendarMonthVisibilityAndDates(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer client.Disconnect(context.Background())
-	db := client.Database("moso_go_calendar_test_" + bson.NewObjectID().Hex())
+	db := ciMongoDB(t, client, "moso_go_calendar_test_"+bson.NewObjectID().Hex(), "main")
 	defer db.Drop(context.Background())
 	store := mongoStore{db.Collection("demonstrations"), client}
 	for _, extra := range []bson.M{{}, {"date": "2028-02-29"}, {"date": "2028-01-31"}, {"date": "2028-03-01"}, {"date": "2028-02-30"}, {"date": bson.A{"2028-02-09"}}, {"approved": false}, {"hide": true}, {"hide": "false"}, {"rejected": true}, {"cancelled": true}} {

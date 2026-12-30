@@ -7,8 +7,8 @@
 {% block main_content %}
 <section class="admin-page admin-workspace">
   {{ admin_page_hero(
-    _('Miten palvelulla menee?'),
-    _('Täältä näet palvelun tärkeimmät luvut ja sinulle näkyvien mielenosoitusten katselukerrat yhdessä paikassa.'),
+    _('Tilastot'),
+    _('Uudet tilit, ilmoitukset ja katselut') if show_global_counts else _('Näet niiden mielenosoitusten katselut, joihin sinulla on oikeus.'),
     _('Analytiikka'),
     [(_('Hallintapaneeli'), url_for('admin.admin_dashboard')), (_('Analytiikka'), none)],
     metric_value=last_updated,
@@ -17,56 +17,58 @@
 
   {{ analytics_tabs('stats') }}
 
-  <section class="admin-workspace-summary" aria-label="{{ _('Tilastojen yhteenveto') }}">
-    {% if show_global_counts %}
-    <article class="admin-workspace-summary-card">
-      <span class="admin-workspace-summary-icon"><i class="fa-solid fa-user-group" aria-hidden="true"></i></span>
-      <div><span>{{ _('Käyttäjiä') }}</span><strong>{{ total_users }}</strong><small>{{ _('Kaikki tilit') }}</small></div>
-    </article>
-    <article class="admin-workspace-summary-card">
-      <span class="admin-workspace-summary-icon"><i class="fa-solid fa-building" aria-hidden="true"></i></span>
-      <div><span>{{ _('Organisaatioita') }}</span><strong>{{ total_organizations }}</strong><small>{{ _('Yhteisöä ja ryhmää') }}</small></div>
-    </article>
-    {% endif %}
-    <article class="admin-workspace-summary-card">
-      <span class="admin-workspace-summary-icon"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i></span>
-      <div>
-        <span>{{ _('Sinulle näkyviä mielenosoituksia') }}</span>
-        <strong>{{ visible_demo_count if include_past else future_demo_count }}</strong>
-        <small>{{ _('Kaikki ajankohdat') if include_past else _('Tulevat tapahtumat') }}</small>
-      </div>
-    </article>
-    <article class="admin-workspace-summary-card">
-      <span class="admin-workspace-summary-icon"><i class="fa-solid fa-eye" aria-hidden="true"></i></span>
-      <div><span>{{ _('Katselukerrat') }}</span><strong>{{ total_views }}</strong><small>{{ _('Keskimäärin %(count)s / mielenosoitus', count=avg_views) }}</small></div>
-    </article>
+  {% if show_global_counts %}
+  <section aria-labelledby="activity-heading">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+      <h2 class="h5 mb-0" id="activity-heading">{{ _('Uudet tilit ja ilmoitukset') }}</h2>
+      <nav class="admin-section-tabs flex-wrap overflow-visible" aria-label="{{ _('Ajanjakso') }}">
+        {% for days in periods %}
+        <a href="{{ url_for('admin.stats', days=days, include_past=1 if include_past else 0, per_page=per_page, page=current_page) }}"
+           data-period="{{ days }}"{% if activity.days == days %} aria-current="page"{% endif %}>{{ _('Tänään') if days == 1 else _('%(days)s pv', days=days) }}</a>
+        {% endfor %}
+      </nav>
+    </div>
+    <div class="admin-workspace-summary">
+      <article class="admin-workspace-summary-card">
+        <span class="admin-workspace-summary-icon"><i class="fa-solid fa-user-plus" aria-hidden="true"></i></span>
+        <div><span>{{ _('Uusia käyttäjätilejä') }}</span><strong>{{ activity.new_accounts }}</strong></div>
+      </article>
+      <article class="admin-workspace-summary-card">
+        <span class="admin-workspace-summary-icon"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i></span>
+        <div><span>{{ _('Ilmoitettuja mielenosoituksia') }}</span><strong>{{ activity.submitted_demos }}</strong></div>
+      </article>
+      <article class="admin-workspace-summary-card">
+        <span class="admin-workspace-summary-icon"><i class="fa-solid fa-user-group" aria-hidden="true"></i></span>
+        <div><span>{{ _('Käyttäjätilejä yhteensä') }}</span><strong>{{ total_users }}</strong></div>
+      </article>
+      <article class="admin-workspace-summary-card">
+        <span class="admin-workspace-summary-icon"><i class="fa-solid fa-building" aria-hidden="true"></i></span>
+        <div><span>{{ _('Organisaatioita yhteensä') }}</span><strong>{{ total_organizations }}</strong></div>
+      </article>
+    </div>
   </section>
+  {% endif %}
 
-  <section class="admin-workspace-toolbar" aria-label="{{ _('Tilastojen suodattimet') }}">
-    <form method="get" action="{{ url_for('admin.stats') }}" class="admin-filter-bar">
-      <input type="hidden" name="page" value="1">
-      <input type="hidden" name="per_page" value="{{ per_page }}">
-      <div class="admin-filter-bar__primary">
-        <div class="admin-field">
-          <label for="stats-period">{{ _('Ajanjakso') }}</label>
-          <select id="stats-period" name="include_past">
-            <option value="0" {% if not include_past %}selected{% endif %}>{{ _('Tulevat mielenosoitukset') }}</option>
-            <option value="1" {% if include_past %}selected{% endif %}>{{ _('Kaikki mielenosoitukset') }}</option>
-          </select>
-          <small class="admin-field__help">{{ _('Ajanjakso vaikuttaa sekä listaan että katselulukuihin.') }}</small>
-        </div>
-        <button class="btn btn-primary" type="submit"><i class="fa-solid fa-filter" aria-hidden="true"></i>{{ _('Suodata') }}</button>
-      </div>
-    </form>
-  </section>
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2" id="stats-views">
+    <h2 class="h5 mb-0" id="stats-list-heading">{{ _('Mielenosoitusten katselut') }}</h2>
+    <nav class="admin-section-tabs flex-wrap overflow-visible" aria-label="{{ _('Mielenosoitukset') }}">
+      {% for past, label in [(false, _('Tulevat')), (true, _('Kaikki'))] %}
+      <a href="{{ url_for('admin.stats', days=activity.days if activity else none, include_past=1 if past else 0, per_page=per_page, _anchor='stats-views') }}"
+         data-include-past="{{ 1 if past else 0 }}"{% if include_past == past %} aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+  </div>
 
   <section class="admin-data-view admin-data-view--scrollable" aria-labelledby="stats-list-heading">
     <div class="admin-data-view__header" aria-live="polite">
       <div>
-        <strong id="stats-list-heading">{{ _('Mielenosoitusnäkymät') }}</strong>
-        <div class="admin-field__help">{{ _('Lista ja kokonaisluvut sisältävät vain mielenosoitukset, joiden analytiikkaan sinulla on käyttöoikeus.') }}</div>
+        <strong>{{ _('Katselukerrat') }} · {{ total_views }}</strong>
+        <div class="admin-field__help">
+          {{ _('Katseluja saaneet') }} {{ analytics_count }} / {{ visible_demo_count if include_past else future_demo_count }}
+          {% if analytics_count %} · {{ _('Keskiarvo') }} {{ avg_views|decimalformat }}{% endif %}
+        </div>
       </div>
-      <span class="admin-result-summary">{{ _('Näytetään %(start)s–%(end)s / %(count)s mielenosoituksesta', start=range_start, end=range_end, count=analytics_count) }}</span>
+      {% if analytics_count %}<span class="admin-result-summary">{{ _('Näytetään %(start)s–%(end)s / %(count)s mielenosoituksesta', start=range_start, end=range_end, count=analytics_count) }}</span>{% endif %}
       {% if show_global_counts %}
       <div class="admin-form-actions">
         <a href="{{ url_for('admin.analytics_overall_24h') }}" class="btn btn-secondary" id="matomo-link" data-live-url="{{ url_for('admin.stats_matomo_live') }}" data-unavailable-label="{{ _('Matomo ei saatavilla') }}" data-visitor-label="{{ _('kävijää') }}"><i class="fa-solid fa-chart-line" aria-hidden="true"></i><span data-matomo-label>{{ _('Matomo') }}</span></a>
@@ -74,14 +76,14 @@
       {% endif %}
     </div>
     <div class="admin-data-view__viewport">
-      <table class="admin-data-view__table">
+      <table class="admin-data-view__table admin-data-view__table--stacked">
         <thead><tr><th>{{ _('Mielenosoitus') }}</th><th>{{ _('Päivämäärä') }}</th><th>{{ _('Katselukerrat (kaikki ajat)') }}</th></tr></thead>
         <tbody>
           {% for row in rows %}
           <tr>
-            <td><a href="{{ url_for('admin_site_analytics.site_demo_analytics', demo_id=row.id) }}"><strong>{{ row.title or row.id }}</strong></a><div class="admin-field__help"><code>{{ row.id }}</code></div></td>
-            <td>{{ row.date or '—' }}</td>
-            <td><span class="admin-status-badge admin-status-badge--info"><i class="fa-solid fa-eye" aria-hidden="true"></i>{{ row.views }}</span></td>
+            <td><a href="{{ url_for('admin_site_analytics.site_demo_analytics', demo_id=row.id) }}"><strong>{{ row.title or row.id }}</strong></a></td>
+            <td>{{ row.date|datetimeformat('%-d.%-m.%Y') if row.date else '—' }}</td>
+            <td><span class="admin-table-cell-label">{{ _('Katselukerrat (kaikki ajat)') }}</span><span class="admin-status-badge admin-status-badge--info"><i class="fa-solid fa-eye" aria-hidden="true"></i>{{ row.views }}</span></td>
           </tr>
           {% else %}
           <tr><td colspan="3"><div class="admin-empty-state"><i class="admin-empty-state__icon fa-solid fa-chart-column" aria-hidden="true"></i><strong class="admin-empty-state__title">{{ _('Katselutietoja ei löytynyt') }}</strong><span>{{ _('Valitulla ajanjaksolla ei ole sinulle näkyviä katselutietoja.') }}</span></div></td></tr>

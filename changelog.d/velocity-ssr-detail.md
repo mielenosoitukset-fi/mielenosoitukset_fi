@@ -1,0 +1,1 @@
+- Demonstration and series pages now arrive with the event already on the page: the title, date and time, place, organizer, cancellation notice, description and linked events are in the first HTML response instead of appearing after the page's JavaScript runs. The page no longer jumps when the event loads, and the map keeps its space while it loads.

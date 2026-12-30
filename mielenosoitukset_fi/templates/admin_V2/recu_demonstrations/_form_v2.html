@@ -551,7 +551,7 @@
             {% if current_user.is_authenticated %}
             <div class="form-group text-end">
                 <button type="button" id="recalculate-coords-btn" class="btn btn-secondary">
-                    <i class="fas fa-sync-alt" aria-hidden="true"></i> {{ _('Laske koordinaatit uudelleen') }}
+                    <i class="fas fa-location-crosshairs" aria-hidden="true"></i> {{ _('Laske koordinaatit uudelleen') }}
                 </button>
             </div>
             {% endif %}
@@ -794,7 +794,7 @@
                     ('organizers', _('Järjestäjät')),
                     ('tags', _('Tagit')),
                     ('links_and_images', _('Linkit ja kuvat')),
-                    ('approved', _('Hyväksyntä'))
+                    ('approved', _('Hyväksy ja julkaise lapset (vain jos sarja on hyväksytty)'))
                 ] %}
                 <label><input type="checkbox" name="fields" value="{{ value }}"> {{ label }}</label>
                 {% endfor %}
@@ -811,7 +811,8 @@
                 <button type="submit" class="btn btn-danger"
                     formaction="{{ url_for('admin_recu_demo.bulk_cancel_children', demo_id=demo._id) }}"
                     formmethod="POST"
-                    formnovalidate>{{ _('Merkitse perutuiksi') }}</button>
+                    formnovalidate
+                    onclick="return confirm({{ _('Merkitäänkö valinnan mukaiset lapsitapahtumat (valitut tai kaikki tulevat) perutuiksi? Kiinnostuneille lähetetään ilmoitus ja jokaisesta avataan tapaus.')|tojson|forceescape }});">{{ _('Merkitse perutuiksi') }}</button>
             </div>
         </form>
         {% else %}

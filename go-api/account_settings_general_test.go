@@ -40,7 +40,7 @@ func copySettings(extra map[string]any) map[string]any {
 func TestSettingsWriteChangesOnlyChangedFieldsAndQueuesMail(t *testing.T) {
 	g := settingsRig(t, copySettings(nil))
 	code, answer := g.postSettings(`{"city":"Espoo","display_name":"  Uusi  ","language":"fi","dark_mode":true}`)
-	if code != 200 || answer["message"] != "Asetukset päivitetty ja ilmoitus lähetetty." {
+	if code != 200 || answer["message"] != "Asetukset päivitetty ja ilmoitus lähetetty." || answer["code"] != "settings_saved" {
 		t.Fatal(code, answer)
 	}
 	if len(g.store.saved) != 1 || len(g.store.saved[0]) != 2 || g.store.saved[0]["city"] != "Espoo" || g.store.saved[0]["display_name"] != "Uusi" {
@@ -288,4 +288,12 @@ func jsonEqual(a, b any) bool {
 	x, _ := json.Marshal(a)
 	y, _ := json.Marshal(b)
 	return string(x) == string(y)
+}
+
+func TestSettingsWriteAcceptsEnglishLanguage(t *testing.T) {
+	g := settingsRig(t, copySettings(nil))
+	code, answer := g.postSettings(`{"city":"Helsinki","display_name":"Alice","language":"en","dark_mode":true}`)
+	if code != 200 {
+		t.Fatal(code, answer)
+	}
 }

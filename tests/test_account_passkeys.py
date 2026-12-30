@@ -48,7 +48,7 @@ def test_passkey_helpers():
     assert out["dec"] == [[1, 2, 3], [4, 5, 6], "a", [1, 2, 3]]
     assert out["fmt"] == {"id": "cred", "rawId": "AQID", "type": "public-key",
                           "response": {"clientDataJSON": "-_8", "attestationObject": "AQ", "transports": ["usb"]}}
-    assert out["okRun"] == {"ok": True, "message": "Passkey lisätty onnistuneesti."}
+    assert out["okRun"] == {"ok": True, "message": "Passkey lisätty."}
     assert out["sent"] == [[1, 2, 3]]
     options, verify = out["okCalls"]
     assert options[0] == "/users/auth/api/v2/passkeys/register/options" and options[1] == "POST" and options[2] == "same-origin"

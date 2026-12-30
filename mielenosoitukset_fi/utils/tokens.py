@@ -130,6 +130,13 @@ def check_token(token: str):
             raise ApiException(Message("Account access suspended", "account_suspended"), 403)
         if user and user.get("role") == "god":
             raise ApiException(Message("God accounts require the full interactive login", "god_interactive_required"), 403)
+        if user and set(record.get("scopes") or []) & PRIVILEGED_SCOPES:
+            # Privileged tokens follow the owner's current rights: a demoted
+            # admin's old token stops working at once.
+            from mielenosoitukset_fi.users.models import User
+
+            if not User.from_db(user).has_full_permissions():
+                raise ApiException(Message("Privileged scopes require full permissions", "privileged_scope_revoked"), 403)
 
     return record
 

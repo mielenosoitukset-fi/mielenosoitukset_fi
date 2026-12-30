@@ -1,0 +1,31 @@
+{% extends "admin_email_base.html" %}
+{% set eyebrow = _("Oikeudet") %}
+{% set heading = _("Organisaation ylläpito-oikeus peruttu") if action == "revoke" else _("Organisaation ylläpito-oikeus jäädytetty") %}
+
+{% block subject %}{{ heading }}: {{ organization_name }}{% endblock %}
+
+{% block body %}
+{% set state = _("peruttu") if action == "revoke" else _("jäädytetty") %}
+<p>
+    {% trans trimmed %}Hallinnon päätöksellä tilin organisaation ylläpito-oikeus on {{ state }}. Oikeus poistui heti. Voit yhä olla organisaation jäsen.{% endtrans %}
+</p>
+
+<ul class="data-list">
+    <li>
+        <strong>{{ _("Tili") }}</strong>
+        {{ account_name }}
+    </li>
+    <li>
+        <strong>{{ _("Organisaatio") }}</strong>
+        {{ organization_name }}
+    </li>
+    <li>
+        <strong>{{ _("Päätös") }}</strong>
+        {{ decision_id }}
+    </li>
+</ul>
+
+<div class="meta">
+    <p>{% trans trimmed %}Saat tämän viestin, koska olet tilin haltija.{% endtrans %}</p>
+</div>
+{% endblock %}

@@ -48,12 +48,12 @@ def test_bootstrap_uses_hashed_wheel_and_propagates_failure(tmp_path, exit_code)
 
 
 def test_dependency_entrypoints_bootstrap_before_index_install():
-    workflow = yaml.safe_load((ROOT / ".github/workflows/tests.yml").read_text())
-    install = next(step["run"] for step in workflow["jobs"]["python-tests"]["steps"]
+    workflow = yaml.safe_load((ROOT / ".github/workflows/python-shards.yml").read_text())
+    install = next(step["run"] for step in workflow["jobs"]["shard"]["steps"]
                    if step.get("name") == "Install dependencies")
     docker = (ROOT / "Dockerfile").read_text()
     assert install.index("bash deploy/bootstrap_python_trust.sh python") < install.index("python -m pip install")
     assert docker.index("COPY deploy/bootstrap_python_trust.sh") < docker.index("RUN bash deploy/bootstrap_python_trust.sh python")
     assert "&& python -m pip install --no-cache-dir -r requirements.txt" in docker
     assert "ca-certificates" in docker
-    assert "certifi==2026.10.19" in (ROOT / "requirements.txt").read_text().splitlines()
+    assert "certifi==2026.11.20" in (ROOT / "requirements.txt").read_text().splitlines()

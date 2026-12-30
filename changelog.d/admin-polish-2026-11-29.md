@@ -1,0 +1,1 @@
+- Ylläpidon sähköpostilinkkien sivulla toiminnot näkyvät suomeksi (Hyväksyntä, Hylkäys, Muokkaus, Esikatselu) ja "1 linkki" taipuu oikein. Peruutustapauksen lähde näkyy suomeksi. Taustatyöt-sivun työn nimet ja kuvaukset ovat suomeksi, ja "Aja nyt" kysyy vahvistuksen, koska työ voi lähettää sähköposteja tai muuttaa tietoja.

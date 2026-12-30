@@ -173,6 +173,7 @@ class Demonstration(BaseModel):
         description: str = None,
         default_language: str = "fi",
         translations: dict = None,
+        translation_proposals: dict = None,
         _dont_override: bool = True,
         _rejected: bool = False,
         cover_source: str = None,
@@ -191,6 +192,9 @@ class Demonstration(BaseModel):
         facebook_import: dict = None,
         # Last day of a multi-day demonstration (YYYY-MM-DD); None for one day.
         end_date: str = None,
+        # Load a stored document that lacks required details (admin repair view):
+        # skip the required-field validation and keep missing values empty.
+        _allow_incomplete: bool = False,
     ):
         """
         Initialize a new demonstration event.
@@ -268,16 +272,16 @@ class Demonstration(BaseModel):
         self._dont_override = _dont_override
         
         # Convert date and time fields to ISO8601 format
-        self.date = self._to_iso8601_date(date)
+        self.date = "" if _allow_incomplete and not date else self._to_iso8601_date(date)
         
         if self.date != date:
             self.save_flag = True
             
-        self.start_time = self._to_iso8601_time(start_time)
+        self.start_time = "" if _allow_incomplete and not start_time else self._to_iso8601_time(start_time)
         if self.start_time != start_time:
             self.save_flag = True
             
-        self.end_time = self._to_iso8601_time(end_time)
+        self.end_time = "" if _allow_incomplete and not end_time else self._to_iso8601_time(end_time)
         if self.end_time != end_time:
             self.save_flag = True
 
@@ -290,6 +294,11 @@ class Demonstration(BaseModel):
         self.description = description
         self.default_language = (default_language or "fi").strip().lower()
         self.translations = self._normalize_translations(translations)
+        # Pending/reviewed translation proposals live on the document next to the
+        # approved translations. Keep them only when present so saving a model never
+        # adds an empty field or overwrites proposals it did not load.
+        if isinstance(translation_proposals, dict) and translation_proposals:
+            self.translation_proposals = copy.deepcopy(translation_proposals)
 
         # Removed direct assignment for date, start_time, end_time
 
@@ -440,9 +449,10 @@ class Demonstration(BaseModel):
         if self.save_flag and not self._dont_override:  # Save the demonstration if the save_flag is set
             self.save()  # Save the demonstration
 
-        self.validate_fields(
-            title, date, start_time, city, address
-        )  # Validate required fields
+        if not _allow_incomplete:
+            self.validate_fields(
+                title, date, start_time, city, address
+            )  # Validate required fields
 
     def _normalize_translation_value(self, field, value):
         if field == "tags":
@@ -636,6 +646,11 @@ class Demonstration(BaseModel):
             {"_id": ObjectId(id_of_other_demo)},
             {"$set": {"merged_into": self._id, "hide": True}},
         )
+        # The hidden duplicate leaves the public caches too; save() below only
+        # covers the demonstration that is kept.
+        from mielenosoitukset_fi.utils import public_cache
+
+        public_cache.invalidate_public_demo(ObjectId(id_of_other_demo))
 
         self.aliases.append(
             ObjectId(id_of_other_demo)
@@ -873,6 +888,12 @@ class Demonstration(BaseModel):
             print(
                 "Demonstration saved successfully."
             )  # TODO: #191 Use utils.logger instead of print
+        # Saves bump only last_modified, which the Go API's change watch does not
+        # read, so drop this demonstration from the public caches (and, when edge
+        # caching is on, its edge copies) right away. Best effort; never raises.
+        from mielenosoitukset_fi.utils import public_cache
+
+        public_cache.invalidate_public_demo(self._id)
     
     @classmethod
     def load_by_id(cls, demo_id: str) -> "Demonstration":
@@ -961,6 +982,7 @@ class Demonstration(BaseModel):
             description=get("description"),
             default_language=get("default_language", "fi"),
             translations=get("translations") or {},
+            translation_proposals=get("translation_proposals"),
             date=get("date"),
             start_time=get("start_time"),
             end_time=get("end_time"),

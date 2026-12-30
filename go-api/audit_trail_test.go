@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -161,6 +162,25 @@ func TestAuditChangedNothingSkipsUnmodifiedUpdates(t *testing.T) {
 	for i, c := range cases {
 		if got := auditChangedNothing(c.op, c.outcome); got != c.want {
 			t.Errorf("case %d: auditChangedNothing(%q, %v) = %v, want %v", i, c.op, c.outcome, got, c.want)
+		}
+	}
+}
+
+func TestAuditRedactMasksPrivateOrganizers(t *testing.T) {
+	organizers := bson.A{
+		bson.M{"name": "Julkinen yhdistys", "organization_id": "o1", "is_private": false},
+		bson.M{"name": "Salainen Henkilö", "email": "x@example.org", "organization_id": "o2", "is_private": true},
+	}
+	got := auditRedact(bson.M{"$set": bson.M{"organizers": organizers, "title": "T"}}, auditRedactMode{}, "", 0)
+	text := fmt.Sprintf("%v", got)
+	for _, leak := range []string{"Salainen", "x@example.org"} {
+		if strings.Contains(text, leak) {
+			t.Fatalf("private organizer leaked %q: %s", leak, text)
+		}
+	}
+	for _, keep := range []string{"Julkinen yhdistys", "o2", "T"} {
+		if !strings.Contains(text, keep) {
+			t.Fatalf("expected %q to stay: %s", keep, text)
 		}
 	}
 }

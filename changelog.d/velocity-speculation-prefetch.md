@@ -1,0 +1,1 @@
+- Moving between public pages is faster: when you point at or press a link to a public page, the browser starts loading it before the click finishes. Sign-in, admin and other private pages are never loaded ahead.

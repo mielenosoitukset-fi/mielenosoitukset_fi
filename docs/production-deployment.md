@@ -12,7 +12,7 @@ The workflow has two jobs:
 | Job | Behavior |
 | --- | --- |
 | `release` | Require current `main` and a successful trusted full `python-tests` job for the exact SHA. Reuse a complete verified `release-<sha>`, or build, verify and publish React/Go artifacts once. Recheck admission after artifact preparation. Superseded candidates skip production activation explicitly. |
-| `deploy` | Run one restricted SSH transaction: Flask → Go API → React host → optional routing, under the existing host lock. Main pushes activate routing; manual dispatch defaults to activation. Verify origin health and exact SHA before returning, then retain the independent public HTTPS checks. |
+| `deploy` | Run one restricted SSH transaction: Flask → Go API → React host → optional routing, under the existing host lock. Main pushes activate routing; manual dispatch defaults to activation. Verify origin health and exact SHA before returning, then retain the independent public HTTPS checks. If the deploy or a public check fails, send `rollback` (see below); the run still fails. |
 
 Full required tests remain on `pull_request` and `merge_group`. The duplicate
 post-push suite is removed: admission reuses successful evidence for the same
@@ -308,8 +308,45 @@ while it exists; an already running transaction is allowed to finish. Keep the
 hold until the chosen compatible recovery and exact-SHA verification finish.
 Release the hold deliberately, then re-run the current verified main candidate.
 Do not cancel an unsafe active deployment or let a queued deployment undo a
-manual recovery. Normal rollback is a tested forward-revert PR. Restoring old
-Go/React pointers alone is not a full Flask/dependency/database rollback.
+manual recovery. Restoring old Go/React pointers alone is not a full
+Flask/dependency/database rollback.
+
+### Automatic rollback (1 December 2026)
+
+When the deploy step or either public health check fails, the workflow sends
+`rollback <failed sha>` over the same forced command. `production_deploy.sh --rollback`
+takes the deploy lock, honours the hold file and asks `release_state.py
+--rollback-target` for the target: the receipt's commit, or its `previous` when
+the failed release already recorded `origin/main`. The target must be an older
+ancestor of `origin/main`. It is checked out detached (local `main` keeps its
+position, so the next release still fast-forwards), dependencies, translations,
+migrations check, config check, Flask reload, the target's `release-<sha>` assets
+and its routing follow as in a normal release. Index provisioning is skipped and
+no data change is reversed. The receipt then names the target. The workflow
+verifies both public endpoints serve it and still fails, so the broken commit
+gets a forward fix on `main`; the next release of `main` moves production
+forward again.
+
+The workflow sends `rollback <failed sha>`. The host acts only if that release
+reached production: it is the receipt's commit (target: its `previous`), or the
+checkout or worker label already moved to it (target: the receipt's commit).
+A release refused before any effect (stale, held, lock timeout) is a no-op.
+A stale refusal (a newer `origin/main` exists) is not a failure of the workflow:
+`deploy/classify_deploy_result.py` recognises the host's refusal for this exact
+SHA (exit 1 and the host's refusal line, or exit 3 and `deploy_skipped=stale <sha>`),
+the deploy step ends with a notice and `skipped=stale`, and the health checks and
+rollback steps are skipped. Any other non-zero result still fails the run and rolls back.
+Known limits: the rollback driver is `origin/main`'s `production_deploy.sh`,
+while helpers come from the target checkout, so a broken deploy script on main
+also breaks rollback; a rollback that fails half-way can leave Flask on the
+target and Go/React on the failed release, and re-running the deploy of `main`
+recovers. The CI key can trigger at most one step back, only from `main`'s
+`production` environment.
+Routing is restored only when the receipt records it as activated; a failed
+release that changed the Apache include without being recorded keeps that
+include, and `/health` does not show it, so check the routing warning in the
+log. The migration readiness check cannot see data changes the failed release
+already made.
 
 ## Explicit migration readiness
 
@@ -380,10 +417,37 @@ ssh-ci.mielenosoitukset.fi ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAlVX+3AKN3rmTtfC
 on 65.109.65.236.
 
 **Server side:** the `deploy-ci` key's `authorized_keys` line is
-`restrict,command="/usr/local/sbin/moso-github-deploy"`. That file is the
-wrapper installed on moso-prod from `deploy/production_ssh_entrypoint.sh` (same
-contract as the lc-main install above: `deploy <sha>` and `deploy-routing <sha>`
-only).
+`restrict,command="/usr/local/sbin/moso-github-deploy"`. On moso-prod that is
+a chain of three root-owned files in `/usr/local/sbin`, not one copy of
+`deploy/production_ssh_entrypoint.sh`:
+
+1. `moso-github-deploy` runs as `deploy-ci`, checks the request against a regex and
+   calls `sudo -n moso-github-deploy-root` (the only sudoers entry).
+2. `moso-github-deploy-root` checks the same regex again, logs the request and
+   `exec`s the next file.
+3. `moso-production-ssh-entrypoint` is the installed copy of
+   `deploy/production_ssh_entrypoint.sh`.
+
+The contract is `deploy <sha>`, `deploy-routing <sha>` and, since 1 December 2026,
+`rollback <failed sha>`, which names the failed release, never a target. Both regexes
+must accept all three commands and the entrypoint copy must match the repository:
+copying the entrypoint over `moso-github-deploy` would skip the sudo hop and run
+the deploy as `deploy-ci`, which cannot work. When `deploy/production_ssh_entrypoint.sh`
+changes, re-install the third file as root, keeping the old copy:
+
+```sh
+cp -p /usr/local/sbin/moso-production-ssh-entrypoint /usr/local/sbin/moso-production-ssh-entrypoint.bak
+install -m 0755 /var/www/mielenosoitukset_fi/deploy/production_ssh_entrypoint.sh \
+  /usr/local/sbin/moso-production-ssh-entrypoint.tmp
+mv -f /usr/local/sbin/moso-production-ssh-entrypoint.tmp /usr/local/sbin/moso-production-ssh-entrypoint
+```
+
+Until the regexes and the entrypoint copy are updated, the host rejects `rollback`
+and a failed release only fails. Revert: copy the `.bak` files back.
+
+Stale refusals (a newer `origin/main`) print `deploy_skipped=stale <sha>` and exit 3,
+from the entrypoint and from `production_deploy.sh`. The workflow treats exactly
+that, or the older refusal lines with exit 1, as a neutral skip.
 
 **MUST DO BEFORE SETTING ANY SECRET:** restrict the GitHub environment
 `production` to deployments from `main`, so no other branch can read the SSH key

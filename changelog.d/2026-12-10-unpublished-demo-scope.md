@@ -1,0 +1,1 @@
+- Organisation admins can no longer open unapproved or hidden demonstrations of other organisations through the calendar file and legacy detail routes.

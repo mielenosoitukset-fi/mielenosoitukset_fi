@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
-import { confirmReminder, readReminderLink, reminderCopy as c, removeReminder } from './fundraising-reminder';
+import { confirmReminder, readReminderLink, reminderCopyFor, removeReminder } from './fundraising-reminder';
+import { useLocale } from './locale';
 import type { ReminderMode } from './fundraising-reminder';
 
 type Outcome = { kind: 'ok' | 'error'; text: string } | null;
 
 /** The page behind the links in the reminder mails: confirm the signup, or delete the address. */
 export function ReminderLinkPanel() {
+  const locale = useLocale();
+  const c = reminderCopyFor(locale);
   const [link, setLink] = useState<{ mode: ReminderMode; token: string } | null>(null);
   const [state, setState] = useState<'idle' | 'working' | 'done'>('idle');
   const [outcome, setOutcome] = useState<Outcome>(null);
@@ -14,7 +17,7 @@ export function ReminderLinkPanel() {
   const confirming = link.mode === 'vahvista';
   const act = async () => {
     setState('working');
-    const result = await (confirming ? confirmReminder : removeReminder)(link.token);
+    const result = await (confirming ? confirmReminder : removeReminder)(link.token, locale);
     if (result.ok) {
       setState('done');
       setOutcome({ kind: 'ok', text: confirming ? c.confirmed : c.removed });

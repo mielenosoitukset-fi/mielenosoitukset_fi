@@ -217,6 +217,9 @@ def passkey_login_verify():
             if user.forced_pwd_reset
             else "users.auth.forced_identity_change"
         )
+    else:
+        from mielenosoitukset_fi.access_review_reply_bp import login_destination
+        safe_next_page = login_destination(safe_next_page)
 
     return jsonify({"status": "success", "redirect": safe_next_page})
 
@@ -290,7 +293,7 @@ def step_up_password():
     user = User.from_db(user_doc) if user_doc else current_user
     if not user.check_password(password):
         record_step_up_failure(attempt, "password")
-        return jsonify({"status": "error", "message": "Väärä salasana."}), 403
+        return jsonify({"status": "error", "code": "wrong_password", "message": "Väärä salasana."}), 403
 
     totp_verified = False
     if _user_requires_totp():
@@ -298,11 +301,11 @@ def step_up_password():
         if not isinstance(totp_code, str) or not totp_code.strip():
             release_step_up_attempt(attempt)
             return jsonify(
-                {"status": "error", "message": "Syötä myös MFA-koodi.", "error": "totp_required"}
+                {"status": "error", "code": "mfa_code_required", "message": "Syötä myös MFA-koodi.", "error": "totp_required"}
             ), 400
         if not UserMFA(user._id).verify_token(totp_code.strip()):
             record_step_up_failure(attempt, "totp")
-            return jsonify({"status": "error", "message": "Väärä MFA-koodi."}), 403
+            return jsonify({"status": "error", "code": "wrong_mfa_code", "message": "Väärä MFA-koodi."}), 403
         totp_verified = True
 
     clear_step_up_failures()
@@ -476,7 +479,7 @@ def fresh_step_up_password():
     user = User.from_db(user_doc) if user_doc else current_user
     if not user.check_password(password):
         record_step_up_failure(attempt, "password")
-        return jsonify({"status": "error", "message": _("Väärä salasana.")}), 403
+        return jsonify({"status": "error", "code": "wrong_password", "message": _("Väärä salasana.")}), 403
 
     if _user_requires_totp():
         totp_code = data.get("totp_code")

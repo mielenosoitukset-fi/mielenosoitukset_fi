@@ -142,7 +142,7 @@ func readApplication(w http.ResponseWriter, r *http.Request) (applicationInput, 
 }
 
 func applicationFailure(w http.ResponseWriter, status int, code, message string) {
-	writeJSON(w, status, bson.M{"success": false, "error_code": code, "message": message})
+	writeJSON(w, status, bson.M{"success": false, "error_code": code, "code": strings.ToLower(code), "message": message})
 }
 
 // applicationAccount checks that the signed-in user may apply: an active,

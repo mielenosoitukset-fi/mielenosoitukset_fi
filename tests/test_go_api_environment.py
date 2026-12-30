@@ -216,6 +216,28 @@ def test_pride_banner_signup_flag_needs_public_submissions_and_is_off_by_default
         assert ("PRIDE_BANNER_SIGNUP_ENABLED" in values) is expected
 
 
+def test_follow_signup_is_on_only_with_submissions_and_its_own_flag(tmp_path):
+    path = Path(__file__).resolve().parents[1] / "deploy/go-api/configure_environment.py"
+    spec = importlib.util.spec_from_file_location("go_environment_follow", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    secret = "test-secret-not-for-production-" * 2
+    cases = (
+        ({}, False),
+        ({"FOLLOW_SIGNUP": True}, False),  # no submissions, no signup
+        ({"GO_SUBMIT_ENABLED": True}, True),  # on by default since 29 November 2026
+        ({"GO_SUBMIT_ENABLED": True, "FOLLOW_SIGNUP": False}, False),
+        ({"GO_SUBMIT_ENABLED": True, "FOLLOW_SIGNUP": True}, True),
+    )
+    for index, (extra, expected) in enumerate(cases):
+        source, target = tmp_path / f"c{index}.yaml", tmp_path / f"e{index}"
+        source.write_text(yaml.safe_dump({"MONGO_URI": "mongodb://127.0.0.1/isolated", "MONGO_DBNAME": "isolated",
+                                          "SECRET_KEY": secret, **extra}))
+        module.configure(source, target)
+        values = dict(line.split("=", 1) for line in target.read_text().splitlines())
+        assert ("FOLLOW_SIGNUP_ENABLED" in values) is expected
+
+
 def test_fundraising_details_file_is_kept_only_when_it_exists(tmp_path):
     path = Path(__file__).resolve().parents[1] / "deploy/go-api/configure_environment.py"
     spec = importlib.util.spec_from_file_location("go_environment", path)
@@ -430,3 +452,67 @@ def test_unconfirmed_org_requests_expire_through_a_ttl_index():
         create_index=lambda *args, **kwargs: calls.append((args, kwargs))))
     ensure_organization_request_indexes(db)
     assert calls == [(("expires_at",), {"expireAfterSeconds": 0, "name": "organization_requests_unconfirmed_ttl"})]
+
+
+def test_cache_invalidation_token_matches_the_flask_helper_and_can_be_switched_off(tmp_path):
+    from mielenosoitukset_fi.utils.public_cache import invalidation_token
+
+    path = Path(__file__).resolve().parents[1] / "deploy/go-api/configure_environment.py"
+    spec = importlib.util.spec_from_file_location("go_environment", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    secret = "test-secret-not-for-production-" * 2
+    for flag, expected in ((None, True), (True, True), (False, False)):
+        source, target = tmp_path / f"c{flag}.yaml", tmp_path / f"e{flag}"
+        config = {"MONGO_URI": "mongodb://127.0.0.1/isolated", "MONGO_DBNAME": "isolated", "SECRET_KEY": secret}
+        if flag is not None:
+            config["GO_CACHE_INVALIDATE"] = flag
+        source.write_text(yaml.safe_dump(config))
+        module.configure(source, target)
+        values = dict(line.split("=", 1) for line in target.read_text().splitlines())
+        assert ("PUBLIC_CACHE_INVALIDATE_TOKEN" in values) is expected
+        if expected:
+            assert values["PUBLIC_CACHE_INVALIDATE_TOKEN"].strip(chr(34)) == invalidation_token(secret)
+
+
+def test_edge_purge_settings_are_written_only_when_switched_on_with_both_values(tmp_path):
+    path = Path(__file__).resolve().parents[1] / "deploy/go-api/configure_environment.py"
+    spec = importlib.util.spec_from_file_location("go_environment", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    base = {"MONGO_URI": "mongodb://127.0.0.1/isolated", "MONGO_DBNAME": "isolated"}
+    # Placeholders of the right shape only; never a real Cloudflare value.
+    zone, token = "0" * 32, "x" * 40
+
+    def run(name, extra):
+        source, target = tmp_path / f"{name}.yaml", tmp_path / name
+        source.write_text(yaml.safe_dump({**base, **extra}))
+        module.configure(source, target)
+        return dict(line.split("=", 1) for line in target.read_text().splitlines())
+
+    # Off by default, and the Cloudflare values alone do not switch it on.
+    for name, extra in (("absent", {}), ("values-only", {"CLOUDFLARE_ZONE_ID": zone, "CLOUDFLARE_PURGE_TOKEN": token}),
+                        ("false", {"EDGE_HTML_PURGE": False, "CLOUDFLARE_ZONE_ID": zone, "CLOUDFLARE_PURGE_TOKEN": token}),
+                        ("no-values", {"EDGE_HTML_PURGE": True})):
+        values = run(name, extra)
+        assert not {"EDGE_PURGE_ENABLED", "CLOUDFLARE_ZONE_ID", "CLOUDFLARE_PURGE_TOKEN"} & values.keys(), name
+
+    values = run("on", {"EDGE_HTML_PURGE": True, "CLOUDFLARE_ZONE_ID": zone, "CLOUDFLARE_PURGE_TOKEN": token})
+    assert json.loads(values["EDGE_PURGE_ENABLED"]) == "on"
+    assert json.loads(values["CLOUDFLARE_ZONE_ID"]) == zone
+    assert json.loads(values["CLOUDFLARE_PURGE_TOKEN"]) == token
+    assert "EDGE_WARM_ENABLED" not in values, "warming is off unless asked for"
+
+    # Warming needs its own switch and the purge; it is never written without the purge.
+    values = run("warm", {"EDGE_HTML_PURGE": True, "EDGE_HTML_WARM": True, "CLOUDFLARE_ZONE_ID": zone, "CLOUDFLARE_PURGE_TOKEN": token})
+    assert json.loads(values["EDGE_WARM_ENABLED"]) == "on"
+    for name, extra in (("warm-no-purge", {"EDGE_HTML_WARM": True, "CLOUDFLARE_ZONE_ID": zone, "CLOUDFLARE_PURGE_TOKEN": token}),
+                        ("warm-not-true", {"EDGE_HTML_PURGE": True, "EDGE_HTML_WARM": "yes", "CLOUDFLARE_ZONE_ID": zone, "CLOUDFLARE_PURGE_TOKEN": token})):
+        assert "EDGE_WARM_ENABLED" not in run(name, extra), name
+
+    # Half or malformed values are an error rather than a silent purge with the wrong zone.
+    for name, extra in (("token-only", {"CLOUDFLARE_PURGE_TOKEN": token}), ("zone-only", {"CLOUDFLARE_ZONE_ID": zone}),
+                        ("bad-zone", {"CLOUDFLARE_ZONE_ID": "example.com", "CLOUDFLARE_PURGE_TOKEN": token}),
+                        ("bad-token", {"CLOUDFLARE_ZONE_ID": zone, "CLOUDFLARE_PURGE_TOKEN": "short\nline"})):
+        with pytest.raises(ValueError):
+            run(name, {"EDGE_HTML_PURGE": True, **extra})

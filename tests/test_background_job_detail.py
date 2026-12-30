@@ -111,3 +111,101 @@ def test_background_job_detail_keeps_selected_run_visible_off_page(
     assert response.status_code == 200
     html = response.get_data(as_text=True)
     assert '<option value="run-1" selected>' in html
+
+
+def test_background_job_detail_lists_every_recorded_change_with_before_and_after(
+    app, admin_client, db
+):
+    now = utcnow()
+    app.extensions["job_manager"] = _JobManagerStub(
+        [{"id": "run-1", "started_at": now, "status": "success"}]
+    )
+    db.background_job_changes.delete_many({"job_key": "example_job"})
+    db.background_job_changes.insert_many(
+        [
+            {
+                "at": now,
+                "job_key": "example_job",
+                "run_id": "run-1",
+                "collection": "cases",
+                "op": "update",
+                "doc_ids": ["c1"],
+                "docs": [
+                    {"id": "c1", "kind": "update",
+                     "fields": [{"field": "status", "before": "open", "after": "closed"}]}
+                ],
+                "outcome": {"ok": True, "n": 1},
+            },
+            {
+                "at": now,
+                "job_key": "example_job",
+                "run_id": "run-2",
+                "collection": "tickets",
+                "op": "delete",
+                "doc_ids": ["t1"],
+                "docs": [{"id": "t1", "kind": "delete", "fields": [{"field": "title", "before": "Muu"}]}],
+                "outcome": {"ok": True, "n": 1},
+            },
+        ]
+    )
+
+    html = admin_client.get("/admin/background-jobs/example_job").get_data(as_text=True)
+    assert "Kaikki työn tekemät muutokset" in html
+    assert "<code>cases</code>" in html and "<code>tickets</code>" in html
+    assert "open" in html and "closed" in html
+    assert "1 kirjausta, 1 asiakirjaa" in html
+
+    filtered = admin_client.get(
+        "/admin/background-jobs/example_job?run_id=run-1&collection=cases"
+    ).get_data(as_text=True)
+    assert "<code>cases</code>" in filtered
+    assert "<code>tickets</code></span>" not in filtered
+
+
+def test_background_job_detail_change_limit_and_object_id_links(app, admin_client, db):
+    from bson import ObjectId
+
+    app.extensions["job_manager"] = _JobManagerStub([])
+    db.background_job_changes.delete_many({"job_key": "example_job"})
+    demo_id = ObjectId()
+    db.background_job_changes.insert_one(
+        {
+            "at": utcnow(),
+            "job_key": "example_job",
+            "run_id": "run-9",
+            "collection": "demonstrations",
+            "op": "update",
+            "doc_ids": [demo_id],
+            "docs": [{"id": demo_id, "kind": "update", "fields": [{"field": "hide", "before": False, "after": True}]}],
+            "outcome": {"ok": True, "n": 1},
+        }
+    )
+    for value in ("5000", "-3", "abc"):
+        response = admin_client.get(f"/admin/background-jobs/example_job?changes={value}")
+        assert response.status_code == 200
+    assert f"/admin/demo/edit_demo/{demo_id}" in response.get_data(as_text=True)
+
+
+def test_background_job_detail_hides_field_values_from_viewers_without_manage_right(app, db, seeded_data):
+    from bson import ObjectId
+
+    from tests.conftest import _client_for_user, _user_doc
+
+    app.extensions["job_manager"] = _JobManagerStub([])
+    db.background_job_changes.delete_many({"job_key": "example_job"})
+    db.background_job_changes.insert_one(
+        {
+            "at": utcnow(), "job_key": "example_job", "run_id": "run-1", "collection": "secretcoll",
+            "op": "update", "doc_ids": ["x"],
+            "docs": [{"id": "x", "kind": "update", "fields": [{"field": "f", "before": "hemmetti", "after": "b"}]}],
+            "outcome": {"ok": True, "n": 1},
+        }
+    )
+    viewer_id = ObjectId()
+    db.users.insert_one(_user_doc(
+        f"viewer-{str(viewer_id)[-6:]}", f"viewer-{str(viewer_id)[-6:]}@example.test",
+        "ViewerPass1!", _id=viewer_id, role="admin", global_permissions=["VIEW_BACKGROUND_JOBS"],
+    ))
+    html = _client_for_user(app, viewer_id).get("/admin/background-jobs/example_job").get_data(as_text=True)
+    assert "hemmetti" not in html and "secretcoll" not in html
+    assert "Tarkat muutokset vaativat" in html

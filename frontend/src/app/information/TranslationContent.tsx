@@ -1,9 +1,12 @@
+import { useLocale } from '../locale';
+import { TranslationContentEn } from './en';
 import { informationPages } from '../information';
 import type { SessionSummary } from '../session';
 
 const email = 'kaannoshanke@mielenosoitukset.fi';
 
 export function TranslationContent({ session }: { session: SessionSummary }) {
+  if (useLocale() === 'en') return <TranslationContentEn session={session} />;
   const join = session.translationJoin;
   const loginUrl = '/users/auth/login?next=' + encodeURIComponent(informationPages.translations.path);
   return <>

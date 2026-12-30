@@ -1,18 +1,20 @@
 # TODO
 
-Everything still to do, in one list. Updated 17 November 2026.
+Everything still to do, in one list. Updated 17 November 2026; status notes added 29 November 2026 (see below).
 
 This refresh checks current main, GitHub issue/PR states, the latest coordinator
 conversation and handover, and recorded production evidence. Checked means the
 specific item is done; it does not close its wider workstream. In-flight PRs are
 a dated snapshot: check their live state before acting.
 
+- **29 November 2026 status:** since 17 November main moved on (#1477): public UI is fully React (see `docs/decisions.md`), privacy notice rewrite and retention jobs merged (#1473, #1474; flags `PERSONAL_LOG_RETENTION_ENABLED` and `INACTIVE_ACCOUNT_DELETION_ENABLED` still off until the dry run at `/admin/retention-preview` is reviewed), silent server Bark alerts merged (#1448; admin-facing Bark push below is still open). Entries below that say otherwise are older than this note; check main before acting.
 - **Sources:** `roadmap.md` (IDs like UI-06), `docs/decisions.md`, current GitHub issues and PRs, deployment evidence and coordinator notes. The old `BLOCKERS.md` on `claude/vibrant-gates-syjhk4` is historical context, not a current status source.
 - **Where status lives:** priorities, owners and acceptance evidence stay in `roadmap.md`; this file is the checklist. When an item lands, tick it here and update the roadmap entry.
 - **Approval:** merging and deploying need no separate approval once tests pass (plus a visual SHIP for UI). Items marked *(approval)* touch data, authentication, sessions, privileges or real email and need the maintainer's go-ahead (see `docs/development-workflow.md`).
 
 ## Now
 
+- [ ] **Calendar crawl trap:** calendar pages link to every day, including empty days, for all municipalities, so crawlers can walk an unbounded URL space (26–27 Nov crawl flood). `robots.txt` only asks some bots to stay out. Fix the links themselves (drop or `nofollow` empty days and far years). Not started; see the TODO comment in `robots_txt()` in `mielenosoitukset_fi/basic_routes.py`.
 - [x] **Email approval is overwritten after success (#1172):** fixed by #1175 (merged 15 November 2026; issue closed). Detail-page geocoding now saves only coordinates with a compare-and-set on the loaded coordinates, and model loading no longer saves normalization by default, so a slow preview request cannot write back stale `approved=false`. Regression test: `tests/test_demo_approval_get_race.py`. Historical attribution stays "very likely, not proven"; see [the investigation](docs/investigations/email-approval-write-paths-1172.md). Follow-up: generic `Demonstration.save()` no longer writes `approved` on existing documents unless the caller passes `write_approval=True` (only the admin edit form, for approvers), so duplicate merges and MCP updates cannot clear a concurrent approval.
 - [x] **Production virtual environment and security dependencies:** production runs `/opt/mielenosoitukset-fi/venv`; Pillow 13.0.0, PyJWT 2.15.1 and PyMongo 4.19.0 are verified (#1118). The earlier system-Python blocker is resolved; see `docs/production-deployment.md`.
 - [x] **#778 city admins and cases (P0):** fixed and live; issue closed 11 November 2026. All eight active city grants received the case capabilities, tagged `case_access_granted_for: issue-778` for rollback. Broader role/audit acceptance remains SEC-03.

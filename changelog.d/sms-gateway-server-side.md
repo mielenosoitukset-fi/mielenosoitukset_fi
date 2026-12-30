@@ -1,0 +1,1 @@
+- Admins can later get a text message about new cases that wait on them. The server side of our own SMS gateway (old Android phones, failover, daily caps, numbers only from verified accounts) is in, switched off by default; nothing is sent until it is set up.

@@ -1,0 +1,1 @@
+- The recurring demonstrations job no longer fails with a duplicate key error on its second and later runs; each run now logs only its own actions.

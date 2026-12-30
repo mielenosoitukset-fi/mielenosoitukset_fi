@@ -9,6 +9,7 @@ cd "$repo_dir"
 pybabel extract \
   -F babel.cfg \
   -k flash_message:1 \
+  -k email_subject:1 \
   --ignore-dirs='.* ._ tests venv .venv volume data' \
   -o "$output_file" \
   .

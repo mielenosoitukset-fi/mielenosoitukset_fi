@@ -56,10 +56,22 @@
   {% call m.task('kasittele-uusi', _('Käsittele uusi mielenosoitus'), _('Tarkista ilmoitus ja julkaise se tai hylkää se syyn kanssa.'), cases_url, _('Avaa tapaukset')) %}
     {% call m.step() %}<p>{{ _('Avaa') }} {{ m.ui(_('Tapaukset')) }} {{ _('ja valitse') }} {{ m.ui(_('Avoimet')) }}. {{ _('Avaa tapaus, jonka tyyppi on') }} {{ m.ui(_('Uusi mielenosoitus')) }}.</p>{% endcall %}
     {% call m.step() %}<p>{{ _('Tarkista tiedot: otsikko, aika, paikka, järjestäjät ja kuvaus. Avaa tarvittaessa') }} {{ m.ui(_('Avaa julkinen sivu')) }} {{ _('tai') }} {{ m.ui(_('Avaa hallintapaneelissa')) }}.</p>{% endcall %}
+    {% call m.step() %}<p>{{ _('Tapahtumahistoriassa on usein merkintä') }} {{ m.ui(_('Tekoälyn esitarkastus')) }}. {{ _('Se kertoo, mitä tekoäly huomasi ja miksi se pyytää tarkistusta. Se on apu, ei päätös: tee oma arvio.') }}</p>{% endcall %}
     {% call m.step() %}<p>{{ _('Jos kaikki on kunnossa, valitse') }} {{ m.ui(_('Hyväksy mielenosoitus')) }}. {{ _('Mielenosoitus julkaistaan ja tapaus sulkeutuu itsestään.') }}</p>{% endcall %}
     {% call m.step() %}<p>{{ _('Jos ilmoitusta ei voi julkaista, valitse') }} {{ m.ui(_('Hylkää mielenosoitus')) }} {{ _('ja valitse syy listasta. Katso') }} <a href="#syyt">{{ _('syyt') }}</a>.</p>{% endcall %}
     {% call m.step() %}<p>{{ _('Jos et ole varma, valitse') }} {{ m.ui(_('Siirrä eteenpäin')) }}. {{ _('Eskaloidun tapauksen hyväksyy tai hylkää superkäyttäjä.') }}</p>{% endcall %}
   {% endcall %}
+</section>
+
+<section id="tekoaly-osio">
+  <h2>{{ _('Tekoälyn esitarkastus') }}</h2>
+  <p>{{ _('Tekoäly esitarkastaa uudet mielenosoitukset, muutosehdotukset, virheilmoitukset, organisaatioiden muutosehdotukset ja peruutuspyynnöt. Se ehdottaa hyväksyntää, tarkistusta tai hylkäämistä, ja se kertoo myös, jos ilmoitus vaikuttaa harhaanjohtavalta tai sääntöjen vastaiselta. Ehdotus näkyy tapauksen yläreunassa ja perustelu tapahtumahistoriassa. Hylkäys on aina vain ehdotus: ihminen päättää.') }}</p>
+  <ul>
+    <li>{{ _('Selvät Helsingin mielenosoitukset voi hyväksyä automaattisesti. Hyväksyntä näkyy päätöksessä tekoälyn tekemänä, ja sen voi perua tavallisessa peruutusajassa.') }}</li>
+    <li>{{ _('Muiden kaupunkien ilmoituksista tekoäly kirjoittaa vain huomion.') }}</li>
+    <li>{{ _('Jos tekoäly on poissa käytöstä tai kuukauden kustannusraja täyttyy, ilmoitukset odottavat ihmistä kuten ennenkin.') }}</li>
+    <li>{{ _('Huomaatko tekoälyn hyväksyneen jotain, mitä ei olisi pitänyt? Valitse') }} {{ m.ui(_('Poista julkaisusta')) }} {{ _('ja kerro asiasta, jotta esitarkastusta voi parantaa.') }}</li>
+  </ul>
 </section>
 
 <section id="kaksoiskappale-osio">
@@ -125,6 +137,17 @@
   {% endcall %}
 </section>
 
+<section id="kysy-ilmoittajalta">
+  <h2>{{ _('Kysy lisätietoa ilmoittajalta') }}</h2>
+  <p>{{ _('Jokaisessa tapauksessa, jossa ilmoittajan sähköpostiosoite tiedetään (tukipyyntöjä lukuun ottamatta), voit lähettää ilmoittajalle viestin osiossa') }} {{ m.ui(_('Viestit ilmoittajalle')) }}. {{ _('Viesti lähtee sähköpostilla, ja ilmoittaja vastaa henkilökohtaisella linkillä ilman kirjautumista. Linkki on voimassa 30 päivää, ja uusi viesti korvaa vanhan linkin. Voit perua linkin painikkeella') }} {{ m.ui(_('Peruuta vastauslinkki')) }}.</p>
+  <ul>
+    <li>{{ _('Vastaus näkyy samassa osiossa, ja käsittelijät saavat siitä ilmoituksen kellossa (sähköpostin saa samoin säännöin kuin uuden tapauksen ilmoituksen).') }}</li>
+    <li>{{ _('Viesti ei muuta kaupunkiarvioinnin määräaikaa: aikaa ei nollata eikä pidennetä.') }}</li>
+    <li>{{ _('Ilmoittaja näkee vain viestit ja vastaukset sekä ilmoituksen yleisen tilan. Sisäiset muistiinpanot ja muiden tiedot eivät näy.') }}</li>
+    <li>{{ _('Toiminto on pois päältä, kunnes ylläpito ottaa sen käyttöön.') }}</li>
+  </ul>
+</section>
+
 <section id="sulje">
   <h2>{{ _('Sulje tai avaa tapaus uudelleen') }}</h2>
   <ul>
@@ -144,6 +167,15 @@
     <li>{{ m.ui(_('Lisää merkintä')) }}: {{ _('kirjaa muistiinpano, seurantatoimi tai tieto siitä, että olet ollut yhteydessä. Merkinnät näkyvät vain ylläpitäjille.') }}</li>
     <li>{{ m.ui(_('Liitä olemassa oleva mielenosoitus')) }} {{ _('tai') }} {{ m.ui(_('Liitä olemassa oleva organisaatio')) }}: {{ _('yhdistä tapaus oikeaan kohteeseen hakemalla nimellä.') }}</li>
     <li>{{ m.ui(_('Tapahtumahistoria')) }} {{ _('kertoo, kuka teki mitä ja milloin.') }}</li>
+  </ul>
+</section>
+
+<section id="saannot">
+  <h2>{{ _('Liitä päätös sääntöön') }}</h2>
+  <p>{{ _('Sivupalkin') }} {{ m.ui(_('Moderaattoriohjeet')) }} {{ _('-sivulla ovat säännöt ja linjaukset, joiden mukaan tapaukset ratkaistaan. Ne näkyvät käyttäjille, joilla on yleinen oikeus tapauksiin. Organisaatio- ja kaupunkikohtaisten oikeuksien käyttäjät eivät näe niitä. Vain pääkäyttäjä muokkaa niitä.') }}</p>
+  <ul>
+    <li>{{ _('Jokainen tallennus luo uuden version. Muutosmerkintä kertoo, mitä muutettiin ja miksi. Versiohistoriassa näet kaikki versiot ja voit verrata niitä.') }}</li>
+    <li>{{ m.ui(_('Liitä sääntöön')) }} {{ _('-valinta löytyy merkintälomakkeelta sekä hylkäys- ja sulkemisikkunasta. Tapaukseen tallentuu säännön versio, joka oli voimassa päätöstä tehtäessä, eikä myöhempi muutos muuta sitä.') }}</li>
   </ul>
 </section>
 

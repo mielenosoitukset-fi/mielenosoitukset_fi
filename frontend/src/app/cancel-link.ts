@@ -1,6 +1,8 @@
 // Organizer cancellation page, GET /cancel_demonstration/<token>. The copy is the
 // Flask template's Finnish msgids. Token checks stay in Go (read) and Flask
 // (the POST that cancels or requests cancellation and marks the token used).
+import type { AppLocale } from './config';
+
 export const cancelLinkTitle = 'Mielenosoituksen peruminen';
 export const cancelLinkLead = 'Tämä linkki on tarkoitettu mielenosoituksen järjestäjille.';
 
@@ -10,6 +12,17 @@ export const cancelLinkErrors = {
   used: 'Peruutuslinkki on jo käytetty.',
   'missing-demonstration': 'Mielenosoitusta ei löytynyt.',
 } as const;
+
+const cancelLinkErrorsEn: Record<keyof typeof cancelLinkErrors, string> = {
+  invalid: 'The cancellation link was not recognized.',
+  expired: 'The cancellation link has expired.',
+  used: 'The cancellation link has already been used.',
+  'missing-demonstration': 'The demonstration was not found.',
+};
+/** Title, lead and error texts of the page in the visitor's language. */
+export const cancelLinkText = (locale: AppLocale) => locale === 'en'
+  ? { title: 'Cancelling a demonstration', lead: 'This link is meant for the organizers of the demonstration.', errors: cancelLinkErrorsEn }
+  : { title: cancelLinkTitle, lead: cancelLinkLead, errors: cancelLinkErrors as Record<keyof typeof cancelLinkErrors, string> };
 
 export type CancelLinkState = {
   state: keyof typeof cancelLinkErrors;

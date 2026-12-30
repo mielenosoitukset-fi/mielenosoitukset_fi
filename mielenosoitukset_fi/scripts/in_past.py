@@ -152,7 +152,7 @@ def hide_past_demos(demos, today):
                 # Set only the flag; a full model save rewrote every field.
                 result = db["demonstrations"].update_one(
                     {"_id": demo["_id"], "in_past": {"$ne": True}},
-                    {"$set": {"in_past": True, "last_modified": utcnow()}},
+                    {"$set": {"in_past": True, "last_modified": utcnow(), "updated_at": utcnow()}},
                 )
                 if result.modified_count:
                     stats["hidden"] += 1

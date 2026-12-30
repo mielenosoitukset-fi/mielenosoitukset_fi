@@ -6,11 +6,12 @@ from mielenosoitukset_fi.utils.time_utils import utcnow
 from datetime import datetime
 
 from mielenosoitukset_fi.database_manager import DatabaseManager
-from mielenosoitukset_fi.utils.tokens import create_token
+from mielenosoitukset_fi.utils.tokens import PRIVILEGED_SCOPES, SUPPORTED_SCOPES, create_token
 from mielenosoitukset_fi.utils.flashing import flash_message
 from config import Config
 import smtplib
 from email.mime.text import MIMEText
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 mongo = DatabaseManager().get_instance().get_db()
 
@@ -103,6 +104,10 @@ def request_scopes(app_id):
     reason = (data.get("reason") or "").strip()
     if not scopes:
         return jsonify({"status": "error", "message": "Valitse vähintään yksi scope"}), 400
+    if not isinstance(scopes, list) or any(not isinstance(s, str) for s in scopes):
+        return jsonify({"status": "error", "message": "Virheelliset scopet"}), 400
+    if set(scopes) & PRIVILEGED_SCOPES or set(scopes) - SUPPORTED_SCOPES:
+        return jsonify({"status": "error", "message": "Etuoikeutettuja scopeja ei voi pyytää sovellukselle"}), 400
     if not reason:
         return jsonify({"status": "error", "message": "Perustelu vaaditaan"}), 400
     doc = {
@@ -115,8 +120,13 @@ def request_scopes(app_id):
         "current_scopes": app.get("allowed_scopes", ["read"]),
     }
     mongo.developer_scope_requests.insert_one(doc)
+    try:
+        from mielenosoitukset_fi.utils import developer_requests
+        developer_requests.ensure_case(mongo, "scope", doc)
+    except Exception:
+        current_app.logger.exception("Failed to open case for scope request")
     _email_admin(
-        subject=f"Scope-pyyntö sovellukselle {app.get('name')}",
+        subject=email_subject("Scope-pyyntö sovellukselle %(name)s", name=app.get('name')),
         body=f"Käyttäjä {current_user.username} pyytää scopet {', '.join(scopes)} sovellukselle {app.get('name')}.\nPerustelu: {reason}",
         to=["emilia@mielenosoitukset.fi"],
     )
@@ -204,7 +214,7 @@ def create_app_token(app_id):
     allowed_scopes = app.get("allowed_scopes", ["read"])
 
     # enforce allowed scopes
-    scopes = [s for s in scopes if s in allowed_scopes]
+    scopes = [s for s in scopes if s in allowed_scopes and s not in PRIVILEGED_SCOPES]
     if not scopes:
         return jsonify({"status": "error", "message": "Valitut scopet eivät ole sallittuja tälle sovellukselle."}), 403
 

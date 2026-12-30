@@ -1,0 +1,1 @@
+- Following tags and cities by e-mail (#117, #121): the Go API and mail jobs for confirmed weekly or instant digests of new demonstrations exist, switched off, and nothing is sent or shown yet.

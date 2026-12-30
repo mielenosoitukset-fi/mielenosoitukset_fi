@@ -23,7 +23,10 @@ func publicResponseCache(next http.Handler, cache responseCache) http.Handler {
 			return
 		}
 		if cache != nil {
-			if value, found := cache.get(r.Context(), policy.key); found && validCachedResponse(value, policy) {
+			started := time.Now()
+			value, found := cache.get(r.Context(), policy.key)
+			timingFrom(r.Context()).add("redis", time.Since(started))
+			if found && validCachedResponse(value, policy) {
 				w.Header().Set("X-Public-Cache", "HIT")
 				writeCachedResponse(w, r, value)
 				return
@@ -49,7 +52,9 @@ func publicResponseCache(next http.Handler, cache responseCache) http.Handler {
 		value := cachedResponse{Body: buffer.body.Bytes(), Stored: now.Unix(), Lifetime: responseLifetime(policy, now)}
 		w.Header().Set("X-Public-Cache", "BYPASS")
 		if cache != nil {
+			started := time.Now()
 			cache.put(r.Context(), policy.key, value)
+			timingFrom(r.Context()).add("redis", time.Since(started))
 			w.Header().Set("X-Public-Cache", "MISS")
 		}
 		writeCachedResponse(w, r, value)
@@ -94,6 +99,9 @@ type responseBuffer struct {
 }
 
 func (b *responseBuffer) Header() http.Header { return b.header }
+
+// recordEncode passes a handler's encoding time to the outer writer.
+func (b *responseBuffer) recordEncode(duration time.Duration) { recordEncode(b.destination, duration) }
 func (b *responseBuffer) WriteHeader(status int) {
 	if b.status == 0 {
 		b.status = status

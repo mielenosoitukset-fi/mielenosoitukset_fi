@@ -1,0 +1,1 @@
+- Recurring demonstrations that have pending or reviewed translation proposals are processed again by the daily recurring refresh instead of being skipped with an error, and their proposals are kept when the demonstration is saved.

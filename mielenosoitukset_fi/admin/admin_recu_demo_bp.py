@@ -41,8 +41,9 @@ from mielenosoitukset_fi.utils.demo_slugs import (
 )
 from mielenosoitukset_fi.utils.s3 import upload_image_fileobj
 from mielenosoitukset_fi.utils.recurrence import collect_recurrence_preview_dates
-from mielenosoitukset_fi.demonstrations.audit import record_demo_change
+from mielenosoitukset_fi.demonstrations.audit import log_demo_audit_entry, record_demo_change
 from .utils import mongo, _ADMIN_TEMPLATE_FOLDER
+from mielenosoitukset_fi.utils import public_cache
 
 admin_recu_demo_bp = Blueprint(
     "admin_recu_demo", __name__, url_prefix="/admin/recu_demo"
@@ -775,7 +776,7 @@ def handle_recu_demo_form(request, is_edit=False, demo_id=None):
     try:
         organizers = _collect_organizers(
             request.form,
-            existing_organizers=(existing_demo or {}).get("organizers", []),
+            existing_organizers=(existing_demo or {}).get("organizers") or [],
         )
     except ValueError as error:
         flash_message("Virhe: %(error)s", "error", error=str(error))
@@ -1064,6 +1065,7 @@ def bulk_update_children(demo_id):
             {"_id": child["_id"], "parent": parent_id},
             {"$set": deepcopy(update_fields)},
         )
+        public_cache.invalidate_public_demo(child["_id"])
         record_demo_change(
             child["_id"],
             child,
@@ -1083,6 +1085,13 @@ def bulk_update_children(demo_id):
             {"_id": parent_id},
             {"$addToSet": {"freezed_children": {"$each": updated_ids}}},
         )
+        for frozen_id in updated_ids:
+            log_demo_audit_entry(
+                frozen_id,
+                action="freeze_demo",
+                message="Lapsitapahtuma jäädytettiin sarjan joukkopäivityksessä",
+                details={"parent_id": str(parent_id), "bulk": True},
+            )
 
     if update_fields:
         flash_message(
@@ -1223,6 +1232,15 @@ def delete_recu_demo(demo_id):
         flash_message(error_message)
         return redirect(url_for("admin_recu_demo.recu_demo_control"))
 
+    # Hard delete: keep a snapshot in the audit trail so it can be restored by hand.
+    log_admin_action_V2(
+        {
+            "event": "delete_recu_demo",
+            "entity_type": "recurring_demo",
+            "entity_id": str(demo_id),
+            "snapshot": demo_data,
+        }
+    )
     mongo.recu_demos.delete_one({"_id": ObjectId(demo_id)})
     success_message = "Toistuva mielenosoitus poistettu onnistuneesti."
     if json_mode:

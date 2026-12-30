@@ -15,7 +15,7 @@
   --color-shadow: var(--product-shadow);
   --border-radius: .75rem;
   display: grid; grid-template-columns: 14rem minmax(0, 1fr); gap: 1.5rem 2rem;
-  color: var(--product-text); font-family: Roboto, sans-serif; line-height: 1.6;
+  color: var(--product-text); font-family: Roboto, 'Inter Fallback', sans-serif; line-height: 1.6;
 }
 .submit-page *, .submit-page *::before, .submit-page *::after { box-sizing: border-box; }
 .submit-intro { grid-column: 1 / -1; padding: 1.5rem 2rem; border: 1px solid var(--product-border); border-inline-start: 4px solid var(--product-accent); border-radius: .75rem; background: var(--product-primary-soft); }
@@ -55,6 +55,8 @@
 .submit-page .form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
 .submit-page label { display: block; margin-bottom: .5rem; font-size: 1rem; font-weight: 500; color: var(--product-text); }
 .submit-page .required-asterisk { color: var(--product-accent-strong); margin-inline-start: .2em; }
+.submit-page .required-note { margin: .25rem 0 0; color: var(--product-text-muted); font-size: 1rem; }
+.submit-page .draft-saved-note { margin: .75rem 0 0; color: var(--product-text-muted); font-size: 1rem; }
 .submit-page .helper-text, .submit-page .privacy-hint { display: block; margin-top: .5rem; color: var(--product-text-muted); font-size: .875rem; overflow-wrap: anywhere; }
 .submit-page .helper-text > i { display: none; }
 .submit-page input:not([type="checkbox"]):not([type="hidden"]), .submit-page select, .submit-page textarea {
@@ -101,7 +103,7 @@
 .submit-page .add-organizer-button { margin-block: 1rem; color: var(--product-primary); }
 .submit-page .privacy-options { margin-top: 1rem; }
 .submit-page .privacy-checkbox { display: flex; align-items: flex-start; gap: .65rem; font-weight: 400; }
-.submit-page input[type="checkbox"] { width: 1.15rem; height: 1.15rem; flex-shrink: 0; margin-top: .25rem; accent-color: var(--product-action-bg); }
+.submit-page input[type="checkbox"] { width: 1.5rem; height: 1.5rem; flex-shrink: 0; margin-top: .25rem; accent-color: var(--product-action-bg); }
 .submit-page .checkbox-group { display: flex; align-items: flex-start; gap: .75rem; padding: 1rem; background: var(--product-surface-muted); border: 1px solid var(--product-border); border-radius: .5rem; }
 .submit-page .checkbox-group label { margin: 0; font-weight: 400; }
 .submit-page .editor-container { border: 1px solid var(--product-border); border-radius: .5rem; overflow: hidden; background: var(--product-surface); }
@@ -111,6 +113,9 @@
 .submit-page .ql-snow .ql-stroke { stroke: var(--product-text-muted); }
 .submit-page .ql-snow .ql-fill { fill: var(--product-text-muted); }
 .submit-page .ql-toolbar button { min-height: 28px; padding: 3px 5px; width: 28px; border: 0; background: transparent; border-radius: 3px; }
+.submit-page .ql-toolbar { display: flex; flex-wrap: wrap; }
+.submit-page .ql-toolbar .ql-formats { display: inline-flex; flex-wrap: wrap; }
+.submit-page .ql-toolbar button { min-height: 44px; min-width: 44px; width: 44px; height: 44px; padding: 10px; }
 .submit-page .ql-toolbar button:hover { background: var(--product-primary-soft); transform: none; }
 .submit-page .ql-snow .ql-tooltip { background: var(--product-surface); color: var(--product-text); border-color: var(--product-border); box-shadow: var(--product-shadow); z-index: 2; }
 .submit-page .image-preview-container { margin-top: .75rem; }
@@ -279,6 +284,19 @@
 .submit-date-calendar .flatpickr-day {
   width: 100%;
   max-width: none;
+  height: 44px;
+  line-height: 44px;
+}
+
+.submit-date-calendar .flatpickr-months .flatpickr-prev-month.flatpickr-prev-month,
+.submit-date-calendar .flatpickr-months .flatpickr-next-month.flatpickr-next-month {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
 }
 
 .public-date-calendar .flatpickr-months,
@@ -372,10 +390,27 @@
 .submit-conflict-dialog .modal-footer { padding: 1rem; }
 .submit-conflict-dialog .modal-header,
 .submit-conflict-dialog .modal-footer { gap: .75rem; }
-.submit-conflict-dialog .modal-header .btn-close { margin: 0; padding: .5rem; }
+.submit-conflict-dialog .modal-header .btn-close { margin: 0; box-sizing: border-box; width: 44px; height: 44px; padding: 14px; }
 .submit-city__trigger[aria-invalid="true"] {
   border-color: var(--product-danger);
   outline: 2px solid var(--product-danger);
   outline-offset: 2px;
 }
 .dark .submit-conflict-dialog .btn-close { filter: invert(1) grayscale(1) brightness(2); }
+
+/* Sticky banner, header and menu cover about 8rem on a phone; keep focused headings and messages below them. */
+@media (max-width: 720px) {
+  .submit-page .form-page,
+  .submit-page .page-header h2,
+  .submit-page .success-page h2,
+  .submit-page #submit-feedback { scroll-margin-top: 9.5rem; }
+}
+
+/* One plain sentence under a field the last step refused. */
+.submit-page .field-error {
+  margin: 0.4rem 0 0;
+  color: var(--product-danger, #9d1c1c);
+  font-weight: 600;
+  font-size: 1rem;
+  line-height: 1.4;
+}

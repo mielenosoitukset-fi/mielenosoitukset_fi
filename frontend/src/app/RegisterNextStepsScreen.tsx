@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import type { AppConfig } from './config';
 import { FlashNotices, useFlashNotices } from './flash-notices';
 import {
-  nextStepsCopy as copy, pollIntervalMs, pollLimit, readRegistrationStatus, readResend, registerStatusApi,
+  nextStepsCopyFor, pollIntervalMs, pollLimit, readRegistrationStatus, readResend, registerStatusApi,
   resendConfirmationPath,
 } from './register-next-steps-route';
 import type { RegistrationStatus } from './register-next-steps-route';
@@ -18,6 +18,7 @@ type Step = { title: string; text: string; state: 'done' | 'current' | 'todo' };
  * is a plain POST to Flask, so it also works without JavaScript.
  */
 export default function RegisterNextStepsScreen({ config }: { config: AppConfig }) {
+  const copy = nextStepsCopyFor(config.locale);
   const notices = useFlashNotices();
   const [status, setStatus] = useState<RegistrationStatus>(null);
   const [identity, setIdentity] = useState('');
@@ -64,7 +65,7 @@ export default function RegisterNextStepsScreen({ config }: { config: AppConfig 
     try {
       const response = await fetch(resendConfirmationPath, { method: 'POST', credentials: 'same-origin',
         body: new FormData(event.currentTarget), headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' } });
-      setResult(readResend(response.status, await response.json().catch(() => null)));
+      setResult(readResend(response.status, await response.json().catch(() => null), config.locale));
     } catch {
       setResult({ ok: false, message: copy.network });
     } finally {

@@ -1,0 +1,1 @@
+- Site analytics counts pageviews again for the calendar (also each city's calendar, which counts toward that city's page) and for the information, campaign, contact and fundraising pages. These pages moved to the new page renderer in November, and their views had been dropped since then. Older days are not filled in.

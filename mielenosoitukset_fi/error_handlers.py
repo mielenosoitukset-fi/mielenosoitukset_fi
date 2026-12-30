@@ -129,6 +129,11 @@ def register_error_handlers(app: Flask):
 
         """
         logger.warning(error)
+        # A route may prepare its own answer for a breached limit, for example
+        # JSON for a form that calls it in the background.
+        prepared = getattr(error, "response", None)
+        if prepared is not None:
+            return prepared
         return render_template("errors/429.html"), 429
 
     @app.errorhandler(500)

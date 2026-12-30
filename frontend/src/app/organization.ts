@@ -1,13 +1,13 @@
 import type { PublicOrganization } from '../components/organization/types';
 import type { ListingBootstrap } from './listing';
-import { ttlCache } from './server-cache';
+import { cacheGeneration, pendingReads, settleRead, ttlCache } from './server-cache';
 
 export type OrganizationBootstrap = { profile: PublicOrganization; listing: ListingBootstrap };
 export type OrganizationLoad = { status: 'ready'; profile: PublicOrganization }
   | { status: 'not-found' } | { status: 'unavailable' };
 
 const profiles = ttlCache<PublicOrganization>(60_000, 64);
-const pending = new Map<string, Promise<OrganizationLoad>>();
+const pending = pendingReads<Promise<OrganizationLoad>>();
 
 /** Public profile data only. Follow, invitation and permission state stays in Flask. */
 export async function loadOrganization(readBase: string, id: string): Promise<OrganizationLoad> {
@@ -16,7 +16,8 @@ export async function loadOrganization(readBase: string, id: string): Promise<Or
   if (cached) return { status: 'ready', profile: cached };
   if (pending.has(key)) return pending.get(key)!;
   if (pending.size >= 16) return { status: 'unavailable' };
-  const promise = (async (): Promise<OrganizationLoad> => {
+  const since = cacheGeneration();
+  const promise: Promise<OrganizationLoad> = (async (): Promise<OrganizationLoad> => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 1500);
     try {
@@ -36,11 +37,11 @@ export async function loadOrganization(readBase: string, id: string): Promise<Or
       const profile: PublicOrganization = { _id: id, name: raw.name as string, description: raw.description as string,
         email: raw.email as string, website: raw.website as string, logo: raw.logo as string,
         verified: raw.verified, social_media_links: Object.fromEntries(social) };
-      if (JSON.stringify(profile).length <= 128 * 1024 && !/no-store/i.test(response.headers.get('Cache-Control') ?? '')) profiles.set(key, profile);
+      if (JSON.stringify(profile).length <= 128 * 1024 && !/no-store/i.test(response.headers.get('Cache-Control') ?? '')) profiles.set(key, profile, since);
       return { status: 'ready', profile };
     } catch { return { status: 'unavailable' }; }
     finally { clearTimeout(timer); }
-  })().finally(() => pending.delete(key));
+  })().finally(() => settleRead(pending, key, promise));
   pending.set(key, promise);
   return promise;
 }

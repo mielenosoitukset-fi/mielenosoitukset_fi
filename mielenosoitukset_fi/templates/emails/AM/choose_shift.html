@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Valitse vuorosi</title>
+    <title>{{ _("Valitse vuorosi") }}</title>
     <style>
         body {
             background: #f4f4f4;
@@ -53,20 +53,20 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>Valitse vuorosi</h1>
+            <h1>{% trans trimmed %}Valitse vuorosi{% endtrans %}</h1>
         </div>
         <div class="content">
-            <p>Hei,</p>
-            <p>Kiitos, että ilmoittauduit toimimaan tukiroolissa "{{ action.name }}" -aktiossa. Valitse vuorosi napsauttamalla alla olevaa painiketta.</p>
+            <p>{% trans trimmed %}Hei,{% endtrans %}</p>
+            <p>{% trans trimmed action_name=action.name %}Kiitos, että ilmoittauduit toimimaan tukiroolissa "{{ action_name }}" -aktiossa. Valitse vuorosi napsauttamalla alla olevaa painiketta.{% endtrans %}</p>
             <p style="text-align: center;">
-                <a href="{{ shift_selection_link }}" class="btn">Valitse vuorosi</a>
+                <a href="{{ shift_selection_link }}" class="btn">{% trans trimmed %}Valitse vuorosi{% endtrans %}</a>
             </p>
-            <p>Jos sinulla on kysyttävää, voit ottaa meihin yhteyttä alla olevaan sähköpostiosoitteeseen:
+            <p>{% trans trimmed %}Jos sinulla on kysyttävää, voit ottaa meihin yhteyttä alla olevaan sähköpostiosoitteeseen:{% endtrans %}
                 <address>{{ info_email }}</address></p>
-            <p>Ystävällisin terveisin,<br>Järjestäjätiimi</p>
+            <p>{% trans trimmed %}Ystävällisin terveisin,<br>Järjestäjätiimi{% endtrans %}</p>
         </div>
         <div class="footer">
-            <p>&copy; 2023 Järjestäjätiimi. Kaikki oikeudet pidätetään.</p>
+            <p>{% trans trimmed %}&copy; 2023 Järjestäjätiimi. Kaikki oikeudet pidätetään.{% endtrans %}</p>
         </div>
     </div>
 </body>

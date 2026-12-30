@@ -1,0 +1,1 @@
+- City pages and the front page answer faster: the page host keeps a city's admin-coverage band for a minute and lets simultaneous visitors share one read of the front-page batch. Event lists and cancellations are unchanged.

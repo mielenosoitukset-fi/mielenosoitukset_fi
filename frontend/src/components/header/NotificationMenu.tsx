@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { HeaderProps } from './types';
 import { Icon } from './NavigationLink';
+import { formatDateTimeEn } from '../../app/format-date';
 
 type Notice = { id: string; type: string; link: string; message: string; time: string; read: boolean };
 export const notificationIcons: Record<string, string> = {
@@ -16,6 +17,7 @@ export function safeNotificationHref(value: string) {
 }
 function timestamp(value: string) {
   const date = new Date(value);
+  if (!Number.isNaN(date.getTime()) && document.documentElement.lang === 'en') return formatDateTimeEn(date);
   return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat(document.documentElement.lang || 'fi', {
     dateStyle: 'medium', timeStyle: 'short',
   }).format(date);

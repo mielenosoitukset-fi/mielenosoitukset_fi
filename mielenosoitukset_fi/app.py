@@ -128,6 +128,10 @@ def create_app(config_overrides=None) -> Flask:
 
         @limiter.request_filter
         def _exempt_uptimerobot():
+            # Monitors only read pages. Any UptimeRobot customer can send
+            # requests from these addresses, so never exempt writes.
+            if request.method not in ("GET", "HEAD"):
+                return False
             return is_uptimerobot_ip(get_client_ip())
 
         @limiter.request_filter
@@ -148,6 +152,13 @@ def create_app(config_overrides=None) -> Flask:
     # Locale selector function
     def get_locale():
         public_locales = app.config["BABEL_PUBLIC_LOCALES"]
+        # Admin language is independent, but follows the same publication list.
+        if request.path == "/admin" or request.path.startswith("/admin/"):
+            admin_locale = session.get("admin_locale")
+            if admin_locale in public_locales:
+                return admin_locale
+            if admin_locale is not None:
+                session.pop("admin_locale", None)
         selected_locale = session.get("locale")
         if selected_locale in public_locales:
             return selected_locale
@@ -291,6 +302,8 @@ def create_app(config_overrides=None) -> Flask:
     from developer_bp import developer_bp
     from mielenosoitukset_fi.mcp_admin_bp import mcp_admin_bp
 
+    from mielenosoitukset_fi.emailer.open_tracking import email_open_bp
+    app.register_blueprint(email_open_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(admin_demo_bp)
     app.register_blueprint(admin_demo_api_bp, url_prefix="/api/admin/demo/")
@@ -303,12 +316,24 @@ def create_app(config_overrides=None) -> Flask:
     app.register_blueprint(admin_dev_bp)
     app.register_blueprint(admin_city_bp)
     app.register_blueprint(admin_governance_bp)
+    from mielenosoitukset_fi.admin.admin_moderation_rules_bp import admin_moderation_rules_bp
+    app.register_blueprint(admin_moderation_rules_bp)
     from mielenosoitukset_fi.admin.admin_shifts_bp import admin_shifts_bp
     app.register_blueprint(admin_shifts_bp)
+    from mielenosoitukset_fi.admin.guide_links_bp import guide_links_bp
+    app.register_blueprint(guide_links_bp)
+    from mielenosoitukset_fi.access_review_reply_bp import bp as access_review_reply_bp
+    app.register_blueprint(access_review_reply_bp)
+    from mielenosoitukset_fi.case_answer_bp import bp as case_answer_bp, init_limits as init_case_answer_limits
+    app.register_blueprint(case_answer_bp)
+    init_case_answer_limits(app)
     app.register_blueprint(admin_site_analytics_bp)
     #app.register_blueprint(admin_case_bp)
     
     app.register_blueprint(user_bp, url_prefix="/users/")
+    # Let forced password and identity changes run before the review question.
+    from mielenosoitukset_fi.access_review_reply_bp import require_holder_reply
+    app.before_request(require_holder_reply)
     app.register_blueprint(api_bp, url_prefix="/api/")
     app.register_blueprint(mcp_admin_bp)
     from mielenosoitukset_fi.users.hallinto_issuer_config import configure_hallinto_issuer
@@ -348,7 +373,13 @@ def create_app(config_overrides=None) -> Flask:
         from flask_socketio import SocketIO, emit, join_room
         socketio = SocketIO(
             app,
-            cors_allowed_origins="*",
+            # Cookie-authenticated sockets must not accept any other origin.
+            cors_allowed_origins=(
+                "*"
+                if app.debug or app.testing
+                else app.config.get("SOCKETIO_ALLOWED_ORIGINS")
+                or ["https://mielenosoitukset.fi", "https://www.mielenosoitukset.fi"]
+            ),
             message_queue=app.config.get("SOCKETIO_MESSAGE_QUEUE") or None,
         )
         app.extensions["socketio"] = socketio
@@ -376,6 +407,10 @@ def create_app(config_overrides=None) -> Flask:
         except Exception:
             logger.exception("Site analytics recording failed")
         return response
+
+    from mielenosoitukset_fi.utils.static_cache import init_static_cache
+
+    init_static_cache(app)
 
     from mielenosoitukset_fi.utils import duty_shifts
 
@@ -578,6 +613,14 @@ def create_app(config_overrides=None) -> Flask:
         "status.state": {"$nin": ["partially_applied", "applied", "rejected", "cancelled"]}
         }).sort("created_at", -1)
         )
+        suggestion_cases = {
+            (c.get("meta") or {}).get("suggestion_id"): c["_id"]
+            for c in mongo.cases.find(
+                {"type": "organization_edit_suggestion",
+                 "meta.suggestion_id": {"$in": [str(s["_id"]) for s in org_suggestions]}},
+                {"meta.suggestion_id": 1},
+            )
+        }
         for s in org_suggestions:
             if not getattr(current_user, "global_admin", False) and not current_user.has_permission(
                 "EDIT_ORGANIZATION",
@@ -592,7 +635,11 @@ def create_app(config_overrides=None) -> Flask:
                 "title": f"Organisaation päivitysehdotus: {org_name}",
                 "created_at": s.get("created_at", datetime.now()),
                 "status": (s.get("status") or {}).get("state"),
-                "link": url_for("admin_org.review_suggestion", org_id=s["organization_id"], suggestion_id=s["_id"]),
+                "link": (
+                    url_for("admin_case.single_case", case_id=str(suggestion_cases[str(s["_id"])]))
+                    if str(s["_id"]) in suggestion_cases
+                    else url_for("admin_org.review_suggestion", org_id=s["organization_id"], suggestion_id=s["_id"])
+                ),
             })
 
         # sort by creation time descending

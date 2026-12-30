@@ -38,3 +38,35 @@ export function imageCandidates(event: ImageFields): string[] {
   const rest = [event.preview_image, event.cover_image, event.cover_picture, event.img].flatMap(urls);
   return [...new Set([...uploaded, ...rest])];
 }
+
+/** Smaller copies of an uploaded picture, as the card API sends them in
+ * `cover_variants` (go-api/card_variants.go). */
+export type PictureVariants = {
+  width: number; height: number;
+  webp: { url: string; w: number }[];
+  jpeg: { url: string; w: number };
+};
+
+/** Cards are at most about 370 CSS px wide; 800 px covers them at DPR 2 and
+ * is a fair trade at DPR 3, so larger copies stay for the detail cover. */
+export const CARD_MAX_VARIANT_WIDTH = 800;
+export const CARD_SIZES = '(min-width: 1200px) 370px, (min-width: 768px) calc(50vw - 3rem), calc(100vw - 2rem)';
+
+function variantEntry(value: unknown): { url: string; w: number } | null {
+  if (!value || typeof value !== 'object') return null;
+  const { url, w } = value as { url?: unknown; w?: unknown };
+  return typeof url === 'string' && /^https:\/\//.test(url) && typeof w === 'number' && Number.isInteger(w) && w > 0
+    ? { url, w } : null;
+}
+
+/** The card's srcset and fallback, or null when the payload is unusable. */
+export function cardVariants(value: unknown): { srcSet: string; src: string; width: number; height: number } | null {
+  if (!value || typeof value !== 'object') return null;
+  const variants = value as Partial<Record<keyof PictureVariants, unknown>>;
+  const jpeg = variantEntry(variants.jpeg);
+  const webp = (Array.isArray(variants.webp) ? variants.webp : []).map(variantEntry)
+    .filter((entry): entry is { url: string; w: number } => entry !== null && entry.w <= CARD_MAX_VARIANT_WIDTH);
+  const { width, height } = variants;
+  if (!jpeg || webp.length === 0 || typeof width !== 'number' || typeof height !== 'number' || width <= 0 || height <= 0) return null;
+  return { srcSet: webp.map(entry => `${entry.url} ${entry.w}w`).join(', '), src: jpeg.url, width, height };
+}

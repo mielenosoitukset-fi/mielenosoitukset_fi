@@ -1,0 +1,1 @@
+- The English interface catalog is now complete: about 2,200 missing or unreviewed strings were drafted with AI and reviewed by a second, stronger model. English stays hidden from visitors for now, because the React pages (listing, event, submit, sign-in) do not use this catalog yet. Nothing changes for visitors.

@@ -76,26 +76,26 @@
           </div>
         </div>
         <div class="stat-grid mt-3">
+          {% if analytics_summary %}
+          {% for label, count in [
+            (_('Sivunäytöt yhteensä'), analytics_summary.total),
+            (_('Tänään'), analytics_summary.today),
+            (_('Viimeiset 7 päivää'), analytics_summary.last_7d)
+          ] %}
           <div class="stat-pill">
-            <span>{{ _('Näkymät yhteensä') }}</span>
-            <strong>{{ analytics_summary.total }}</strong>
+            <span>{{ label }}</span>
+            <strong>{{ '{:,}'.format(count) | replace(',', ' ') }}</strong>
           </div>
-          <div class="stat-pill">
-            <span>{{ _('Viimeiset 24 h') }}</span>
-            <strong>{{ analytics_summary.last_24h }}</strong>
-          </div>
-          <div class="stat-pill">
-            <span>{{ _('Viimeiset 7 päivää') }}</span>
-            <strong>{{ analytics_summary.last_7d }}</strong>
-          </div>
+          {% endfor %}
+          {% endif %}
           <div class="stat-pill">
             <span>{{ _('Toistuvat lapset') }}</span>
             <strong>{{ stats.children }}</strong>
           </div>
         </div>
         {% if permissions.can_view_analytics %}
-        <a class="btn btn-secondary btn-sm mt-2" href="{{ url_for('admin_site_analytics.site_demo_analytics', demo_id=demo_id) }}">
-          <i class="fa-solid fa-chart-simple me-1" aria-hidden="true"></i>{{ _('Sivunäyttöanalytiikka') }}
+        <a class="btn btn-secondary btn-sm mt-2" href="{{ resource_links.analytics }}">
+          <i class="fa-solid fa-chart-simple me-1" aria-hidden="true"></i>{{ _('Avaa mielenosoituksen analytiikka') }}
         </a>
         {% endif %}
       </section>
@@ -166,6 +166,33 @@
           {% endif %}
         </div>
         {% endif %}
+        <div class="mt-3" id="liittyvat">
+          <strong>{{ _('Liittyy mielenosoitukseen') }}:</strong>
+          <p class="text-muted small mb-2">{{ _('Käytä, kun kaksi mielenosoitusta on käytännössä sama tapahtuma. Molempien sivuille tulee linkki toiseen.') }}</p>
+          {% if related_demos %}
+          <ul class="list-unstyled mb-2">
+            {% for item in related_demos %}
+            <li class="d-flex flex-wrap align-items-center gap-2 mb-1">
+              <a href="{{ url_for('admin_demo.demo_command_center', demo_id=item.id) }}">{{ item.title or item.id }} ({{ item.date or '-' }}{% if item.city %}, {{ item.city }}{% endif %})</a>
+              {% if not item.approved %}<span class="tag-chip">{{ _('Ei julkinen') }}</span>{% endif %}
+              {% if permissions.can_edit %}
+              <form method="post" action="{{ url_for('admin_demo.remove_related_demo', demo_id=demo_id) }}" class="d-inline">
+                <input type="hidden" name="target_id" value="{{ item.id }}">
+                <button type="submit" class="btn btn-sm btn-outline-secondary">{{ _('Poista liitos') }}</button>
+              </form>
+              {% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+          {% if permissions.can_edit %}
+          <form method="post" action="{{ url_for('admin_demo.add_related_demo', demo_id=demo_id) }}" class="d-flex gap-2 flex-wrap">
+            <label class="visually-hidden" for="related-target">{{ _('Liitettävän mielenosoituksen osoite, tunniste tai juoksunumero') }}</label>
+            <input id="related-target" name="target" type="text" class="form-control flex-grow-1 min-w-0" placeholder="{{ _('Liitä mielenosoituksen osoite, tunniste tai juoksunumero') }}" required maxlength="500">
+            <button type="submit" class="btn btn-primary">{{ _('Liitä') }}</button>
+          </form>
+          {% endif %}
+        </div>
         {% if aliases %}
         <div class="mt-3">
           <strong>{{ _('Aliakset / yhdistetyt ID:t') }}:</strong>
@@ -602,9 +629,6 @@
         <ul class="resources-list">
           <li><a href="{{ resource_links.history }}"><i class="fa-solid fa-clock-rotate-left me-2"></i>{{ _('Muokkaushistoria') }}</a></li>
           <li><a href="{{ resource_links.audit }}"><i class="fa-solid fa-clipboard-list me-2"></i>{{ _('Audit-loki') }}</a></li>
-          {% if permissions.can_view_analytics %}
-          <li><a href="{{ resource_links.analytics }}"><i class="fa-solid fa-chart-line me-2"></i>{{ _('Analytiikka') }}</a></li>
-          {% endif %}
         </ul>
       </div>
     </aside>

@@ -1,8 +1,8 @@
-import { cityCatalog, findCity } from './cities';
+import { cityCatalog, findCity, placePhrase } from './cities';
 import type { ListingMessages, ListingProps, Page } from '../components/listings/types';
-import type { AppConfig } from './config';
+import type { AppConfig, AppLocale } from './config';
 import type { SessionSummary } from './session';
-import { ttlCache } from './server-cache';
+import { cacheGeneration, noRead, pendingReads, sentNoStore, settleRead, ttlCache, type ApiRead } from './server-cache';
 import { listingQuery as parseQuery } from '../components/listings/query';
 
 export type ListingRoute = { name: 'listing'; scope: 'all' | 'city' | 'tag' | 'organization' | 'today' | 'city-today'; value?: string };
@@ -22,7 +22,7 @@ export function listingFixed(route: ListingRoute): Record<string, string> {
   return {};
 }
 
-const messages: ListingMessages = {
+const fi: ListingMessages = {
   search: 'Hae mielenosoituksia', searchPlaceholder: 'Hae mielenosoituksia…', city: 'Kaupunki',
   location: 'Sijainti', startDate: 'Alkupäivä (pp.kk.vvvv)', endDate: 'Loppupäivä (pp.kk.vvvv)',
   dateError: 'Valitse kelvollinen päivämääräväli tulevaisuudesta', year: 'Vuosi', month: 'Kuukausi',
@@ -35,16 +35,58 @@ const messages: ListingMessages = {
   filters: 'Suodattimet', clearFilters: 'Poista suodattimet', submitEvent: 'Ilmoita uusi mielenosoitus', cancelled: 'Peruttu', today: 'Tänään',
   startingFrom: 'alkaen', endTime: 'Päättymisaika', loginPrompt: 'Kirjaudu sisään käyttääksesi sosiaalisia toimintoja',
   attendingSuffix: 'osallistuu', loadingFriends: 'Ladataan kavereita…', invite: 'Kutsu kavereita',
-  allEvents: 'Kaikki mielenosoitukset',
+  allEvents: 'Kaikki mielenosoitukset', calendar: 'Kalenteri', results: 'Hakutulokset',
+};
+
+const en: ListingMessages = {
+  search: 'Search demonstrations', searchPlaceholder: 'Search demonstrations…', city: 'City',
+  location: 'Location', startDate: 'Start (dd.mm.yyyy)', endDate: 'End (dd.mm.yyyy)',
+  dateError: 'Choose a valid date range in the future', year: 'Year', month: 'Month',
+  submitSearch: 'Search', removeFilter: 'Remove filter', loading: 'Loading demonstrations…',
+  loadMore: 'Show more', loadingMore: 'Loading…', previous: 'Previous',
+  summary: 'Showing demonstrations __START__–__END__ (__COUNT__ in total).',
+  loadError: 'Could not load demonstrations. Please try again.', retry: 'Try again',
+  emptyTitle: 'No demonstrations found', empty: 'There are no demonstrations right now. Check back later.',
+  filteredEmpty: 'Try removing filters or searching with a different word.',
+  filters: 'Filters', clearFilters: 'Clear filters', submitEvent: 'Submit a new demonstration', cancelled: 'Cancelled', today: 'Today',
+  startingFrom: 'onwards', endTime: 'Ends at', loginPrompt: 'Sign in to use social features',
+  attendingSuffix: 'is attending', loadingFriends: 'Loading friends…', invite: 'Invite friends',
+  allEvents: 'All demonstrations', calendar: 'Calendar', results: 'Search results',
+};
+
+/** Swedish stays Finnish until human translators supply it. */
+const messages: Record<AppLocale, ListingMessages> = { fi, en, sv: fi };
+
+/** Titles and empty-state copy that depend on the route. Finnish is the source; sv inherits it. */
+const routeCopy = {
+  fi: {
+    todayIn: (place: string) => `Mielenosoitukset ${place} tänään`, finland: 'Suomessa',
+    tag: (tag: string) => `#${tag}: Mielenosoitukset`, city: (city: string) => `${city}: Mielenosoitukset`,
+    organization: 'Mielenosoitukset', all: 'Tulevat mielenosoitukset', coverAlt: 'Tagin kansikuva',
+    tagEmpty: 'Tällä tagilla ei ole näkyvillä olevia mielenosoituksia.',
+    todayEmptyTitle: 'Ei mielenosoituksia tänään',
+    todayEmpty: 'Tälle päivälle ei ole ilmoitettu mielenosoituksia. Katso myös tulevat tapahtumat.',
+    orgEmptyTitle: 'Ei tulevia mielenosoituksia', orgEmpty: 'Tämä järjestäjä ei ole vielä ilmoittanut tulevia mielenosoituksia.',
+  },
+  en: {
+    todayIn: (place: string) => `Demonstrations ${place} today`, finland: 'in Finland',
+    tag: (tag: string) => `Demonstrations tagged #${tag}`, city: (city: string) => `Demonstrations in ${city}`,
+    organization: 'Demonstrations', all: 'Upcoming demonstrations', coverAlt: 'Tag cover image',
+    tagEmpty: 'There are no visible demonstrations with this tag.',
+    todayEmptyTitle: 'No demonstrations today',
+    todayEmpty: 'No demonstrations have been announced for this day. See upcoming demonstrations too.',
+    orgEmptyTitle: 'No upcoming demonstrations', orgEmpty: 'This organizer has not announced any upcoming demonstrations yet.',
+  },
 };
 
 export function listingProps(route: ListingRoute, config: AppConfig, session: SessionSummary): ListingProps {
   const fixed = listingFixed(route);
   const today = route.scope === 'today' || route.scope === 'city-today';
-  const title = today ? `Mielenosoitukset ${route.scope === 'city-today' ? findCity(route.value!)?.phrase ?? fixed.city : 'Suomessa'} tänään`
-    : route.scope === 'tag' ? `#${route.value}: Mielenosoitukset`
-    : route.scope === 'city' ? `${fixed.city}: Mielenosoitukset`
-      : route.scope === 'organization' ? 'Mielenosoitukset' : 'Tulevat mielenosoitukset';
+  const copy = routeCopy[config.locale === 'en' ? 'en' : 'fi'];
+  const title = today ? copy.todayIn(route.scope === 'city-today' ? placePhrase(findCity(route.value!), fixed.city, config.locale) : copy.finland)
+    : route.scope === 'tag' ? copy.tag(route.value!)
+    : route.scope === 'city' ? copy.city(fixed.city)
+      : route.scope === 'organization' ? copy.organization : copy.all;
   const feed = new URLSearchParams(fixed).toString();
   return {
     title, locale: config.locale, fixed, cities, authenticated: session.authenticated,
@@ -55,11 +97,10 @@ export function listingProps(route: ListingRoute, config: AppConfig, session: Se
       ? `/city/${findCity(route.value!)!.key}/calendar/` : route.scope === 'all' || route.scope === 'today' ? '/calendar/' : undefined,
     headingLevel: route.scope === 'organization' ? 2 : 1,
     detailUrl: config.urls.detail, seriesUrl: config.urls.series, tagUrl: config.urls.tag,
-    cover: null, coverAlt: 'Tagin kansikuva',
-    messages: { ...messages, ...(route.scope === 'tag' ? { empty: 'Tällä tagilla ei ole näkyvillä olevia mielenosoituksia.' } : {}),
-      ...(today ? { emptyTitle: 'Ei mielenosoituksia tänään', empty: 'Tälle päivälle ei ole ilmoitettu mielenosoituksia. Katso myös tulevat tapahtumat.' } : {}),
-      ...(route.scope === 'organization' ? { emptyTitle: 'Ei tulevia mielenosoituksia',
-        empty: 'Tämä järjestäjä ei ole vielä ilmoittanut tulevia mielenosoituksia.' } : {}) },
+    cover: null, coverAlt: copy.coverAlt,
+    messages: { ...messages[config.locale] ?? fi, ...(route.scope === 'tag' ? { empty: copy.tagEmpty } : {}),
+      ...(today ? { emptyTitle: copy.todayEmptyTitle, empty: copy.todayEmpty } : {}),
+      ...(route.scope === 'organization' ? { emptyTitle: copy.orgEmptyTitle, empty: copy.orgEmpty } : {}) },
   };
 }
 
@@ -84,51 +125,75 @@ export function validListingPage(value: unknown): value is Page {
 }
 
 const pages = ttlCache<Page>(30_000, 64);
-const pending = new Map<string, Promise<Page | null>>();
+const pending = pendingReads<Promise<ApiRead<Page>>>();
 
 /** Successful public batches only; private header state never enters this cache. */
 /** Whether a city still needs city admins. Only the coverage band is public. */
-export async function loadCityAdminStatus(readBase: string, cityKey: string): Promise<CityAdminStatus | undefined> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 800);
-  try {
-    const response = await fetch(`${readBase}/cities/${encodeURIComponent(cityKey)}/admin-status`, {
-      signal: controller.signal, credentials: 'omit', headers: { Accept: 'application/json' },
-    });
-    if (!response.ok) return undefined;
-    const status = (await response.json() as { status?: unknown }).status;
-    return status === 'none' || status === 'single' || status === 'team' || status === 'national' ? status : undefined;
-  } catch {
-    return undefined;
-  } finally {
-    clearTimeout(timer);
-  }
+// The coverage band (none, single, team, national) is public and says nothing
+// about a single demonstration, so a short in-process copy is safe. Only answers
+// read successfully are kept, one read serves concurrent visitors, and the Go
+// API's cache clear empties it with the others.
+const CITY_ADMIN_STATUS_TTL_MS = 60_000;
+const cityAdminStatuses = ttlCache<CityAdminStatus>(CITY_ADMIN_STATUS_TTL_MS, 64);
+const cityAdminStatusPending = pendingReads<Promise<CityAdminStatus | undefined>>();
+
+export function loadCityAdminStatus(readBase: string, cityKey: string): Promise<CityAdminStatus | undefined> {
+  const key = `${readBase}\n${cityKey}`;
+  const cached = cityAdminStatuses.get(key);
+  if (cached) return Promise.resolve(cached);
+  const running = cityAdminStatusPending.get(key);
+  if (running) return running;
+  const since = cacheGeneration();
+  const promise: Promise<CityAdminStatus | undefined> = (async (): Promise<CityAdminStatus | undefined> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 800);
+    try {
+      const response = await fetch(`${readBase}/cities/${encodeURIComponent(cityKey)}/admin-status`, {
+        signal: controller.signal, credentials: 'omit', headers: { Accept: 'application/json' },
+      });
+      if (!response.ok) return undefined;
+      const status = (await response.json() as { status?: unknown }).status;
+      if (status !== 'none' && status !== 'single' && status !== 'team' && status !== 'national') return undefined;
+      // An answer the API marked no-store may predate the latest change: used once, never kept.
+      if (!sentNoStore(response)) cityAdminStatuses.set(key, status, since);
+      return status;
+    } catch {
+      return undefined;
+    } finally {
+      clearTimeout(timer);
+    }
+  })().finally(() => { settleRead(cityAdminStatusPending, key, promise); });
+  cityAdminStatusPending.set(key, promise);
+  return promise;
 }
 
-export async function loadListingPage(readBase: string, query: string): Promise<Page | null> {
-  if (query.length > 4096) return null;
+/** One listing page; `outdated` when the API answered with `no-store` (see ApiRead). */
+export async function loadListingPage(readBase: string, query: string): Promise<ApiRead<Page>> {
+  if (query.length > 4096) return noRead();
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Helsinki' }).format(new Date());
   const key = `${readBase}\n${day}\n${query}`;
   const cached = pages.get(key);
-  if (cached) return cached;
+  if (cached) return { data: cached, outdated: false };
   if (pending.has(key)) return pending.get(key)!;
   // Do not grow an unbounded queue of arbitrary search combinations.
-  if (pending.size >= 16) return null;
-  const promise = (async () => {
+  if (pending.size >= 16) return noRead();
+  const since = cacheGeneration();
+  const promise: Promise<ApiRead<Page>> = (async (): Promise<ApiRead<Page>> => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 1200);
     try {
       const response = await fetch(`${readBase}/demonstrations?${query}`, {
         signal: controller.signal, credentials: 'omit', headers: { Accept: 'application/json' },
       });
-      if (!response.ok) return null;
+      if (!response.ok) return noRead();
       const data: unknown = await response.json();
-      if (!validListingPage(data)) return null;
-      if (!/no-store/i.test(response.headers.get('Cache-Control') ?? '')) pages.set(key, data);
-      return data;
-    } catch { return null; }
+      if (!validListingPage(data)) return noRead();
+      const outdated = sentNoStore(response);
+      if (!outdated) pages.set(key, data, since);
+      return { data, outdated };
+    } catch { return noRead(); }
     finally { clearTimeout(timer); }
-  })().finally(() => pending.delete(key));
+  })().finally(() => settleRead(pending, key, promise));
   pending.set(key, promise);
   return promise;
 }

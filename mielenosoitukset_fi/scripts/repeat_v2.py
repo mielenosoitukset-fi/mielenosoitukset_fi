@@ -46,10 +46,10 @@ from datetime import datetime, date, timedelta
 import argparse
 from typing import Union, Optional
 from config import Config
-from mielenosoitukset_fi.utils.classes import Demonstration, RecurringDemonstration
+from mielenosoitukset_fi.utils.classes import Case, Demonstration, RecurringDemonstration
 from mielenosoitukset_fi.utils.classes.Demonstration import has_mixed_decisions
 from traceback import format_exc
-from mielenosoitukset_fi.utils import VERSION
+from mielenosoitukset_fi.utils import VERSION, public_cache
 from mielenosoitukset_fi.utils.classes.RepeatSchedule import RepeatSchedule
 from mielenosoitukset_fi.utils.demo_slugs import recurring_child_slug
 from mielenosoitukset_fi.utils.time_utils import utcnow
@@ -86,6 +86,7 @@ client = mongo_client(mongo_uri)
 db = client[db_name]
 recu_demos_collection = db["recu_demos"]
 demonstrations_collection = db["demonstrations"]
+cases_collection = db["cases"]
 runtime_log_collection = db["runtime_log"]
 runtimes_collection = db["runtimes"]
 runtime_actions = []
@@ -152,9 +153,14 @@ def mark_break_children_cancelled(parent_demo: dict) -> int:
     for child in children:
         if str(child["_id"]) in frozen_child_ids:
             continue
+        now = utcnow()
         update_doc = {
             "cancelled": True,
-            "cancelled_at": utcnow(),
+            "cancelled_at": now,
+            # The Go public API's change watch and detail versions read
+            # updated_at, so the cancellation shows on public pages (and is
+            # purged from the edge) without waiting for cache lifetimes.
+            "updated_at": now,
             "cancelled_by": {"source": "recurring_break", "user_id": None},
             "cancellation_requested": False,
             "cancellation_reason": "Toistuvan mielenosoituksen taukopäivä",
@@ -170,6 +176,9 @@ def mark_break_children_cancelled(parent_demo: dict) -> int:
             logger.info("DRY RUN: would cancel child demo %s for recurring break", child["_id"])
         else:
             demonstrations_collection.update_one({"_id": child["_id"]}, {"$set": update_doc})
+            # updated_at lets the Go API's change watch see the cancellation, but its
+            # detail refresh can skip a change; drop the cached page now as well.
+            public_cache.invalidate_public_demo(child["_id"])
             logger.info("Cancelled child demo %s for recurring break", child["_id"])
         cancelled_count += 1
     return cancelled_count
@@ -200,6 +209,11 @@ def _get_runtime_id():
 
 
 RUNTIME_ID = _get_runtime_id()
+# The module is imported once by the long-lived scheduler process, so every
+# run after the first must start with its own runtime id and an empty action
+# list. Otherwise old log entries (already given an _id by insert_many) are
+# inserted again and fail with E11000 duplicate key.
+_runtime_id_used = False
 
 
 def calculate_next_dates(start_date: Union[datetime, date], schedule: RepeatSchedule, _created_until: Optional[Union[datetime, date]] = None):
@@ -301,6 +315,7 @@ def remove_invalid_child_demonstrations(parent_demo: dict, valid_dates: list[dat
                     "_id": demo["_id"], PENDING_ROLLBACK_HISTORY: {"$exists": False},
                 })
                 if result.deleted_count:
+                    public_cache.invalidate_public_demo(demo["_id"])
                     runtime_actions.append(action)
                     logger.info(f"Deleted invalid child demo {demo['_id']}")
 
@@ -327,11 +342,114 @@ def get(obj: dict, key: str, default=None):
 
 
 
+REQUIRED_PARENT_FIELDS = ("title", "date", "start_time", "city", "address")
+
+
+FIELD_LABELS_FI = {
+    "title": "otsikko",
+    "date": "päivämäärä",
+    "start_time": "alkamisaika",
+    "city": "kaupunki",
+    "address": "osoite",
+}
+
+
+def _next_case_number() -> int:
+    last = cases_collection.find_one(
+        {"running_num": {"$type": "number"}}, {"running_num": 1}, sort=[("running_num", -1)]
+    )
+    return (last["running_num"] + 1) if last else Case.STARTING_NUM
+
+
+def _flag_incomplete_parent(demo: dict, missing: list) -> None:
+    """Log a recurring parent that lacks required fields and open a case for it.
+
+    The parent's own data is never edited. The case reuses the parent's ``_id`` as
+    its own, so repeated runs never open a second one; once a moderator closes it,
+    it stays closed. It lands in the normal admin case list as a ``demo_error_report``
+    with ``meta.recurring_parent_id``.
+    """
+    logger.warning(
+        "Skipping recurring demo %s: missing required fields %s",
+        demo.get("_id"),
+        ", ".join(missing),
+    )
+    if DRY_RUN:
+        return
+    try:
+        if cases_collection.find_one({"_id": demo["_id"]}, {"_id": 1}):
+            return
+        title = demo.get("title") or ""
+        labels = ", ".join(FIELD_LABELS_FI.get(field, field) for field in missing)
+        case = Case(
+            running_num=_next_case_number(),
+            case_type="demo_error_report",
+            error_report={
+                "error": (
+                    f"Toistuvalta mielenosoitukselta puuttuu tietoja: {labels}. "
+                    "Lapsitapahtumia ei luoda eikä päivitetä, ennen kuin tiedot on täydennetty."
+                ),
+                "user": "järjestelmä",
+                "date": utcnow(),
+            },
+            meta={
+                "recurring_parent_id": str(demo["_id"]),
+                "recurring_parent_title": title,
+                "missing_fields": list(missing),
+                "source": "repeat_main",
+            },
+            _id=demo["_id"],
+            case_history=[{
+                "timestamp": utcnow(), "action": "Tapaus avattu toistuvien päivityksestä",
+                "user": "system", "mech_action": "created", "metadata": {}, "meta_schema": {},
+            }],
+        )
+        cases_collection.update_one(
+            {"_id": demo["_id"]}, {"$setOnInsert": case.to_dict()}, upsert=True
+        )
+    except Exception:
+        logger.exception("Could not open a case for incomplete recurring demo %s", demo.get("_id"))
+
+
+def _close_parent_case(demo: dict) -> None:
+    """Close the open case for a parent that is complete again."""
+    if DRY_RUN:
+        return
+    try:
+        now = utcnow()
+        cases_collection.update_one(
+            {"_id": demo["_id"], "meta.recurring_parent_id": str(demo["_id"]), "meta.closed": {"$ne": True}},
+            {
+                "$set": {
+                    "meta.closed": True,
+                    "meta.closed_reason": "Tiedot täydennetty",
+                    "meta.closed_at": now,
+                    "updated_at": now,
+                },
+                "$push": {
+                    "case_history": {
+                        "timestamp": now, "action": "Tapaus suljettu automaattisesti", "user": "system",
+                        "mech_action": "auto_close", "metadata": {"reason": "Tiedot täydennetty"},
+                        "meta_schema": {"reason": "string"},
+                    },
+                    "action_logs": {"timestamp": now, "admin": "system", "action_type": "auto_close", "note": "Tiedot täydennetty"},
+                },
+            },
+        )
+    except Exception:
+        logger.exception("Could not close the case for recurring demo %s", demo.get("_id"))
+
+
 def process_demo(demo: dict, only_calculate: bool = False):
     """
     Process one recurring demonstration: create, update, remove child demos.
     """
     try:
+        missing = [f for f in REQUIRED_PARENT_FIELDS if not demo.get(f)]
+        if missing:
+            _flag_incomplete_parent(demo, missing)
+            return
+        _close_parent_case(demo)
         _demo = RecurringDemonstration.from_dict(demo)
         schedule: RepeatSchedule = _demo.repeat_schedule or RepeatSchedule()
         created_until = _demo.created_until
@@ -384,7 +502,8 @@ def process_demo(demo: dict, only_calculate: bool = False):
                                     logger.info(f"DRY RUN: would update child {child['_id']} date from {child_date} to {corrected} ({msg})")
                                     runtime_actions.append({"action":"fix","document":child,"reason":f"would change date to {corrected}","timestamp":datetime.now(),"executed_by":"system"})
                                 else:
-                                    demonstrations_collection.update_one({"_id": child["_id"]}, {"$set": {"date": corrected.strftime("%Y-%m-%d")}})
+                                    demonstrations_collection.update_one({"_id": child["_id"]}, {"$set": {"date": corrected.strftime("%Y-%m-%d"), "updated_at": utcnow()}})
+                                    public_cache.invalidate_public_demo(child["_id"])
                                     runtime_actions.append({"action":"fix","document":child,"reason":f"changed date to {corrected}","timestamp":datetime.now(),"executed_by":"system"})
                                     logger.info(f"Updated child {child['_id']} date from {child_date} to {corrected}")
                             else:
@@ -412,7 +531,8 @@ def process_demo(demo: dict, only_calculate: bool = False):
                                     logger.info(f"DRY RUN: would update child {child['_id']} date from {child_date} to {corrected} ({msg})")
                                     runtime_actions.append({"action":"fix","document":child,"reason":f"would change date to {corrected}","timestamp":datetime.now(),"executed_by":"system"})
                                 else:
-                                    demonstrations_collection.update_one({"_id": child["_id"]}, {"$set": {"date": corrected.strftime("%Y-%m-%d")}})
+                                    demonstrations_collection.update_one({"_id": child["_id"]}, {"$set": {"date": corrected.strftime("%Y-%m-%d"), "updated_at": utcnow()}})
+                                    public_cache.invalidate_public_demo(child["_id"])
                                     runtime_actions.append({"action":"fix","document":child,"reason":f"changed date to {corrected}","timestamp":datetime.now(),"executed_by":"system"})
                                     logger.info(f"Updated child {child['_id']} date from {child_date} to {corrected}")
                             except ValueError:
@@ -446,6 +566,8 @@ def process_demo(demo: dict, only_calculate: bool = False):
                 new_demo_data = demo.copy()
                 new_demo_data.update({"date": next_date_str,"parent":demo["_id"],"recurring":True})
                 new_demo_data.pop("_id", None)
+                # Pending translation proposals belong to the parent only.
+                new_demo_data.pop("translation_proposals", None)
                 child_slug = _recurring_occurrence_slug(demo, next_date_str)
                 if child_slug:
                     new_demo_data["slug"] = child_slug
@@ -534,12 +656,20 @@ def process_runtime_actions():
         for action in runtime_actions:
             action["runtime_id"] = RUNTIME_ID
 
+    try:
+        _flush_runtime_actions()
+    finally:
+        runtime_actions.clear()
+
+
+def _flush_runtime_actions():
     if DRY_RUN:
         logger.info(f"DRY RUN: runtime actions (would be logged): {runtime_actions}")
         logger.info(f"DRY RUN: would update runtimes[{RUNTIME_ID}] status to completed with end_time={datetime.now()}")
     else:
         if runtime_actions:
-            runtime_log_collection.insert_many(runtime_actions)
+            # Insert copies: insert_many adds _id to the dicts it is given.
+            runtime_log_collection.insert_many([dict(a) for a in runtime_actions])
         runtimes_collection.update_one({"_id": RUNTIME_ID},{"$set":{"end_time":datetime.now(),"status":"completed"}})
 
 
@@ -564,8 +694,12 @@ def main(dry_run: bool = False, only_calculate: bool = False) -> None:
     -------
     None
     """
-    global DRY_RUN
+    global DRY_RUN, RUNTIME_ID, _runtime_id_used
     DRY_RUN = bool(dry_run)
+    runtime_actions.clear()
+    if _runtime_id_used:
+        RUNTIME_ID = _get_runtime_id()
+    _runtime_id_used = True
 
     logger.info(f"Starting demonstration processing. DRY_RUN={DRY_RUN}, ONLY_CALCULATE={only_calculate}")
     handle_repeating_demonstrations(only_calculate=only_calculate)

@@ -20,6 +20,7 @@ import jwt
 from PIL import Image, UnidentifiedImageError
 from werkzeug.utils import secure_filename
 
+from mielenosoitukset_fi.utils import public_cache
 from mielenosoitukset_fi.utils.audit_trail import set_request_actor
 from mielenosoitukset_fi.utils.admin.organizers import collect_admin_organizers
 from mielenosoitukset_fi.database_manager import DatabaseManager
@@ -825,6 +826,8 @@ def _upload_image(arguments: dict[str, Any], token_entry: dict[str, Any]) -> dic
         saved = collection.update_one({"_id": target_id}, update)
         if not saved.matched_count:
             raise LookupError("Image target no longer exists; uploaded URL: " + url)
+        if demo_id:
+            public_cache.invalidate_public_demo(target_id)
         result.update({"demo_id" if demo_id else "organization_id": str(target_id), "field": field})
     return _serialize_result(result)
 

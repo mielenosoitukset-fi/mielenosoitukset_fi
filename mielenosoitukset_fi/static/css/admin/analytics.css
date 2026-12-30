@@ -206,27 +206,6 @@ html.dark {
   overflow-wrap: anywhere;
 }
 
-/* Summary cards carry two metrics each (visitors and pageviews). Both are
-   labelled so the two numbers are never confused for each other. */
-.admin-site-analytics__metric {
-  display: flex;
-  align-items: baseline;
-  gap: 0.4rem;
-  min-width: 0;
-}
-
-.admin-site-analytics__metric + .admin-site-analytics__metric {
-  margin-top: 0.15rem;
-}
-
-.admin-site-analytics__metric-name {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-size: 0.8rem;
-  color: var(--admin-workspace-muted, inherit);
-}
-
-/* An em dash marks a period that predates visitor tracking. */
 .admin-site-analytics__metric-unavailable {
   color: var(--admin-workspace-muted, inherit);
   font-weight: 400;
@@ -310,4 +289,251 @@ html.dark {
 .admin-analytics__rank {
   color: var(--admin-workspace-muted, inherit);
   font-variant-numeric: tabular-nums;
+}
+
+/* Field report: percentile interval under the value, device captions and
+   the release/definition annotation list. */
+.admin-site-analytics__interval {
+  display: block;
+  color: var(--admin-workspace-muted);
+  font-size: .8rem;
+  white-space: nowrap;
+}
+
+.admin-site-analytics__field-table caption {
+  caption-side: top;
+  padding: 1.5rem 0 .5rem;
+  color: var(--admin-workspace-blue-dark);
+  font-weight: 700;
+}
+
+.admin-site-analytics__field-table td {
+  white-space: nowrap;
+}
+
+.admin-site-analytics__annotations {
+  margin: 0 0 1.25rem;
+  padding-left: 1.25rem;
+}
+
+.admin-site-analytics__subheading {
+  margin: 1.75rem 0 .6rem;
+  color: var(--admin-workspace-text);
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+/* Both device tables share one column grid so the same percentile sits in the
+   same place for mobile and desktop. */
+.admin-site-analytics__device-table {
+  width: 100%;
+  min-width: 64rem;
+  table-layout: fixed;
+}
+
+.admin-site-analytics__device-table :is(th, td) {
+  padding-right: .75rem;
+  padding-left: .75rem;
+}
+
+.admin-site-analytics__nowrap {
+  white-space: nowrap;
+}
+
+/* Let a long interval wrap after "väli"; the numbers keep their no-break
+   spaces, so a value never splits. */
+.admin-site-analytics__device-table td,
+.admin-site-analytics__device-table .admin-site-analytics__interval {
+  white-space: normal;
+}
+
+.admin-site-analytics__col-metric { width: 7%; }
+.admin-site-analytics__col-count { width: 7.5%; }
+.admin-site-analytics__col-percentile { width: 12%; }
+.admin-site-analytics__col-share { width: 7%; }
+.admin-site-analytics__col-share--wide { width: 11.5%; }
+
+/* Keep the view filter below the sticky mobile navigation after a range change. */
+@media (max-width: 767.98px) {
+  #stats-views {
+    scroll-margin-top: 4.5rem;
+  }
+}
+
+/* Site-wide traffic overview */
+#site-traffic-title { scroll-margin-top: 6rem; }
+
+.site-traffic {
+  grid-template-columns: minmax(0, 1fr);
+  padding: clamp(.85rem, 2vw, 1.4rem);
+  display: grid;
+  gap: 1rem;
+}
+
+.site-traffic__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+}
+
+.admin-site-analytics :is(.site-traffic, .site-pair) h2,
+.site-reports-title {
+  color: var(--admin-workspace-text);
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.site-traffic form {
+  display: flex;
+  flex-wrap: wrap;
+  padding: .2rem;
+  border-radius: .85rem;
+  background: var(--admin-workspace-surface-muted);
+}
+
+.site-traffic button {
+  flex: 1;
+  white-space: nowrap;
+  min-height: 2.5rem;
+  padding: .35rem 1rem;
+  border-radius: .7rem;
+  background: transparent;
+  border: none;
+  color: var(--admin-workspace-text);
+  font-weight: 650;
+  font-size: .9rem;
+}
+
+.site-traffic button:hover {
+  background: var(--admin-workspace-blue-soft);
+}
+
+.site-traffic button[aria-pressed=true] {
+  background: var(--admin-workspace-primary-bg);
+  color: var(--admin-workspace-on-primary);
+}
+
+.site-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.site-total {
+  padding: .85rem 1rem;
+  border-radius: 1rem;
+  background: var(--admin-workspace-surface-muted);
+  color: var(--admin-workspace-text);
+  font-size: .93rem;
+  font-weight: 600;
+}
+
+.site-total strong {
+  font-size: 1.65rem;
+  font-variant-numeric: tabular-nums;
+  margin-right: .4rem;
+}
+
+.site-total small, .site-numbers small {
+  color: var(--admin-workspace-muted);
+  font-weight: 400;
+}
+
+.site-total .admin-site-analytics__delta--up { color: var(--admin-workspace-success); }
+.site-total .admin-site-analytics__delta--down { color: var(--admin-workspace-danger); }
+
+.site-traffic .admin-analytics__chart-frame { height: 15rem; }
+
+.site-numbers {
+  min-width: 0;
+  width: 100%;
+  color: var(--admin-workspace-text);
+  font-size: .91rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.site-numbers :is(td, th) {
+  padding: .65rem 1rem;
+  border-top: 1px solid var(--admin-workspace-border);
+  text-align: end;
+}
+
+.site-numbers :is(td, th):first-child { text-align: start; }
+.site-numbers thead { color: var(--admin-workspace-muted); }
+
+.site-report > summary {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: 1rem;
+  color: var(--admin-workspace-text);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.site-report > summary::-webkit-details-marker { display: none; }
+.site-report > summary:hover { background: var(--admin-workspace-blue-soft); }
+.site-report > summary i { color: var(--admin-workspace-blue); }
+.site-report > summary::after {
+  content: "";
+  margin-inline-start: auto;
+  width: .55rem;
+  height: .55rem;
+  flex: none;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.site-report[open] > summary::after { transform: rotate(225deg); }
+.site-report > summary:focus-visible, .site-traffic button:focus-visible {
+  outline: 2px solid var(--admin-workspace-blue);
+  outline-offset: -2px;
+}
+
+.site-traffic summary {
+  padding: .8rem .75rem;
+  border-top: 1px solid var(--admin-workspace-border);
+  font-size: .9rem;
+}
+
+.site-report__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  padding: 0 1rem 1rem;
+}
+
+.site-report__body .admin-site-analytics__grid { margin: 0; }
+
+@media (max-width: 900px) {
+  .admin-site-analytics > .site-pair { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 575px) {
+  .site-traffic form { width: 100%; }
+  .site-traffic button { padding-inline: .35rem; }
+  .site-traffic .site-pair { gap: .5rem; }
+  .site-total { padding: .6rem; }
+  .site-total strong { font-size: 1.35rem; }
+  .site-numbers :is(td, th) { padding: .55rem .25rem; font-size: .82rem; }
+  .site-pair .site-numbers :is(td, th) { padding-inline: .85rem; }
+  .site-report__body { padding-inline: .5rem; }
+}
+
+.admin-site-analytics .admin-section-tabs { flex-wrap: wrap; }
+.site-pair .admin-section-card { overflow: hidden; }
+.site-total small span { font-weight: 650; }
+
+@media (max-width: 575px) {
+  .site-total small span { display: block; }
+}
+
+.site-report .site-numbers { table-layout: fixed; }
+.site-report .site-numbers :is(td, th) {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

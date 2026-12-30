@@ -10,7 +10,8 @@ case rights everywhere (full admins and global case grants) always get the
 mail; admins with only city-scoped case rights get it when they opt in on the
 case list (``users.case_notice_emails``). Each case records who was notified
 and who was mailed (``notified_users``) and shows it on the case page. The
-shared support inbox keeps its existing mails.
+shared support inbox keeps its existing mails. For new demonstrations the
+personal moderation mail also serves as the case email for its recipients.
 
 Delivery runs as a background job so it covers every place that opens a case
 (Flask routes, scripts, the Go API) and retries after a failure. A stable
@@ -28,11 +29,13 @@ from datetime import timedelta
 
 from bson import ObjectId
 
+from mielenosoitukset_fi.utils import admin_alerts, moderation_mail
 from mielenosoitukset_fi.utils.scope_grants import live_grant_filter
 from mielenosoitukset_fi.utils.case_access import case_scope_query, global_case_permission
 from mielenosoitukset_fi.utils.logger import logger
 from mielenosoitukset_fi.utils.system_teams import SUPER_ROLES, active_account
 from mielenosoitukset_fi.utils.time_utils import utcnow
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 ENV_FLAG = "CASE_NOTIFICATIONS_ENABLED"
 EMAIL_ENV_FLAG = "CASE_NOTIFICATION_EMAILS_ENABLED"
@@ -84,12 +87,12 @@ def _email_sender():
     return _SENDER
 
 
-def _queue_email(sender, recipient_email, case, payload):
+def _queue_email(sender, recipient_email, case, payload, user_id=None):
     running_num = payload.get("running_num") or ""
     type_label = TYPE_LABELS.get(case.get("type"), "Tapaus")
     sender.queue_email(
         template_name=EMAIL_TEMPLATE,
-        subject=f"Uusi tapaus #{running_num}: {type_label}",
+        subject=email_subject("Uusi tapaus #%(running_num)s: %(type_label)s", running_num=running_num, type_label=type_label),
         recipients=[recipient_email],
         context={
             "running_num": running_num,
@@ -97,6 +100,7 @@ def _queue_email(sender, recipient_email, case, payload):
             "demo_title": payload.get("demo_title") or "",
             "case_link": f"{SITE_URL}/admin/case/{case['_id']}/",
         },
+        track={"case_id": case["_id"], "user_id": user_id},
     )
 
 
@@ -123,6 +127,35 @@ def _candidate_users(db):
     return [doc for doc in db.users.find({"_id": {"$in": list(ids)}}) if active_account(doc)]
 
 
+def _org_admin_candidates(db, case_id):
+    """Admins and owners of the organisations a case is about."""
+    from mielenosoitukset_fi.utils.case_access import ORG_ROLES
+
+    case = db.cases.find_one({"_id": case_id}, {"demo_id": 1, "organization_id": 1}) or {}
+    org_ids = set()
+    if case.get("organization_id") and ObjectId.is_valid(str(case["organization_id"])):
+        org_ids.add(ObjectId(str(case["organization_id"])))
+    demo_id = case.get("demo_id")
+    if demo_id and ObjectId.is_valid(str(demo_id)):
+        demo = db.demonstrations.find_one({"_id": ObjectId(str(demo_id))}, {"organizers": 1}) or {}
+        for organizer in demo.get("organizers") or []:
+            org_id = organizer.get("organization_id") if isinstance(organizer, dict) else None
+            if org_id and ObjectId.is_valid(str(org_id)):
+                org_ids.add(ObjectId(str(org_id)))
+    if not org_ids:
+        return []
+    forms = list(org_ids) + [str(value) for value in org_ids]
+    user_ids = {
+        ObjectId(str(doc["user_id"]))
+        for doc in db.memberships.find(
+            {"organization_id": {"$in": forms}, "role": {"$in": sorted(ORG_ROLES)}}, {"user_id": 1})
+        if ObjectId.is_valid(str(doc.get("user_id", "")))
+    }
+    if not user_ids:
+        return []
+    return [doc for doc in db.users.find({"_id": {"$in": list(user_ids)}}) if active_account(doc)]
+
+
 def _can_view(db, user, case_id):
     scope = case_scope_query(user, "VIEW_CASE")
     if scope is None:
@@ -135,7 +168,11 @@ def case_recipients(db, case_id, users=None):
     from mielenosoitukset_fi.users.models import User
 
     recipients = []
-    for doc in users if users is not None else _candidate_users(db):
+    if users is None:
+        users = _candidate_users(db)
+        known = {doc["_id"] for doc in users}
+        users = users + [doc for doc in _org_admin_candidates(db, case_id) if doc["_id"] not in known]
+    for doc in users:
         try:
             user = User.from_db(doc)
             if _can_view(db, user, case_id):
@@ -156,7 +193,7 @@ def _payload(db, case):
 
 
 def wants_email(doc, user):
-    """Global case admins always get mail; city-scoped admins opt in."""
+    """Global case admins always get mail; city-scoped and organisation admins opt in."""
     return global_case_permission(user, "VIEW_CASE") or doc.get("case_notice_emails") is True
 
 
@@ -168,6 +205,9 @@ def notify_case(db, case, users=None, email_sender=None):
     """
     recipients = case_recipients(db, case["_id"], users=users)
     payload = _payload(db, case)
+    covered = set()
+    if email_sender is not None and case.get("type") == "new_demo" and case.get("demo_id"):
+        covered = moderation_mail.initial_recipients(db, case["demo_id"])
     notified = []
     for doc, user in recipients:
         user_id = doc["_id"]
@@ -184,15 +224,70 @@ def notify_case(db, case, users=None, email_sender=None):
         email = (doc.get("email") or "").strip()
         if email_sender is not None and result.upserted_id is not None and email and wants_email(doc, user):
             try:
-                _queue_email(email_sender, email, case, payload)
+                if email.casefold() not in covered:
+                    _queue_email(email_sender, email, case, payload, user_id=user_id)
+                # As for case mail, emailed means queued, not SMTP confirmation.
                 db.notifications.update_one({"_id": f"case:{case['_id']}:{user_id}"}, {"$set": {"emailed": True}})
             except Exception:
                 logger.exception("Failed to queue case notice mail for case %s", case.get("_id"))
+        # Bark push (opt-in, off until its own switch): once, with the new notice.
+        if result.upserted_id is not None and admin_alerts.is_enabled():
+            admin_alerts.push_case(db, doc, case, payload, TYPE_LABELS.get(case.get("type"), "Tapaus"))
+        if result.upserted_id is not None:
+            try:
+                from mielenosoitukset_fi.utils import sms_gateway
+                sms_gateway.notify_case_admin(
+                    db, doc, case, TYPE_LABELS.get(case.get("type"), "Tapaus"))
+            except Exception:
+                logger.exception("Failed to queue case notice SMS for case %s", case.get("_id"))
         # Read back so a rerun after a crash still reports mail sent earlier.
-        notice = db.notifications.find_one({"_id": f"case:{case['_id']}:{user_id}"}, {"emailed": 1}) or {}
+        notice = db.notifications.find_one({"_id": f"case:{case['_id']}:{user_id}"}, {"emailed": 1, "barked_at": 1}) or {}
         emailed = bool(notice.get("emailed"))
-        notified.append({"user_id": user_id, "username": doc.get("username") or "", "emailed": emailed})
+        notified.append({"user_id": user_id, "username": doc.get("username") or "", "emailed": emailed,
+                         "bark": bool(notice.get("barked_at"))})
     return notified
+
+
+ANSWER_NOTICE_TYPE = "case_answer"
+ANSWER_EMAIL_TEMPLATE = "admin_case_answer.html"
+
+
+def notify_answer(db, case, email_sender=None, now=None):
+    """Tell the current handlers that the submitter answered a question (issue #976).
+
+    Same recipients as a new case (``case_recipients``: only accounts that may view the
+    case now), but the notice is reset to unread by every answer. Mail follows the
+    ``wants_email`` rule and carries no answer text; the answer is read in the case.
+    Returns the number of notified accounts.
+    """
+    now = now or utcnow()
+    payload = _payload(db, case)
+    count = 0
+    for doc, user in case_recipients(db, case["_id"]):
+        # Only those who can read the answer hear about it (not organisation admins with view-only rights).
+        scope = case_scope_query(user, "EDIT_CASE")
+        if scope is None or db.cases.find_one({"$and": [scope, {"_id": case["_id"]}]}, {"_id": 1}) is None:
+            continue
+        notice_id = f"answer:{case['_id']}:{doc['_id']}"
+        db.notifications.update_one({"_id": notice_id}, {"$set": {
+            "user_id": doc["_id"], "type": ANSWER_NOTICE_TYPE, "payload": payload,
+            "link": f"/admin/case/{case['_id']}/", "created_at": now, "read": False,
+        }}, upsert=True)
+        count += 1
+        email = (doc.get("email") or "").strip()
+        if email_sender is not None and email and wants_email(doc, user):
+            try:
+                email_sender.queue_email(
+                    template_name=ANSWER_EMAIL_TEMPLATE,
+                    subject=email_subject("Ilmoittaja vastasi tapauksessa #%(running_num)s", running_num=payload.get("running_num") or ""),
+                    recipients=[email],
+                    context={"running_num": payload.get("running_num") or "", "demo_title": payload.get("demo_title") or "",
+                             "case_link": f"{SITE_URL}/admin/case/{case['_id']}/"},
+                    track={"case_id": case["_id"], "user_id": doc["_id"]},
+                )
+            except Exception:
+                logger.exception("Failed to queue answer notice mail for case %s", case.get("_id"))
+    return count
 
 
 def deliver_pending(db, now=None, limit=100, email_sender=None):
@@ -211,7 +306,14 @@ def deliver_pending(db, now=None, limit=100, email_sender=None):
     delivered = 0
     for case in cases:
         try:
-            notified = notify_case(db, case, users=users, email_sender=email_sender)
+            # Go creates the case before preparing its recipient-specific jobs.
+            # Leave it unclaimed for the next pass while preparation is active.
+            if (email_sender is not None and case.get("type") == "new_demo" and case.get("demo_id")
+                    and moderation_mail.preparing_submission(db, case["demo_id"])):
+                continue
+            known = {doc["_id"] for doc in users}
+            case_users = users + [doc for doc in _org_admin_candidates(db, case["_id"]) if doc["_id"] not in known]
+            notified = notify_case(db, case, users=case_users, email_sender=email_sender)
         except Exception:
             logger.exception("Failed to notify admins about case %s", case.get("_id"))
             continue

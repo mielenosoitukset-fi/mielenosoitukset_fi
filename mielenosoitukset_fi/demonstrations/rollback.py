@@ -9,6 +9,7 @@ cross-document transaction or a replacement for the general audit system.
 from bson import ObjectId
 from pymongo import ReturnDocument
 
+from mielenosoitukset_fi.utils import public_cache
 from mielenosoitukset_fi.utils.logger import logger
 
 
@@ -84,7 +85,7 @@ def commit_rollback(db, query, changes, metadata):
         "old_demo": snapshot,
         "new_demo": {"$mergeObjects": [snapshot, {"$literal": changes}]},
     })
-    return db.demonstrations.find_one_and_update(
+    before = db.demonstrations.find_one_and_update(
         {**query, PENDING_ROLLBACK_HISTORY: {"$exists": False}},
         [
             {"$set": {PENDING_ROLLBACK_HISTORY: receipt}},
@@ -92,3 +93,7 @@ def commit_rollback(db, query, changes, metadata):
         ],
         return_document=ReturnDocument.BEFORE,
     )
+    if before is not None:
+        # A rollback can undo a cancellation, a take-down or a move: refresh the page.
+        public_cache.invalidate_public_demo(before["_id"])
+    return before

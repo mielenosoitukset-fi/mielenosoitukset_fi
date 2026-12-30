@@ -1,0 +1,1 @@
+- Front page hero links, the breadcrumbs on the today pages and the "Kirjaudu sisään" link on organization pages are now at least 44px tall, so they are easier to tap on a phone. Text size and colours are unchanged.

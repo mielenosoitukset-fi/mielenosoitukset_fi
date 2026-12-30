@@ -1,0 +1,1 @@
+- Public pages load the Inter font from mielenosoitukset.fi itself instead of Google Fonts, so a page makes no third-party font requests and its fonts start loading one step earlier. Headings and filter panels that still used Montserrat or Roboto now use Inter, as the design system specifies.

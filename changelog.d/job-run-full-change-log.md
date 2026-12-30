@@ -1,0 +1,1 @@
+- Admin: the background job detail page ("Taustatyöt") now lists everything each job run changed, for every job and every collection: the document, each changed field with its value before and after, and the command. Filter by run and by collection. The records are kept in full (no expiry). Personal details show as `[henkilötieto]` and secrets are never stored.

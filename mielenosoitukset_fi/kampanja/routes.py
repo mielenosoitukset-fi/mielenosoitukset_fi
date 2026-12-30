@@ -16,6 +16,7 @@ from mielenosoitukset_fi.utils.campaign_publication import campaign_preview_requ
 from mielenosoitukset_fi.database_manager import DatabaseManager
 from mielenosoitukset_fi.emailer.EmailSender import EmailSender
 from mielenosoitukset_fi.utils.request_ip import get_client_ip
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 # Initialize email sender and database
 email_sender = EmailSender()
@@ -135,7 +136,7 @@ def add_volunteer():
 
     email_sender.queue_email(
         template_name="kampanja/welcome.html",
-        subject="Kiitos ilmoittautumisesta! Vahvista sähköpostisi",
+        subject=email_subject("Kiitos ilmoittautumisesta! Vahvista sähköpostisi"),
         recipients=[volunteer["email"]],
         context={"name": volunteer["name"], "confirm_link": confirm_link},
     )

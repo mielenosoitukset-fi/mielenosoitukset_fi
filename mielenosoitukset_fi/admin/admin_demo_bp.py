@@ -7,6 +7,7 @@ from werkzeug.exceptions import Forbidden
 from copy import deepcopy
 
 from mielenosoitukset_fi.utils.time_utils import utcnow
+from mielenosoitukset_fi.utils import related_demos, public_cache
 from datetime import date, datetime, timedelta, timezone
 from bson.objectid import ObjectId
 import logging
@@ -58,6 +59,7 @@ from mielenosoitukset_fi.utils.content_formatting import html_to_markdown, markd
 from mielenosoitukset_fi.utils.geocode import geocode_address as geocode_address_lookup
 from mielenosoitukset_fi.utils.wrappers import (
     admin_required,
+    global_permission_required,
     has_demo_approval_permission,
     has_demo_permission,
     permission_required,
@@ -523,7 +525,7 @@ def _decision_urls(demo_ids):
     return urls
 
 
-def _apply_demo_decision(demo_id, decision, source, used_token_id=None, reason=None):
+def _apply_demo_decision(demo_id, decision, source, used_token_id=None, reason=None, reason_details=None):
     """Route adapter for the shared idempotent moderation service."""
     from mielenosoitukset_fi.utils.demo_takedown import can_take_down_demo
 
@@ -565,6 +567,7 @@ def _apply_demo_decision(demo_id, decision, source, used_token_id=None, reason=N
             ),
             used_token_id=used_token_id,
             reason=reason,
+            reason_details=reason_details,
         )
     except PublishingBlocked as blocked:
         # Johtoryhmä decided in advance that this is not published.
@@ -770,6 +773,114 @@ def unrecommend_demo(demo_id):
         details={"history_id": str(hist_id) if hist_id else None},
     )
     return jsonify({"status": "OK", "message": _(u"Suositus poistettu.")})
+
+
+def _related_redirect(demo_id):
+    return redirect(url_for("admin_demo.demo_command_center", demo_id=demo_id) + "#liittyvat")
+
+
+def _record_related_change(demo_id, before, action, other, message):
+    """Leave the usual demo audit trace: history snapshot plus audit log row."""
+    after = mongo.demonstrations.find_one({"_id": ObjectId(str(demo_id))}) or before
+    annotated = deepcopy(after)
+    annotated["_audit_note"] = {
+        "action": action,
+        "related_demo_id": str(other["_id"]),
+        "timestamp": utcnow(),
+        "user": _get_actor_label(),
+    }
+    hist_id = save_demo_history(str(demo_id), before, annotated)
+    log_demo_audit_entry(
+        demo_id,
+        action=action,
+        message=message,
+        details={"related_demo_id": str(other["_id"]), "history_id": str(hist_id) if hist_id else None},
+    )
+
+
+@admin_demo_bp.route("/<demo_id>/related/add", methods=["POST"])
+@login_required
+@admin_required
+@permission_required("EDIT_DEMO", _type="DEMONSTRATION")
+def add_related_demo(demo_id):
+    """Link another demonstration as "Liittyy mielenosoitukseen" (both ways)."""
+    if not ObjectId.is_valid(demo_id):
+        abort(404)
+    demo_data = mongo.demonstrations.find_one({"_id": ObjectId(demo_id)})
+    if not demo_data:
+        flash_message(_("Mielenosoitusta ei löytynyt."), "error")
+        return redirect(url_for("admin_demo.demo_control"))
+    _abort_if_demo_forbidden(demo_data["_id"], "EDIT_DEMO")
+    target = related_demos.resolve_target(mongo, request.form.get("target"))
+    if not target:
+        flash_message(_("Liitettävää mielenosoitusta ei löytynyt. Liitä sen osoite, tunniste tai juoksunumero."), "error")
+        return _related_redirect(demo_id)
+    if not _user_can_access_demo(target["_id"], "EDIT_DEMO"):
+        flash_message(_("Sinulla ei ole oikeutta muokata liitettävää mielenosoitusta."), "error")
+        return _related_redirect(demo_id)
+    try:
+        changed = related_demos.link(mongo, demo_data["_id"], target["_id"])
+    except related_demos.RelatedDemoError as error:
+        flash_message(str(error), "error")
+        return _related_redirect(demo_id)
+    if changed:
+        actor = _get_actor_label()
+        _record_related_change(
+            demo_data["_id"], demo_data, "related_demo_linked", target,
+            _("%(user)s liitti mielenosoituksen %(other)s tähän mielenosoitukseen") % {
+                "user": actor, "other": target.get("title") or str(target["_id"])},
+        )
+        _record_related_change(
+            target["_id"], target, "related_demo_linked", demo_data,
+            _("%(user)s liitti mielenosoituksen %(other)s tähän mielenosoitukseen") % {
+                "user": actor, "other": demo_data.get("title") or str(demo_data["_id"])},
+        )
+        flash_message(_("Mielenosoitukset on liitetty toisiinsa."), "success")
+    else:
+        flash_message(_("Mielenosoitukset on jo liitetty toisiinsa."), "info")
+    return _related_redirect(demo_id)
+
+
+@admin_demo_bp.route("/<demo_id>/related/remove", methods=["POST"])
+@login_required
+@admin_required
+@permission_required("EDIT_DEMO", _type="DEMONSTRATION")
+def remove_related_demo(demo_id):
+    """Remove a "Liittyy mielenosoitukseen" link from both demonstrations."""
+    if not ObjectId.is_valid(demo_id):
+        abort(404)
+    other_id = request.form.get("target_id") or ""
+    demo_data = mongo.demonstrations.find_one({"_id": ObjectId(demo_id)})
+    if not demo_data or not ObjectId.is_valid(other_id):
+        flash_message(_("Mielenosoitusta ei löytynyt."), "error")
+        return redirect(url_for("admin_demo.demo_control"))
+    _abort_if_demo_forbidden(demo_data["_id"], "EDIT_DEMO")
+    if ObjectId(other_id) not in related_demos.related_ids(demo_data):
+        flash_message(_("Liitosta ei löytynyt."), "info")
+        return _related_redirect(demo_id)
+    other = mongo.demonstrations.find_one({"_id": ObjectId(other_id)})
+    if not other:
+        # The linked demonstration no longer exists: drop the dead entry only.
+        related_demos.unlink(mongo, demo_data["_id"], ObjectId(other_id))
+        flash_message(_("Liitos poistettu."), "success")
+        return _related_redirect(demo_id)
+    if not _user_can_access_demo(other["_id"], "EDIT_DEMO"):
+        flash_message(_("Sinulla ei ole oikeutta muokata liitettävää mielenosoitusta."), "error")
+        return _related_redirect(demo_id)
+    if related_demos.unlink(mongo, demo_data["_id"], other["_id"]):
+        actor = _get_actor_label()
+        _record_related_change(
+            demo_data["_id"], demo_data, "related_demo_unlinked", other,
+            _("%(user)s poisti liitoksen mielenosoitukseen %(other)s") % {
+                "user": actor, "other": other.get("title") or str(other["_id"])},
+        )
+        _record_related_change(
+            other["_id"], other, "related_demo_unlinked", demo_data,
+            _("%(user)s poisti liitoksen mielenosoitukseen %(other)s") % {
+                "user": actor, "other": demo_data.get("title") or str(demo_data["_id"])},
+        )
+        flash_message(_("Liitos poistettu."), "success")
+    return _related_redirect(demo_id)
 
 
 AUDIT_ROWS_ON_DEMO_HISTORY = 50
@@ -1051,7 +1162,14 @@ def suggestion_view(suggestion_id):
         suggestions_home_url=_suggestions_home_url(suggestion_id),
         suggestions_home_label=_suggestions_home_label(suggestion_id),
         suggestion_breadcrumbs=_suggestion_breadcrumbs(suggestion_id),
+        reject_reasons=_suggestion_reject_choices(),
     )
+
+
+def _suggestion_reject_choices():
+    from mielenosoitukset_fi.utils import case_reasons
+
+    return case_reasons.choices(case_reasons.SUGGESTION_KEYS)
 
 
 @admin_demo_bp.route('/suggestions/<suggestion_id>/apply', methods=['POST'])
@@ -1118,8 +1236,15 @@ def suggestion_apply(suggestion_id):
 
     # Apply update
     try:
-        mongo.demonstrations.update_one({'_id': ObjectId(demo_id)}, {'$set': update})
+        mongo.demonstrations.update_one({'_id': ObjectId(demo_id)}, {'$set': {**update, 'updated_at': utcnow()}})
+        public_cache.invalidate_public_demo(demo_id)
         mongo.demo_suggestions.update_one({'_id': ObjectId(suggestion_id)}, {'$set': {'status': 'applied', 'applied_fields': sorted(already_applied | set(selected)), 'applied_by': str(getattr(current_user, '_id', 'unknown')), 'applied_at': utcnow()}})
+        log_demo_audit_entry(
+            demo_id,
+            action="apply_suggestion",
+            message=_("%(user)s otti käyttöön ehdotuksen kentät") % {"user": _get_actor_label()},
+            details={"suggestion_id": str(suggestion_id), "fields": sorted(update.keys())},
+        )
         flash_message('Ehdotuksen valitut kentät on päivitetty.', 'success')
     except Exception:
         logger.exception('Failed to apply suggestion to demo')
@@ -1152,8 +1277,29 @@ def suggestion_status_update(suggestion_id):
         flash_message('Ehdotus on jo käsitelty.', 'error')
         return redirect(url_for('admin_demo.suggestion_view', suggestion_id=suggestion_id))
 
+    reason_fields = {}
+    if status == 'rejected':
+        from mielenosoitukset_fi.utils import case_reasons
+
+        try:
+            details, _schema = case_reasons.parse_reason(
+                {'reason_key': request.form.get('reason_key'), 'note': request.form.get('note')},
+                case_reasons.SUGGESTION_KEYS, mongo,
+            )
+        except case_reasons.ReasonError as error:
+            flash_message(str(error), 'error')
+            return redirect(url_for('admin_demo.suggestion_view', suggestion_id=suggestion_id))
+        reason_fields = {'rejection_reason': details['reason'], 'rejection_reason_key': details['reason_key'], 'rejection_note': details['note']}
+
     try:
-        mongo.demo_suggestions.update_one({'_id': ObjectId(suggestion_id)}, {'$set': {'status': status, 'reviewed_by': str(getattr(current_user, '_id', 'unknown')), 'reviewed_at': utcnow()}})
+        mongo.demo_suggestions.update_one({'_id': ObjectId(suggestion_id)}, {'$set': {'status': status, 'reviewed_by': str(getattr(current_user, '_id', 'unknown')), 'reviewed_at': utcnow(), **reason_fields}})
+        if s_for_check:
+            log_demo_audit_entry(
+                s_for_check.get('demo_id'),
+                action="reject_suggestion" if status == 'rejected' else "close_suggestion",
+                message=_("%(user)s käsitteli ehdotuksen (%(status)s)") % {"user": _get_actor_label(), "status": status},
+                details={"suggestion_id": str(suggestion_id), "status": status},
+            )
         flash_message('Ehdotuksen tila päivitetty.', 'success')
     except Exception:
         logger.exception('Failed to update suggestion status')
@@ -1169,6 +1315,12 @@ def trigger_ss(demo_id):
     with current_app.app_context():
         success, msg = trigger_screenshot(demo_id, force=True)
 
+    log_demo_audit_entry(
+        demo_id,
+        action="trigger_screenshot",
+        message=_("%(user)s käynnisti esikatselukuvan päivityksen") % {"user": _get_actor_label()},
+        details={"success": bool(success)},
+    )
     if success:
         return jsonify({"status": "ok", "message": msg}), 200
     else:
@@ -2568,6 +2720,8 @@ def edit_demo_translations(demo_id):
                 }
             },
         )
+        if not is_recurring_source:
+            public_cache.invalidate_public_demo(demo_id)
         log_demo_audit_entry(
             demo_id,
             action="submit_translation_proposal",
@@ -2715,6 +2869,8 @@ def approve_demo_translation(demo_id, language):
             }
         },
     )
+    if not _is_recurring_source:
+        public_cache.invalidate_public_demo(demo_id)
     log_demo_audit_entry(
         demo_id,
         action="approve_translation_proposal",
@@ -2758,6 +2914,8 @@ def reject_demo_translation(demo_id, language):
             }
         },
     )
+    if not _is_recurring_source:
+        public_cache.invalidate_public_demo(demo_id)
     log_demo_audit_entry(
         demo_id,
         action="reject_translation_proposal",
@@ -3021,8 +3179,14 @@ def merge_demos():
             logger.warning("Merge backup phase pending (%s)", type(error).__name__)
             return False
 
+    def purge_merged_pages():
+        for merged_id in [primary_id, *secondary_ids]:
+            public_cache.invalidate_public_demo(merged_id)
+
     def recover_merge(phase, status):
         restored = restore_merge_conflict(mongo, original_primary, merged_doc, removed)
+        # The primary was replaced and sources may be gone or back: refresh all of them.
+        purge_merged_pages()
         # A timed-out delete may have committed without returning its pre-image.
         # Do not claim full recovery when any selected source is still missing.
         try:
@@ -3067,6 +3231,8 @@ def merge_demos():
         recover_merge("secondary_error", 503)
     if conflict:
         recover_merge("secondary_conflict", 409)
+    # Sources are gone and the primary holds the merged content.
+    purge_merged_pages()
     if not set_merge_phase(
         "sources_removed", deleted_count=len(removed),
         removed_ids=[str(document["_id"]) for document in removed],
@@ -3077,6 +3243,7 @@ def merge_demos():
     try:
         _apply_recommendation_choice(primary_id, secondary_ids, recommendation_source)
         _repoint_related_demo_data(primary_id, secondary_ids)
+        related_demos.repoint_after_merge(mongo, primary_id, secondary_ids)
         _handle_cases_after_merge(primary_id, secondary_ids, doc_map)
     except Exception as error:
         set_merge_phase("followup_failed", error_type=type(error).__name__)
@@ -3293,46 +3460,6 @@ def _build_canonical_demo_links(primary_id: str) -> list[str]:
         if link:
             canonical_links.append(link)
     return canonical_links
-
-def _summarize_analytics_doc(analytics_doc: dict | None) -> dict:
-    """Return high-level counters from the aggregated analytics doc."""
-    summary = {"total": 0, "last_7d": 0, "last_24h": 0}
-    if not isinstance(analytics_doc, dict):
-        return summary
-
-    analytics_map = analytics_doc.get("analytics") or {}
-    if not isinstance(analytics_map, dict):
-        return summary
-
-    now = utcnow()
-    for day_str, hours in analytics_map.items():
-        if not isinstance(hours, dict):
-            continue
-        try:
-            day_base = datetime.strptime(day_str, "%Y-%m-%d")
-        except (TypeError, ValueError):
-            continue
-        for hour_str, minutes in hours.items():
-            if not isinstance(minutes, dict):
-                continue
-            try:
-                hour = int(hour_str)
-            except (TypeError, ValueError):
-                continue
-            for minute_str, count in minutes.items():
-                try:
-                    minute = int(minute_str)
-                    amount = int(count)
-                except (TypeError, ValueError):
-                    continue
-                summary["total"] += max(amount, 0)
-                stamp = day_base.replace(hour=hour, minute=minute)
-                delta = now - stamp
-                if timedelta(0) <= delta <= timedelta(days=1):
-                    summary["last_24h"] += amount
-                if timedelta(0) <= delta <= timedelta(days=7):
-                    summary["last_7d"] += amount
-    return summary
 
 def _coerce_datetime(value):
     """Best-effort conversion of common date representations to datetime."""
@@ -3615,8 +3742,16 @@ def demo_command_center(demo_id):
         coerced = _coerce_datetime(recommended_doc.get("recommend_till"))
         if coerced:
             recommended_doc["recommend_till"] = coerced
-    analytics_doc = mongo.d_analytics.find_one({"_id": demo_data["_id"]})
-    analytics_summary = _summarize_analytics_doc(analytics_doc)
+    can_view_analytics = _user_can_access_demo(demo_id_str, "VIEW_ANALYTICS")
+    analytics_summary = None
+    if can_view_analytics:
+        from mielenosoitukset_fi.utils.site_analytics import get_demonstration_summary
+
+        try:
+            analytics_summary = get_demonstration_summary(demo_id_str)
+        except Exception:
+            logger.exception("Could not load demonstration page views for %s", demo_id_str)
+
 
     stats = {
         "attending": mongo.demo_attending.count_documents(
@@ -3628,7 +3763,6 @@ def demo_command_center(demo_id):
         ),
         "cases": mongo.cases.count_documents({"demo_id": demo_data["_id"]}),
         "children": mongo.demonstrations.count_documents({"parent": demo_data["_id"]}),
-        "analytics": analytics_summary,
     }
 
     open_cases_count = mongo.cases.count_documents(
@@ -3761,6 +3895,7 @@ def demo_command_center(demo_id):
             }
 
     aliases = [str(alias) for alias in demo_data.get("aliases") or []]
+    related_rows = related_demos.admin_rows(mongo, demo_data)
     edit_access = gather_demo_edit_access_info(demo_data)
     status_flags = {
         "approved": bool(demo_data.get("approved")),
@@ -3820,7 +3955,7 @@ def demo_command_center(demo_id):
         "can_accept": _user_can_access_demo(demo_data["_id"], "ACCEPT_DEMO"),
         "can_generate_link": _user_can_access_demo(demo_data["_id"], "GENERATE_EDIT_LINK"),
         "can_recommend": getattr(current_user, "global_admin", False),
-        "can_view_analytics": current_user.has_permission("VIEW_ANALYTICS"),
+        "can_view_analytics": can_view_analytics,
     }
 
     cancellation_context = {
@@ -3845,7 +3980,6 @@ def demo_command_center(demo_id):
         demo_id=demo_id_str,
         submitter=submitter,
         stats=stats,
-        analytics_doc=analytics_doc or {},
         analytics_summary=analytics_summary,
         audit_logs=audit_logs,
         history_entries=history_entries,
@@ -3858,6 +3992,7 @@ def demo_command_center(demo_id):
         posted_events=posted_events,
         child_demos=child_demos,
         parent_demo=parent_demo,
+        related_demos=related_rows,
         aliases=aliases,
         action_endpoints=action_endpoints,
         resource_links=links,
@@ -3914,7 +4049,7 @@ def send_edit_link(demo_id):
         # Render and send this one sensitive message directly instead.
         email_sender.send_now(
             template_name="demo_edit_link.html",
-            subject=f"Muokkauslinkki mielenosoitukseen: {demo.title}",
+            subject=email_subject("Muokkauslinkki mielenosoitukseen: %(title)s", title=demo.title),
             context={"edit_link": edit_link, "demo_id": demo_id},
             recipients=[email],
             raise_on_error=True,
@@ -4474,6 +4609,7 @@ def handle_demo_form(
                 abort(403)
             # Insert a new demonstration
             insert_result = mongo.demonstrations.insert_one(demonstration_data)
+            public_cache.invalidate_public_demo(insert_result.inserted_id)
             try:
                 demo_doc = demonstration_data.copy()
                 demo_doc["_id"] = insert_result.inserted_id
@@ -4734,6 +4870,12 @@ def freeze_demo(demo_id):
         {"_id": ObjectId(parent)},
         {"$addToSet": {"freezed_children": demo_id}}
     )
+    log_demo_audit_entry(
+        demo_id,
+        action="freeze_demo",
+        message=_("%(user)s jäädytti sarjan lapsitapahtuman") % {"user": _get_actor_label()},
+        details={"parent_id": str(parent)},
+    )
 
     return jsonify({"status": "OK", "message": "Mielenosoitus on nyt jäädytetty."})
 
@@ -4781,6 +4923,12 @@ def unfreeze_demo(demo_id):
     mongo.recu_demos.update_one(
         {"_id": ObjectId(parent)},
         {"$pull": {"freezed_children": demo_id}}
+    )
+    log_demo_audit_entry(
+        demo_id,
+        action="unfreeze_demo",
+        message=_("%(user)s vapautti sarjan lapsitapahtuman jäädytyksestä") % {"user": _get_actor_label()},
+        details={"parent_id": str(parent)},
     )
 
     return jsonify({"status": "OK", "message": "Mielenosoitus on nyt vapautettu jäädytyksestä."})
@@ -5084,7 +5232,9 @@ def delete_demo():
     except Exception:
         # The server may have applied the write before an acknowledgement was
         # lost. Retain the pre-write copy and leave the outcome explicitly unknown.
+        public_cache.invalidate_public_demo(demo_id)
         return fail_deletion(503)
+    public_cache.invalidate_public_demo(demo_id)
     if deleted is None:
         set_delete_phase("conflict", state="not_applied")
         return fail_deletion(409)
@@ -5506,6 +5656,10 @@ def manage_magic_tokens():
         tokens=tokens,
         filters=filters,
         actions=distinct_actions,
+        action_labels={
+            'approve': _('Hyväksyntä'), 'reject': _('Hylkäys'), 'edit': _('Muokkaus'),
+            'preview': _('Esikatselu'), 'case': _('Tapauslinkki'), 'cancel': _('Peruutus'), 'decide': _('Käsittely'),
+        },
         action_counts=action_counts,
         active_filters=active_filters,
         clear_filters_url=url_for(
@@ -5617,7 +5771,7 @@ def get_submitter_info(demo_id):
 @admin_demo_bp.route("/submission_errors", methods=["GET"])
 @login_required
 @admin_required
-@permission_required("VIEW_LOGS")
+@global_permission_required("VIEW_LOGS")
 def submission_errors_dashboard():
     args = request.args
     filters = []
@@ -5784,6 +5938,7 @@ def submission_errors_dashboard():
 
 from flask import Blueprint, request, jsonify
 from bson import ObjectId
+from mielenosoitukset_fi.emailer.environment import email_subject
 
 admin_demo_api_bp = Blueprint("admin_demo_api", __name__) #URL: /api/admin/demo/
 
@@ -5870,7 +6025,19 @@ def reject_demo(demo_id):
         return jsonify({"success": False, "error": _("Mielenosoitusta ei löytynyt")}), 404
     _abort_if_demo_forbidden(demo["_id"], "ACCEPT_DEMO")
 
-    result = _apply_demo_decision(demo_id, "rejected", source="admin_api")
+    # Every rejection names a reason from the fixed list, on every path.
+    from mielenosoitukset_fi.utils import case_reasons
+
+    try:
+        details, _schema = case_reasons.parse_reason(
+            request.get_json(silent=True), case_reasons.REJECT_KEYS, mongo, demo_id=demo["_id"],
+        )
+    except case_reasons.ReasonError as error:
+        return jsonify({"success": False, "error": str(error)}), 400
+
+    result = _apply_demo_decision(
+        demo_id, "rejected", source="admin_api", reason=details["reason"], reason_details=details
+    )
     return jsonify(
         {
             "success": True,

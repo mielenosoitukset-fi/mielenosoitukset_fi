@@ -1,0 +1,1 @@
+- Cookie bar no longer covers the public toolbox on phones: the toolbox and page content make room above the bar until a choice is made.

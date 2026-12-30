@@ -17,6 +17,9 @@ services:
   backend:
     build: .
     container_name: mielenosoitukset_fi
+    # The source mount hides the catalogs built into the image, and .mo files
+    # are not tracked in git, so build them from the mounted .po files first.
+    command: ["sh", "-c", "python scripts/compile_translations.py && exec python run.py"]
     ports:
       - "127.0.0.1:5002:5002"
     environment:

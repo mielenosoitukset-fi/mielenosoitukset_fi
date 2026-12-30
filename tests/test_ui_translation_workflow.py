@@ -190,7 +190,7 @@ def test_admin_can_open_real_catalog_ui_translation_editor(admin_client):
 
     assert response.status_code == 200
     body = response.get_data(as_text=True)
-    assert "Incorrect date format. Please use the format dd.mm.yyyy." in body
+    assert "Invalid date format. Please use the format yyyy-mm-dd." in body
 
 
 def test_translator_can_submit_ui_translation_proposal(translator_client, app, db, tmp_path):

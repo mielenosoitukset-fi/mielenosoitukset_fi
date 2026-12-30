@@ -531,7 +531,7 @@ def test_rollback_preserves_current_decision_scope_and_metadata(
 ):
     queued = _capture_decision_email(monkeypatch)
     demo_id = seeded_data["pending_demo_id"]
-    assert admin_client.post(f"/api/admin/demo/{demo_id}/{decision}").status_code == 200
+    assert admin_client.post(f"/api/admin/demo/{demo_id}/{decision}", json={"reason_key": "spam"}).status_code == 200
     db.demonstrations.update_one({"_id": demo_id}, {"$set": {
         "server_owned": {"keep": True}, "cancelled": True,
         "editors": [str(seeded_data["friend_id"])],
@@ -781,3 +781,32 @@ def test_rollback_explanation_uses_compiled_locale(app, admin_client, seeded_dat
     assert expected in response.get_data(as_text=True)
     if locale == "sv":
         assert "Godkännande, status som inställt, synlighet" in response.get_data(as_text=True)
+
+
+def test_repeat_runs_do_not_reinsert_logged_actions(db, monkeypatch):
+    """A second run in the same process must log only its own actions."""
+    from mielenosoitukset_fi.scripts import repeat_v2
+
+    monkeypatch.setattr(repeat_v2, "runtime_log_collection", db.runtime_log)
+    monkeypatch.setattr(repeat_v2, "runtimes_collection", db.runtimes)
+    monkeypatch.setattr(repeat_v2, "DRY_RUN", False)
+    monkeypatch.setattr(repeat_v2, "runtime_actions", [])
+    monkeypatch.setattr(repeat_v2, "RUNTIME_ID", None)
+    monkeypatch.setattr(repeat_v2, "_runtime_id_used", False)
+    monkeypatch.setattr(repeat_v2, "merge_duplicates", lambda: 0)
+    monkeypatch.setattr(
+        repeat_v2, "_get_runtime_id", lambda: db.runtimes.insert_one({}).inserted_id
+    )
+
+    def fake_handle(only_calculate=False):
+        repeat_v2.runtime_actions.append(
+            {"action": "frozen_skip", "timestamp": None, "executed_by": "system"}
+        )
+
+    monkeypatch.setattr(repeat_v2, "handle_repeating_demonstrations", fake_handle)
+    repeat_v2.main()
+    repeat_v2.main()
+    logs = list(db.runtime_log.find({}))
+    assert len(logs) == 2
+    assert len({log["runtime_id"] for log in logs}) == 2
+    assert repeat_v2.runtime_actions == []

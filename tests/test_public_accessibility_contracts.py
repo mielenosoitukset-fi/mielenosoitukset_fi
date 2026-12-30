@@ -67,7 +67,7 @@ def test_api_documentation_code_blocks_are_focusable_and_links_are_distinct(clie
 def test_api_documentation_build_preserves_flask_markdown():
     document = markdown.Markdown(
         extensions=["fenced_code", "tables", "toc"],
-        extension_configs={"toc": {"permalink": True}},
+        extension_configs={"toc": {"permalink": True, "baselevel": 2}},
     )
     expected = document.convert(Path("docs/api.md").read_text(encoding="utf-8"))
     expected = expected.replace("<pre>", '<pre tabindex="0">')

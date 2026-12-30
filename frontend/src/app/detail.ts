@@ -5,8 +5,8 @@ import type { AppConfig, AppLocale } from './config';
  * Portable copy and endpoints for the demonstration detail screen.
  *
  * The detail screen renders in the React host, so its strings live here instead
- * of in Flask's translation catalogs. Finnish is the source catalog; `en` and
- * `sv` reuse it until a human translator supplies those strings, the same rule
+ * of in Flask's translation catalogs. Finnish is the source catalog; `en` is translated and
+ * `sv` reuses it until a human translator supplies those strings, the same rule
  * the Flask catalogs follow.
  *
  * Account actions still post to the existing same-origin Flask routes. They are
@@ -31,6 +31,7 @@ const ROUTES = {
   unfollowRecurring: '/api/unfollow/recurring/__EVENT_ID__',
   organizationPrefix: '/organization/',
   tagPrefix: '/tag/',
+  detailPrefix: '/demonstration/',
 } as const;
 
 const fi: DetailMessages = {
@@ -42,14 +43,15 @@ const fi: DetailMessages = {
   date: 'Ajankohta', location: 'Sijainti', startingFrom: 'alkaen',
   cancelled: 'Tämä mielenosoitus on peruttu.', description: 'Kuvaus',
   organizers: 'Järjestäjät', noOrganizers: 'Järjestäjätietoja ei ole ilmoitettu',
-  organizerProfile: 'Organisaation profiili', website: 'Verkkosivusto',
+  organizerProfile: 'Organisaation profiili', website: 'Verkkosivusto', sendEmail: 'Lähetä sähköpostia',
   route: 'Reitti', map: 'Kartta', showMap: 'Näytä kartta', mapLoading: 'Ladataan karttaa...',
   mapError: 'Karttaa ei voitu ladata.',
   directions: 'Avaa reittiohjeet', series: 'Kaikki tapahtuman ajankohdat',
+  relatedTo: 'Liittyy mielenosoitukseen', nextOccurrence: 'Seuraava kerta', otherDates: 'Muut ajankohdat', pastDates: 'Menneet ajankohdat',
   gallery: 'Tapahtuman kuvat', openImage: 'Avaa kuva', close: 'Sulje',
   previous: 'Edellinen kuva', next: 'Seuraava kuva', imageUnavailable: 'Kuvaa ei voitu ladata.',
   calendar: 'Lisää kalenteriin (.ics)', reminder: 'Tilaa muistutus',
-  report: 'Ilmoita virheestä', invite: 'Kutsu kavereita', attend: 'Osallistun',
+  report: 'Ilmoita virheellisistä tiedoista', invite: 'Kutsu kavereita', attend: 'Osallistun',
   suggestEditTitle: 'Korjaa tiedot muokkauslomakkeella',
   suggestEdit: 'Siirry ehdottamaan muokkauksia',
   reportOnlyTitle: 'Ilmoita ongelmasta ylläpidolle',
@@ -75,9 +77,52 @@ const fi: DetailMessages = {
   unknownTime: 'Kellonaikaa ei ole ilmoitettu',
 };
 
+const en: DetailMessages = {
+  follow: 'Follow', following: 'Following', followSeries: 'Follow series',
+  followDisabled: 'Following is not available in this view right now. You can go to the organizer\'s profile and follow the organization there.',
+  loading: 'Loading demonstration details...', error: 'Could not load the demonstration details.',
+  retry: 'Try again', notFound: 'This demonstration does not exist or is not public.',
+  allEvents: 'All demonstrations',
+  date: 'Date and time', location: 'Location', startingFrom: 'onwards',
+  cancelled: 'This demonstration has been cancelled.', description: 'Description',
+  organizers: 'Organizers', noOrganizers: 'No organizer details provided',
+  organizerProfile: 'Organization profile', website: 'Website', sendEmail: 'Send an email',
+  route: 'Route', map: 'Map', showMap: 'Show map', mapLoading: 'Loading map...',
+  mapError: 'Could not load the map.',
+  directions: 'Open directions', series: 'All dates of this demonstration',
+  relatedTo: 'Related demonstration', nextOccurrence: 'Next date', otherDates: 'Other dates', pastDates: 'Past dates',
+  gallery: 'Demonstration images', openImage: 'Open image', close: 'Close',
+  previous: 'Previous image', next: 'Next image', imageUnavailable: 'Could not load the image.',
+  calendar: 'Add to calendar (.ics)', reminder: 'Get a reminder',
+  report: 'Report incorrect information', invite: 'Invite friends', attend: 'I\'m attending',
+  suggestEditTitle: 'Correct the details with the edit form',
+  suggestEdit: 'Suggest edits',
+  reportOnlyTitle: 'Report a problem to the moderators',
+  reportOnly: 'I only want to report an error',
+  loginRequired: 'Sign in to say you are attending.',
+  participants: 'attendees', participantsSingular: 'attendee',
+  countdown: 'Time until the demonstration starts',
+  participationClosed: 'You cannot mark attendance because the demonstration has been cancelled.',
+  share: 'Share this demonstration', copyLink: 'Copy link', shareCopied: 'Link copied',
+  copyFailed: 'Could not copy the link.', login: 'Sign in',
+  email: 'Email address', emailOptional: 'Email (optional)',
+  reportDescription: 'Describe the error', markCancelled: 'The demonstration has been cancelled',
+  sendReport: 'Send report', sendInvites: 'Send invitations',
+  chooseFriends: 'Choose at least one friend.',
+  noFriends: 'You have no friends to invite yet.',
+  friendsError: 'Could not load friends.', inviteSent: 'Invitations sent!',
+  actionError: 'Action failed. Please try again.', sending: 'Sending...',
+  saved: 'Saved', cancelAttendance: 'Cancel attendance',
+  anonymousOrganizer: 'Private individual (name hidden)',
+  noDescription: 'No description has been added for this demonstration.', facebook: 'Facebook event',
+  shareFacebook: 'Share on Facebook', shareMastodon: 'Share on Mastodon',
+  shareX: 'Share on X', shareLinkedIn: 'Share on LinkedIn',
+  unknownTime: 'Time not specified',
+};
+
 const catalogs: Record<AppLocale, DetailMessages> = {
   fi,
-  en: fi,
+  en,
   sv: fi,
 };
 

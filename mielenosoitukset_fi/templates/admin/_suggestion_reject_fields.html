@@ -1,0 +1,26 @@
+{# Fixed rejection reasons for a suggested change; shared by the demonstration and organisation pages. #}
+<div class="mb-3">
+  <label class="form-label" for="reject-reason-key">{{ _('Syy') }}</label>
+  <select class="form-select" id="reject-reason-key" name="reason_key" required>
+    <option value="">{{ _('Valitse syy') }}</option>
+    {% for key, label in reject_reasons %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+  </select>
+</div>
+<div class="mb-0">
+  <label class="form-label" for="reject-note" id="reject-note-label">{{ _('Lisätieto (valinnainen)') }}</label>
+  <textarea class="form-control" id="reject-note" name="note" rows="3" maxlength="1000"></textarea>
+</div>
+<script>
+  (() => {
+    // "Muu syy" needs a note: say so before the form is sent, so nothing typed or picked is lost.
+    const key = document.getElementById('reject-reason-key');
+    const note = document.getElementById('reject-note');
+    const label = document.getElementById('reject-note-label');
+    const sync = () => {
+      note.required = key.value === 'other';
+      label.textContent = note.required ? {{ _('Kerro syy (pakollinen)')|tojson }} : {{ _('Lisätieto (valinnainen)')|tojson }};
+    };
+    key.addEventListener('change', sync);
+    sync();
+  })();
+</script>

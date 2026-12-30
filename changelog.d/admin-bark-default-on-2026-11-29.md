@@ -1,0 +1,1 @@
+- The "Bark-ilmoitukset puhelimeen" control on the admin case list is now available to admins and sits on its own row with a clear open/closed state. Pushes go only to admins who save their own key.

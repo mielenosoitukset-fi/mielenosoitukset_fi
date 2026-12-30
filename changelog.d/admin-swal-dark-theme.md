@@ -1,0 +1,1 @@
+- Admin: confirmation and reason dialogs on case pages now follow the dark theme instead of showing a white box.

@@ -10,6 +10,31 @@ const MAX_BODY_BYTES = 64 * 1024;
 let publicSummary: PublicSummary | null = null;
 let publicPending: { key: string; promise: Promise<SessionSummary> } | null = null;
 
+/**
+ * Flask's session cookie is the only cookie that can make `/api/session` answer
+ * differently from the shared anonymous summary: sign-in, locale, flashes, form
+ * tokens and case links all live in it (Flask-Login's remember cookie is not
+ * used). Analytics, Cloudflare and layout cookies therefore do not cost a Flask
+ * round trip. `SESSION_COOKIE_NAMES` (comma separated) follows a renamed
+ * `SESSION_COOKIE_NAME`; the default is Flask's `session`.
+ */
+export function sessionCookieNames(value = process.env.SESSION_COOKIE_NAMES): string[] {
+  const names = (value ?? '').split(',').map((name) => name.trim()).filter(Boolean);
+  return names.length ? names : ['session'];
+}
+
+/** The Cookie header when it carries a session cookie, otherwise undefined. */
+export function sessionCookieHeader(header: string | undefined, names = sessionCookieNames()): string | undefined {
+  if (!header) return undefined;
+  for (const pair of header.split(';')) {
+    const separator = pair.indexOf('=');
+    const name = (separator < 0 ? pair : pair.slice(0, separator)).trim();
+    // An empty value is what a browser keeps after the cookie was cleared; it cannot be a session.
+    if (names.includes(name) && separator >= 0 && pair.slice(separator + 1).trim()) return header;
+  }
+  return undefined;
+}
+
 function copySession(value: SessionSummary): SessionSummary {
   return { ...value, locales: value.locales.map((locale) => ({ ...locale })) };
 }

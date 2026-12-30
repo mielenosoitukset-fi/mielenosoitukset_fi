@@ -15,43 +15,19 @@ import type { FundraisingBarText } from './fundraising-bar';
 
 type CardMessages = CardProps['messages'];
 
-/**
- * City admin application form: how cities are grouped by admin coverage.
- * Finnish only; en/sv are left to human translators.
- */
-export const cityAdminApplyCopy = {
-  choose: 'Valitse paikkakunta',
-  groupNone: 'Tarvitsemme adminia',
-  groupSingle: 'Tarvitsemme lisää admineja',
-  groupTeam: 'Admintiimi on jo, varahenkilöt tervetulleita',
-  chipNone: 'tarvitsee adminia',
-  chipSingle: 'tarvitsee lisää admineja',
-  privacyTitle: 'Miten hakemustasi käsitellään',
-  privacyItems: [
-    'Hakemuksesi näkevät valtakunnallinen ylläpitotiimi ja niiden paikkakuntien kaupunkiadminit, joille haet. Vain valtakunnallinen ylläpito päättää hakemuksesta.',
-    'Käsittelemme tekstikenttiin kirjoittamasi tiedot, valitsemasi paikkakunnat ja käyttäjätilisi tiedot. Älä kirjoita hakemukseen muita henkilötietoja kuin suosittelijoiden nimet tai käyttäjänimet.',
-    'Käytämme tietoja vain kaupunkiadmin-tehtävän arviointiin. Hyväksyminen ei anna oikeuksia itsestään: tehtävä annetaan erikseen ylläpidon hallintapaneelissa.',
-    'Käsittelemätöntä hakemusta säilytetään, kunnes se on käsitelty. Hylätyn tai perutun hakemuksen tekstit poistetaan 90 päivän kuluttua päätöksestä ja hyväksytyn 365 päivän kuluttua. Jäljelle jää vain tieto hakemuksen paikkakunnista, tilasta ja päivämääristä.',
-    'Voit pyytää hakemuksesi poistamista aiemmin ottamalla yhteyttä ylläpitoon.',
-  ],
-  privacyLinkLead: 'Lisätietoa on',
-  privacyLinkText: 'tietosuojaselosteessa',
-  coverageHint: 'Listan alussa ovat paikkakunnat, joilla ei vielä ole kaupunkiadminia. Voit hakea myös paikkakunnalle, jolla on jo admineja: tarvitsemme varahenkilöitä ja kierrätämme tehtäviä.',
-};
-
 export type Catalog = {
-  meta: { title: string; description: string };
+  meta: { title: string; homeTitle: string; description: string };
   nav: { home: string; demonstrations: string; cities: string; submit: string };
   account: { profile: string; settings: string; admin: string; logout: string; login: string; register: string };
   header: HeaderMessages;
   footer: {
     rights: string; navigation: string; info: string; privacy: string; contact: string;
-    guides: string; developer: string; social: string; account: string;
+    guides: string; developer: string; social: string; account: string; follow: string;
   };
   fundraising: string;
   fundraisingBar: FundraisingBarText;
   home: HomeProps['text'];
-  /** Finnish only for now; en/sv inherit it until human translators supply copy. */
+  /** Swedish inherits the Finnish copy until a translator supplies it. */
   homeQuick: QuickText;
   cards: CardMessages;
   /** City listing note where a city has fewer than two active city admins. */
@@ -61,6 +37,7 @@ export type Catalog = {
 const fi: Catalog = {
   meta: {
     title: 'Mielenosoitukset.fi',
+    homeTitle: 'Tulevat mielenosoitukset Suomessa | Mielenosoitukset.fi',
     description: 'Mielenosoitukset.fi - Tietoa mielenosoituksista ja aktivismista Suomessa.',
   },
   nav: { home: 'Etusivu', demonstrations: 'Mielenosoitukset', cities: 'Kaupungit', submit: 'Ilmoita mielenosoituksesta' },
@@ -76,16 +53,17 @@ const fi: Catalog = {
     notifications: 'Ilmoitukset', markRead: 'Merkitse luetuiksi', all: 'Näytä kaikki',
     empty: 'Ei ilmoituksia', loading: 'Ladataan…', loadError: 'Ilmoitusten lataaminen epäonnistui.',
     markError: 'Ilmoituksia ei voitu merkitä luetuiksi.',
+    fundraising: 'Tutustu pienkeräykseen', fundraisingLang: 'fi',
   },
   footer: {
     rights: 'Kaikki oikeudet pidätetään.', navigation: 'Sivuston alatunniste',
     info: 'Tietoa sivustosta', privacy: 'Tietosuojaseloste', contact: 'Ota yhteyttä',
     guides: 'Ohjeet', developer: 'Kehittäjille', social: 'Mielenosoitukset.fi sosiaalisessa mediassa',
-    account: 'Käyttäjätili',
+    account: 'Käyttäjätili', follow: 'Seuraa sähköpostilla',
   },
   fundraising: 'Tutustu pienkeräykseen',
   fundraisingBar: {
-    label: 'Pienkeräys', opens: 'Pienkeräys aukeaa {date}', openUntil: 'Pienkeräys on käynnissä {date} asti',
+    lang: 'fi', label: 'Pienkeräys', opens: 'Pienkeräys aukeaa {date}', openUntil: 'Pienkeräys on käynnissä {date} asti',
     openShort: 'Keräys on käynnissä', readMore: 'Lue lisää', donate: 'Lahjoita', close: 'Sulje ilmoitus',
   },
   home: {
@@ -127,6 +105,7 @@ const en: Catalog = {
   ...fi,
   meta: {
     title: 'Mielenosoitukset.fi',
+    homeTitle: 'Upcoming demonstrations in Finland | Mielenosoitukset.fi',
     description: 'Mielenosoitukset.fi - Information about demonstrations and activism in Finland.',
   },
   nav: { home: 'Home', demonstrations: 'Demonstrations', cities: 'Cities', submit: 'Submit a demonstration' },
@@ -141,21 +120,25 @@ const en: Catalog = {
     darkTheme: 'Switch to dark theme',
     adminWarning: 'You are on a mobile device. Use a PC for administrative features',
     notifications: 'Notifications', markRead: 'Mark as read', all: 'Show all',
-    empty: 'No notifications', loading: 'Loading…', loadError: 'Could not load',
+    empty: 'No notifications', loading: 'Loading…', loadError: 'Could not load notifications.',
     markError: 'Notifications could not be marked as read.',
+    fundraising: 'Read about the fundraiser', fundraisingLang: 'en',
   },
   footer: {
     rights: 'All rights reserved.', navigation: 'Site footer', info: 'About the site',
-    privacy: 'Privacy policy', contact: 'Contact us', guides: 'Guides', developer: 'For developers',
+    privacy: 'Privacy notice', contact: 'Contact us', guides: 'Guides', developer: 'For developers',
     social: 'Mielenosoitukset.fi on social media', account: 'User account',
+    follow: 'Follow by email',
   },
   fundraising: 'Read about the fundraiser',
-  // Finnish until a human translator provides this copy.
-  fundraisingBar: fi.fundraisingBar,
+  fundraisingBar: {
+    lang: 'en', label: 'Fundraiser', opens: 'Fundraiser opens {date}', openUntil: 'Fundraiser is open until {date}',
+    openShort: 'Fundraiser is open', readMore: 'Read more', donate: 'Donate', close: 'Close notice',
+  },
   home: {
     title: 'Upcoming demonstrations',
     intro: 'Mielenosoitukset.fi lists current demonstrations around Finland.',
-    search: 'Search for demonstrations', searchPlaceholder: 'Search for demonstrations...', submitSearch: 'Search',
+    search: 'Search for demonstrations', searchPlaceholder: 'Search demonstrations…', submitSearch: 'Search',
     all: 'All demonstrations', submit: 'Submit a demonstration',
     calendar: 'Calendar view', info: 'About the site',
     eventsTitle: 'Highlights from current demonstrations', recommendedTitle: 'We recommend',
@@ -168,19 +151,30 @@ const en: Catalog = {
     loadError: 'Could not load demonstrations. Please try again.',
     retry: 'Try again',
   },
+  homeQuick: {
+    nav: 'Quick links', today: 'Today', weekend: 'This weekend',
+    all: 'All upcoming demonstrations',
+  },
   cards: {
     startingFrom: 'onwards', endTime: 'Ends at', cancelled: 'Cancelled', today: 'Today',
     loginPrompt: 'Sign in to use social features', loadingFriends: 'Loading friends...',
     attendingSuffix: 'is attending', invite: 'Invite friends',
   },
-  // Finnish until human translators provide English copy.
-  cityAdmin: fi.cityAdmin,
+  cityAdmin: {
+    label: 'City admins',
+    none: 'This city does not have its own city admin yet, so the national admin team reviews submissions from here. Would you like to help?',
+    single: 'We are looking for a second city admin for this city. Interested?',
+    action: 'Apply to be a city admin',
+    national: 'The national team',
+    nationalNote: 'reviews submissions for this city.',
+  },
 };
 
 const sv: Catalog = {
   ...fi,
   meta: {
     title: 'Mielenosoitukset.fi',
+    homeTitle: 'Kommande demonstrationer i Finland | Mielenosoitukset.fi',
     description: 'Mielenosoitukset.fi - Information om demonstrationer och aktivism i Finland.',
   },
   nav: { home: 'Framsidan', demonstrations: 'Demonstrationer', cities: 'Städer', submit: 'Anmäl en demonstration' },
@@ -202,6 +196,7 @@ const sv: Catalog = {
     rights: 'Alla rättigheter förbehållna.', navigation: 'Sidfot', info: 'Om webbplatsen',
     privacy: 'Dataskyddsbeskrivning', contact: 'Kontakta oss', guides: 'Anvisningar',
     developer: 'För utvecklare', social: 'Mielenosoitukset.fi i sociala medier', account: 'Användarkonto',
+    follow: 'Följ via e-post',
   },
   fundraising: 'Läs om insamlingen',
   // Finnish until a human translator provides this copy.

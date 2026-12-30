@@ -1,0 +1,1 @@
+- Ilmoituslomake: paikkakuntalista ei enää vie näppäimistön tarkennusta satoihin vaihtoehtoihin. Tab siirtyy listasta seuraavaan kenttään, valittu paikkakunta luetaan ruudunlukijalle painikkeen nimessä ja nuolinäppäimillä liikuttaessa korostettu vaihtoehto pysyy näkyvissä.

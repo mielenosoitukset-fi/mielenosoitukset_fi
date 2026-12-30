@@ -1,0 +1,1 @@
+- Julkinen yläpalkki ja otsikot pysyvät luettavina, kun selaimen tekstikokoa on suurennettu: sivuston nimi ei mene valikkopainikkeen päälle eikä sivu liiku sivuttain.

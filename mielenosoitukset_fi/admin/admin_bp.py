@@ -2,13 +2,16 @@ import os
 import json
 import re
 import pytz
+from mielenosoitukset_fi.background_jobs.labels import localize as localize_job, localize_run
+from mielenosoitukset_fi.utils import job_changes as job_changes_store
 from collections import defaultdict
 from typing import Any, Dict
 from mielenosoitukset_fi.utils.time_utils import utcnow
 from mielenosoitukset_fi.utils.site_lock import site_locked
 from datetime import datetime, timedelta, timezone, date
 import requests
-from flask_babel import _
+from flask_babel import _, get_locale
+from werkzeug.exceptions import HTTPException
 
 from bson.objectid import ObjectId
 from flask import (
@@ -18,6 +21,7 @@ from flask import (
     redirect,
     render_template,
     request,
+    session,
     send_file,
     url_for,
     stream_template,
@@ -38,7 +42,9 @@ from mielenosoitukset_fi.database_manager import DatabaseManager
 from mielenosoitukset_fi.utils.logger import logger
 from mielenosoitukset_fi.utils.wrappers import (
     admin_required,
+    global_permission_required,
     has_admin_access,
+    has_global_permission,
     permission_required,
 )
 from mielenosoitukset_fi.utils.flashing import flash_message
@@ -204,7 +210,35 @@ def inject_admin_actor_context():
         or not _is_admin_shell_request()
     ):
         return {}
-    return {"admin_actor_context": _admin_actor_context(current_user)}
+    return {
+        "admin_actor_context": _admin_actor_context(current_user),
+        "admin_locale": str(get_locale()),
+        "can_view_volunteers": has_admin_access(current_user) and has_global_permission(current_user, "KAMPANJA"),
+    }
+
+
+@admin_bp.route("/language", methods=["POST"])
+@login_required
+def set_admin_language():
+    locale = request.form.get("language")
+    if locale not in current_app.config["BABEL_PUBLIC_LOCALES"]:
+        abort(400)
+    session["admin_locale"] = locale
+    # Rebuild a registered admin GET route rather than redirecting to a form URL.
+    path, _, query = request.form.get("next", "").partition("?")
+    if path.startswith("/admin/") and not any(c in path + query for c in "\r\n\\"):
+        try:
+            endpoint, values = current_app.url_map.bind_to_environ(request.environ).match(path, method="GET")
+        except HTTPException:
+            pass
+        else:
+            location = url_for(endpoint, **values)
+            if location.startswith("/admin/"):
+                response = redirect(location, code=303)
+                if query:
+                    response.location += "?" + query
+                return response
+    return redirect(url_for("admin.admin_dashboard"), code=303)
 
 
 def _require_global_admin_surface() -> None:
@@ -957,8 +991,15 @@ def _rollup_demo_analytics_on_demand(demo_id: ObjectId):
         # Recorded so the live rollup skips the range this rebuild already
         # counted instead of adding it a second time.
         doc["last_event_id"] = max_event_id
-    mongo["d_analytics"].replace_one({"_id": demo_id}, doc, upsert=True)
-    if max_event_id is not None:
+    # Insert only: a rollup or rebuild document is authoritative and must not be
+    # overwritten, and the write never races the pruning of a full rebuild
+    # because pruning keeps documents newer than its snapshot.
+    inserted = mongo["d_analytics"].update_one(
+        {"_id": demo_id}, {"$setOnInsert": {k: v for k, v in doc.items() if k != "_id"}}, upsert=True
+    ).upserted_id is not None
+    # The marker only goes with a document this call inserted, so it never hides
+    # events from a document another writer built.
+    if inserted and max_event_id is not None:
         mongo["_meta"].update_one(
             {"_id": "analytics_rollup"},
             {"$max": {f"on_demand_max_ids.{str(demo_id)}": max_event_id}},
@@ -1235,14 +1276,111 @@ def dashboard_login_feed():
     return jsonify({"logs": logs})
 
 
-@admin_bp.route("/background-jobs")
+@admin_bp.route("/retention-preview")
 @login_required
 @admin_required
 @permission_required("VIEW_BACKGROUND_JOBS")
+def retention_preview():
+    """Read-only counts of what the retention jobs would remove. Global admins only.
+
+    Runs the jobs' own dry-run code, so the numbers match what a real run would
+    do, and changes nothing.
+    """
+    if not getattr(current_user, "global_admin", False):
+        abort(403)
+    from mielenosoitukset_fi.scripts import purge_personal_logs
+
+    db = DatabaseManager().get_instance().get_db()
+    result = purge_personal_logs.purge(db, dry_run=True)
+    rows = []
+    for key, count in result["counts"].items():
+        collection, days, *action = key.split(":")
+        rows.append({
+            "collection": collection,
+            "days": int(days),
+            "pseudonymise": bool(action),
+            "count": count,
+            "total": db[collection].estimated_document_count(),
+        })
+    from mielenosoitukset_fi.utils import inactive_accounts
+
+    inactive = inactive_accounts.run(db, dry_run=True)["counts"]
+    _log_admin_event("retention_preview_view", counts=result["counts"], inactive_accounts=inactive)
+    return render_template(
+        f"{_ADMIN_TEMPLATE_FOLDER}retention_preview.html",
+        rows=rows,
+        protected_users=result["protected_users"],
+        enabled=purge_personal_logs.is_enabled(),
+        inactive=inactive,
+        inactive_enabled=inactive_accounts.is_enabled(),
+    )
+
+
+@admin_bp.route("/pseudonym-lookup", methods=["GET", "POST"])
+@login_required
+@admin_required
+@permission_required("VIEW_BACKGROUND_JOBS")
+def pseudonym_lookup():
+    """Find old security records of one IP address or email, even after pseudonymisation.
+
+    Global admins only. The value is sent by POST (never in the URL), turned into
+    the same keyed token the retention job writes, and matched against raw values
+    (recent rows) and tokens (old rows). Read-only; every search is audit-logged
+    with the token, never the raw value.
+    """
+    import hmac as _hmac
+    from mielenosoitukset_fi.admin.board_compliance import governance_csrf_token
+    from mielenosoitukset_fi.utils import pseudonym
+
+    if not getattr(current_user, "global_admin", False):
+        abort(403)
+    result = None
+    error = None
+    if request.method == "POST":
+        expected = session.get("governance_csrf_token", "")
+        if not expected or not _hmac.compare_digest(expected, request.form.get("csrf_token", "")):
+            abort(400)
+        raw = (request.form.get("value") or "").strip()[:254]
+        kind = "email" if "@" in raw else "ip"
+        canonical = pseudonym.normalise(kind, raw)
+        tok = pseudonym.token(kind, raw)
+        if not canonical:
+            error = _("Anna kelvollinen IP-osoite tai sähköpostiosoite.")
+        elif not tok:
+            error = _("Pseudonymisointiavainta ei ole asetettu, joten vanhoja rivejä ei voi hakea. Uudet rivit voi silti etsiä käsin.")
+        else:
+            db = DatabaseManager().get_instance().get_db()
+            fields = {"ip": (("login_logs", "ip", "timestamp"), ("malicious_reports", "ip", "reported_at"), ("reports", "ip", "date")),
+                      "email": (("malicious_reports", "user_email", "reported_at"), ("reports", "reporter_email", "date"))}[kind]
+            rows = []
+            for collection, field, date_field in fields:
+                query = {"$or": [{field: canonical}, {f"{field}_token": tok}]}
+                count = db[collection].count_documents(query)
+                latest = db[collection].find(query, {date_field: 1}).sort(date_field, -1).limit(1)
+                last = next(iter(latest), {}).get(date_field)
+                rows.append({"collection": collection, "count": count, "last": last})
+            result = {"kind": kind, "rows": rows}
+            _log_admin_event("pseudonym_lookup", kind=kind, token=tok, matches=sum(r["count"] for r in rows))
+    return render_template(
+        f"{_ADMIN_TEMPLATE_FOLDER}pseudonym_lookup.html",
+        result=result,
+        error=error,
+        key_ready=pseudonym.available(),
+        governance_csrf_token=governance_csrf_token(),
+    )
+
+
+@admin_bp.route("/background-jobs")
+@login_required
+@admin_required
+@global_permission_required("VIEW_BACKGROUND_JOBS")
 def background_jobs():
     """Dashboard for observing and controlling background jobs."""
     job_manager = _get_job_manager_or_abort()
-    jobs = sorted(job_manager.list_jobs(), key=lambda job: job["name"].lower())
+    jobs = sorted(
+        (localize_job(job) for job in job_manager.list_jobs()),
+        key=lambda job: job["name"].lower(),
+    )
     selected_job = request.args.get("job")
     job_keys = {job["key"] for job in jobs}
     if selected_job not in job_keys:
@@ -1262,7 +1400,7 @@ def background_jobs():
     total_pages = max(1, (total_runs + limit - 1) // limit)
     page = min(page, total_pages)
     skip = (page - 1) * limit
-    runs = job_manager.get_recent_runs(selected_job, limit=limit, skip=skip)
+    runs = [localize_run(run) for run in job_manager.get_recent_runs(selected_job, limit=limit, skip=skip)]
     result_start = skip + 1 if total_runs else 0
     result_end = skip + len(runs)
 
@@ -1292,11 +1430,11 @@ def background_jobs():
 @admin_bp.route("/background-jobs/<job_key>")
 @login_required
 @admin_required
-@permission_required("VIEW_BACKGROUND_JOBS")
+@global_permission_required("VIEW_BACKGROUND_JOBS")
 def background_job_detail(job_key):
     job_manager = _get_job_manager_or_abort()
     try:
-        job = job_manager.get_job_info(job_key)
+        job = localize_job(job_manager.get_job_info(job_key))
     except KeyError:
         abort(404)
 
@@ -1319,11 +1457,14 @@ def background_job_detail(job_key):
         },
     )
     page = pagination["current_page"]
-    runs = job_manager.get_recent_runs(
-        job_key,
-        limit=per_page,
-        skip=pagination["slice_start"],
-    )
+    runs = [
+        localize_run(run)
+        for run in job_manager.get_recent_runs(
+            job_key,
+            limit=per_page,
+            skip=pagination["slice_start"],
+        )
+    ]
     selected_run = None
     if selected_run_id and not any(
         run.get("id") == selected_run_id for run in runs
@@ -1340,6 +1481,47 @@ def background_job_detail(job_key):
         .limit(100)
     )
 
+    # Everything the job wrote, with the stored values before and after
+    # (utils/job_changes.py). Kept in full, no expiry.
+    try:
+        changes_limit = min(max(int(request.args.get("changes", 50)), 50), 1000)
+    except ValueError:
+        changes_limit = 50
+    job_changes_query: Dict[str, Any] = {"job_key": job_key}
+    if selected_run_id:
+        job_changes_query["run_id"] = selected_run_id
+    change_collection = (request.args.get("collection") or "").strip()
+    if change_collection:
+        job_changes_query["collection"] = change_collection
+    # Field values before and after can hold anything a job touches, so only
+    # admins who may manage jobs read them; viewers see the per-run counts.
+    can_read_changes = current_user.has_permission("MANAGE_BACKGROUND_JOBS")
+    job_changes_total = 0
+    job_changes = []
+    job_change_collections = []
+    try:
+        if can_read_changes:
+            store = mongo[job_changes_store.JOB_CHANGES_COLLECTION]
+            job_changes_total = store.count_documents(job_changes_query)
+            job_changes = list(
+                store.find(job_changes_query)
+                .sort([("at", -1), ("_id", -1)])
+                .limit(changes_limit)
+            )
+            job_change_collections = sorted(
+                store.distinct(
+                    "collection", {k: v for k, v in job_changes_query.items() if k != "collection"}
+                )
+            )
+        run_change_counts = job_changes_store.summarize(
+            mongo, job_key, [run.get("id") for run in runs] + ([selected_run_id] if selected_run_id else [])
+        )
+    except Exception:
+        logger.exception("Could not load job change records for %s", job_key)
+        run_change_counts = {}
+    for run in runs:
+        run["changes"] = run_change_counts.get(run.get("id"))
+
     _log_admin_event(
         "background_job_detail_view",
         job_key=job_key,
@@ -1349,6 +1531,12 @@ def background_job_detail(job_key):
     )
     return render_template(
         f"{_ADMIN_TEMPLATE_FOLDER}background_job_detail.html",
+        can_read_changes=can_read_changes,
+        job_changes=job_changes,
+        job_changes_total=job_changes_total,
+        changes_limit=changes_limit,
+        job_change_collections=job_change_collections,
+        change_collection=change_collection,
         job=job,
         runs=runs,
         page=page,
@@ -1365,7 +1553,7 @@ def background_job_detail(job_key):
 @admin_bp.route("/background-jobs/<job_key>/run", methods=["POST"])
 @login_required
 @admin_required
-@permission_required("MANAGE_BACKGROUND_JOBS")
+@global_permission_required("MANAGE_BACKGROUND_JOBS")
 def run_background_job(job_key):
     """Trigger a background job to run immediately."""
     job_manager = _get_job_manager_or_abort()
@@ -1396,7 +1584,7 @@ def run_background_job(job_key):
 @admin_bp.route("/background-jobs/<job_key>/toggle", methods=["POST"])
 @login_required
 @admin_required
-@permission_required("MANAGE_BACKGROUND_JOBS")
+@global_permission_required("MANAGE_BACKGROUND_JOBS")
 def toggle_background_job(job_key):
     """Enable or disable a background job."""
     job_manager = _get_job_manager_or_abort()
@@ -1413,7 +1601,7 @@ def toggle_background_job(job_key):
 @admin_bp.route("/background-jobs/<job_key>/schedule", methods=["POST"])
 @login_required
 @admin_required
-@permission_required("MANAGE_BACKGROUND_JOBS")
+@global_permission_required("MANAGE_BACKGROUND_JOBS")
 def update_background_job_schedule(job_key):
     """Update the interval schedule for a job."""
     job_manager = _get_job_manager_or_abort()
@@ -1700,6 +1888,39 @@ def get_admin_activity(page=1, per_page=20, query=None):
 from math import ceil
 from flask import request, render_template
 
+STATS_PERIODS = (1, 7, 30, 90)
+
+
+def _registration_stats(db, days, now):
+    """Count accounts and distinct submitted demos over Helsinki calendar days."""
+    today = now.astimezone(HELSINKI_TZ).date()
+    first = today - timedelta(days=days - 1)
+    start = HELSINKI_TZ.localize(datetime.combine(first, datetime.min.time()))
+    # Registration inserts an ObjectId without a separate creation timestamp.
+    # ObjectIds have second precision, so include the current second.
+    accounts = db.users.count_documents({"_id": {
+        "$gte": ObjectId.from_datetime(start),
+        "$lt": ObjectId.from_datetime(now + timedelta(seconds=1)),
+    }})
+    # Both Go and Flask write submitted_at. Recurring occurrences generated
+    # by the scheduler are not new submissions. Merged entries share a demo ID.
+    submissions = db.submitters.aggregate([
+        {"$match": {"submitted_at": {"$gte": start, "$lte": now}, "demonstration_id": {"$ne": None}}},
+        {"$group": {"_id": "$demonstration_id"}},
+        {"$count": "count"},
+    ])
+    return {
+        "days": days,
+        "new_accounts": accounts,
+        "submitted_demos": next(submissions, {}).get("count", 0),
+    }
+
+
+def _stats_period():
+    days = request.args.get("days", type=int)
+    return days if days in STATS_PERIODS else 30
+
+
 @admin_bp.route("/stats")
 @login_required
 @admin_required
@@ -1727,12 +1948,14 @@ def stats():
             per_page,
             scope_query=scope_query,
         )
+        now = utcnow().replace(tzinfo=timezone.utc)
+        days = _stats_period()
         pagination = build_admin_pagination(
             "admin.stats",
             total_count=analytics_count,
             page=page,
             per_page=per_page,
-            query_args={"include_past": "1" if include_past else ""},
+            query_args={"include_past": "1" if include_past else "", "days": days},
         )
         _log_admin_event(
             "stats_view",
@@ -1756,7 +1979,9 @@ def stats():
             total_organizations=mongo.organizations.count_documents({})
             if has_global_scope
             else None,
-            last_updated=utcnow().strftime("%d.%m.%Y %H:%M"),
+            activity=_registration_stats(mongo, days, now) if has_global_scope else None,
+            periods=STATS_PERIODS,
+            last_updated=now.astimezone(HELSINKI_TZ).strftime("%H.%M"),
             **pagination,
         )
     except Exception as e:
@@ -1928,6 +2153,8 @@ def stats_summary_api():
     return jsonify(
         {
             "summary": {
+                "activity": _registration_stats(mongo, _stats_period(), utcnow().replace(tzinfo=timezone.utc))
+                if has_global_scope else None,
                 "total_users": mongo.users.count_documents({})
                 if has_global_scope
                 else None,
@@ -1955,6 +2182,14 @@ def stats_summary_api():
     )
 
 
+def _bounded_int(value, *, default, low, high):
+    """Parse a query value to an int clamped to ``low..high``; junk gives ``default``."""
+    try:
+        return min(max(int(value), low), high)
+    except (TypeError, ValueError):
+        return default
+
+
 def _matomo_config():
     url = current_app.config.get("MATOMO_API_URL") or os.getenv("MATOMO_API_URL")
     token = current_app.config.get("MATOMO_API_TOKEN") or os.getenv("MATOMO_API_TOKEN")
@@ -1967,11 +2202,8 @@ def _matomo_config():
 @admin_bp.route("/api/stats/matomo-live")
 @login_required
 @admin_required
-@permission_required("VIEW_ANALYTICS")
+@global_permission_required("VIEW_ANALYTICS")
 def stats_matomo_live():
-    _, has_global_scope = _analytics_demo_scope(current_user)
-    if not has_global_scope:
-        abort(403)
     cfg = _matomo_config()
     if not cfg:
         return jsonify({"enabled": False, "reason": "missing_config"})
@@ -1983,7 +2215,7 @@ def stats_matomo_live():
         "date": "today",
         "format": "JSON",
         "token_auth": cfg["token"],
-        "filter_limit": int(request.args.get("limit", 5)),
+        "filter_limit": _bounded_int(request.args.get("limit"), default=5, low=1, high=50),
     }
     try:
         resp = requests.get(cfg["url"], params=params, timeout=5)
@@ -2234,7 +2466,7 @@ def manual_page(page):
 @admin_bp.route("/logs")
 @login_required
 @admin_required
-@permission_required("VIEW_LOGS")
+@global_permission_required("VIEW_LOGS")
 def logs():
     user_cursor = (
         mongo.users.find({}, {"displayname": 1, "username": 1})
@@ -2294,7 +2526,7 @@ def logs():
 @admin_bp.route("/api/logs")
 @login_required
 @admin_required
-@permission_required("VIEW_LOGS")
+@global_permission_required("VIEW_LOGS")
 def api_logs():
     """API endpoint to fetch admin logs with pagination.
 
@@ -2303,33 +2535,33 @@ def api_logs():
     page : int, optional
         The page number to retrieve, by default 1
     per_page : int, optional
-        The number of items per page, by default 20
+        The number of items per page: 20, 50 or 100, by default 20
 
     Returns
     -------
     dict
         A dictionary containing the logs and pagination info
     """
+    # Same page-size allowlist as the HTML views; bad numbers fall back to
+    # defaults instead of failing with a 500.
+    page, per_page = parse_admin_pagination(request.args)
+    filters = {
+        "user": request.args.get("user"),
+        "start_date": request.args.get("start_date"),
+        "end_date": request.args.get("end_date"),
+        "action_type": request.args.get("action_type"),
+        "category": request.args.get("category"),
+        "q": request.args.get("q"),
+    }
     try:
-        page = max(int(request.args.get("page", 1)), 1)
-        per_page = min(max(int(request.args.get("per_page", 20)), 1), 100)
-        filters = {
-            "user": request.args.get("user"),
-            "start_date": request.args.get("start_date"),
-            "end_date": request.args.get("end_date"),
-            "action_type": request.args.get("action_type"),
-            "category": request.args.get("category"),
-            "q": request.args.get("q"),
-        }
         query = _build_logs_query(filters)
         logs = get_admin_activity(page, per_page, query)
         total_logs = mongo.admin_logs.count_documents(query)
         total_pages = (total_logs + per_page - 1) // per_page
-
     except Exception as e:
         logger.error(e)
         _log_admin_event("admin_logs_api_error", reason=str(e))
-        raise Exception from e
+        raise
 
     _log_admin_event(
         "admin_logs_api",
@@ -2476,7 +2708,7 @@ from datetime import datetime, timedelta, timezone
 @admin_bp.route("/api/demos/nousussa")
 @login_required
 @admin_required
-@permission_required("VIEW_ANALYTICS")
+@global_permission_required("VIEW_ANALYTICS")
 def api_demos_nousussa():
     """
     List demos that are 'nousussa' (rising) — sorted by views in the last 24 hours.
@@ -2541,11 +2773,8 @@ def api_demos_nousussa():
 @admin_bp.route("/analytics/overall_24h")
 @login_required
 @admin_required
-@permission_required("VIEW_ANALYTICS")
+@global_permission_required("VIEW_ANALYTICS")
 def analytics_overall_24h():
-    _, has_global_scope = _analytics_demo_scope(current_user)
-    if not has_global_scope:
-        abort(403)
     now = datetime.now(HELSINKI_TZ).replace(second=0, microsecond=0)
     yesterday = now - timedelta(days=1)
 
@@ -2627,11 +2856,8 @@ def analytics_overall_24h():
 @admin_bp.route("/api/analytics/overall_24h")
 @login_required
 @admin_required
-@permission_required("VIEW_ANALYTICS")
+@global_permission_required("VIEW_ANALYTICS")
 def analytics_overall_24h_api():
-    _, has_global_scope = _analytics_demo_scope(current_user)
-    if not has_global_scope:
-        abort(403)
     now_hel = datetime.now(HELSINKI_TZ).replace(second=0, microsecond=0)
     yesterday_hel = now_hel - timedelta(days=1)
 

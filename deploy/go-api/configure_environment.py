@@ -54,6 +54,12 @@ def configure(source, target):
         # Campaign opening interest signup (docs/campaign-opening-interest.md): same rules.
         if config.get("OPENING_INTEREST_SIGNUP") is True:
             values["OPENING_INTEREST_SIGNUP_ENABLED"] = "true"
+        # Following tags and cities by e-mail (docs/follow-subscriptions.md): same rules. On by
+        # default since 29 November 2026 (maintainer: "why switched off"); the unique e-mail
+        # index is provisioned on every deploy and the routes stay off without it.
+        # `FOLLOW_SIGNUP: false` opts out.
+        if config.get("FOLLOW_SIGNUP", True) is True:
+            values["FOLLOW_SIGNUP_ENABLED"] = "true"
         # Organization account requests (docs/organization-requests.md): the form
         # needs the submission origin and session socket above. On by default
         # since 21 November 2026 (maintainer: "turn everything on"), when the
@@ -153,6 +159,34 @@ def configure(source, target):
         national = _system_team_id(config, "NATIONAL_ADMIN_ORG_ID")
         if national:
             values["NATIONAL_ADMIN_ORG_ID"] = national
+    # Cache invalidation (docs/go-public-cache.md): Flask asks the local Go API to drop one
+    # demonstration from its caches when it is cancelled or restored. The token is a keyed hash
+    # of the secret with its own label; `GO_CACHE_INVALIDATE: false` opts out.
+    secret = config.get("SECRET_KEY")
+    if config.get("GO_CACHE_INVALIDATE", True) is True and isinstance(secret, str) and len(secret) >= 32:
+        values["PUBLIC_CACHE_INVALIDATE_TOKEN"] = hmac.new(
+            secret.encode(), b"moso-public-cache-invalidate-v1", hashlib.sha256,
+        ).hexdigest()
+    # Edge purge for cached public HTML (docs/performance/velocity/html-edge-cache.md): off
+    # unless `EDGE_HTML_PURGE: true` and both Cloudflare values are set. The token needs only
+    # the Zone > Cache Purge permission on this one zone and is created by the maintainer.
+    # Without all three the variables are not written and the Go API sends no purges.
+    if config.get("EDGE_HTML_PURGE") is True:
+        zone = str(config.get("CLOUDFLARE_ZONE_ID") or "")
+        token = str(config.get("CLOUDFLARE_PURGE_TOKEN") or "")
+        if zone or token:
+            if len(zone) != 32 or any(c not in "0123456789abcdef" for c in zone):
+                raise ValueError("Invalid CLOUDFLARE_ZONE_ID")
+            if len(token) < 20 or not all(c.isascii() and (c.isalnum() or c in "-_") for c in token):
+                raise ValueError("Invalid CLOUDFLARE_PURGE_TOKEN")
+            values["EDGE_PURGE_ENABLED"] = "on"
+            values["CLOUDFLARE_ZONE_ID"] = zone
+            values["CLOUDFLARE_PURGE_TOKEN"] = token
+            # Edge warming of the most-read public pages (go-api/edge_warm.go): off
+            # unless `EDGE_HTML_WARM: true`, and only together with the purge, so a
+            # warmed page is always emptied again when its content changes.
+            if config.get("EDGE_HTML_WARM") is True:
+                values["EDGE_WARM_ENABLED"] = "on"
     # The fundraising details file (docs/go-fundraising-details.md) used to be
     # added to the environment by hand and was lost at the next deploy. Keep it
     # whenever the file exists; `FUNDRAISING_DETAILS_FILE` in config.yaml

@@ -1,0 +1,1 @@
+- Recurring-demonstration pages now load as fast as other public pages: anonymous visitors get them from Cloudflare's cache for up to 60 seconds, and any change to the series or its occurrences clears them right away.
