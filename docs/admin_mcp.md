@@ -107,6 +107,17 @@ The consent screen and approval POST require a logged-in account with full globa
 - `add_case_note`
 - `close_case`
 - `reopen_case`
+- `list_background_jobs`
+
+`list_background_jobs` requires the `admin` scope. It returns `items` with every
+background job, or only the job named by the optional `key` argument. Each job
+has `key`, `name`, `enabled`, `allow_manual_trigger`, `trigger`, `trigger_args`,
+`last_run_status`, `last_duration_seconds`, `last_run_started_at`,
+`last_run_finished_at` and `next_run_at`. Times are ISO 8601 in UTC. Run messages
+and who triggered a run are not returned. An unknown key, or an environment
+without the job manager, gives an error. The tool only reads: it never runs,
+enables, disables or reschedules a job. A `success` status means the run ended
+without an error, not that every reminder was sent.
 
 ## Example request
 
