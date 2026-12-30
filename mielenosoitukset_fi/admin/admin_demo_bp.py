@@ -5999,7 +5999,7 @@ def geocode_address():
     city = data.get("city")
 
     if not address or not city:
-        return jsonify({"error": _("Kenttä 'address' tai 'city' puuttuu")}), 400
+        return jsonify({"error": _("Kenttä ”address” tai ”city” puuttuu")}), 400
 
     coordinates = geocode_address_lookup(address, city)
     if not coordinates:

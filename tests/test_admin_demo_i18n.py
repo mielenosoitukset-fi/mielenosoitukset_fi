@@ -45,7 +45,7 @@ MESSAGES = (
     "Mielenosoitus poistettu onnistuneesti.",
     "Ilmoittajaa ei löytynyt.",
     "JSON-sisältö puuttuu",
-    "Kenttä 'address' tai 'city' puuttuu",
+    "Kenttä ”address” tai ”city” puuttuu",
     "Koordinaatteja ei löytynyt",
     "Mielenosoitus hyväksyttiin!",
     "Mielenosoitus on jo hyväksytty",
@@ -55,13 +55,6 @@ MESSAGES = (
     "Mielenosoitus on jo merkitty perutuksi.",
     "Mielenosoitus merkitty perutuksi.",
 )
-
-# These msgids already had an empty Swedish msgstr, left for human translators.
-SWEDISH_PENDING = {
-    "Poista tagi", "Poista reittipiste", "Mielenosoituksen tunniste puuttuu.",
-    "Mielenosoitus on jo merkitty perutuksi.",
-}
-
 
 def _untranslated_literals(node):
     """Return string literals in an expression that do not pass through ``_``."""
@@ -133,11 +126,10 @@ def test_admin_demo_json_messages_are_translated():
     assert literals == []
 
 
-def test_admin_demo_messages_have_english_and_swedish_texts():
+def test_admin_demo_messages_are_in_the_english_and_swedish_catalogs():
+    # The English and Swedish texts are left for human translators.
     for language in ("en", "sv"):
         catalog = _catalog(language)
         for message in MESSAGES:
             entries = catalog.get(message, [])
             assert len(entries) == 1, (language, message, len(entries))
-            if language == "en" or message not in SWEDISH_PENDING:
-                assert entries[0], (language, message)

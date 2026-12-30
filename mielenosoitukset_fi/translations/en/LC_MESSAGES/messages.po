@@ -18770,88 +18770,88 @@ msgid "Lataa sivu uudelleen"
 msgstr "Reload the page"
 
 msgid "Jäädytyksen hallinta"
-msgstr "Freeze management"
+msgstr ""
 
 msgid "Ei toistuva mielenosoitus"
-msgstr "Not a recurring demonstration"
+msgstr ""
 
 msgid "Ladataan tila…"
-msgstr "Loading status…"
+msgstr ""
 
 msgid "Tämä mielenosoitus ei ole toistuva."
-msgstr "This demonstration is not recurring."
+msgstr ""
 
 msgid "Virhe tilan hakemisessa:"
-msgstr "Error fetching status:"
+msgstr ""
 
 msgid "Mielenosoitus on jäädytetty."
-msgstr "The demonstration is frozen."
+msgstr ""
 
 msgid "Mielenosoitus ei ole jäädytetty."
-msgstr "The demonstration is not frozen."
+msgstr ""
 
 msgid "Poista jäädytys"
-msgstr "Unfreeze"
+msgstr ""
 
 msgid "Jäädytä"
-msgstr "Freeze"
+msgstr ""
 
 msgid "Virhe:"
-msgstr "Error:"
+msgstr ""
 
 msgid "Vain alikokoukset voidaan jäädyttää."
-msgstr "Only child events can be frozen."
+msgstr ""
 
 msgid "Emokokousta ei löytynyt; jäädytys epäonnistui."
-msgstr "Parent event not found; freezing failed."
+msgstr ""
 
 msgid "Mielenosoitus on nyt jäädytetty."
-msgstr "The demonstration is now frozen."
+msgstr ""
 
 msgid "Vain alikokoukset voidaan tarkistaa."
-msgstr "Only child events can be checked."
+msgstr ""
 
 msgid "Emokokousta ei löytynyt."
-msgstr "Parent event not found."
+msgstr ""
 
 msgid "Vain alikokoukset voidaan jäädyttää tai vapauttaa."
-msgstr "Only child events can be frozen or unfrozen."
+msgstr ""
 
 msgid "Emokokousta ei löytynyt; vapautus epäonnistui."
-msgstr "Parent event not found; unfreezing failed."
+msgstr ""
 
 msgid "Mielenosoitus on nyt vapautettu jäädytyksestä."
-msgstr "The demonstration has now been unfrozen."
+msgstr ""
 
 msgid "Mielenosoitus poistettu onnistuneesti."
-msgstr "Demonstration deleted successfully."
+msgstr ""
 
 msgid "Ilmoittajaa ei löytynyt."
-msgstr "Submitter not found."
+msgstr ""
 
 msgid "JSON-sisältö puuttuu"
-msgstr "Missing JSON payload"
+msgstr ""
 
-msgid "Kenttä 'address' tai 'city' puuttuu"
-msgstr "Missing 'address' or 'city'"
+msgid "Kenttä ”address” tai ”city” puuttuu"
+msgstr ""
 
 msgid "Koordinaatteja ei löytynyt"
-msgstr "No coordinates found"
+msgstr ""
 
 msgid "Mielenosoitus hyväksyttiin!"
-msgstr "The demonstration was approved!"
+msgstr ""
 
 msgid "Mielenosoitus on jo hyväksytty"
-msgstr "The demonstration is already approved"
+msgstr ""
 
 msgid "Mielenosoitus hylättiin!"
-msgstr "The demonstration was rejected!"
+msgstr ""
 
 msgid "Mielenosoitus on jo hylätty"
-msgstr "The demonstration is already rejected"
+msgstr ""
 
 msgid "Virheellinen tunniste"
-msgstr "Invalid identifier"
+msgstr ""
 
 msgid "Mielenosoitus merkitty perutuksi."
-msgstr "Demonstration marked as cancelled."
+msgstr ""

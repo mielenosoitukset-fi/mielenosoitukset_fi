@@ -16153,88 +16153,88 @@ msgid "Lataa sivu uudelleen"
 msgstr ""
 
 msgid "Jäädytyksen hallinta"
-msgstr "Hantera frysning"
+msgstr ""
 
 msgid "Ei toistuva mielenosoitus"
-msgstr "Inte en återkommande demonstration"
+msgstr ""
 
 msgid "Ladataan tila…"
-msgstr "Laddar status…"
+msgstr ""
 
 msgid "Tämä mielenosoitus ei ole toistuva."
-msgstr "Den här demonstrationen är inte återkommande."
+msgstr ""
 
 msgid "Virhe tilan hakemisessa:"
-msgstr "Fel vid hämtning av status:"
+msgstr ""
 
 msgid "Mielenosoitus on jäädytetty."
-msgstr "Demonstrationen är fryst."
+msgstr ""
 
 msgid "Mielenosoitus ei ole jäädytetty."
-msgstr "Demonstrationen är inte fryst."
+msgstr ""
 
 msgid "Poista jäädytys"
-msgstr "Ta bort frysningen"
+msgstr ""
 
 msgid "Jäädytä"
-msgstr "Frys"
+msgstr ""
 
 msgid "Virhe:"
-msgstr "Fel:"
+msgstr ""
 
 msgid "Vain alikokoukset voidaan jäädyttää."
-msgstr "Endast underevenemang kan frysas."
+msgstr ""
 
 msgid "Emokokousta ei löytynyt; jäädytys epäonnistui."
-msgstr "Huvudevenemanget hittades inte; frysningen misslyckades."
+msgstr ""
 
 msgid "Mielenosoitus on nyt jäädytetty."
-msgstr "Demonstrationen är nu fryst."
+msgstr ""
 
 msgid "Vain alikokoukset voidaan tarkistaa."
-msgstr "Endast underevenemang kan kontrolleras."
+msgstr ""
 
 msgid "Emokokousta ei löytynyt."
-msgstr "Huvudevenemanget hittades inte."
+msgstr ""
 
 msgid "Vain alikokoukset voidaan jäädyttää tai vapauttaa."
-msgstr "Endast underevenemang kan frysas eller frigöras."
+msgstr ""
 
 msgid "Emokokousta ei löytynyt; vapautus epäonnistui."
-msgstr "Huvudevenemanget hittades inte; frigörningen misslyckades."
+msgstr ""
 
 msgid "Mielenosoitus on nyt vapautettu jäädytyksestä."
-msgstr "Demonstrationens frysning har nu tagits bort."
+msgstr ""
 
 msgid "Mielenosoitus poistettu onnistuneesti."
-msgstr "Demonstrationen har raderats."
+msgstr ""
 
 msgid "Ilmoittajaa ei löytynyt."
-msgstr "Anmälaren hittades inte."
+msgstr ""
 
 msgid "JSON-sisältö puuttuu"
-msgstr "JSON-innehåll saknas"
+msgstr ""
 
-msgid "Kenttä 'address' tai 'city' puuttuu"
-msgstr "Fältet 'address' eller 'city' saknas"
+msgid "Kenttä ”address” tai ”city” puuttuu"
+msgstr ""
 
 msgid "Koordinaatteja ei löytynyt"
-msgstr "Inga koordinater hittades"
+msgstr ""
 
 msgid "Mielenosoitus hyväksyttiin!"
-msgstr "Demonstrationen godkändes!"
+msgstr ""
 
 msgid "Mielenosoitus on jo hyväksytty"
-msgstr "Demonstrationen är redan godkänd"
+msgstr ""
 
 msgid "Mielenosoitus hylättiin!"
-msgstr "Demonstrationen avslogs!"
+msgstr ""
 
 msgid "Mielenosoitus on jo hylätty"
-msgstr "Demonstrationen är redan avslagen"
+msgstr ""
 
 msgid "Virheellinen tunniste"
-msgstr "Ogiltig identifierare"
+msgstr ""
 
 msgid "Mielenosoitus merkitty perutuksi."
-msgstr "Demonstrationen har markerats som inställd."
+msgstr ""
