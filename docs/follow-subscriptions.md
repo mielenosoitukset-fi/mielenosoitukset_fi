@@ -10,7 +10,7 @@ A visitor gives an e-mail address and picks up to five things to follow: cities 
 and tags (a tag that real public events carry). After confirming from a link they get either
 
 - **weekly** (default): one digest on Monday from 09:00 Helsinki time, listing public demonstrations in
-  the next 21 days that match and have not been mailed to that address before; or
+  the current week (Monday through Sunday) that match, even if announced earlier; or
 - **instant**: a batched mail when new matching demonstrations appear (next 60 days), at most one every
   6 hours and three a day. The first run only records what already exists, so subscribing never starts
   with a flood.

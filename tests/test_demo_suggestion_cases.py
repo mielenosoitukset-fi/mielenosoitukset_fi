@@ -375,3 +375,44 @@ def test_notification_page_sms_flow_is_own_account_only(app, db, seeded_data, mo
     client.post("/admin/case/notifications/sms/", data={"action": "remove"})
     assert "phone" not in db.users.find_one({"_id": city})
     assert db.users.find_one({"_id": other})["sms_case_notices"] is True
+
+
+def test_new_demo_case_mail_only_goes_to_uncovered_admins(db, seeded_data):
+    opted_in, _ = _helsinki_admins(db, seeded_data)
+    demo_id = seeded_data["pending_demo_id"]
+    db.demonstrations.update_one({"_id": demo_id}, {"$set": {"city": "Helsinki", "city_key": "helsinki"}})
+    admin = db.users.find_one({"_id": seeded_data["admin_id"]})["email"]
+    city = db.users.find_one({"_id": opted_in})["email"]
+    db.demo_notifications_queue.insert_one({
+        "demo_id": demo_id, "notification_type": "initial_submission", "status": "completed",
+        "messages": [{"recipients": [f" {admin.upper()} "]}],
+    })
+    sender = FakeSender()
+    case_id = seeded_data["case_id"]
+    deliver_case_notices.main(db=db, environ=EMAILS_ON, email_sender=sender)
+    mails = [m for m in sender.sent if f"/admin/case/{case_id}/" in m["context"]["case_link"]]
+    assert [m["recipients"] for m in mails] == [[city]]
+    assert db.notifications.find_one({"_id": f"case:{case_id}:{seeded_data['admin_id']}"})
+    assert all(row["emailed"] for row in db.cases.find_one({"_id": case_id})["notified_users"]
+               if row["user_id"] in (opted_in, seeded_data["admin_id"]))
+
+
+def test_case_worker_waits_for_go_city_mail_and_keeps_inbox_notice(db, seeded_data):
+    case_id = seeded_data["case_id"]
+    demo_id = seeded_data["pending_demo_id"]
+    admin_id = seeded_data["admin_id"]
+    email = db.users.find_one({"_id": admin_id})["email"]
+    sender = FakeSender()
+    parent = db.demo_notifications_queue.insert_one({
+        "demo_id": demo_id, "notification_type": "go_submission_prepare", "status": "processing",
+    }).inserted_id
+    deliver_case_notices.main(db=db, environ=EMAILS_ON, email_sender=sender)
+    assert "notified_at" not in db.cases.find_one({"_id": case_id})
+    db.demo_notifications_queue.insert_one({
+        "demo_id": demo_id, "notification_type": "city_assignment", "status": "pending",
+        "messages": [{"recipients": [email]}],
+    })
+    db.demo_notifications_queue.update_one({"_id": parent}, {"$set": {"status": "completed"}})
+    deliver_case_notices.main(db=db, environ=EMAILS_ON, email_sender=sender)
+    assert not any(f"/admin/case/{case_id}/" in m["context"]["case_link"] for m in sender.sent)
+    assert db.notifications.find_one({"_id": f"case:{case_id}:{admin_id}"})["emailed"]
