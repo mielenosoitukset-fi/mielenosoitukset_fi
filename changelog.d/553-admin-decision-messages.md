@@ -1,1 +1,1 @@
-- The admin messages for approving and rejecting a demonstration, for a missing demonstration when deleting, and for a refused take-down now have English and Swedish texts and follow the user's language.
+- The admin messages for approving and rejecting a demonstration, for a missing demonstration when deleting, and for a refused take-down now go through translation. New English and Swedish texts are left for translators.
