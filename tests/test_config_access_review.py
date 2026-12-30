@@ -24,13 +24,19 @@ def test_renewal_defaults_scoped_to_approved_site(monkeypatch):
     settings = {"SECRET_KEY": "test-key", "OVERRIDE_OLIVIA_USER_ID": "a" * 24}
     assert config._renewal_defaults(settings, path) == settings
     monkeypatch.setattr(config, "__file__", str(root / "config.py"))
-    monkeypatch.setattr(Path, "is_file", lambda self: self == root / ".deploy-build-sha")
+    with monkeypatch.context() as marker:
+        marker.setattr(Path, "read_text", lambda *a, **k: "unknown")
+        assert config._renewal_defaults(settings, path) == settings
+    def read_marker(self, **kwargs):
+        assert self == root / ".deploy-build-sha"
+        return "a" * 40 + "\n"
+    monkeypatch.setattr(Path, "read_text", read_marker)
     switches = ("ACCESS_REVIEW_ENFORCE", "ACCESS_REVIEW_CONTACT_ENABLED", "ACCESS_REVIEW_REMINDERS_ENABLED")
     assert all(config._renewal_defaults(settings, path)[k] for k in switches)
     for k in switches:
         assert config._renewal_defaults({**settings, k: False}, path)[k] is False
     assert config._renewal_defaults(settings, "/tmp/config.yaml") == settings
-    for extra in ({"SECRET_KEY": "secret_key"}, {"OVERRIDE_OLIVIA_USER_ID": ""},
+    for extra in ({"SECRET_KEY": "secret_key"}, {"SECRET_KEY": " "}, {"OVERRIDE_OLIVIA_USER_ID": ""},
                   {"ACCESS_REVIEW_REPLY_BASE": "https://example.test"}):
         supplied = {**settings, **extra}
         assert config._renewal_defaults(supplied, path) == supplied

@@ -1,7 +1,7 @@
 import logging
 import os
-from pathlib import Path
 import re
+from pathlib import Path
 from typing import Any, Dict
 
 import yaml
@@ -14,13 +14,19 @@ REVIEWED_PUBLIC_LOCALES = ("en",)
 def _renewal_defaults(config, path):
     """Approved for the deployed site only. Explicit admin switches always win."""
     root = Path("/var/www/mielenosoitukset_fi")
+    secret = config.get("SECRET_KEY")
     if (Path(path).absolute() != root / "config.yaml"
             or Path(__file__).absolute().parent != root
-            or not (root / ".deploy-build-sha").is_file()
             or not re.fullmatch(r"[a-fA-F0-9]{24}", str(config.get("OVERRIDE_OLIVIA_USER_ID", "")))
-            or not config.get("SECRET_KEY") or config["SECRET_KEY"] == "secret_key"
+            or not isinstance(secret, str) or secret.strip() in ("", "secret_key")
             or str(config.get("ACCESS_REVIEW_REPLY_BASE", "https://mielenosoitukset.fi")).rstrip("/")
                 not in ("https://mielenosoitukset.fi", "https://www.mielenosoitukset.fi")):
+        return config
+    try:
+        deployed = (root / ".deploy-build-sha").read_text(encoding="ascii").strip()
+    except (OSError, UnicodeError):
+        return config
+    if not re.fullmatch(r"[a-f0-9]{40}", deployed):
         return config
     return {"ACCESS_REVIEW_ENFORCE": True, "ACCESS_REVIEW_CONTACT_ENABLED": True,
             "ACCESS_REVIEW_REMINDERS_ENABLED": True, **config}
