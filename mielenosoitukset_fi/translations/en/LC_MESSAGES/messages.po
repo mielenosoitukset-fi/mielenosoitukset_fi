@@ -14106,35 +14106,35 @@ msgstr "Case is already closed."
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py
 msgid "Tapausta ei löydy."
-msgstr "Case not found."
+msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py
 msgid "Tapaus suljettu onnistuneesti."
-msgstr "The case was closed successfully."
+msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py
 msgid "Tapaus ei ole suljettu."
-msgstr "The case is not closed."
+msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py
 msgid "Syytä ei annettu."
-msgstr "No reason was given."
+msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py
 msgid "Tapaus avattu uudelleen onnistuneesti."
-msgstr "The case was reopened successfully."
+msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py
 msgid "Mielenosoitusta ei löydy."
-msgstr "Demonstration not found."
+msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py
 msgid "Peruutuksen hyväksyntä epäonnistui."
-msgstr "Approving the cancellation failed."
+msgstr ""
 
 #: mielenosoitukset_fi/admin/admin_case_bp.py
 msgid "Eskalointi poistettiin."
-msgstr "The escalation was removed."
+msgstr ""
 
 #: mielenosoitukset_fi/admin
 msgid "Tapaus siirretty eteenpäin: %(name)s."

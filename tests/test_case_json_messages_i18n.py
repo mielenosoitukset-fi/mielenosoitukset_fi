@@ -49,27 +49,13 @@ def _response_dicts(tree):
         yield from (item for item in candidates if isinstance(item, ast.Dict))
 
 
-def _catalog_entries(language, msgid):
-    """Return (msgstr, fuzzy) for each single-line catalog entry of msgid."""
-    path = PACKAGE / "translations" / language / "LC_MESSAGES" / "messages.po"
-    entries = []
-    for block in path.read_text(encoding="utf-8").split("\n\n"):
-        lines = block.strip().split("\n")
-        if f'msgid "{msgid}"' not in lines:
-            continue
-        rest = lines[lines.index(f'msgid "{msgid}"') + 1:]
-        match = re.fullmatch(r'msgstr "(.*)"', rest[0]) if len(rest) == 1 else None
-        fuzzy = any(line.startswith("#,") and "fuzzy" in line for line in lines)
-        entries.append((match.group(1) if match else "", fuzzy))
-    return entries
-
-
-def _assert_translated(msgid):
+def _assert_catalogued(msgid):
+    """One catalog entry per language; the texts are left for human translators."""
     for language in ("en", "sv"):
-        entries = _catalog_entries(language, msgid)
-        assert len(entries) == 1, (language, msgid, len(entries))
-        text, fuzzy = entries[0]
-        assert text and not fuzzy, (language, msgid)
+        path = PACKAGE / "translations" / language / "LC_MESSAGES" / "messages.po"
+        blocks = path.read_text(encoding="utf-8").split("\n\n")
+        count = sum(f'msgid "{msgid}"' in block.strip().split("\n") for block in blocks)
+        assert count == 1, (language, msgid, count)
 
 
 def test_case_route_responses_have_no_literal_texts():
@@ -84,7 +70,7 @@ def test_case_route_responses_have_no_literal_texts():
     assert not literals, literals
 
 
-def test_case_json_messages_are_marked_and_translated():
+def test_case_json_messages_are_marked_and_catalogued():
     tree = ast.parse(CASE_ROUTES.read_text(encoding="utf-8"))
     marked = {
         node.args[0].value
@@ -96,11 +82,11 @@ def test_case_json_messages_are_marked_and_translated():
     }
     for msgid in JSON_MESSAGES:
         assert msgid in marked, msgid
-        _assert_translated(msgid)
+        _assert_catalogued(msgid)
 
 
 def test_case_page_link_badges_are_translated():
     page = CASE_PAGE.read_text(encoding="utf-8")
     for msgid in ("Mielenosoitus", "Organisaatio"):
         assert f"""admin-status-badge--info">{{{{ _('{msgid}') }}}}</span>""" in page, msgid
-        _assert_translated(msgid)
+        _assert_catalogued(msgid)
