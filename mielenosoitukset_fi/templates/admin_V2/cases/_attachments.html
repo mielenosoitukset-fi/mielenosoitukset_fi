@@ -1,4 +1,4 @@
-{% macro attachments(files, case_id) %}
+{% macro attachments(files, case_id, index=0) %}
 {% if files %}
 <div class="ticket-files">
   <strong>{{ _('Liitteet') }}</strong>
@@ -20,7 +20,18 @@
       </details>
       {% endif %}
       {% elif file.status == 'unknown' %}
-      <span>{{ _('Tämän viestin mahdollisista liitteistä ei ole tietoa.') }}</span>
+      <span>
+        <span class="d-block mb-2" role="status" tabindex="-1">{{ _('Viestin liitteitä ei ole vielä tarkistettu.') }}</span>
+        <button type="button" class="btn btn-primary btn-sm"
+                data-mailbox-url="{{ url_for('admin_case.mailbox_files', case_id=case_id, index=index) }}"
+                data-loading="{{ _('Haetaan liitteitä…') }}"
+                data-unverified="{{ _('Alkuperäistä viestiä ei voitu varmistaa. Liitteet eivät ole saatavilla.') }}"
+                data-failed="{{ _('Haku epäonnistui. Yritä myöhemmin uudelleen.') }}"
+                data-empty="{{ _('Viestissä ei ole liitteitä.') }}"
+                data-found="{{ _('Liitteet haettiin sähköpostista. Ne näkyvät, kunnes poistut sivulta.') }}">
+          {{ _('Hae liitteet sähköpostista') }}
+        </button>
+      </span>
       {% elif file.status == 'mail_limit' %}
       <span>{{ _('Viesti oli liian suuri. Sen sisältö ja liitteet eivät ole saatavilla.') }}</span>
       {% elif file.status == 'count_limit' %}

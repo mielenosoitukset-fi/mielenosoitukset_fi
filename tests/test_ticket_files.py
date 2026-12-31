@@ -191,3 +191,104 @@ def test_poll_retries_storage_failure_without_marking_seen(admin_client, db, mon
         assert not inbox.seen
     assert tickets.poll_once(config, db, object())["created"] == 1
     assert inbox.seen
+
+
+@pytest.fixture
+def legacy_mailbox(db, admin_client, monkeypatch):
+    from mielenosoitukset_fi.scripts import recover_ticket_files as recovery
+
+    doc = seed(db)
+    db.cases.update_one({"_id": doc["_id"]}, {"$unset": {
+        "suggestion.attachments": "", "suggestion.messages.0.attachments": ""}})
+    db.cases.update_one({"_id": doc["_id"]}, {"$push": {
+        "suggestion.messages": {"$each": [{"direction": "out", "message_id": "<out@example.test>"}],
+                                "$position": 0}}})
+
+    class Mailbox:
+        hits = b"12"
+        calls = 0
+        empty = False
+        failure = False
+
+        def __enter__(self):
+            self.calls += 1
+            if self.failure:
+                raise TimeoutError
+            return self
+
+        def __exit__(self, *_):
+            pass
+
+        def login(self, *_):
+            pass
+
+        def select(self, folder, readonly):
+            assert readonly
+            return "OK", []
+
+        def uid(self, command, *args):
+            if command == "SEARCH":
+                assert args[-1] in ('"<first@example.test>"', '"<second@example.test>"')
+                self.reply = "second" in args[-1]
+                return "OK", [self.hits]
+            assert command == "FETCH" and "BODY.PEEK" in args[-1]
+            message = email(self.reply)
+            if self.empty:
+                message.set_payload(message.get_payload()[:1])
+            return "OK", [(b"", message.as_bytes())]
+
+    box = Mailbox()
+    monkeypatch.setattr(recovery.imaplib, "IMAP4_SSL", lambda *args, **kwargs: box)
+    return doc["_id"], box
+
+
+def test_read_only_mailbox_access(legacy_mailbox, admin_client, user_client, db, seeded_data):
+    oid, box = legacy_mailbox
+    path = f"/admin/case/{oid}/mailbox/"
+    headers = {"X-Requested-With": "XMLHttpRequest"}
+    before = db.cases.find_one({"_id": oid})
+    blobs = db.ticket_files.count_documents({})
+    assert user_client.post(path + "0", headers=headers).status_code == 403
+    assert admin_client.post(path + "0").status_code == 403
+    assert admin_client.post(path + "0", headers={**headers, "Sec-Fetch-Site": "cross-site"}).status_code == 403
+    assert admin_client.post(path + "2", headers=headers).status_code == 404
+    assert admin_client.post(f"/admin/case/{seeded_data['case_id']}/mailbox/0", headers=headers).status_code == 404
+    assert box.calls == 0
+    response = admin_client.post(path + "0", headers=headers)
+    assert response.cache_control.no_store
+    assert base64.b64decode(response.json["files"][0]["content"]) == picture("PNG")
+    pdf, invalid = admin_client.post(path + "1", headers=headers).json["files"]
+    assert base64.b64decode(pdf["preview"]).startswith(b"\x89PNG")
+    assert base64.b64decode(pdf["content"]).startswith(b"%PDF")
+    assert "content" not in invalid
+    box.empty = True
+    assert admin_client.post(path + "0", headers=headers).json == {"files": []}
+    box.hits = b"12 13"
+    assert admin_client.post(path + "0", headers=headers).status_code == 404
+    box.failure = True
+    assert admin_client.post(path + "0", headers=headers).status_code == 503
+    assert db.cases.find_one({"_id": oid}) == before
+    assert db.ticket_files.count_documents({}) == blobs
+
+
+def test_mailbox_button_previews_and_downloads(legacy_mailbox, admin_client, live_server, browser_page):
+    oid, box = legacy_mailbox
+    page = browser_page
+    page.context.add_cookies([
+        {"name": cookie.key, "value": cookie.value, "url": live_server}
+        for cookie in admin_client._cookies.values()
+    ])
+    page.set_viewport_size({"width": 390, "height": 900})
+    page.goto(f"{live_server}/admin/case/{oid}/")
+    buttons = page.locator("button[data-mailbox-url]")
+    assert buttons.count() == 2 and box.calls == 0
+    buttons.last.focus()
+    page.keyboard.press("Enter")
+    page.locator(".ticket-file summary").click()
+    page.wait_for_function("document.querySelector('.ticket-file img')?.naturalWidth > 0")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    with page.expect_download() as downloaded:
+        page.locator(".ticket-file a").click()
+    assert downloaded.value.suggested_filename == "reitti.pdf"
+    assert downloaded.value.path().read_bytes().startswith(b"%PDF")
+    assert buttons.count() == 1 and box.calls == 1
