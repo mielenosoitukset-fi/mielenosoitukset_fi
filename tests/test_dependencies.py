@@ -45,6 +45,7 @@ DECLARED_IMPORTS = {
     "jinja2": "Jinja2",
     "markdown": "Markdown",
     "PIL": "Pillow",
+    "pypdfium2": "pypdfium2",
     "jwt": "PyJWT",
     "pymongo": "pymongo",
     "pyotp": "pyotp",

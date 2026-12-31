@@ -1,0 +1,1 @@
+- Administrators can preview and download supported email attachments on the original support message and each reply. The case view flags unavailable files and older messages whose attachments have not been checked.
