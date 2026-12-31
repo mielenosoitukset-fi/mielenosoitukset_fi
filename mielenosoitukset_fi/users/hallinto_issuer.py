@@ -68,7 +68,7 @@ def _account_version(db, subject: str, authenticated_user: User | None = None) -
     ):
         return None
     # A future relying party for god accounts requires its own assurance model.
-    if (not user.is_active or not user.confirmed or user.role == "god"
+    if (not user.is_active or not user.confirmed or user.held_role == "god"
             or user.forced_pwd_reset or user.forced_identity_change):
         return None
     # IDs, not factor secrets or mutable last-use counters, bind this browser

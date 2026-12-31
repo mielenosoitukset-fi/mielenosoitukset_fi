@@ -500,7 +500,7 @@ def held_removable_roles(db, doc, max_rank: int = 5) -> list[str]:
     role = doc.get("role")
     if role in REMOVABLE_ROLES:
         held.add(role)
-    if (doc.get("global_admin") is True or "national" in User.from_db(doc).system_team_access) and role not in {"superuser", "god"}:
+    if (doc.get("global_admin") is True or "national" in User.from_db(doc).held_system_team_access) and role not in {"superuser", "god"}:
         held.add("global_admin")
     if cg._active_grants(db, doc["_id"]):
         held.add("city_admin")
@@ -536,7 +536,7 @@ def _plan_role_removal(db, operation, intent, actor):
         if role == "global_admin":
             # The stored flag, the role, or the national team. A super role is a different role.
             return (document.get("role") == "global_admin" or document.get("global_admin") is True
-                    or "national" in User.from_db(document).system_team_access)
+                    or "national" in User.from_db(document).held_system_team_access)
         return document.get("role") == role
 
     def write(acting):

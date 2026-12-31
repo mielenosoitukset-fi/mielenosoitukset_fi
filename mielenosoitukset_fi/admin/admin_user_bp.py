@@ -310,17 +310,26 @@ def _city_scope_grant_for_user(user_id: ObjectId) -> dict:
     return city_scope_grant_for_user(mongo, user_id)
 
 
+def _stored_standing(target):
+    """(role, full flag, teams) of the account being judged, as stored."""
+    if not getattr(target, "access_lapsed", False):
+        return target.role, bool(getattr(target, "global_admin", False)), getattr(target, "system_team_access", ())
+    doc = mongo.users.find_one({"_id": target._id}) or {}
+    return doc.get("role", "user"), bool(doc.get("global_admin")), target.held_system_team_access
+
+
 def compare_user_levels(user1, user2):
     """Require a strictly higher declared role; unknown roles fail closed."""
-    if user1.role not in USER_ACCESS_LEVELS or user2.role not in USER_ACCESS_LEVELS:
+    role, full_flag, teams = _stored_standing(user2)
+    if user1.role not in USER_ACCESS_LEVELS or role not in USER_ACCESS_LEVELS:
         return False
     full_roles = {"god", "global_admin", "superuser"}
     actor_full = bool(getattr(user1, "global_admin", False)) or user1.role in full_roles
-    target_full = bool(getattr(user2, "global_admin", False)) or user2.role in full_roles
+    target_full = full_flag or role in full_roles
     if target_full and not actor_full:
         return False
     actor_level = USER_ACCESS_LEVELS["global_admin"] if "national" in getattr(user1, "system_team_access", ()) and user1.role != "god" else USER_ACCESS_LEVELS[user1.role]
-    target_level = USER_ACCESS_LEVELS["global_admin"] if "national" in getattr(user2, "system_team_access", ()) and user2.role != "god" else USER_ACCESS_LEVELS[user2.role]
+    target_level = USER_ACCESS_LEVELS["global_admin"] if "national" in teams and role != "god" else USER_ACCESS_LEVELS[role]
     return user1._id != user2._id and actor_level > target_level
 
 
@@ -792,9 +801,7 @@ def save_user(user_id):
     user.displayname = displayname
     user.email = email
     user.email_canonical = email
-    user.role = role
     user.confirmed = confirmed
-    user.global_permissions = global_permissions
     identity_change_was_forced = bool(user.forced_identity_change)
     user.forced_identity_change = forced_identity_change
 
@@ -803,8 +810,7 @@ def save_user(user_id):
         _commit_profile_change(user_document, {
             "username": username, "username_canonical": username,
             "displayname": displayname, "email": email, "email_canonical": email,
-            "role": role, "confirmed": confirmed,
-            "global_permissions": global_permissions, "forced_identity_change": forced_identity_change,
+            "confirmed": confirmed, "forced_identity_change": forced_identity_change,
         })
     except DuplicateKeyError:
         flash_message("Käyttäjänimi tai sähköpostiosoite on jo käytössä.", "error")
