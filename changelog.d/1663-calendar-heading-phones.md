@@ -1,0 +1,1 @@
+- Calendar: on narrow phones the heading is slightly smaller, so that "Mielenosoituskalenteri" no longer breaks inside the word.
