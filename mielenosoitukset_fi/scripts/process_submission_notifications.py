@@ -16,7 +16,7 @@ from mielenosoitukset_fi.emailer.render import render_email
 from mielenosoitukset_fi.emailer.EmailSender import EmailSender
 from mielenosoitukset_fi.utils.logger import logger
 from mielenosoitukset_fi.utils.notifications import notify_city_reviewers
-from mielenosoitukset_fi.utils.moderation_mail import personalize_moderation_messages
+from mielenosoitukset_fi.utils.moderation_mail import MAX_ATTEMPTS, personalize_moderation_messages
 from mielenosoitukset_fi.utils.city_assignment import (
     NOT_ESCALATED_ASSIGNMENT_CLAUSE,
     active_city_admins_for_city,
@@ -33,7 +33,6 @@ from mielenosoitukset_fi.scripts.merge_duplicate_submissions import (
 
 email_sender = EmailSender()
 ADMIN_RECIPIENTS = ["tuki@mielenosoitukset.fi"]
-MAX_ATTEMPTS = 5
 STALE_AFTER = timedelta(minutes=10)
 
 

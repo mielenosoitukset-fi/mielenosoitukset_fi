@@ -68,7 +68,7 @@ def _account_version(db, subject: str, authenticated_user: User | None = None) -
     ):
         return None
     # A future relying party for god accounts requires its own assurance model.
-    if (not user.is_active or not user.confirmed or user.role == "god"
+    if (not user.is_active or not user.confirmed or user.held_role == "god"
             or user.forced_pwd_reset or user.forced_identity_change):
         return None
     # IDs, not factor secrets or mutable last-use counters, bind this browser
@@ -502,7 +502,11 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
         if not _live_marker(db, markers, payload.get("sid"), payload.get("sub")):
             return None, (jsonify(error="access_denied"), 403)
         actor = db.users.find_one({"_id": ObjectId(payload["sub"])},
-                                  {"role": 1, "global_admin": 1, "global_permissions": 1, "role_bundle": 1})
+                                  {"role": 1, "global_admin": 1, "global_permissions": 1, "role_bundle": 1,
+                                   "access_review": 1})
+        from mielenosoitukset_fi.utils.access_review import lapsed_doc
+        if lapsed_doc(actor):
+            return None, (jsonify(error="access_denied"), 403)
         # An expired role bundle no longer makes the account an admin.
         from mielenosoitukset_fi.utils.role_bundle_expiry import effective_role_permissions
         role = effective_role_permissions(actor, "user")[0] if actor else None
@@ -602,7 +606,11 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
         payload, error = admin_payload()
         if error:
             return error
-        return jsonify(items=access_review.hallinto_list(db))
+        items = access_review.hallinto_list(db)
+        enforce = access_review.enforced()
+        for item in items:
+            item["suspended"] = enforce and item["state"] in {"awaiting_reply", "awaiting_ot"}
+        return jsonify(items=items)
 
     def _with_roles(rows, payload):
         """Account views that also list each account's removable roles, up to
@@ -631,10 +639,14 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
             if action == "followup":
                 return jsonify(contact=access_review.contact_followup(db, account, by))
             if action == "reply":
+                if account == payload["sub"]:
+                    return jsonify(error="access_denied"), 403
+                if not payload.get("review_deadline"):
+                    return jsonify(error="stale_reply"), 409
                 return jsonify(contact=access_review.contact_reply(
                     db, account, payload.get("reply"), by, payload.get("note") or "",
                     situation=payload.get("situation") or "", roles=payload.get("roles"),
-                    until=payload.get("until") or ""))
+                    until=payload.get("until") or "", hand_deadline=payload["review_deadline"]))
         except access_review.ContactError as exc:
             return jsonify(error=exc.code), exc.status
         return jsonify(error="invalid_request"), 400

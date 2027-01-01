@@ -1012,7 +1012,7 @@ def mfa_check():
                 pass
             return jsonify({"enabled": False, "valid": False, "unverified": True})
 
-        if user.role == "god":
+        if user.held_role == "god":
             return jsonify({"enabled": False, "valid": True})
         if user.mfa_enabled:
             _set_pending_mfa_login(user)
@@ -1168,7 +1168,7 @@ def login():
                 return redirect(url_for("users.auth.login", next=safe_next_page))
 
             user = User.from_db(user_doc)
-            if user.role == "god":
+            if user.held_role == "god":
                 _clear_pending_mfa_login()
                 return redirect("/auth/god")
             if not user.check_password(password):
@@ -1219,7 +1219,7 @@ def login():
                 return redirect(url_for("users.auth.login", next=safe_next_page))
             user = User.from_db(current)
         # A legacy pending MFA proof must never bypass god's ordered flow.
-        if user.role == "god":
+        if user.held_role == "god":
             return redirect("/auth/god")
         # Everything good, log the user in
         login_user(user)
@@ -1245,6 +1245,8 @@ def login():
             session.pop("next_page")
             session.modified = True
 
+        from mielenosoitukset_fi.access_review_reply_bp import login_destination
+        safe_next_page = login_destination(safe_next_page)
         __, b = _check(safe_next_page, request)
         if b:
             return __, 200
@@ -1332,6 +1334,8 @@ def forced_pwd_reset():
         safe_next_page = session.pop("next_page", None) or url_for("users.profile.profile")
         
         # Optional: double-check _check()
+        from mielenosoitukset_fi.access_review_reply_bp import login_destination
+        safe_next_page = login_destination(safe_next_page)
         __, b = _check(safe_next_page, request)
         if b:
             return __, 200
@@ -1420,7 +1424,8 @@ def forced_identity_change():
             current_app.logger.exception("Failed to queue identity-change confirmation")
 
         flash_message("Käyttäjänimi ja näyttönimi on vaihdettu onnistuneesti.", "success")
-        return redirect(session.pop("next_page", None) or url_for("users.profile.profile"))
+        from mielenosoitukset_fi.access_review_reply_bp import login_destination
+        return redirect(login_destination(session.pop("next_page", None) or url_for("users.profile.profile")))
 
     return render_template("users/auth/forced_identity_change.html", user=current_user)
 

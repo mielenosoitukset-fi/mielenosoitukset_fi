@@ -7,6 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List
 
+from mielenosoitukset_fi.utils.access_review import reminder_job as access_review_reminders
 from mielenosoitukset_fi.scripts.repeat_v2 import main as repeat_main
 from mielenosoitukset_fi.scripts.update_demo_organizers import main as update_main
 from mielenosoitukset_fi.scripts.in_past import hide_past
@@ -198,6 +199,13 @@ JOB_DEFINITIONS: List[JobDefinition] = [
         func=process_support_tickets,
         default_trigger=_interval(minutes=1),
         allow_interval_override=True,
+    ),
+    JobDefinition(
+        key="access_review_reminders",
+        name="Admin access review invitations and reminders",
+        description="Queues one personal invitation per round and reminders until a reply. Requires both access review mail switches.",
+        func=access_review_reminders,
+        default_trigger=_interval(hours=6),
     ),
     JobDefinition(
         key="process_email_queue",

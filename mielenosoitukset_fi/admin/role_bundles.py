@@ -146,7 +146,7 @@ def _inputs(db, doc: dict) -> dict:
         "confirmed": doc.get("confirmed", False),
         "suspended": bool((doc.get("security_suspension") or {}).get("active")),
         "protected": protected_account(db, doc),
-        "team_access": sorted(user.system_team_access),
+        "team_access": sorted(user.held_system_team_access),
         "grants": sorted(str(g["_id"]) for g in cg._active_grants(db, doc["_id"])),
         "bundle": ({"template": bundle.get("template"), "operation": bundle.get("operation_id"),
                     "valid_until": end.strftime(cg.INSTANT) if end else None} if bundle else None),

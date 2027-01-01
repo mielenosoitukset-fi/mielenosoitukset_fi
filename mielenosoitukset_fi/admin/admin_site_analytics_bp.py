@@ -52,10 +52,10 @@ admin_site_analytics_bp = Blueprint(
 _VALID_RANGES = {"7", "14", "30", "90"}
 
 
-def _parse_range():
+def _parse_range(*, allow_year=False):
     """Read the ?range=days query parameter (default 30 days)."""
     raw = str(request.args.get("range", "30"))
-    if raw not in _VALID_RANGES:
+    if raw not in _VALID_RANGES and not (allow_year and raw == "365"):
         return 30
     return int(raw)
 
@@ -302,7 +302,7 @@ def web_vitals_export():
 @permission_required("VIEW_ANALYTICS", _type="DEMONSTRATION")
 def site_demo_analytics(demo_id):
     """Analytics for a single demonstration (built-in counters)."""
-    days = _parse_range()
+    days = _parse_range(allow_year=True)
     mongo = DatabaseManager().get_instance().get_db()
     identifiers = get_demonstration_identifiers(demo_id)
     demo_doc = None

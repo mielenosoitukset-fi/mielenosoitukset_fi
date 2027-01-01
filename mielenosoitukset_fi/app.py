@@ -152,6 +152,13 @@ def create_app(config_overrides=None) -> Flask:
     # Locale selector function
     def get_locale():
         public_locales = app.config["BABEL_PUBLIC_LOCALES"]
+        # Admin language is independent, but follows the same publication list.
+        if request.path == "/admin" or request.path.startswith("/admin/"):
+            admin_locale = session.get("admin_locale")
+            if admin_locale in public_locales:
+                return admin_locale
+            if admin_locale is not None:
+                session.pop("admin_locale", None)
         selected_locale = session.get("locale")
         if selected_locale in public_locales:
             return selected_locale
@@ -324,6 +331,9 @@ def create_app(config_overrides=None) -> Flask:
     #app.register_blueprint(admin_case_bp)
     
     app.register_blueprint(user_bp, url_prefix="/users/")
+    # Let forced password and identity changes run before the review question.
+    from mielenosoitukset_fi.access_review_reply_bp import require_holder_reply
+    app.before_request(require_holder_reply)
     app.register_blueprint(api_bp, url_prefix="/api/")
     app.register_blueprint(mcp_admin_bp)
     from mielenosoitukset_fi.users.hallinto_issuer_config import configure_hallinto_issuer

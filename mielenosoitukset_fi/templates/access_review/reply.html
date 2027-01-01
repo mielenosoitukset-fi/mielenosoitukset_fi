@@ -1,31 +1,40 @@
 {% extends 'base.html' %}
 {% block meta %}<meta name="robots" content="noindex, nofollow" />{% endblock %}
-{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/access_review_reply.css', v='20261123-card-1') }}">{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/access_review_reply.css', v='20261229-review-links') }}">{% endblock %}
 {% block title %}Tarvitsetko ylläpito-oikeuksiasi?{% endblock %}
 {% block content %}
 <main class="ar-page"><div class="ar-card">
   <h1>Tarvitsetko ylläpito-oikeuksiasi?</h1>
-  <p class="ar-lead">Mielenosoitukset.fi:n ylläpito-oikeudet tarkistetaan kuuden kuukauden välein. Mitään ei poisteta, ja oikeudet voi palauttaa myöhemmin.</p>
-  <p class="ar-holds"><strong>Tililläsi on:</strong> {{ holds|join(', ') or 'ylläpito-oikeudet' }}</p>
-  {% if current and current.reply %}<p class="ar-notice">Olet jo vastannut. Uusi vastaus korvaa vanhan.</p>{% endif %}
+  {% if overdue %}
+  <p class="ar-lead">Vastausaika päättyi {{ last_day }}. Ylläpito-oikeutesi ovat nyt poissa käytöstä. {% if not token and not answered %}Vastaa, jotta voit jatkaa sivuston käyttöä. {% endif %}Vain operatiivinen tiimi (OT) voi palauttaa oikeutesi.</p>
+  {% elif enforced and not answered %}
+  <p class="ar-lead">Vastaa viimeistään {{ last_day }} Suomen aikaa. Jos et vastaa ajoissa, ylläpito-oikeutesi menevät pois käytöstä. Silloin vain operatiivinen tiimi (OT) voi palauttaa ne.</p>
+  {% else %}
+  <p class="ar-lead">Tarkistamme ylläpito-oikeudet puolen vuoden välein. Käsittelemme vastauksesi ja päätämme oikeuksiesi jatkosta.</p>
+  {% endif %}
+  <p class="ar-holds"><strong>Tarkistettavat oikeudet</strong><br>{{ holds|join(', ') or 'Ylläpito-oikeudet' }}</p>
+  {% if answered %}<p class="ar-notice">Olet jo vastannut. Uusi vastaus korvaa vanhan.</p>{% endif %}
+  {% if current and current.situation == 'partial' %}<p class="ar-hint">Kun oikeutesi on rajattu, tarkista jäljellä olevat oikeudet. Jos tarvitset niitä kaikkia, valitse ”Tarvitsen oikeuksia ja käytän niitä” ja lähetä vastaus uudelleen.</p>{% endif %}
   {% if error %}<p class="ar-error" role="alert">{{ error }}</p>{% endif %}
-  <form method="post" action="{{ url_for('access_review_reply.reply_page', token=token) }}">
+  <form method="post" action="{{ url_for('access_review_reply.reply_page', token=token) if token else url_for('access_review_reply.holder_reply') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <div class="ar-options" role="radiogroup" aria-label="Tarvitsetko oikeuksia?">
       {% for key, label in options %}
       <div class="ar-option">
         <label class="ar-choice"><input type="radio" name="situation" value="{{ key }}" required {% if current and current.situation == key %}checked{% endif %}><span>{{ label }}</span></label>
         {% if key == 'partial' %}
-        <fieldset class="ar-extra"><legend>Mitkä oikeudet pidät?</legend>
-          <div class="ar-roles">{% for role, rlabel in role_labels.items() %}<label><input type="checkbox" name="roles" value="{{ role }}"> {{ rlabel }}</label>{% endfor %}</div>
+        <fieldset class="ar-extra"><legend>Mitä oikeuksia tarvitset?</legend>
+          <div class="ar-roles">{% for role, rlabel in role_labels.items() %}<label><input type="checkbox" name="roles" value="{{ role }}"{% if current and role in current.roles %} checked{% endif %}> {{ rlabel }}</label>{% endfor %}</div>
         </fieldset>
         {% elif key == 'inactive' %}
-        <div class="ar-extra"><label class="ar-field" for="ar-until">Poissa asti</label><input id="ar-until" type="date" name="until"></div>
+        <div class="ar-extra"><label class="ar-field" for="ar-until">Poissa asti</label><input id="ar-until" type="date" name="until" value="{{ current.until if current else '' }}"></div>
         {% endif %}
       </div>
       {% endfor %}
     </div>
-    <div class="ar-notes"><label for="ar-note">Lisätietoja (vapaaehtoinen)</label><textarea id="ar-note" name="note" rows="4" maxlength="500"></textarea></div>
+    <div class="ar-notes"><label for="ar-note">Lisätietoja (vapaaehtoinen)</label><textarea id="ar-note" name="note" rows="4" maxlength="500">{{ request.form.get('note', '') if error else current.note if not token and current and current.via == 'login' else '' }}</textarea></div>
     <button type="submit" class="ar-submit">Lähetä vastaus</button>
   </form>
+  {% if not token %}<p class="mt-3 mb-0"><a href="{{ url_for('users.auth.logout') }}">Kirjaudu ulos</a></p>{% endif %}
 </div></main>
 {% endblock %}

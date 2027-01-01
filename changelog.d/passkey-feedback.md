@@ -1,0 +1,1 @@
+- The login page shows when it is waiting for a passkey. If sign-in stops, you can retry or use your username and password.

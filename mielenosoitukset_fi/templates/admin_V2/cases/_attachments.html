@@ -1,0 +1,40 @@
+{% macro attachments(files, case_id) %}
+{% if files %}
+<div class="ticket-files">
+  <strong>{{ _('Liitteet') }}</strong>
+  <ul class="list-unstyled mb-0">
+    {% for file in files %}
+    <li class="ticket-file">
+      {% if file.filename %}
+      <div><bdi>{{ file.filename }}</bdi>
+        <div class="muted">{{ file.type }} · {{ file.size }}&nbsp;{{ _('tavua') }}</div>
+      </div>
+      {% endif %}
+      {% if file.status == 'available' %}
+      {% set url = url_for('admin_case.ticket_attachment', case_id=case_id, file_id=file.id) %}
+      <a class="btn btn-primary btn-sm" href="{{ url }}" download>{{ _('Lataa liite') }}<span class="visually-hidden"> {{ file.filename }}</span></a>
+      {% if file.type != 'text/plain' %}
+      <details>
+        <summary>{{ _('Esikatsele ensimmäistä sivua') if file.type == 'application/pdf' else _('Esikatsele') }}<span class="visually-hidden"> {{ file.filename }}</span></summary>
+        <img loading="lazy" src="{{ url }}?preview=1" alt="{{ file.filename }}">
+      </details>
+      {% endif %}
+      {% elif file.status == 'unknown' %}
+      <span>{{ _('Tämän viestin mahdollisista liitteistä ei ole tietoa.') }}</span>
+      {% elif file.status == 'mail_limit' %}
+      <span>{{ _('Viesti oli liian suuri. Sen sisältö ja liitteet eivät ole saatavilla.') }}</span>
+      {% elif file.status == 'count_limit' %}
+      <span>{{ _('Muut liitteet eivät ole saatavilla. Viestissä oli liian monta liitettä.') }}</span>
+      {% elif file.status == 'size_limit' %}
+      <span>{{ _('Liite ei ole saatavilla. Kokoraja ylittyi.') }}</span>
+      {% elif file.status == 'invalid' %}
+      <span>{{ _('Liite ei ole saatavilla. Tiedosto on vioittunut tai sen tyyppiä ei tueta.') }}</span>
+      {% else %}
+      <span>{{ _('Liite ei ole saatavilla.') }}</span>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+{% endmacro %}

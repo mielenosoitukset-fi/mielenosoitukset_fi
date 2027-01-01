@@ -58,15 +58,22 @@ body {
 
 .admin-sidebar-link:hover,
 .admin-sidebar-link:focus,
-.admin-sidebar-link.active {
+.admin-sidebar .nav-pills .admin-sidebar-link.active {
   border-radius: .375rem;
   color: var(--admin-workspace-blue-dark) !important;
   background: var(--admin-workspace-blue-soft);
 }
 
+#admin-language button[aria-pressed="true"] {
+  background: var(--admin-workspace-primary-bg);
+  border-color: var(--admin-workspace-primary-bg);
+  color: var(--admin-workspace-on-primary);
+}
+
+#admin-language button:focus-visible,
 .admin-sidebar-link:focus-visible,
 .admin-theme-toggle:focus-visible {
-  outline: 3px solid var(--admin-workspace-blue-soft);
+  outline: 2px solid var(--admin-workspace-blue);
   outline-offset: 2px;
 }
 
@@ -4917,4 +4924,28 @@ body .swal2-validation-message {
   .admin-notice-settings .btn,
   .admin-notice-settings .form-control { min-height: 44px; }
   .admin-notice-settings form > .d-flex > .btn { flex: 1 1 100%; }
+}
+
+.case-page .ticket-files {
+  min-width: 0;
+  margin-block-start: .5rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.case-page .ticket-file {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .5rem;
+  padding-block: .75rem;
+  border-top: 1px solid var(--admin-workspace-border);
+}
+.case-page .ticket-file > :is(details, span) { grid-column: 1 / -1; }
+.case-page .ticket-file summary { cursor: pointer; width: fit-content; padding-block: .4rem; }
+.case-page .ticket-file img { max-width: 100%; max-height: 60vh; }
+@media (max-width: 576px) {
+  .case-page .ticket-file > div { grid-column: 1 / -1; }
+  .case-page .ticket-file > a { grid-column: 2; grid-row: 2; align-self: start; z-index: 1; }
+  .case-page .ticket-file > details { grid-row: 2; }
+  .case-page .ticket-file > details > summary { max-width: calc(100% - 7rem); }
 }
