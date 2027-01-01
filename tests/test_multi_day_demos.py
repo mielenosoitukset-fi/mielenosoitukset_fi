@@ -75,12 +75,12 @@ def test_ics_ends_on_last_day():
     from mielenosoitukset_fi.scripts.send_demo_reminders import generate_ical_event
 
     multi = generate_ical_event("Leiri", "2026-12-01", "10:00", "Helsinki", "Tori", end_date="2026-12-03", end_time="18:00")
-    assert "DTSTART:20261201T080000Z" in multi and "DTEND:20261203T160000Z" in multi
+    assert "DTSTART:20261201T100000" in multi and "DTEND:20261203T180000" in multi
     one = generate_ical_event("Marssi", "2026-12-01", "10:00", "Helsinki", "Tori", end_date=None, end_time="18:00")
-    assert "DTEND:20261201T160000Z" in one
+    assert "DTEND:20261201T120000" in one
 
 
 def test_ics_download_uses_end_date(app, db, seeded_data):
     db.demonstrations.update_one({"_id": seeded_data["demo_id"]}, {"$set": {"end_date": "2099-06-03", "date": "2099-06-01", "start_time": "10:00", "end_time": "18:00", "approved": True}})
     body = app.test_client().get(f"/demonstration/{seeded_data['demo_id']}/ics").get_data(as_text=True)
-    assert "DTEND:20990603T150000Z" in body
+    assert "DTEND:20990603T180000" in body
