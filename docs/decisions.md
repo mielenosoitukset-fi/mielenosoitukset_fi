@@ -117,6 +117,8 @@ Related standing rules live in [AGENTS.md](../AGENTS.md),
 
 ## Authentication and sessions
 
+- **Coordination sign-in.** Use the existing Mielenosoitukset.fi account login for the coordination service. Give it a dedicated OIDC client for identity and session checks only. The service controls its own admission list. Production activation is separate.
+
 - **Admin access renewal (2026-12-29, Olivia).** Replace the 22 November automatic lapse rule. A timely reply preserves use during review. An unanswered deadline pauses use without deleting any role. The next sign-in requires a reply unless the holder already used the personal link. A late reply goes to the operational team (OT) alone, including for accounts normally reviewed by JoRy. Only a verified OT order bound to the current round and answer may reactivate access. Declining, requesting a subset or reporting absence never restores all rights. See [renewal operations](access-renewal.md).
 
 - **Isolated Hallinto issuer and browser revocation (2026-11-19).** Approved

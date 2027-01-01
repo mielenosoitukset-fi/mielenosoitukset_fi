@@ -1,0 +1,1 @@
+- Koordinaatio can use a separate Mielenosoitukset.fi sign-in client when enabled by the operator.

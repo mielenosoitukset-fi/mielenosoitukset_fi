@@ -24,13 +24,14 @@ PASSWORD = "synthetic-owner-fixture-only"
 
 
 @pytest.fixture
-def owner(app_factory, db):
+def owner(app_factory, db, request):
     subject = db.users.insert_one({
         "username": "hallinto-fixture-user", "username_canonical": "hallinto-fixture-user",
         "email": "fixture@example.test", "password_hash": generate_password_hash(PASSWORD),
         "active": True, "confirmed": True,
     }).inserted_id
     issuer = app_factory(HALLINTO_OIDC={
+        **getattr(request, "param", {}),
         "issuer": ISSUER, "client_id": CLIENT, "client_secret": SECRET, "redirect_uri": CALLBACK,
         "key_id": "fixture", "private_key": RSAKey.generate_key(2048, private=True).as_dict(private=True),
     })
@@ -917,3 +918,38 @@ def test_access_review_contact_requires_current_round_and_active_actor(owner, db
         assert contact(action="preview").status_code == 403
     finally:
         db.users.delete_one({"_id": target})
+
+
+COORD_CALLBACK = "https://coordination.mielenosoitukset.fi/auth/callback"
+COORD_AUTH = ("coordination", token_urlsafe(36))
+
+
+def test_coordination_requires_opt_in(owner):
+    browser = owner[0].test_client()
+    _login(browser)
+    _, params = _params()
+    params.update(client_id="coordination", redirect_uri=COORD_CALLBACK)
+    assert _authorize(browser, params).status_code == 400
+
+
+@pytest.mark.parametrize("owner", [{"coordination_client_secret": COORD_AUTH[1]}], indirect=True)
+def test_coordination_is_separate_from_hallinto(owner):
+    browser = owner[0].test_client()
+    _login(browser)
+    _identity(browser)
+    verifier, params = _params()
+    params.update(client_id="coordination", redirect_uri=COORD_CALLBACK)
+    result = _authorize(browser, params)
+    assert result.location.startswith(COORD_CALLBACK + "?")
+    code = parse_qs(urlsplit(result.location).query)["code"][0]
+    assert _exchange(browser, code, verifier, COORD_CALLBACK).status_code == 400
+    result = browser.post(PREFIX + "/token", base_url=ORIGIN, auth=COORD_AUTH, data={
+        "grant_type": "authorization_code", "code": code, "code_verifier": verifier,
+        "redirect_uri": COORD_CALLBACK,
+    })
+    keys = browser.get(PREFIX + "/jwks", base_url=ORIGIN).json
+    claims = jwt.decode(result.json["id_token"], KeySet.import_key_set(keys), algorithms=["RS256"]).claims
+    assert claims["aud"] == ["coordination"]
+    assert claims["sub"] == owner[1]
+    assert _opacity(browser, claims, COORD_AUTH).json == {"active": True}
+    assert _accounts(browser, claims, "search", {"query": "example"}, COORD_AUTH).status_code == 401

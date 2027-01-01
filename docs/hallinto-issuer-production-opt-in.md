@@ -71,3 +71,18 @@ procedure.
 
 This change implements opt-in only. It provisions no production credentials,
 state, routing, service or user grant.
+
+## Optional coordination client
+
+After deploying issuer support everywhere, provision a separate random
+base64url secret (32 random bytes or more, 43–128 characters without padding)
+as `coordination_client_secret` in the protected JSON. Deliver the same value
+to the coordination process over the secret store. Restart issuer workers.
+The only callback for client `coordination` is
+`https://coordination.mielenosoitukset.fi/auth/callback`. Use openid, S256
+and client_secret_basic. Allow the service to reach /token, /jwks and
+/session under the issuer prefix. Keep administrative APIs restricted.
+POST /session takes JSON sub and sid from the validated ID token and
+returns an active boolean. Reject failures and inactive sessions.
+Smoke-test both clients. Removing the field and restarting disables
+coordination exchanges and session checks without rotating Hallinto keys.
