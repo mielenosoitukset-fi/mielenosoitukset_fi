@@ -1,0 +1,1 @@
+- Admin: a long stored value in a background job's change list no longer makes the whole page scroll sideways; the table scrolls inside its own panel.
