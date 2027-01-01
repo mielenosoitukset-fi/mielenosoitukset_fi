@@ -258,6 +258,20 @@ fi
 
 echo "Deployed ${expected_sha} to Flask with a verified graceful worker reload."
 
+# Read only the feature switches and scheduler registration, as the service user.
+# A missing diagnostic must never interrupt a healthy release or rollback.
+if [[ "$repo_dir" == /var/www/mielenosoitukset_fi && "$rollback" == false ]]; then
+  if ! timeout 15s runuser -u www-data -- "$production_python" scripts/access_review.py status 2>/dev/null |
+    "$production_python" -I -c '
+import json, sys
+data = json.load(sys.stdin)
+fields = "enforced mail reminders scheduler reminder_job mail_job enrolled".split()
+print("Access review readiness: " + " ".join(f"{key}={data.get(key) is True}" for key in fields))
+' 2>/dev/null; then
+    echo "Access review readiness unavailable" >&2
+  fi
+fi
+
 if [[ "$skip_public" == true ]]; then
   echo "production_deploy.sh: skipping the public host and API (--skip-public)" >&2
 elif [[ -x "$repo_dir/deploy/release_public.sh" ]]; then
