@@ -266,6 +266,11 @@ Related standing rules live in [AGENTS.md](../AGENTS.md),
 
 ## Operations
 
+- **Hallinto tasks on the moderation homepage (2027-01-01, Olivia).** Full
+  admins need to see their pending work across services. Show personal and
+  shared tasks separately using the matching Hallinto browser session.
+  Case details and all decisions stay in Hallinto.
+
 - **Moderation inbox as admin home (2027-01-01, Olivia).** Put actionable cases
   before statistics on the dashboard so recent replies to older cases and overdue
   reviews surface together. Keep the existing city review queue and tools.

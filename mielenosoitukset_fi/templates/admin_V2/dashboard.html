@@ -10,6 +10,9 @@
     _('Admin-paneeli'),
     []
   ) }}
+  {% if is_admin_user and current_user.has_full_permissions() and config.get('HALLINTO_URL') %}
+  {% include 'admin_V2/cases/_hallinto_tasks.html' %}
+  {% endif %}
   {% if inbox %}
   {% include 'admin_V2/cases/_inbox.html' %}
   {% endif %}
