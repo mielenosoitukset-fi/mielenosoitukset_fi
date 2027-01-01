@@ -45,6 +45,7 @@ def test_close_as_duplicate_links_original_case(app, db, seeded_data):
     assert response.status_code == 200, response.get_json()
     doc = db.cases.find_one({"_id": case_id})
     entry = doc["case_history"][-1]
+    assert doc["meta"]["closed_at"] == doc["updated_at"]
     assert entry["mech_action"] == "close_case"
     assert entry["metadata"]["duplicate_of_case_id"] == str(original)
     assert entry["metadata"]["reason"] == "Kaksoiskappale: #777001 – Sama ilmoitus"
@@ -53,7 +54,7 @@ def test_close_as_duplicate_links_original_case(app, db, seeded_data):
     assert f"/admin/case/{original}/" in page and "Avaa alkuperäinen tapaus" in page
 
     assert client.post(f"/admin/case/{case_id}/reopen/", json={"reason": "Ei sittenkään"}).status_code == 200
-    assert "closed_reason" not in db.cases.find_one({"_id": case_id})["meta"]
+    assert not {"closed_at", "closed_reason"}.intersection(db.cases.find_one({"_id": case_id})["meta"])
 
 
 def test_duplicate_needs_a_real_other_case(app, db, seeded_data):
