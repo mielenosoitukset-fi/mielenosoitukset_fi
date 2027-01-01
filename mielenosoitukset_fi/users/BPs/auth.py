@@ -13,7 +13,10 @@ from flask import (
     current_app,
     session,
     make_response,
+    abort,
 )
+from urllib.parse import urlsplit
+from werkzeug.exceptions import RequestEntityTooLarge
 from flask_login import login_user, logout_user, login_required, current_user
 from flask_babel import gettext as _
 
@@ -31,6 +34,7 @@ from mielenosoitukset_fi.utils.auth import (
 from mielenosoitukset_fi.utils.flashing import flash_message
 from mielenosoitukset_fi.utils import invite_tokens
 from mielenosoitukset_fi.utils.helpers import is_strong_password
+from mielenosoitukset_fi.utils.mail_links import mail_url_for
 from mielenosoitukset_fi.utils.validators import (
     is_reserved_identity_name,
     normalize_email,
@@ -476,7 +480,7 @@ def verify_emailer(email, username):
 
     """
     token = generate_confirmation_token(email)
-    confirmation_url = url_for("users.auth.confirm_email", token=token, _external=True)
+    confirmation_url = mail_url_for("users.auth.confirm_email", token=token)
     email_sender.queue_email(
         template_name="registration_confirmation_email.html",
         subject=email_subject("Vahvista rekisteröitymisesi"),
@@ -1080,6 +1084,18 @@ def _check(safe_next_page, request):
     else:
         return None, False
 
+def _is_cross_site_post():
+    """True when the request headers name another site as the sender.
+
+    Requests with neither header (scripts, apps) pass.
+    """
+    fetch_site = request.headers.get("Sec-Fetch-Site")
+    if fetch_site:
+        return fetch_site == "cross-site"
+    origin = request.headers.get("Origin")
+    return bool(origin) and urlsplit(origin).netloc != request.host
+
+
 @auth_bp.route("/login", methods=["GET", "POST"])
 def login():
     """Verify password or pending MFA proof, then establish the login session."""
@@ -1088,6 +1104,9 @@ def login():
         response = current_app.make_response(handle_action(_get_mongo(), request.get_json(silent=True)))
         response.headers["Cache-Control"] = "no-store"
         return response
+    # The sign-in form is posted from this site; the JSON actions above check that themselves.
+    if request.method == "POST" and _is_cross_site_post():
+        abort(403)
     # A GET starts a new sign-in, so only its own ``next`` counts; an older
     # stored target must not leak into it. A POST may fall back to the target
     # saved when its login page was shown (only the legacy Flask page stores
@@ -1318,6 +1337,8 @@ def forced_pwd_reset():
             log_entry["changed"] = True
             current_user.forced_pwd_reset = False
             current_user.save()
+            if reset_invalidation_enabled():
+                _end_other_sessions()
             mongo.password_changes.insert_one(log_entry)
             flash_message("Salasana on vaihdettu onnistuneesti.", "success")
         except Exception as e:
@@ -1910,9 +1931,7 @@ def password_reset_request():
         user = _find_user_by_email(email)
         if user:
             token = generate_reset_token(email)
-            reset_url = url_for(
-                "users.auth.password_reset", token=token, _external=True
-            )
+            reset_url = mail_url_for("users.auth.password_reset", token=token)
             try:
                 email_sender.queue_email(
                     template_name="password_reset_email.html",
@@ -1930,6 +1949,9 @@ def password_reset_request():
     return render_template("users/auth/password_reset_request.html")
 
 
+MAX_PROFILE_REQUEST_BYTES = 14 * 1024 * 1024
+
+
 @auth_bp.route("/api/v2/user_profile", methods=["GET", "POST"])
 @login_required
 def user_profile():
@@ -1944,7 +1966,12 @@ def user_profile():
     user = current_user
 
     if request.method == "POST":
-        data = request.get_json(silent=True)
+        # Request size limit: a 10 MB picture as base64 plus the bio.
+        request.max_content_length = MAX_PROFILE_REQUEST_BYTES
+        try:
+            data = request.get_json(silent=True)
+        except RequestEntityTooLarge:
+            data = None
         if not isinstance(data, dict):
             return jsonify(
                 {"status": "error", "message": _("Virheellinen pyyntö.")}
@@ -2046,6 +2073,16 @@ def _reset_token_spent(token: str, token_hash: str) -> bool:
         )
         return True
     return False
+
+
+def _end_other_sessions():
+    """End every other session of the signed-in user; keep this one signed in."""
+    epoch_doc = mongo.users.find_one_and_update(
+        {"_id": current_user._id}, {"$inc": {"auth_epoch": 1}},
+        return_document=ReturnDocument.AFTER, projection={"auth_epoch": 1},
+    )
+    if epoch_doc:
+        session["auth_epoch"] = epoch_doc.get("auth_epoch", 0)
 
 
 def _reset_link_state(token):
@@ -2331,13 +2368,7 @@ def api_change_password():
 
     # actually change & log
     current_user._change_password(new)
-    # End every other session; keep this one signed in.
-    epoch_doc = mongo.users.find_one_and_update(
-        {"_id": current_user._id}, {"$inc": {"auth_epoch": 1}},
-        return_document=ReturnDocument.AFTER, projection={"auth_epoch": 1},
-    )
-    if epoch_doc:
-        session["auth_epoch"] = epoch_doc.get("auth_epoch", 0)
+    _end_other_sessions()
     mongo.password_changes.insert_one({
         "user_id": current_user._id,
         "datetime": utcnow(),

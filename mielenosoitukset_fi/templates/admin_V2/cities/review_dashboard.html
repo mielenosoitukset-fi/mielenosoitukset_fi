@@ -14,7 +14,8 @@
   ) %}
     {% if can_list_demos %}<a class="admin-page-hero__action" href="{{ url_for('admin_demo.demo_control') }}">{{ _('Kaikki mielenosoitukset') }}</a>{% endif %}
   {% endcall %}
-  <div class="admin-data-view">
+  {% if inbox %}{% include 'admin_V2/cases/_inbox.html' %}{% endif %}
+  <div class="admin-data-view" id="city-reviews">
     <header class="admin-data-view__header admin-result-summary">
       <h2>{{ _('Odottaa käsittelyä') }}</h2>
       <span>{{ _('Näytetään %(first)s–%(last)s / %(total)s', first=queue.first, last=queue.last, total=queue.total) }}</span>
@@ -44,9 +45,9 @@
     {% else %}<div class="admin-empty-state"><strong>{{ _('Ei käsittelyä odottavia ilmoituksia') }}</strong><p>{{ _('Jono sisältää vain ilmoitukset, joihin sinulla on käyttöoikeus.') }}</p></div>{% endif %}
     {% if queue.pages > 1 %}
     <nav class="admin-pagination" aria-label="{{ _('Sivutus') }}">
-      {% if queue.page > 1 %}<a class="btn btn-outline-secondary" href="{{ url_for('admin.admin_dashboard', page=queue.page - 1) }}">{{ _('Edellinen') }}</a>{% endif %}
+      {% if queue.page > 1 %}<a class="btn btn-outline-secondary" href="{{ url_for('admin.admin_dashboard', page=queue.page - 1, _anchor='city-reviews') }}">{{ _('Edellinen') }}</a>{% endif %}
       <span>{{ _('Sivu %(page)s / %(pages)s', page=queue.page, pages=queue.pages) }}</span>
-      {% if queue.page < queue.pages %}<a class="btn btn-outline-secondary" href="{{ url_for('admin.admin_dashboard', page=queue.page + 1) }}">{{ _('Seuraava') }}</a>{% endif %}
+      {% if queue.page < queue.pages %}<a class="btn btn-outline-secondary" href="{{ url_for('admin.admin_dashboard', page=queue.page + 1, _anchor='city-reviews') }}">{{ _('Seuraava') }}</a>{% endif %}
     </nav>{% endif %}
   </div>
 </section>

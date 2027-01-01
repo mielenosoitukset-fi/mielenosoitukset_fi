@@ -20,6 +20,7 @@ from flask_babel import gettext as _
 from flask_login import current_user, login_required
 from mielenosoitukset_fi.users.models import User
 from mielenosoitukset_fi.utils.flashing import flash_message
+from mielenosoitukset_fi.utils.mail_links import mail_url_for
 from mielenosoitukset_fi.utils.validators import valid_email, normalize_email
 from mielenosoitukset_fi.utils.wrappers import (
     admin_required,
@@ -532,17 +533,15 @@ def invite_to_organization(invitee_email, organization_id):
                         new_invitation[key] = existing[key]
 
         if token:
-            invite_url = url_for(
+            invite_url = mail_url_for(
                 "users.user_orgs.join_invite",
                 organization_id=organization_id,
                 token=token,
-                _external=True,
             )
         else:
-            invite_url = url_for(
+            invite_url = mail_url_for(
                 "users.user_orgs.accept_invite",
                 organization_id=organization_id,
-                _external=True,
             )
         email_sender.queue_email(
             template_name="invite_to_organization.html",

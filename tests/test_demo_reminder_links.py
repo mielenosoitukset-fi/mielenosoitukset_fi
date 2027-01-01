@@ -58,7 +58,7 @@ def test_invite_survives_a_failed_series_lookup(app, db, user_client, seeded_dat
     monkeypatch.setitem(view.__globals__, "create_notification", lambda **kwargs: links.append(kwargs["link"]))
     monkeypatch.setitem(app.extensions, "socketio", SimpleNamespace(emit=lambda *args, **kwargs: None))
     demo_id = seeded_data["demo_id"]
-    friend_id = ObjectId()
+    friend_id = seeded_data["friend_id"]
     response = user_client.post(f"/api/demonstrations/{demo_id}/invite", json={"friend_ids": [str(friend_id)]})
     assert response.status_code == 200, response.get_data(as_text=True)[:300]
     assert links == [f"/demonstration/{demo_id}"]

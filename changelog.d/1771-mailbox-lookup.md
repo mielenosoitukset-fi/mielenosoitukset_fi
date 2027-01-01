@@ -1,0 +1,1 @@
+- Administrators can check the original support mailbox from an older message or reply and preview or download its attachments without reimporting the email.

@@ -16,14 +16,24 @@ def _user(db):
     return db.users.find_one({"email": "alice@example.test"})
 
 
-def test_reset_records_password_changed_at_without_touching_sessions_by_default(
+def test_reset_records_password_changed_at_and_ends_sessions_by_default(
     client, db, seeded_data
 ):
     epoch = _user(db).get("auth_epoch", 0)
     _reset(client, seeded_data["reset_token"])
     user = _user(db)
     assert user["password_changed_at"] is not None
-    assert user.get("auth_epoch", 0) == epoch  # flag off: sessions stay valid
+    assert user.get("auth_epoch", 0) == epoch + 1
+
+
+def test_flag_off_leaves_the_session_epoch(app, client, db, seeded_data):
+    app.config["INVALIDATE_ON_PASSWORD_RESET"] = "off"
+    try:
+        epoch = _user(db).get("auth_epoch", 0)
+        _reset(client, seeded_data["reset_token"])
+        assert _user(db).get("auth_epoch", 0) == epoch
+    finally:
+        app.config.pop("INVALIDATE_ON_PASSWORD_RESET", None)
 
 
 def test_flag_on_ends_existing_sessions_after_a_reset(app, client, db, seeded_data):
@@ -53,14 +63,20 @@ def test_flag_on_refuses_reset_link_issued_before_the_last_change(
         app.config.pop("INVALIDATE_ON_PASSWORD_RESET", None)
 
 
-def test_flag_off_keeps_older_reset_links_working(client, db, seeded_data):
-    db.users.update_one(
-        {"email": "alice@example.test"},
-        {"$set": {"password_changed_at": datetime.now(timezone.utc) + timedelta(seconds=5)}},
-    )
-    before = _user(db)["password_hash"]
-    _reset(client, seeded_data["reset_token"])
-    assert _user(db)["password_hash"] != before
+def test_flag_off_keeps_older_reset_links_working(app, client, db, seeded_data):
+    app.config["INVALIDATE_ON_PASSWORD_RESET"] = "off"
+    try:
+        db.users.update_one(
+            {"email": "alice@example.test"},
+            {"$set": {"password_changed_at": datetime.now(timezone.utc) + timedelta(seconds=5)}},
+        )
+        before = _user(db)["password_hash"]
+        _reset(client, seeded_data["reset_token"])
+        assert _user(db)["password_hash"] != before
+    finally:
+        app.config.pop("INVALIDATE_ON_PASSWORD_RESET", None)
+
+
 
 
 def test_accounts_without_the_field_behave_as_before(app, client, db, seeded_data):
@@ -98,9 +114,13 @@ def test_flag_on_signs_out_a_session_opened_before_the_reset(app, client, user_c
         app.config.pop("INVALIDATE_ON_PASSWORD_RESET", None)
 
 
-def test_flag_off_leaves_a_session_opened_before_the_reset_signed_in(client, user_client, db, seeded_data):
+def test_flag_off_leaves_a_session_opened_before_the_reset_signed_in(app, client, user_client, db, seeded_data):
     assert user_client.get("/api/session").get_json()["authenticated"] is True
-    before = _user(db)["password_hash"]
-    _reset(client, seeded_data["reset_token"])
-    assert _user(db)["password_hash"] != before
-    assert user_client.get("/api/session").get_json()["authenticated"] is True
+    app.config["INVALIDATE_ON_PASSWORD_RESET"] = "off"
+    try:
+        before = _user(db)["password_hash"]
+        _reset(client, seeded_data["reset_token"])
+        assert _user(db)["password_hash"] != before
+        assert user_client.get("/api/session").get_json()["authenticated"] is True
+    finally:
+        app.config.pop("INVALIDATE_ON_PASSWORD_RESET", None)

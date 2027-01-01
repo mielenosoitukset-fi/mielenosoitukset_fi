@@ -5,13 +5,19 @@
 {% block main_content %}
 <div class="admin-page admin-workspace admin-dashboard-shell">
   {{ admin_page_hero(
-    _('Hallintapaneeli'),
-    _('Palvelun tilannekuva, sisällönhallinta ja sinulle sallitut ylläpitotyökalut yhdessä paikassa.'),
+    _('Käsittelyjono') if inbox else _('Hallintapaneeli'),
+    _('Näet ensin myöhässä olevat tapaukset, kiireelliset pyynnöt ja ilmoittajien vastaukset.') if inbox else _('Palvelun tilannekuva, sisällönhallinta ja sinulle sallitut ylläpitotyökalut yhdessä paikassa.'),
     _('Admin-paneeli'),
     []
   ) }}
+  {% if is_admin_user and current_user.has_full_permissions() and config.get('HALLINTO_URL') %}
+  {% include 'admin_V2/cases/_hallinto_tasks.html' %}
+  {% endif %}
+  {% if inbox %}
+  {% include 'admin_V2/cases/_inbox.html' %}
+  {% endif %}
   {% if is_admin_user %}
-  <div class="dashboard-grid">
+  <div class="dashboard-grid" id="overview">
     <section class="main-panel admin-panel">
       <header class="live-header">
         <div>

@@ -51,7 +51,7 @@ hashes, JWTs or Fernet tokens, and every non-id value of the credential collecti
 `demo_cancellation_tokens`, `demo_submission_tokens`, `contact_form_tokens`,
 `hallinto_sessions`, `oauth_authorization_codes`, `erasure_identity_seals`,
 `hallinto_oidc_codes`, `hallinto_login_markers`).
-Any object with `is_private: true` (a private organizer) has every string except ids and codes replaced by `[henkilötieto]` in new events (Python and Go; existing rows are left as they are).
+Organiser details stay readable only for an organiser that is linked to an organisation and not marked private. Every other string in an organiser entry, or in any object with `is_private: true`, is replaced by `[henkilötieto]` at any depth, except ids and codes. This applies to new events; existing rows are left as they are.
 Long strings are cut at 300 characters, lists at 50 items. Both services run
 the same redaction vectors (`go-api/testdata/audit_redaction.json`).
 

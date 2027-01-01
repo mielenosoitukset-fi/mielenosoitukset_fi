@@ -184,3 +184,27 @@ func TestAuditRedactMasksPrivateOrganizers(t *testing.T) {
 		}
 	}
 }
+
+func TestAuditRedactMasksOrganiserDetailsAtEveryLevel(t *testing.T) {
+	unlinked := bson.M{"name": "Testi Henkilö", "email": "testi@example.test"}
+	private := bson.D{{Key: "name", Value: "Malli Toinen"}, {Key: "organization_id", Value: "o2"}, {Key: "is_private", Value: true},
+		{Key: "social_media_links", Value: bson.M{"web": "https://example.test/malli"}}, {Key: "aliases", Value: bson.A{"Malli Kolmas"}}}
+	public := bson.M{"name": "Julkinen yhdistys", "organization_id": "o1"}
+	for _, change := range []bson.M{
+		{"organizers": bson.A{unlinked, private, public}},
+		{"organizers": bson.A{"Testi Henkilö"}},
+		{"$push": bson.M{"organizers": bson.M{"$each": bson.A{unlinked, private}}}},
+		{"$set": bson.M{"organizers.0": unlinked, "organizers.1.name": "Testi Henkilö"}},
+	} {
+		text := fmt.Sprintf("%v", auditRedact(change, auditRedactMode{}, "", 0))
+		for _, leak := range []string{"Testi Henkilö", "testi@example.test", "Malli Toinen", "example.test/malli", "Malli Kolmas"} {
+			if strings.Contains(text, leak) {
+				t.Fatalf("organiser detail leaked %q: %s", leak, text)
+			}
+		}
+	}
+	kept := fmt.Sprintf("%v", auditRedact(bson.M{"organizers": bson.A{public}}, auditRedactMode{}, "", 0))
+	if !strings.Contains(kept, "Julkinen yhdistys") {
+		t.Fatalf("linked public organiser must stay readable: %s", kept)
+	}
+}

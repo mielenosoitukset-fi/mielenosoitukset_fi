@@ -2,6 +2,12 @@
 
 Newest first. Decision, evidence, main alternative.
 
+- **2027-01-01: The lab scripts get a `--target-user` option.** While a target
+  is timed, its host runs as the build user, and the build directory holds
+  builds only, each named by its commit (`scripts/perf/README.md`). No target,
+  budget or measurement definition changes. Evidence: the lab script tests; no
+  timed run yet. Alternative: keep the runner's user for the host, rejected
+  because a build and its host should run as the same user.
 - **2026-12-20: Organization route ceiling raised from 105.2 to 105.7 KiB.**
   PR #1687 (image variants) was merged over the ceiling by maintainer
   exception, KRH decision KRH/2026/PAT/000001. The plain JSON import of the

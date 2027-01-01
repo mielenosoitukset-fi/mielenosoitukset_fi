@@ -14,13 +14,16 @@
 // - mirrorUrl is a separate local origin, as cdn2 is a separate host, that
 //   answers the mirrored files (lib/mirror.mjs) with cdn2's caching headers.
 //
+// `targetUser` starts the host as another user of this machine, through sudo:
+// on the lab runner, the user that built it.
+//
 // The fixture data is synthetic. Event titles carry FIXTURE_MARK so a check can
 // tell server-rendered event text from shell copy.
 import { createServer, request } from 'node:http';
 import { createGzip, gzipSync } from 'node:zlib';
 import { mirroredUrl, siteMirror, siteUrlRewriter } from '../lib/mirror.mjs';
-import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { chmodSync, closeSync, constants, copyFileSync, existsSync, fstatSync, mkdtempSync, openSync, readFileSync, readSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -31,16 +34,22 @@ export const FIXTURE_MARK = 'Velocity-testitapahtuma';
 /**
  * The commit an app root was built from: its git checkout's HEAD, or else the
  * .lab-commit file a lab runner's build user writes after building an
- * unpacked commit (a full commit id), or null.
+ * unpacked commit (a full commit id), or null. With `unpacked`, only that file
+ * is read, and only when it is a regular file of the expected size.
  */
-export function appCommit(appRoot) {
-  try {
+export function appCommit(appRoot, { unpacked = false } = {}) {
+  if (!unpacked) try {
     return execFileSync('git', ['-C', appRoot, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   } catch { /* not a checkout */ }
+  let file;
   try {
-    const sha = readFileSync(join(appRoot, '.lab-commit'), 'utf8').trim();
+    file = openSync(join(appRoot, '.lab-commit'), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    const stat = fstatSync(file);
+    if (!stat.isFile() || stat.size > 64) return null;
+    const bytes = Buffer.alloc(64);
+    const sha = bytes.toString('utf8', 0, readSync(file, bytes, 0, 64, 0)).trim();
     return /^[0-9a-f]{40}$/.test(sha) ? sha : null;
-  } catch { return null; }
+  } catch { return null; } finally { if (file !== undefined) closeSync(file); }
 }
 export const FIXTURE_IDS = {
   plain: '6750aa000000000000000001',
@@ -166,7 +175,52 @@ export function assertLoopbackUrls(urls) {
   }
 }
 
-export async function startStack({ appRoot, repoRoot = appRoot }) {
+const fixtures = dirname(fileURLToPath(import.meta.url));
+
+/** The command prefix that runs a program as another user, with none of the caller's environment. */
+const asUser = (user, env = {}) => ['-n', '-H', '-u', user, '--', '/usr/bin/env', '-i', ...Object.entries(env).map(([name, value]) => `${name}=${value}`)];
+
+/**
+ * Connections in the log loopback-only.mjs writes, oldest first. A line that
+ * is not one of its records counts as a connection to "unreadable", so the run
+ * is still voided. At most the first MiB is read.
+ */
+export function readRefusedLog(path) {
+  const LIMIT = 1024 * 1024;
+  let text;
+  let file;
+  try {
+    file = openSync(path, 'r');
+    const bytes = Buffer.alloc(Math.min(fstatSync(file).size, LIMIT));
+    text = bytes.toString('utf8', 0, readSync(file, bytes, 0, bytes.length, 0));
+  } catch (error) {
+    if (error.code === 'ENOENT') return [];
+    return [{ at: null, host: 'unreadable', port: null }];
+  } finally { if (file !== undefined) closeSync(file); }
+  return text.split('\n').filter(line => line.trim()).map(line => {
+    try {
+      const { at, host, port } = JSON.parse(line);
+      if (typeof host === 'string') return { at: String(at).slice(0, 40), host: host.slice(0, 255), port: Number(port) || null };
+    } catch { /* not a record */ }
+    return { at: null, host: 'unreadable', port: null };
+  });
+}
+
+/** Throws unless this user may start this Node as `user`, an ordinary user other than this one. */
+function assertTargetUser(user) {
+  if (!/^[a-z_][a-z0-9_-]{0,31}$/.test(user)) throw new Error(`"${user}" is not a plain user name`);
+  const probe = spawnSync('sudo', [...asUser(user), process.execPath, '-p', '`${process.version} ${process.geteuid()}`'], { cwd: '/', encoding: 'utf8', timeout: 15_000 });
+  const [version, uid] = (probe.stdout ?? '').trim().split(' ');
+  if (probe.status !== 0 || version !== process.version || !/^\d+$/.test(uid)) {
+    throw new Error(`Cannot run ${process.execPath} as ${user}, so the host is not started: ${(probe.error?.message ?? probe.stderr).trim() || `exit ${probe.status}`}`);
+  }
+  if (Number(uid) === 0 || Number(uid) === process.geteuid()) {
+    throw new Error(`${user} is ${Number(uid) === 0 ? 'root' : 'the user running this'}: give another ordinary user`);
+  }
+}
+
+export async function startStack({ appRoot, repoRoot = appRoot, targetUser = null }) {
+  if (targetUser !== null) assertTargetUser(targetUser);
   // Read (and hash-check) the mirrored files first: a failure here starts nothing.
   const mirror = siteMirror(repoRoot);
   const manifest = join(appRoot, 'frontend/dist/client/.vite/manifest.json');
@@ -184,20 +238,36 @@ export async function startStack({ appRoot, repoRoot = appRoot }) {
   const upstreams = { PUBLIC_API_BASE: `${apiUrl}/api`, PUBLIC_API_LOCAL: `${apiUrl}/api`, SESSION_URL: `${apiUrl}/api/session` };
   assertLoopbackUrls(upstreams);
   const refusedLog = join(scratch, 'refused-connections.ndjson');
-  const guard = pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), 'loopback-only.mjs')).href;
-  const child = spawn(process.execPath, ['--import', guard, join(appRoot, 'frontend/server.mjs')], {
-    env: {
-      PATH: process.env.PATH, APP_PORT: String(port), APP_ADDR: '127.0.0.1',
-      APP_ORIGIN: 'https://mielenosoitukset.fi', ...upstreams, STATIC_DIR: join(appRoot, 'mielenosoitukset_fi/static'),
-      PUBLIC_LOCKDOWN_OVERRIDE_FILE: join(scratch, 'no-override'), TZ: 'Europe/Helsinki',
-      PERF_REFUSED_CONNECTIONS_LOG: refusedLog,
-    },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  /** Connections the host tried to open to other than loopback addresses, oldest first. */
-  const refusedConnections = () => {
-    try { return readFileSync(refusedLog, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line)); } catch { return []; }
+  const env = {
+    PATH: process.env.PATH, APP_PORT: String(port), APP_ADDR: '127.0.0.1',
+    APP_ORIGIN: 'https://mielenosoitukset.fi', ...upstreams, STATIC_DIR: join(appRoot, 'mielenosoitukset_fi/static'),
+    PUBLIC_LOCKDOWN_OVERRIDE_FILE: join(scratch, 'no-override'), TZ: 'Europe/Helsinki',
+    PERF_REFUSED_CONNECTIONS_LOG: refusedLog,
   };
+  const server = join(appRoot, 'frontend/server.mjs');
+  let child;
+  if (targetUser === null) {
+    const guard = pathToFileURL(join(fixtures, 'loopback-only.mjs')).href;
+    child = spawn(process.execPath, ['--import', guard, server], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  } else {
+    // The other user may not be able to read this checkout, so it gets copies
+    // it can read but not change, and a log it can only append to or empty
+    // (the directory stays this user's). Modes are set whatever the umask is.
+    for (const name of ['loopback-only.mjs', 'loopback.mjs', 'host-supervisor.mjs']) {
+      copyFileSync(join(fixtures, name), join(scratch, name));
+      chmodSync(join(scratch, name), 0o644);
+    }
+    writeFileSync(refusedLog, '');
+    chmodSync(refusedLog, 0o666);
+    chmodSync(scratch, 0o755);
+    // This user may not signal the other user's processes, so the supervisor
+    // stops the host when its stdin closes, which also happens if the harness dies.
+    child = spawn('sudo', [...asUser(targetUser, env), process.execPath, join(scratch, 'host-supervisor.mjs'),
+      pathToFileURL(join(scratch, 'loopback-only.mjs')).href, server], { cwd: '/', stdio: ['pipe', 'pipe', 'pipe'] });
+    child.stdin.on('error', () => { /* it has ended */ });
+  }
+  /** Connections the host tried to open to other than loopback addresses, oldest first. */
+  const refusedConnections = () => readRefusedLog(refusedLog);
   let output = '';
   child.stdout.on('data', chunk => { output += chunk; });
   child.stderr.on('data', chunk => { output += chunk; });
@@ -210,12 +280,22 @@ export async function startStack({ appRoot, repoRoot = appRoot }) {
   const running = () => child.exitCode === null && child.signalCode === null;
   // If the harness exits without calling stop (process.exit, an uncaught
   // error), the host must not outlive it. An exit handler cannot wait, so it kills.
-  const orphanGuard = () => { if (running()) child.kill('SIGKILL'); };
+  // A host under another user is stopped by its supervisor, as its stdin closes.
+  const orphanGuard = () => { if (running() && targetUser === null) child.kill('SIGKILL'); };
   process.once('exit', orphanGuard);
   // Only the processes and servers started here are stopped, by handle, never by pattern.
   const stop = async () => {
     process.off('exit', orphanGuard);
-    if (running()) {
+    if (running() && targetUser !== null) {
+      // The supervisor gives the host 5 s, then kills its process group.
+      const exited = new Promise(resolve => child.once('exit', () => resolve('exited')));
+      child.stdin.end();
+      if (await Promise.race([exited, new Promise(resolve => setTimeout(resolve, 15_000, 'timeout'))]) === 'timeout') {
+        process.stderr.write(`moso-perf: the host running as ${targetUser} did not stop within 15 s\n`);
+        child.unref();
+        for (const stream of child.stdio) stream?.destroy();
+      }
+    } else if (running()) {
       // The host's graceful close waits for open connections; give it 5 s, then kill it.
       const exited = new Promise(resolve => child.once('exit', () => resolve('exited')));
       child.kill('SIGTERM');
@@ -306,7 +386,9 @@ export async function startStack({ appRoot, repoRoot = appRoot }) {
       incoming.pipe(upstream);
     });
     const compressedUrl = await listen(proxy);
-    return { baseUrl, compressedUrl, mirrorUrl: mirrorBase, apiUrl: `${apiUrl}/api`, pid: child.pid, output: () => output,
+    return { baseUrl, compressedUrl, mirrorUrl: mirrorBase, apiUrl: `${apiUrl}/api`,
+      // Under another user the child here is sudo, not the host.
+      pid: targetUser === null ? child.pid : null, output: () => output,
       mirrorLog: () => ({ served: mirrorLog.served, missing: Object.fromEntries(mirrorLog.missing) }), refusedConnections, stop };
   } catch (error) {
     await stop();

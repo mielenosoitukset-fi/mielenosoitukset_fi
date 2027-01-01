@@ -25,6 +25,7 @@ from datetime import datetime, timezone
 from bson import ObjectId
 
 from mielenosoitukset_fi.utils.logger import logger
+from mielenosoitukset_fi.utils.mail_links import mail_url_for
 from mielenosoitukset_fi.utils.time_utils import utcnow
 from mielenosoitukset_fi.emailer.environment import email_subject
 
@@ -291,8 +292,6 @@ def hallinto_update(db, case_id, action, *, reason, message, actor, base_url, em
     reject go through the one decision service; escalate moves an OT case to
     Johtoryhmä. The case must still be at OT or Johtoryhmä level and pending.
     """
-    from flask import url_for
-
     from mielenosoitukset_fi.demonstrations.decisions import apply_demo_decision
     from mielenosoitukset_fi.utils import case_reasons
 
@@ -333,7 +332,7 @@ def hallinto_update(db, case_id, action, *, reason, message, actor, base_url, em
             db, str(demo["_id"]), decision,
             actor={"user_id": actor["id"], "username": actor["name"], "via": "hallinto_escalation"},
             source="hallinto_escalation", email_sender=email_sender,
-            public_url=url_for("demonstration_detail", demo_id=str(demo["_id"]), _external=True),
+            public_url=mail_url_for("demonstration_detail", demo_id=str(demo["_id"])),
             **({"reason": history["reason"], "reason_details": history} if history else {}),
         )
         now = utcnow()

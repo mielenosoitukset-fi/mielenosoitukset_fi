@@ -18,7 +18,7 @@ export function sanitizeDescription(value: string): string {
   const output = document.createElement('div');
   function append(source: Node, target: Node) {
     if (source.nodeType === Node.TEXT_NODE) { target.appendChild(document.createTextNode(source.textContent ?? '')); return; }
-    if (!(source instanceof Element) || discard.has(source.tagName)) return;
+    if (!(source instanceof Element) || discard.has(source.tagName.toUpperCase())) return;
     const element = allowed.has(source.tagName) ? document.createElement(source.tagName.toLowerCase()) : null;
     if (element && source.tagName === 'A') {
       const href = safeHref(source.getAttribute('href'));

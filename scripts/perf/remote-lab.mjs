@@ -10,7 +10,8 @@
 // branches holds it. Pull request refs are refused: a fork's commits would run
 // on the runner's network (npm install scripts, the build). On the runner, a
 // separate build user unpacks each target commit and builds it once (`npm ci`,
-// `npm run app:build`); the builds and every timing chunk go through the
+// `npm run app:build`), and each target's host runs as that user too while it
+// is timed (bench.mjs --target-user). The builds and every timing chunk go through the
 // runner's own lab queue and lock (lab-queue.mjs, bench.mjs --lock), so the
 // runner times one thing at a time. The harness runs from the --harness
 // commit, which must contain the fixture safety nets and match its commit
@@ -48,7 +49,7 @@ if (!args.remote) fail('give --remote or VELOCITY_LAB_REMOTE (from the infrastru
 if (!args.harness) fail('give --harness <ref>: the commit whose bench.mjs runs on the runner');
 if (!args['out-dir']) fail('give --out-dir');
 if (!args.target.length) fail('give at least one --target name=<ref>');
-for (const option of ['--target', '--lock', '--lane', '--out-dir', '--prod', '--prod-gate', '--also-live-domains']) {
+for (const option of ['--target', '--target-user', '--lock', '--lane', '--out-dir', '--prod', '--prod-gate', '--also-live-domains']) {
   if (benchArgs.some(arg => arg === option || arg.startsWith(`${option}=`))) fail(`${option} is set by remote-lab, not passed to bench.mjs`);
 }
 const REF = /^[A-Za-z0-9][A-Za-z0-9._\/-]{0,200}$/;
@@ -77,9 +78,9 @@ const MIN_FREE_PCT = 20;
 // site, the browser's resolver rules and Fetch net). An older harness lacks
 // some of them, so a fixture run with it could load the site from the runner.
 const HARNESS_FLOOR = '25097de24fdc24532c2c20cc23ef96c3773c441d';
-// Target commits are unpacked and built by this user in this directory, so
-// their install scripts cannot change the harness, which the runner's own
-// user keeps (README, "Second lab").
+// Target commits are unpacked and built by this user in this directory, and
+// their hosts run as it, apart from the harness, which the runner's own user
+// keeps (README, "Second lab").
 const BUILD_USER = 'labbuild';
 const BUILDS_ROOT = '/srv/lab-builds';
 // No name of the live site may resolve on the runner: the site's own, one
@@ -144,15 +145,39 @@ lab_main() {
   }
   as_builder() { sudo -n -H -u ${BUILD_USER} "$@"; }
   free_pct() { df -Pk "$builds" | awk 'NR == 2 { printf "%d", $4 * 100 / $2 }'; }
-  cache_kib() { du -sk "$builds" 2>/dev/null | cut -f1; }
-  largest_kib() { du -sk "$builds"/*/ 2>/dev/null | sort -n | tail -n 1 | cut -f1; }
+  is_build() {  # path -> succeeds for a directory named by a full commit id
+    local name=\${1##*/}
+    [ "\${#name}" -eq 40 ] && [ -d "$1" ] && [ ! -L "$1" ] || return 1
+    case "$name" in *[!0123456789abcdef]*) return 1 ;; esac
+  }
+  build_dirs() { local dir; for dir in "$builds"/*; do if is_build "$dir"; then printf '%s\\n' "$dir"; fi; done; }
+  size_kib() {  # directory -> prints its size, or fails when du gives no whole number
+    local size; size=$(du -sk "$1" 2>/dev/null | cut -f1)
+    case "$size" in ''|*[!0123456789]*) echo "could not measure $1" >&2; return 2 ;; esac
+    printf '%s\\n' "$size"
+  }
+  cache_kib() { size_kib "$builds"; }
+  largest_kib() {
+    local dir size largest=0
+    while IFS= read -r dir; do
+      size=$(size_kib "$dir") || { [ -e "$dir" ] || continue; return 2; }
+      if [ "$size" -gt "$largest" ]; then largest=$size; fi
+    done < <(build_dirs)
+    printf '%s\\n' "$largest"
+  }
   # The cache keeps room for one more build as large as the largest it holds,
   # so a new build never takes it past the cap.
-  needed_kib() { local largest; largest=$(largest_kib); echo $(( $(cache_kib) + \${largest:-0} )); }
+  needed_kib() {
+    local cache largest
+    cache=$(cache_kib) || return 2
+    largest=$(largest_kib) || return 2
+    echo $((cache + largest))
+  }
   room_for() {  # what -> fails unless the runner has room for one more build
-    local free needed; free=$(free_pct); needed=$(needed_kib)
+    local free needed cache; free=$(free_pct)
+    needed=$(needed_kib) && cache=$(cache_kib) || { echo "refused: $1 needs the size of the build cache" >&2; return 2; }
     if [ "$free" -lt ${MIN_FREE_PCT} ] || [ "$needed" -gt ${CACHE_CAP_KIB} ]; then
-      echo "refused: $1 needs ${MIN_FREE_PCT}% free disk and room for one more build under the ${CACHE_CAP_KIB / 1024 / 1024} GB build cache cap; the runner has $free% free and $(( $(cache_kib) / 1024 )) MiB of builds" >&2
+      echo "refused: $1 needs ${MIN_FREE_PCT}% free disk and room for one more build under the ${CACHE_CAP_KIB / 1024 / 1024} GB build cache cap; the runner has $free% free and $((cache / 1024)) MiB of builds" >&2
       return 2
     fi
   }
@@ -168,22 +193,28 @@ lab_main() {
   # Builds run one at a time through the lab queue, and each checks the room
   # again once it is its turn, after the builds before it.
   export repo builds
-  export -f as_builder free_pct cache_kib largest_kib needed_kib room_for build_target
+  export -f as_builder free_pct is_build build_dirs size_kib cache_kib largest_kib needed_kib room_for build_target
   # Harness copies and builds unused for three days are removed.
   find "$root/harness" -mindepth 1 -maxdepth 1 -type d -mmin +4320 | while read -r old; do
     git worktree remove --force "$old" >&2 2>/dev/null || rm -rf "$old"
   done
-  find "$builds" -mindepth 1 -maxdepth 1 -type d -mmin +4320 | while read -r old; do
-    as_builder rm -rf "$old" >&2
+  # Nothing but builds, each named by its commit, is kept in the build directory.
+  local entry
+  find "$builds" -mindepth 1 -maxdepth 1 -print0 | while IFS= read -r -d '' entry; do
+    if ! is_build "$entry" || [ -n "$(find "$entry" -maxdepth 0 -mmin +4320)" ]; then as_builder rm -rf "$entry" </dev/null >&2; fi
   done
   # The cache is capped, with room for one more build: the least recently
   # used builds go first, but never one used in the last hour (another run
   # may be using it).
-  local old
-  while [ "$(needed_kib)" -gt ${CACHE_CAP_KIB} ]; do
+  local old needed candidate dirs
+  while :; do
+    needed=$(needed_kib) || { echo "refused: the size of the build cache is unknown" >&2; return 2; }
+    [ "$needed" -gt ${CACHE_CAP_KIB} ] || break
     old=""
-    for candidate in $(ls -1dtr "$builds"/*/ 2>/dev/null); do
-      candidate=\${candidate%/}
+    dirs=()
+    while IFS= read -r candidate; do dirs+=("$candidate"); done < <(build_dirs)
+    [ "\${#dirs[@]}" -gt 0 ] || break
+    for candidate in $(ls -1dtr "\${dirs[@]}" 2>/dev/null); do
       if [ -n "$(find "$candidate" -maxdepth 0 -mmin +60)" ]; then old=$candidate; break; fi
     done
     [ -n "$old" ] || break
@@ -191,7 +222,7 @@ lab_main() {
     if [ -e "$old" ]; then echo "could not remove $old" >&2; break; fi
   done
   git worktree prune >&2
-  local cache; cache=$(cache_kib)
+  local cache; cache=$(cache_kib) || return 2
   printf '%s build_cache_mib=%s free_pct=%s\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$((cache / 1024))" "$(free_pct)" >> "$root/disk.log"
   echo "runner disk: build cache $((cache / 1024)) MiB, $(free_pct)% free" >&2
   local hsha; hsha=$(commit_of ${quote(args.harness)}) || return 2
@@ -220,6 +251,10 @@ lab_main() {
     echo "refused: harness $hsha has no lab-queue.mjs, so it cannot queue builds on the runner; give a newer --harness" >&2
     return 2
   fi
+  if ! grep -q -F "'target-user'" "$harness/scripts/perf/bench.mjs"; then
+    echo "refused: the bench.mjs of harness $hsha cannot run targets as ${BUILD_USER}; give a newer --harness" >&2
+    return 2
+  fi
   local targets=()
   checkout() {  # ref -> prints the build of that commit, made by the build user
     local sha; sha=$(commit_of "$1") || return 2
@@ -241,7 +276,7 @@ ${targets.map(target => `  local dir; dir=$(checkout ${quote(target.ref)}) || re
   site_probe || return 2
   local out; out=$(mktemp -d "$root/out/run-XXXXXX") || return 2
   PERF_LOCATION=${quote(args.location)} node "$harness/scripts/perf/bench.mjs" --lock /tmp/moso-velocity-bench.lock --lane ${quote(args.lane)} \\
-    --out-dir "$out" "\${targets[@]}" ${benchArgs.map(quote).join(' ')} >&2
+    --out-dir "$out" --target-user ${BUILD_USER} "\${targets[@]}" ${benchArgs.map(quote).join(' ')} >&2
   local code=$?
   tar -C "$out" -cf - . || code=2
   rm -rf "$out"

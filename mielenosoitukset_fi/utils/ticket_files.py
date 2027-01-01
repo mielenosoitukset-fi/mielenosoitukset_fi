@@ -84,6 +84,14 @@ def _pdf_preview(data):
 
 
 def import_files(db, message, digest, *, dry_run=False):
+    def persist(item, blob):
+        db.ticket_files.update_one({"_id": item["id"]}, {"$setOnInsert": blob}, upsert=True)
+
+    return read_files(message, digest, on_file=None if dry_run else persist)
+
+
+def read_files(message, digest, *, on_file=None):
+    """Apply identical limits and validation for imports and read-only mailbox views."""
     files = []
     remaining = MAX_TOTAL
     for index, part in enumerate(_parts(message), 1):
@@ -108,9 +116,9 @@ def import_files(db, message, digest, *, dry_run=False):
             remaining -= len(data)
             # Same raw message and part on retry, even after a failed case write.
             key = hashlib.sha256(f"{digest}:{index}".encode()).hexdigest()
-            if not dry_run:
-                db.ticket_files.update_one({"_id": key}, {"$setOnInsert": blob}, upsert=True)
             item.update(id=key, status="available")
+            if on_file:
+                on_file(item, blob)
     return files
 
 

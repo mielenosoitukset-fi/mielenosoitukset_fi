@@ -262,6 +262,8 @@ def send_email_later(send_time, template_name, subject, recipients, context, att
         context=context,
         attachments=fixed_attachments,
         require_acknowledged=True,
+        # All reminders of a day are queued at once: other mail goes first.
+        bulk=True,
     )
     if reminder:
         db["demo_reminders"].update_one(

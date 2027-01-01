@@ -1,0 +1,1 @@
+- Moderators can now start on the admin homepage with a queue of cases they can handle, filter by deadline, replies, escalation or recent closure, and open the case directly. City deadlines and the existing dashboard tools remain available.

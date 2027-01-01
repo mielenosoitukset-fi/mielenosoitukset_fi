@@ -139,12 +139,19 @@ const types = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.map': 'application/json',
 };
 
+// Every page is tagged, also one the host does not mark as cacheable: a tag
+// never makes a response cacheable, and a page that some cache rule stores
+// anyway, under any address or query, is then emptied by the same tag purges
+// as the marked pages (go-api/edge_purge.go). Cloudflare removes the header.
+const pageTags = 'html,html-events';
+
 function sendHTML(response, status, html, headOnly, extraHeaders = {}) {
   response.writeHead(status, {
     'Content-Type': 'text/html; charset=utf-8',
     // The header depends on the session cookie; never share it through a cache.
     'Cache-Control': 'no-store',
     Vary: 'Cookie',
+    'Cache-Tag': pageTags,
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     ...extraHeaders,

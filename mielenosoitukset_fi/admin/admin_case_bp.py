@@ -1,3 +1,5 @@
+import base64
+import imaplib
 from io import BytesIO
 from flask import send_file
 from mielenosoitukset_fi.utils import ticket_files
@@ -723,6 +725,40 @@ def blocklist_remove(block_id):
     return redirect(url_for("admin_case.blocklist"))
 
 
+@admin_case_bp.post("/<case_id>/mailbox/<int:index>")
+@login_required
+@case_permission("VIEW_CASE", allow_city=True)
+def mailbox_files(case_id, index):
+    """Read one verified legacy message without importing or mutating case data."""
+    from mielenosoitukset_fi.scripts.recover_ticket_files import lookup_message
+
+    if (getattr(g, "case_link", None) or request.headers.get("X-Requested-With") != "XMLHttpRequest"
+            or request.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin"):
+        abort(403)
+    doc = mongo.cases.find_one({"_id": ObjectId(case_id), "type": "support_ticket"})
+    if not doc:
+        abort(404)
+    try:
+        match = lookup_message(doc, index)
+    except LookupError:
+        abort(404)
+    except (imaplib.IMAP4.error, OSError, RuntimeError, ValueError):
+        return jsonify(error="mailbox_unavailable"), 503
+    if not match:
+        return jsonify(error="unverified"), 404
+
+    def encode(item, blob):
+        item["content"] = base64.b64encode(blob["data"]).decode("ascii")
+        if "preview" in blob:
+            item["preview"] = base64.b64encode(blob["preview"]).decode("ascii")
+
+    files = ticket_files.read_files(*match, on_file=encode)
+    response = jsonify(files=files)
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
 @admin_case_bp.get("/<case_id>/attachments/<file_id>")
 @login_required
 @case_permission("VIEW_CASE", allow_city=True)
@@ -1381,8 +1417,9 @@ def close_case(case_id):
     except case_reasons.ReasonError as error:
         return jsonify({"success": False, "error": str(error)}), 400
 
+    closed_at = utcnow()
     case._add_history_entry({
-        "timestamp": utcnow(),
+        "timestamp": closed_at,
         "action": "Tapaus suljettu",
         "user": current_user.username,
         "mech_action": "close_case",
@@ -1392,7 +1429,8 @@ def close_case(case_id):
 
     mongo.cases.update_one(
         {"_id": ObjectId(case_id)},
-        {"$set": {"meta.closed": True, "meta.closed_reason": metadata["reason"], "updated_at": utcnow()}}
+        {"$set": {"meta.closed": True, "meta.closed_reason": metadata["reason"],
+                  "meta.closed_at": closed_at, "updated_at": closed_at}}
     )
 
     flash_message(_("Tapaus suljettu."), "success")
@@ -1429,7 +1467,7 @@ def reopen_case(case_id):
 
     mongo.cases.update_one(
         {"_id": ObjectId(case_id)},
-        {"$set": {"meta.closed": False, "updated_at": utcnow()}, "$unset": {"meta.closed_reason": ""}}
+        {"$set": {"meta.closed": False, "updated_at": utcnow()}, "$unset": {"meta.closed_reason": "", "meta.closed_at": ""}}
     )
 
     flash_message(_("Tapaus avattu uudelleen."), "success")
@@ -1721,6 +1759,7 @@ def approve_cancellation(case_id):
             "$set": {
                 "meta.closed": True,
                 "meta.cancellation_status": "accepted",
+                "meta.closed_at": timestamp,
                 "meta.resolved_by": current_user.username,
                 "updated_at": timestamp,
             },

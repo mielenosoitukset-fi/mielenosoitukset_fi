@@ -43,7 +43,8 @@ There are two themes, light and dark, built with CSS `light-dark()` and `color-s
 ## Typography
 
 Use **Inter** (Google Fonts, weights 300–800) with the `sans` system stack as fallback. Headings are heavy (800) and tight:
-- `hero-title`: hero `h1`, fluid `clamp(2rem, 3.7vw, 3.2rem)`, letter-spacing −0.035em.
+- Page heading (`.public-page-header__title`): the standard public `h1`, left-aligned in `product-text`, `clamp(2rem, 4vw, 2.75rem)`, line height 1.1, letter-spacing −0.02em. See [Hero](components/Hero.md).
+- `hero-title`: `h1` of the remaining `.site-hero` pages only, fluid `clamp(2rem, 3.7vw, 3.2rem)`, letter-spacing −0.035em.
 - `detail-title`, `calendar-title`, `calendar-month`: left-aligned content-page headings in `product-text`.
 - `page-title`: the older centred `h1` in `product-primary`, kept for existing pages.
 - `logo`: the wordmark, plain type, 1.5rem/800.
@@ -53,19 +54,20 @@ Use **Inter** (Google Fonts, weights 300–800) with the `sans` system stack as 
 ## Spacing, shape and elevation
 
 - Card geometry: `card-padding-block` / `card-padding-inline`, with `card-gap` between rows.
-- Containers: `header-max-width` (1400px) with `header-padding-inline`. Heroes are `hero-max-width` (1120px) with `hero-padding`.
+- Containers: `header-max-width` (1400px) with `header-padding-inline`. The remaining gradient `.site-hero` blocks are `hero-max-width` (1120px) with `hero-padding`.
 - Every tappable target is at least `touch-target` (44px).
 - Radii are soft. The existing scale runs from `user-radius-small` and `tag-radius` up through `button-radius`, `section-radius`, `card-radius` and `site-hero-radius`, plus `radius-pill`. For new work, use the four canonical steps in *Consistency* below.
-- Elevation is soft and diffuse: `product-shadow` for chrome, `card-shadow` → `card-shadow-hover` for cards, `hero-shadow` for heroes. A card lifts 2px and scales to 1.012 on hover.
+- Elevation is soft and diffuse: `product-shadow` for chrome, `card-shadow` → `card-shadow-hover` for cards, `hero-shadow` for the remaining `.site-hero` blocks. A card lifts 2px and scales to 1.012 on hover.
 
 ## Layout patterns
 
 - **Header:** the action-blue gradient bar with the wordmark and the FI/SV/EN switcher, then a white nav bar whose active link has a 3px `product-primary` underline.
-- **Hero:** a blue gradient (`hero-start` → `hero-mid` → `hero-end`) with a centred title, one lead line and up to two buttons. **No eyebrow or kicker pill above the title.**
+- **Page heading:** the standard public introduction is `.public-page-header`: a left-aligned title, a muted lead at most 42rem wide and a 1px `product-border` divider. No gradient, card or eyebrow. See [Hero](components/Hero.md).
+- **Gradient heroes that remain:** `/ohjeet` stays as it is, with its own `.guide-hero` in React and Flask. Older Flask templates still have the blue `.site-hero` (info, privacy, contact, cities, translations, demonstration detail, organisation profile and fill-in form) or, on the change suggestion page, `.suggestion-hero`. Don't use any of these for new pages.
 - **Listings:** a toolbar (search, filter chips), then a grid of `DemonstrationCard`s, at least 300px per column.
 - **Calendar:** a left-aligned `calendar-title` heading with the submit action on the right, `CalendarScope`, then a `month-calendar-panel` (`CalendarMonth`) or a grid of compact month panels (`CalendarYear`). The grid is always seven columns.
 - **Detail page:** `SeriesNavigation` → `DetailHeading` → countdown → a main column (`DetailGallery`, then `DetailSection`s) beside a `detail-aside-width` aside (location, attendance, sharing). Actions open an `ActionDialog`. `DetailPage` is the reference composition.
-- **Content pages** (calendar, detail) use left-aligned headings in `product-text`. Centred headings belong only in heroes and on cards.
+- **Content pages** (calendar, detail) use left-aligned headings in `product-text`. Centred headings belong only in the front-page intro, the remaining `.site-hero` blocks and on cards.
 
 ## States and accessibility
 
@@ -93,10 +95,10 @@ The extraction found places where existing screens solve the same problem differ
 |---|---|---|
 | Focus ring | 2px `product-primary` (cards, chips, nav), 3px `product-primary` (calendar), **3px `product-accent`** (detail page and dialogs: 2.9:1 on white, below 3:1) | 3px `product-primary`, offset 3px, on light and dark surfaces; `product-on-action` on blue grounds |
 | Buttons | `.detail-button` (8px, 0.94rem/650), `.hero-button` (10px, 750), `.calendar-submit` (0.6rem), `.demo-card-action-btn` (0.5em), header link (10px) | The `Button` contract (`.detail-button`): 44px, `button-radius`, primary / default / quiet, and `--danger` (always red) for cancel. On blue grounds, the hero's white-outline treatment |
-| Radii | 6, 7, 8, 9, 10, 12, 14, 16 and 18px, 0.5em, 0.9rem, 1.1em, 1.2em | `tag-radius` 6px for small badges and tags · `button-radius` 8px for controls and cells · `section-radius` 12px for surfaces and dialogs · `site-hero-radius` 18px for heroes · `radius-pill` for status pills |
+| Radii | 6, 7, 8, 9, 10, 12, 14, 16 and 18px, 0.5em, 0.9rem, 1.1em, 1.2em | `tag-radius` 6px for small badges and tags · `button-radius` 8px for controls and cells · `section-radius` 12px for surfaces and dialogs · `site-hero-radius` 18px for the remaining `.site-hero` blocks · `radius-pill` for status pills |
 | Tags | Card tag (0.5em radius, centred, hover fills) vs detail tag (6px, 0.35rem 0.65rem) | One tag: `product-primary` text on `product-primary-soft`, `tag-radius`, weight 600, `#`-prefixed |
 | Clock times | Cards and details share `clockLabel`; raw API clocks remain `17:00` | Finnish standard: `17.00–19.00` (dot, en dash, no spaces) and `13.00 alkaen` |
-| Page headings | Centred `product-primary` `page-title` (older pages) vs left-aligned `product-text` (calendar, detail) | Left-aligned `product-text`. The front-page hero is the centred exception: title, lead, search and links share one axis |
+| Page headings | Centred `product-primary` `page-title` (older pages) vs left-aligned `product-text` (calendar, detail) | Left-aligned `product-text`. The front-page intro (`.home-intro`, a `product-primary-soft` ground with no gradient) is the centred exception: title, lead, search and links share one axis |
 | Cancelled | `badge-cancelled` `#c0392b` on cards, `product-danger` on the detail page | `product-danger` (`product-danger-soft` for grounds), always with the word *Peruttu* |
 | Feedback colours | `flash-*` palette (separate hues) vs `product-success` / `product-danger` | `product-success`, `product-danger` and `product-accent` with their `*-soft` grounds; the `flash-*` set stays only for the existing toast |
 | Today | `badge-today` `#ff595e` with white text (3.1:1) on cards, a 2px `product-primary` outline in the calendar | Mark today with `product-primary` (outline or text) plus the word *Tänään* |

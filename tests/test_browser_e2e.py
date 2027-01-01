@@ -1024,6 +1024,26 @@ def test_background_job_detail_uses_shared_responsive_theme_contract(
     _seed_database(app, db)
     jobs = app.extensions["job_manager"].list_jobs()
     assert jobs
+    # One recorded change with a long value, so the change table is rendered
+    # and counted in the horizontal overflow check below.
+    db.background_job_changes.insert_one(
+        {
+            "at": datetime(2026, 9, 23, 12, 0, 0),
+            "job_key": jobs[0]["key"],
+            "run_id": "run-1",
+            "collection": "demonstrations",
+            "op": "update",
+            "doc_ids": ["507f1f77bcf86cd799439011"],
+            "docs": [
+                {
+                    "id": "507f1f77bcf86cd799439011",
+                    "kind": "update",
+                    "fields": [{"field": "description", "before": "a" * 200, "after": "b" * 200}],
+                }
+            ],
+            "outcome": {"ok": True, "n": 1},
+        }
+    )
     browser_page.set_viewport_size({"width": viewport_width, "height": 1000})
     browser_page.goto(f"{live_server}/admin/dashboard", wait_until="domcontentloaded")
     _submit_login_form(browser_page, "admin", "AdminPass1!")
@@ -1044,7 +1064,10 @@ def test_background_job_detail_uses_shared_responsive_theme_contract(
         )
         browser_page.locator(".admin-job-detail__layout").wait_for(state="visible")
         assert browser_page.locator(".admin-page-hero").is_visible()
-        assert browser_page.locator(".admin-data-view").count() == 2
+        assert browser_page.locator(".admin-data-view").evaluate_all(
+            "views => views.map(view => view.getAttribute('aria-labelledby'))"
+        ) == ["jobRunsTitle", "jobWrittenTitle", "jobChangesTitle"]
+        assert browser_page.locator(".admin-job-detail__changes table").is_visible()
         assert browser_page.evaluate(
             "document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"
         )
@@ -1555,3 +1578,29 @@ def test_report_error_modal_buttons_are_not_overridden_by_page_button_styles(
         assert button_styles["display"] == "none", (
             f"page .btn::before shimmer must not leak into modal {selector}"
         )
+
+
+@pytest.mark.e2e
+@pytest.mark.integration
+def test_browser_sanitizer_drops_svg_and_math_subtrees(app, db, live_server, browser_page, monkeypatch):
+    """When the payload has no description_html the browser sanitizes, and it must
+    drop the same subtrees, text included, as the Go sanitizer."""
+    demo_id = _seed_database(app, db)["demo_id"]
+    api = f"{live_server}/_test_api/demonstrations"
+    monkeypatch.setitem(app.config, "PUBLIC_DETAIL_REACT_ENABLED", True)
+    monkeypatch.setitem(app.config, "PUBLIC_DEMONSTRATION_API_URL", api)
+    payload = {
+        "_id": str(demo_id),
+        "title": "Sanitizer",
+        "cancelled": False,
+        "tags": [],
+        "organizers": [],
+        "description": "<svg><text>hidden-svg</text></svg><math><mi>hidden-math</mi></math><p>visible-text</p>",
+    }
+    browser_page.route(f"{api}/**", lambda route: route.fulfill(json=payload))
+
+    browser_page.goto(f"{live_server}/demonstration/{demo_id}", wait_until="domcontentloaded")
+    prose = browser_page.locator(".detail-prose").first
+    prose.wait_for(state="visible")
+
+    assert prose.inner_text().strip() == "visible-text"

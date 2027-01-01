@@ -6,6 +6,7 @@ from typing import Any, Dict, Iterable, Optional
 
 from bson import ObjectId
 from pymongo.collection import Collection
+from pymongo.errors import BulkWriteError
 from pymongo.operations import (
     DeleteMany,
     DeleteOne,
@@ -268,8 +269,21 @@ def _handle_bulk_write(original, recorder, collection, requests, *args, **kwargs
                 }
             )
 
-    result = original(collection, requests, *args, **kwargs)
-    upserted_ids = getattr(result, "upserted_ids", {}) or {}
+    failure = None
+    try:
+        result = original(collection, requests, *args, **kwargs)
+        upserted_ids = getattr(result, "upserted_ids", {}) or {}
+    except BulkWriteError as exc:
+        # Record the applied writes, then re-raise.
+        failure = exc
+        details = exc.details or {}
+        failed = {error["index"] for error in details.get("writeErrors", [])}
+        ordered = args[0] if args else kwargs.get("ordered", True)
+        if ordered and failed:
+            operations = [entry for entry in operations if entry["index"] < min(failed)]
+        else:
+            operations = [entry for entry in operations if entry["index"] not in failed]
+        upserted_ids = {item["index"]: item["_id"] for item in details.get("upserted", [])}
 
     for entry in operations:
         operation_name = f"bulk_write.{entry['type']}"
@@ -371,6 +385,8 @@ def _handle_bulk_write(original, recorder, collection, requests, *args, **kwargs
                     operation_name,
                     extra={"filter": str(entry.get("filter"))},
                 )
+    if failure is not None:
+        raise failure
     return result
 
 

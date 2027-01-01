@@ -1814,8 +1814,14 @@ try {
   const detail = await get('/demonstration/may-day-2026');
   assert.equal(detail.status, 200);
   assert.equal(detail.headers['cloudflare-cdn-cache-control'], undefined, 'Edge caching is off by default');
-  assert.equal(detail.headers['cache-tag'], undefined);
+  assert.equal(detail.headers['cache-tag'], 'html,html-events', 'Every page is tagged, so a tag purge reaches it');
   assert.equal(detail.headers['cache-control'], 'no-store');
+  for (const path of ['/', '/?page=2', '/?utm_source=a&x=1', '/submit']) {
+    const page = await get(path);
+    assert.equal(page.headers['cache-tag'], 'html,html-events', path);
+    assert.equal(page.headers['cloudflare-cdn-cache-control'], undefined, path);
+    assert.equal(page.headers['cache-control'], 'no-store', path);
+  }
   // Only a direct loopback POST may empty the host caches; a proxied call looks like an unknown path.
   assert.equal((await get('/internal/cache/clear', 'POST')).status, 200);
   assert.equal(JSON.parse((await get('/internal/cache/clear', 'POST')).body).status, 'success');
@@ -1858,13 +1864,16 @@ try {
         ['GET', { DNT: '1' }]]) {
         const response = await edgeGet('/demonstration/may-day-2026', method, headers);
         assert.equal(response.headers['cloudflare-cdn-cache-control'], undefined, `${method} ${JSON.stringify(headers)}`);
-        assert.equal(response.headers['cache-tag'], undefined);
+        assert.equal(response.headers['cache-tag'], 'html,html-events');
       }
       // An anonymous Flask session still shapes the page (here its English locale).
       const anonymousSession = await edgeGet('/', 'GET', { Cookie: 'session=anon-en' });
       assert.equal(anonymousSession.status, 200);
       assert.equal(anonymousSession.headers['cloudflare-cdn-cache-control'], undefined,
         'A session cookie Flask reports as anonymous is never marked');
+      const unknownQuery = await edgeGet('/?x=1');
+      assert.equal(unknownQuery.headers['cloudflare-cdn-cache-control'], undefined, 'An unknown query is never marked');
+      assert.equal(unknownQuery.headers['cache-tag'], 'html,html-events', 'but it is tagged');
       const analyticsCookie = await edgeGet('/demonstration/may-day-2026', 'GET', { Cookie: '_pk_id.1=abc' });
       assert.match(analyticsCookie.headers['cloudflare-cdn-cache-control'], /^max-age=/, 'Non-session cookies are anonymous');
       assert.equal((await edgeGet('/demonstration/nonpublic', 'GET', { Cookie: 'session=alice' })).headers['cloudflare-cdn-cache-control'], undefined,
@@ -1880,7 +1889,7 @@ try {
           const outdated = await edgeGet(path);
           assert.equal(outdated.status, 200, path);
           assert.equal(outdated.headers['cloudflare-cdn-cache-control'], undefined, `${path} built from a no-store answer`);
-          assert.equal(outdated.headers['cache-tag'], undefined, path);
+          assert.equal(outdated.headers['cache-tag'], 'html,html-events', path);
           assert.equal(outdated.headers['cache-control'], 'no-store', path);
         }
         listNoStore = false;

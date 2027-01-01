@@ -42,6 +42,8 @@ const config = JSON.parse(readFileSync(join(here, 'bench.config.json'), 'utf8'))
 
 const { values: args } = parseArgs({ options: {
   target: { type: 'string', multiple: true, default: [] },
+  // Runs the hosts of local: targets as this user (sudo), apart from the harness.
+  'target-user': { type: 'string' },
   routes: { type: 'string', default: 'production' },
   only: { type: 'string' },
   profiles: { type: 'string', default: Object.keys(config.profiles).join(',') },
@@ -123,8 +125,9 @@ async function startTarget(spec) {
   if (!name || !value) throw new Error(`Bad --target ${spec}`);
   if (value.startsWith('local:')) {
     const appRoot = resolve(value.slice('local:'.length));
-    const stack = await startStack({ appRoot, repoRoot });
-    return { name, kind: 'local-fixture-stack', baseUrl: stack.compressedUrl, commit: appCommit(appRoot), host_pid: stack.pid,
+    const targetUser = args['target-user'] ?? null;
+    const stack = await startStack({ appRoot, repoRoot, targetUser });
+    return { name, kind: 'local-fixture-stack', baseUrl: stack.compressedUrl, commit: appCommit(appRoot, { unpacked: targetUser !== null }), host_pid: stack.pid,
       mirrorLog: stack.mirrorLog, refusedConnections: stack.refusedConnections, stop: stack.stop };
   }
   const baseUrl = value.replace(/\/+$/, '');

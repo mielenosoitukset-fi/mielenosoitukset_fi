@@ -313,6 +313,12 @@ def create_app(config_overrides=None) -> Flask:
     app.register_blueprint(admin_org_bp)
     app.register_blueprint(admin_kampanja_bp)
     app.register_blueprint(admin_case_bp)
+    mailbox_limiter = next(iter(app.extensions.get("limiter") or ()), None)
+    if mailbox_limiter is not None:
+        endpoint = "admin_case.mailbox_files"
+        app.view_functions[endpoint] = mailbox_limiter.limit("6 per minute", override_defaults=False)(
+            app.view_functions[endpoint]
+        )
     app.register_blueprint(admin_dev_bp)
     app.register_blueprint(admin_city_bp)
     app.register_blueprint(admin_governance_bp)

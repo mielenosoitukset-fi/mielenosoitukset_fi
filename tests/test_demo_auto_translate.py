@@ -103,3 +103,86 @@ def test_failures_stop_after_max_attempts_and_daily_cap(db, seeded_data, monkeyp
 
     _settings(monkeypatch, DEMO_AUTO_TRANSLATE_DAILY_LIMIT=0)
     assert mod.run_once(db, now=NOW, client=_Client())["capped"] == 1
+
+
+def test_result_that_differs_from_its_source_waits_for_a_human(db, seeded_data, monkeypatch):
+    _settings(monkeypatch)
+    purged = []
+    monkeypatch.setattr(mod.public_cache, "invalidate_public_demo", purged.append)
+    demo_id = _demo(db)
+    client = _Client({"title": "March for climate", "description": '<p>Join <a href="https://other.example/x">us</a></p>', "tags": ["climate"]})
+
+    counts = mod.run_once(db, now=NOW, client=client)
+
+    doc = db.demonstrations.find_one({"_id": demo_id})
+    assert counts["held"] >= 1 and demo_id not in purged
+    assert "translations" not in doc and "updated_at" not in doc
+    proposal = doc["translation_proposals"]["en"]
+    assert proposal["status"] == "pending" and proposal["machine"] is True
+    assert doc["auto_translation"]["en"]["reason"] == "new_contact"
+    entry = db.demo_audit_logs.find_one({"demo_id": str(demo_id), "action": mod.AUDIT_ACTION})
+    assert entry is not None
+
+    before = client.calls
+    mod.run_once(db, now=NOW, client=client)
+    assert client.calls == before  # held: a human decides, no new attempt
+
+
+SOURCE = {
+    "title": "Ilmastomarssi",
+    "description": '<p>Tule 5.12.2026 klo 14.00 <a href="https://www.jarjesto.fi/marssi?a=1&amp;b=2">mukaan</a>. '
+                   "Kysy: info@jarjesto.fi, 040 123 4567</p>",
+    "tags": ["ilmasto", "marssi"],
+}
+
+
+def test_faithful_translations_pass():
+    good = {
+        "title": "Climate march",
+        "description": '<p>Join <a href="https://www.jarjesto.fi/marssi?a=1&amp;b=2">us</a> on 5 December 2026 at 2 p.m. '
+                       "Ask: info@jarjesto.fi, 040 1234567 or jarjesto.fi/marssi?a=1&amp;b=2.</p>",
+        "tags": ["climate", "march"],
+    }
+    assert mod.review_reason(SOURCE, good) is None
+    # A missing space after a full stop is not a domain.
+    assert mod.review_reason(SOURCE, {**good, "description": "<p>The march is over.Come along, e.g. with friends.</p>"}) is None
+    assert mod.review_reason({"title": "Marssi"}, {"title": "March", "description": "", "tags": []}) is None
+
+
+def test_additions_and_large_differences_need_review():
+    base = {"title": "Climate march", "description": "<p>Join us</p>", "tags": ["climate"]}
+    cases = {
+        "new_contact": [
+            {"title": "Climate march, see other.example"},
+            {"tags": ["www.other.example"]},
+            {"description": "<p>Write to someone@other.example</p>"},
+            {"description": '<p><a href="mailto:x@other.example">Ask</a></p>'},
+            {"description": '<p><a href="https://www.jarjesto.fi/lahjoita">Join</a></p>'},
+        ],
+        "new_number": [{"description": "<p>Call 050 765 4321</p>"}],
+        "new_tags": [{"tags": ["a", "b", "c"]}],
+        "length": [{"description": "<p>" + "word " * 200 + "</p>"}],
+    }
+    for reason, changes in cases.items():
+        for change in changes:
+            assert mod.review_reason(SOURCE, {**base, **change}) == reason, change
+    long_source = {**SOURCE, "description": "<p>" + "sana " * 200 + "</p>"}
+    assert mod.review_reason(long_source, base) == "length"
+
+
+def test_link_targets_must_be_the_sources_own():
+    source = {"title": "Marssi", "description": '<p><a href="https://www.jarjesto.fi/a">Tule</a> https://www.jarjesto.fi/a</p>', "tags": []}
+
+    def reason(target, text="Come"):
+        return mod.review_reason(source, {"title": "March", "description": f'<p><a href="{target}">{text}</a></p>', "tags": []})
+
+    assert reason("https://www.jarjesto.fi/a") is None
+    for target in (
+        "https://www.jarjesto.fi'@other.example/", "https://www.jarjesto.fi/a'@other.example/",
+        "https://www.jarjesto.fi@other.example/a", "https://www.jarjesto.fi/a?next=x", "https://www.jarjesto.fi.other.example/a",
+        "https://www.jarjesto.fi\\@other.example/", "https://other.example/https://www.jarjesto.fi/a", "http://www.jarjesto.fi/a",
+        "https://[::1]/", "https://xn--other.example/", "mailto:www.jarjesto.fi/a",
+    ):
+        assert reason(target) == "new_contact", target
+    assert reason("https://www.jarjesto.fi/a", "https://www.jarjesto.fi/a'@other.example") == "new_contact"
+    assert reason("https://www.jarjesto.fi/a", "oth<strong>er.exa</strong>mple") == "new_contact"

@@ -1,0 +1,1 @@
+- Full administrators can see their pending Hallinto tasks and shared queues above moderation cases. Open Hallinto to view details and act on them.

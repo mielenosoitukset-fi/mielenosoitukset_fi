@@ -14,11 +14,11 @@ from datetime import datetime, timedelta
 from typing import Dict, Optional
 
 from bson import ObjectId
-from flask import url_for
 
 from mielenosoitukset_fi.database_manager import DatabaseManager
 from mielenosoitukset_fi.emailer.EmailSender import EmailSender
 from mielenosoitukset_fi.utils.logger import logger
+from mielenosoitukset_fi.utils.mail_links import mail_url_for
 from mielenosoitukset_fi.utils.public_cache import invalidate_public_demo
 from mielenosoitukset_fi.utils.public_links import occurrence_page_url
 from mielenosoitukset_fi.utils.notifications import create_notification
@@ -104,7 +104,7 @@ def cancellation_link_messages(demo_doc: dict) -> list:
         )
 
         try:
-            cancellation_link = url_for("cancel_demo_with_token", token=token, _external=True)
+            cancellation_link = mail_url_for("cancel_demo_with_token", token=token)
         except Exception:
             logger.exception("Failed to build cancellation link for demo %s", demo_id)
             continue
@@ -258,7 +258,7 @@ def trigger_cancellation_notifications(demo_doc: dict, kind: str = "cancelled") 
         logger.warning("Series link lookup failed for demonstration %s", demo_id)
         series_link = None
     try:
-        detail_link = series_link or url_for("demonstration_detail", demo_id=str(demo_id), _external=True)
+        detail_link = series_link or mail_url_for("demonstration_detail", demo_id=str(demo_id))
     except Exception:
         detail_link = f"/demonstration/{demo_id}"
 

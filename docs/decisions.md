@@ -117,6 +117,8 @@ Related standing rules live in [AGENTS.md](../AGENTS.md),
 
 ## Authentication and sessions
 
+- **Coordination sign-in.** Use the existing Mielenosoitukset.fi account login for the coordination service. Give it a dedicated OIDC client for identity and session checks only. The service controls its own admission list. Production activation is separate.
+
 - **Admin access renewal (2026-12-29, Olivia).** Replace the 22 November automatic lapse rule. A timely reply preserves use during review. An unanswered deadline pauses use without deleting any role. The next sign-in requires a reply unless the holder already used the personal link. A late reply goes to the operational team (OT) alone, including for accounts normally reviewed by JoRy. Only a verified OT order bound to the current round and answer may reactivate access. Declining, requesting a subset or reporting absence never restores all rights. See [renewal operations](access-renewal.md).
 
 - **Isolated Hallinto issuer and browser revocation (2026-11-19).** Approved
@@ -265,6 +267,16 @@ Related standing rules live in [AGENTS.md](../AGENTS.md),
   demonstrations. Admins can upload them for a specific series. See `TODO.md`.
 
 ## Operations
+
+- **Hallinto tasks on the moderation homepage (2027-01-01, Olivia).** Full
+  admins need to see their pending work across services. Show personal and
+  shared tasks separately using the matching Hallinto browser session.
+  Case details and all decisions stay in Hallinto.
+
+- **Moderation inbox as admin home (2027-01-01, Olivia).** Put actionable cases
+  before statistics on the dashboard so recent replies to older cases and overdue
+  reviews surface together. Keep the existing city review queue and tools.
+  See `utils/moderation_inbox.py` and `templates/admin_V2/cases/_inbox.html`.
 
 - **Recover page identity from available Apache logs (2026-11-16).** The maintainer
   requested a historical recount after generic pages had been combined into
@@ -453,6 +465,7 @@ Related standing rules live in [AGENTS.md](../AGENTS.md),
 
 - **Old organization admin-log events are copied into the change history (2026-11-22, maintainer go).** The organization history page reads `audit_events`, which starts 20.11.2026. A one-time background job (`backfill_org_history`) copies older organization events from `admin_logs` (create, edit, verified change, delete, suggestion applied, role/invite/membership changes) into `audit_events` as rows marked `legacy: true`: original time, admin user id, action label, `verified` before/after and the names of suggestion fields. No email, name, IP or request data, and no guessed values. Rows have the id `legacy-admin-log:<admin_logs id>`, so repeating the job writes nothing twice; only events older than the live trail are copied. The result (counts per event, rows without a usable organization id) is stored in `maintenance_markers` and shown as an `org_history_backfill` entry in the admin log; one `legacy_backfill` row in `audit_events` records that it ran. Organization edits made outside the admin organization pages (organizers' own edit pages, the Go API, scripts) were never in `admin_logs`, so they stay unknown before 20.11.2026. Switch off: `ORG_HISTORY_BACKFILL_DISABLED=1`.
 
+- **Second credential cleanup of old audit rows (prepared 2026-11-22; running it is not yet approved).** The 2026-11-20 go does not cover `super_audit_logs`, so `--apply` needs the maintainer's own go first. The first cleanup left `admin_logs.request.cookies` (the raw request's parsed cookies) and never touched `super_audit_logs`, where the same payload sat under `payload.request.{environ,headers,cookies}` and `payload.user.password_hash`. A second one-time command (`scrub_audit_log_secrets`) removes those fields from rows written before 20.11.2026 08:00 UTC, one day at a time with short pauses, and keeps the rows (User-Agent copied to `payload.request.user_agent` first). Counts go to `maintenance_markers` and an `admin_log_secret_scrub_2` entry in the admin log. Backups made before the run still hold the rows until they expire. The command is run by hand only: it is not a background job, merging or deploying runs nothing, and without `--apply` it only counts. Switch off: `ADMIN_LOG_SCRUB_DISABLED=1`.
 - **Old organization edits show which fields were sent (2026-11-22).** Old `admin_logs` browser request rows keep the *names* of posted form fields (`request.form_keys`) but never values. The backfill job has a second step (marker `org_history_backfill_2026_11_fields`) that adds those names, limited to the organization form fields (name, description, email, website, logo_url, verified, social media), to the matching backfilled edit row (same organization and admin within 15 seconds) or creates one row. Edits logged twice by two request hooks collapse into one. Values before 20.11.2026 cannot be recovered from the logs; only archive comparison could show them.
 
 - **Hallinto sign-in and the campaign stay open during a lockdown (2026-11-22, Olivia).** Flask serves `/hallinto-oidc/`, `/internal/hallinto/`, `/kampanja/` and `/keräys` while the public gate is closed, the React host serves `/kampanja/` and its confirmation links, and the Go API keeps `/api/campaign/publication` and `/api/fundraising/details`. So a lockdown decided in Hallinto can also be lifted there, and the maintenance page can link to the campaign. Rate limits still apply.

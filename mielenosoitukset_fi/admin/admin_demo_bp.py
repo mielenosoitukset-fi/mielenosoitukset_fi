@@ -57,6 +57,7 @@ from mielenosoitukset_fi.utils.city_assignment import touch_city_assignment
 from mielenosoitukset_fi.utils.city_settings import enabled_city_names
 from mielenosoitukset_fi.utils.content_formatting import html_to_markdown, markdown_to_html
 from mielenosoitukset_fi.utils.geocode import geocode_address as geocode_address_lookup
+from mielenosoitukset_fi.utils.mail_links import mail_url_for
 from mielenosoitukset_fi.utils.wrappers import (
     admin_required,
     global_permission_required,
@@ -562,9 +563,7 @@ def _apply_demo_decision(demo_id, decision, source, used_token_id=None, reason=N
             actor=actor,
             source=source,
             email_sender=email_sender,
-            public_url=url_for(
-                "demonstration_detail", demo_id=str(demo_id), _external=True
-            ),
+            public_url=mail_url_for("demonstration_detail", demo_id=str(demo_id)),
             used_token_id=used_token_id,
             reason=reason,
             reason_details=reason_details,
@@ -1906,7 +1905,7 @@ def generate_demo_preview_link(demo_id: str, *, recipient: dict | None = None) -
         message=_safe_translate("%(user)s loi esikatselulinkin", user=actor),
         details={"token_type": "preview", "demo_date": demo.get("date"), "demo_city": demo.get("city")},
     )
-    return url_for("admin_demo.preview_demo_with_token", token=token, _external=True)
+    return mail_url_for("admin_demo.preview_demo_with_token", token=token)
 
 def generate_demo_approve_link(demo_id: str, *, recipient: dict | None = None) -> str:
     """Admin email link (20 Nov 2026).
@@ -1931,7 +1930,7 @@ def generate_case_link(demo_id: str, *, recipient: dict) -> str:
         message=_safe_translate("Tapauslinkki luotiin sähköpostia varten"),
         details={"token_type": "case", "recipient": (recipient or {}).get("username")},
     )
-    return url_for("admin_demo.case_link", token=token, _external=True)
+    return mail_url_for("admin_demo.case_link", token=token)
 
 
 def generate_demo_reject_link(demo_id: str, *, recipient: dict | None = None) -> str:
@@ -1966,7 +1965,7 @@ def _create_demo_edit_link(demo_id: str, duration_key: str = "24h"):
         },
     )
     return (
-        url_for("admin_demo.edit_demo_with_token", token=token, _external=True),
+        mail_url_for("admin_demo.edit_demo_with_token", token=token),
         token_doc,
     )
 
@@ -2234,7 +2233,7 @@ def case_link_decide(token):
 
 def demo_decision_link(demo_id) -> str:
     """Absolute link for admin emails; opens the case (or review page)."""
-    return url_for("admin_demo.open_demo_decision", demo_id=str(demo_id), _external=True)
+    return mail_url_for("admin_demo.open_demo_decision", demo_id=str(demo_id))
 
 
 @admin_demo_bp.route("/")

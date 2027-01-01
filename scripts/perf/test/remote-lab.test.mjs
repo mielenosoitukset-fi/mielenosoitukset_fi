@@ -44,6 +44,8 @@ test('options that remote-lab sets, live-site options and odd refs are refused',
     [['--remote', 'true', '--harness', 'main'], /give at least one --target/],
     [['--remote', 'true', ...valid, '--', '--prod'], /--prod is set by remote-lab/],
     [['--remote', 'true', ...valid, '--', '--target', 'x=https://mielenosoitukset.fi'], /--target is set by remote-lab/],
+    [['--remote', 'true', ...valid, '--', '--target-user', 'root'], /--target-user is set by remote-lab/],
+    [['--remote', 'true', ...valid, '--', '--target-user=root'], /--target-user is set by remote-lab/],
     [['--remote', 'true', ...valid, '--', '--lock=/tmp/x'], /--lock is set by remote-lab/],
     [['--remote', 'true', '--harness', 'main', '--target', 'a=main;id'], /not a plain git ref/],
     [['--remote', 'true', '--harness', 'main', '--target', 'a=../x'], /not a plain git ref/],
@@ -89,6 +91,17 @@ function standIn(t) {
   mkdirSync(join(work, 'scripts', 'perf', 'lib'), { recursive: true });
   writeFileSync(join(work, 'scripts', 'perf', 'lab-queue.mjs'), readFileSync(join(perf, 'lab-queue.mjs')));
   writeFileSync(join(work, 'scripts', 'perf', 'lib', 'lock.mjs'), readFileSync(join(perf, 'lib', 'lock.mjs')));
+  // Stands in for a bench.mjs from before --target-user, on a branch of its own.
+  writeFileSync(join(work, 'scripts', 'perf', 'bench.mjs'), '// no such option\n');
+  git(work, 'add', '.');
+  git(work, 'commit', '-q', '-m', 'a harness without --target-user');
+  git(work, 'push', '-q', origin, 'HEAD:refs/heads/no-target-user');
+  // Stands in for bench.mjs: it leaves its own arguments as the result.
+  writeFileSync(join(work, 'scripts', 'perf', 'bench.mjs'), `// 'target-user'
+import { writeFileSync } from 'node:fs';
+const args = process.argv.slice(2);
+writeFileSync(args[args.indexOf('--out-dir') + 1] + '/args.json', JSON.stringify(args));
+`);
   git(work, 'add', '.');
   git(work, 'commit', '-q', '-m', 'on main');
   git(work, 'push', '-q', origin, 'HEAD:refs/heads/main');
@@ -145,6 +158,23 @@ test('the runner builds only commits that an origin branch holds, as the build u
   for (const step of ['rm -rf', 'mkdir', 'tar -x -C', 'bash -c']) assert.match(sudo, new RegExp(`^-n -H -u labbuild ${step}`, 'm'));
 });
 
+test('targets are timed as the build user, by a harness that can do so', t => {
+  const { bin, main, builds, remote } = standIn(t);
+  const old = run(t, ['--remote', remote(), '--harness', 'no-target-user', '--target', 'a=main']);
+  assert.equal(old.code, 2, old.output);
+  assert.match(old.output, /refused: the bench\.mjs of harness [0-9a-f]{40} cannot run targets as labbuild/);
+  assert.deepEqual(readdirSync(builds), [], 'nothing is built for it');
+
+  writeFileSync(join(bin, 'npm'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  // Room to build, whatever this machine's disk holds.
+  writeFileSync(join(bin, 'df'), '#!/bin/sh\necho "Filesystem 1024-blocks Used Available Capacity Mounted"\necho "fake 1000 100 900 x /"\n', { mode: 0o755 });
+  const timed = run(t, ['--remote', remote(), '--harness', 'feature', '--target', 'a=main', '--', '--runs', '1']);
+  assert.equal(timed.code, 0, timed.output);
+  const args = JSON.parse(readFileSync(join(timed.dir, 'out', 'args.json'), 'utf8'));
+  assert.deepEqual(args.filter((_, index) => args[index - 1] === '--target-user'), ['labbuild']);
+  assert.ok(args.includes(`a=local:${join(builds, main)}`));
+});
+
 test('the runner refuses a harness from before the safety nets, or one with changes', t => {
   const { onFeature, tooOld, harnessDir, remote } = standIn(t);
   const old = run(t, ['--remote', remote(), '--harness', tooOld, '--target', 'a=main']);
@@ -192,6 +222,7 @@ test('the runner keeps its build cache under 5 GB with room for one more build, 
   // every entry in the build directory counts as 1 GiB.
   writeFileSync(join(bin, 'df'), '#!/bin/sh\necho "Filesystem 1024-blocks Used Available Capacity Mounted"\necho "fake 1000 $((1000 - FAKE_FREE_PCT * 10)) $((FAKE_FREE_PCT * 10)) x /"\n', { mode: 0o755 });
   writeFileSync(join(bin, 'du'), '#!/bin/sh\nshift\nfor d in "$@"; do\n  case "$d" in\n    */lab-builds) printf "%s\\t%s\\n" "$(( $(ls "$d" | wc -l) * 1048576 ))" "$d" ;;\n    *) printf "%s\\t%s\\n" 1048576 "$d" ;;\n  esac\ndone\n', { mode: 0o755 });
+  const id = Object.fromEntries(['ancient', 'twoDays', 'recent', 'old', 'recent2', 'recent3', 'recent4'].map((name, index) => [name, String(index + 1).repeat(40)]));
   const build = (name, hoursAgo) => {
     mkdirSync(join(builds, name), { recursive: true });
     const when = new Date(Date.now() - hoursAgo * 3600000);
@@ -204,21 +235,21 @@ test('the runner keeps its build cache under 5 GB with room for one more build, 
   // With room to spare, only age counts: a build unused for 80 hours goes
   // (three days, not four), one unused for 50 hours stays. The target is then
   // unpacked (its build fails in the stand-in), which adds an entry.
-  build('ancient', 80);
-  build('two-days', 50);
-  build('recent', 0);
+  build(id.ancient, 80);
+  build(id.twoDays, 50);
+  build(id.recent, 0);
   const aged = run(t, ['--remote', shell(90), ...args]);
   assert.equal(aged.code, 2, aged.output);
-  assert.deepEqual(readdirSync(builds).sort(), [main, 'recent', 'two-days'].sort());
+  assert.deepEqual(readdirSync(builds).sort(), [main, id.recent, id.twoDays].sort());
   assert.match(aged.output, /runner disk: build cache 2048 MiB, 90% free/);
 
   // Five entries leave no room for a sixth under 5 GB, so the least recently
   // used build unused for an hour goes.
-  build('old', 2);
-  build('recent-2', 0);
+  build(id.old, 2);
+  build(id.recent2, 0);
   const pruned = run(t, ['--remote', shell(90), ...args]);
   assert.equal(pruned.code, 2, pruned.output);
-  assert.deepEqual(readdirSync(builds).sort(), [main, 'old', 'recent', 'recent-2'].sort());
+  assert.deepEqual(readdirSync(builds).sort(), [main, id.old, id.recent, id.recent2].sort());
   assert.match(pruned.output, /runner disk: build cache 4096 MiB, 90% free/);
   assert.match(log(), /^\S+Z build_cache_mib=2048 free_pct=90\n\S+Z build_cache_mib=4096 free_pct=90\n$/);
   assert.doesNotMatch(pruned.output, /refused/);
@@ -229,12 +260,53 @@ test('the runner keeps its build cache under 5 GB with room for one more build, 
   assert.match(low.output, /refused: building main needs 20% free disk and room for one more build under the 5 GB build cache cap; the runner has 10% free/);
 
   // A cache full of builds used in the last hour: they stay, and nothing is built.
-  build('recent-3', 0);
-  build('recent-4', 0);
+  build(id.recent3, 0);
+  build(id.recent4, 0);
   const full = run(t, ['--remote', shell(90), ...args]);
   assert.equal(full.code, 2);
-  assert.deepEqual(readdirSync(builds).sort(), [main, 'recent', 'recent-2', 'recent-3', 'recent-4'].sort());
+  assert.deepEqual(readdirSync(builds).sort(), [main, id.recent, id.recent2, id.recent3, id.recent4].sort());
   assert.match(full.output, /refused: building main needs 20% free disk and room for one more build under the 5 GB build cache cap; the runner has 90% free and 5120 MiB of builds/);
+});
+
+test('only builds named by their commit are measured and kept', t => {
+  const { bin, main, onFeature, builds, remote } = standIn(t);
+  writeFileSync(join(bin, 'df'), '#!/bin/sh\necho "Filesystem 1024-blocks Used Available Capacity Mounted"\necho "fake 1000 100 900 x /"\n', { mode: 0o755 });
+  // A stand-in for du: the build directory and each build count as 1 GiB, anything else as 5 GiB.
+  writeFileSync(join(bin, 'du'), `#!/bin/sh
+shift
+for d in "$@"; do
+  name=\${d%/}; name=\${name##*/}
+  case "$name" in
+    lab-builds|${'[0-9a-f]'.repeat(40)}) printf "%s\\t%s\\n" 1048576 "$d" ;;
+    *) printf "%s\\t%s\\n" 5242880 "$d" ;;
+  esac
+done
+`, { mode: 0o755 });
+  const kept = 'a'.repeat(40);
+  mkdirSync(join(builds, kept));
+  // Other entries: directories with other names, a link and a file.
+  const others = ['notes', 'D'.repeat(40), 'two words', 'two\nlines'];
+  for (const name of others) mkdirSync(join(builds, name));
+  symlinkSync(join(builds, kept), join(builds, 'b'.repeat(40)));
+  writeFileSync(join(builds, 'c'.repeat(40)), '');
+  const args = ['--harness', onFeature, '--target', 'a=main'];
+  const cleaned = run(t, ['--remote', remote(), ...args]);
+  assert.deepEqual(readdirSync(builds).sort(), [kept, main].sort(), cleaned.output);
+  assert.match(cleaned.output, /runner disk: build cache 1024 MiB, 90% free/);
+
+  // Entries that appear after the clean-up are not measured either.
+  rmSync(join(builds, main), { recursive: true, force: true });
+  writeFileSync(join(bin, 'date'), `#!/bin/sh\nmkdir -p '${builds}/notes' '${builds}/two\nlines'\nexec /bin/date "$@"\n`, { mode: 0o755 });
+  const late = run(t, ['--remote', remote(), ...args]);
+  assert.ok(existsSync(join(builds, 'two\nlines')), 'the late entry was there');
+  assert.match(late.output, /building main/);
+  assert.doesNotMatch(late.output, /refused/);
+
+  // Without a size, the run stops.
+  writeFileSync(join(bin, 'du'), '#!/bin/sh\necho "unknown\t$2"\n', { mode: 0o755 });
+  const unknown = run(t, ['--remote', remote(), ...args]);
+  assert.equal(unknown.code, 2);
+  assert.match(unknown.output, /refused: the size of the build cache is unknown/);
 });
 
 test('results are unpacked only when every member is a regular file or a directory', t => {

@@ -9,6 +9,7 @@ from markupsafe import Markup
 import math
 import re
 
+from mielenosoitukset_fi.utils.mail_links import mail_url_for
 from mielenosoitukset_fi.utils.scope_grants import live_grant_filter
 from mielenosoitukset_fi.admin.permission_copy import PERMISSION_CATEGORY_LABELS, PERMISSION_DESCRIPTIONS
 from mielenosoitukset_fi.users.models import User
@@ -823,7 +824,7 @@ def save_user(user_id):
             recipients=[email],
             context={
                 "user_name": displayname or username,
-                "login_link": url_for("users.auth.login", _external=True),
+                "login_link": mail_url_for("users.auth.login"),
                 "support_contact": "tuki@mielenosoitukset.fi",
             },
             extra_headers={"reply-to": "tuki@mielenosoitukset.fi"},
@@ -856,7 +857,7 @@ def save_user(user_id):
             # permission registry above. Mark it trusted at the source while
             # every user-controlled email value remains autoescaped.
             "permissions_summary": Markup(permission_summary_html),
-            "login_link": url_for("users.auth.login", _external=True),
+            "login_link": mail_url_for("users.auth.login"),
             "support_contact": "tuki@mielenosoitukset.fi",
         },
     )
@@ -1142,8 +1143,8 @@ def create_user():
         context={
             "user_name": displayname,
             "username": username,
-            "reset_url": url_for("users.auth.password_reset", token=generate_reset_token(email), _external=True),
-            "reset_request_url": url_for("users.auth.password_reset_request", _external=True),
+            "reset_url": mail_url_for("users.auth.password_reset", token=generate_reset_token(email)),
+            "reset_request_url": mail_url_for("users.auth.password_reset_request"),
         },
         extra_headers={"reply-to": "tuki@mielenosoitukset.fi"}
     )

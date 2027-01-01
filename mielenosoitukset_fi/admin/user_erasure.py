@@ -177,7 +177,7 @@ def _replacer(user_object_id, fake_id, alias, texts):
 AUDIT_TRAIL = "audit_events"
 UPDATE_OPERATORS = ("$set", "$setOnInsert", "$push", "$addToSet", "$pull", "$pullAll")
 # Fields of other records that hold a person's id: friend lists, demonstration editors.
-LINK_FIELDS = ("editors", "followers", "following", "friends", "friend_requests")
+LINK_FIELDS = ("editors", "followers", "following", "friends", "friend_requests", "liked_by")
 
 
 def _operator_clause(ids, operator, field):
@@ -290,6 +290,11 @@ def erase_user(db, user_doc, secret, public_key_pem=None, now=None):
         }},
     )
     db.demonstrations.update_many({"editors": {"$in": ids}}, {"$pull": {"editors": {"$in": ids}}})
+    # Likes: the total stays. A privileged account's entry is kept pseudonymised.
+    if privileged:
+        db.demo_likes.update_many({"liked_by": {"$in": ids}}, {"$set": {"liked_by.$": str(fake_id)}})
+    else:
+        db.demo_likes.update_many({"liked_by": {"$in": ids}}, {"$pull": {"liked_by": {"$in": ids}}})
 
     if public_key_pem:
         identity = {
