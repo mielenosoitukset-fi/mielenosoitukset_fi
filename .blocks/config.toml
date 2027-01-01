@@ -1,0 +1,18 @@
+# Caveman Blocks repo policy (docs/FORMAT.md). Every key is optional; these are the defaults.
+
+# There is no setting for committing here: caveman-blocks 0.1.0-rc.5 does not act on a
+# "promote" key, and its promotion brief tells the agent to commit. The rule in AGENTS.md
+# applies instead.
+
+# Effects blocks may use beyond read, write-workspace and exec: "network", "external".
+# caveman-blocks run reads this from the committed file at HEAD; an uncommitted edit grants nothing.
+allow_effects = []
+
+# Most blocks listed in the index.
+index_max = 20
+
+# "inline" writes the index into AGENTS.md; "import" writes a pointer to .blocks/INDEX.md instead.
+section = "inline"
+
+# false keeps capture and stats but shows the agent no hints.
+hint = true

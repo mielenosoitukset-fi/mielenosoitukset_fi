@@ -37,3 +37,7 @@ update to `main` needs no artificial per-PR deployments. Native concurrency keep
 one active deployment and replaces pending runs; `cancel-in-progress: false` does
 not queue every revision. Do not cancel active deployments or add custom timers.
 See `AGENTS.md` for the approved backlog and deployment separation rules.
+
+<!-- caveman-blocks:start -->
+@.blocks/INDEX.md
+<!-- caveman-blocks:end -->
