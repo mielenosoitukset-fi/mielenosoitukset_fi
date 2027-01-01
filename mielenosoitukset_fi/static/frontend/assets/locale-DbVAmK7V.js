@@ -1,0 +1,1 @@
+import{a,c as t}from"./mount-island-CO4Eqxc7.js";var n=t(a(),1),r=n.createContext(`fi`),i=()=>n.useContext(r);function e(a,t,n){return a===`en`?n:t}export{i as n,e as t};
