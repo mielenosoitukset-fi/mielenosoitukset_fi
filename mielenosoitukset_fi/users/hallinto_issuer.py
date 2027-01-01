@@ -1,4 +1,4 @@
-"""Isolated, first-party OIDC issuer for the Hallinto confidential client."""
+"""Isolated, first-party OIDC issuer for Hallinto and optional coordination sign-in."""
 
 import hashlib
 import json
@@ -254,6 +254,16 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
     client = _Client(settings["client_id"], settings["client_secret"], settings["redirect_uri"])
     if _https_url(client.redirect_uri).path != "/auth/callback" or not client.client_id or len(client.client_secret) < 32:
         raise ValueError("Hallinto issuer client configuration is incomplete")
+    clients = {client.client_id: client}
+    if "coordination_client_secret" in settings:
+        secret = settings["coordination_client_secret"]
+        callback = "https://coordination.mielenosoitukset.fi/auth/callback"
+        if (not isinstance(secret, str) or not re.fullmatch(r"[A-Za-z0-9_-]{43,128}", secret)
+                or client.client_id == "coordination" or client.redirect_uri == callback
+                or client.check_client_secret(secret)):
+            raise ValueError("Invalid coordination registration")
+        clients["coordination"] = _Client("coordination", secret, callback)
+
     key = RSAKey.import_key(settings["private_key"], parameters={"kid": settings["key_id"]})
     if not key.is_private or key.raw_value.key_size < 2048 or not settings["key_id"]:
         raise ValueError("Hallinto issuer needs an identified RSA private key of at least 2048 bits")
@@ -262,7 +272,7 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
     logging.getLogger("authlib.oauth2.rfc6749.grants.authorization_code").setLevel(logging.WARNING)
     auth = AuthorizationServer(
         app,
-        query_client=lambda identifier: client if identifier == client.client_id else None,
+        query_client=lambda identifier: clients.get(identifier),
         save_token=lambda *_: None,
     )
     codes = state_db.hallinto_oidc_codes
@@ -281,6 +291,7 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
                 codes.insert_one({
                     "_id": _digest(payload["nonce"]),
                     "code_digest": _digest(code),
+                    "client_id": oauth_request.client.get_client_id(),
                     "redirect_uri": payload["redirect_uri"],
                     "nonce": payload["nonce"],
                     "challenge": payload["code_challenge"],
@@ -295,7 +306,10 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
 
         def query_authorization_code(self, code, oauth_client):
             doc = codes.find_one({"code_digest": _digest(code), "used_at": None, "expires_at": {"$gt": utcnow()}})
-            return _Code(doc) if doc else None
+            # Codes issued before the rollout belong only to Hallinto.
+            if not doc or doc.get("client_id", client.client_id) != oauth_client.get_client_id():
+                return None
+            return _Code(doc)
 
         def authenticate_user(self, authorization_code):
             # Authlib already validated the client, redirect and S256 verifier.
@@ -318,7 +332,7 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
             return codes.find_one({"_id": _digest(nonce)}, {"_id": 1}) is not None
 
         def get_client_claims(self, oauth_client):
-            return {"iss": issuer, "aud": [client.client_id], "exp": int(time()) + _ID_TOKEN_SECONDS}
+            return {"iss": issuer, "aud": [oauth_client.get_client_id()], "exp": int(time()) + _ID_TOKEN_SECONDS}
 
         def get_encode_header(self, oauth_client):
             return {"alg": "RS256", "kid": settings["key_id"]}
@@ -462,13 +476,17 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
         request.max_content_length = 4096
         return auth.create_token_response()
 
-    def client_payload(limit=4096):
+    def client_payload(limit=4096, *, session_check=False):
         """Authenticate the Hallinto client and read its JSON object body."""
         request.max_content_length = limit
         credentials = request.authorization
-        if (not credentials or credentials.type != "basic"
-                or unquote_plus(credentials.username or "") != client.client_id
-                or not client.check_client_secret(unquote_plus(credentials.password or ""))):
+        # Additional OIDC clients can only check liveness, never use Hallinto APIs.
+        expected = client
+        if session_check and credentials:
+            expected = clients.get(unquote_plus(credentials.username or ""))
+        if (not credentials or credentials.type != "basic" or not expected
+                or unquote_plus(credentials.username or "") != expected.client_id
+                or not expected.check_client_secret(unquote_plus(credentials.password or ""))):
             return None, (jsonify(error="invalid_client"), 401, {"WWW-Authenticate": "Basic"})
         payload = request.get_json(silent=True)
         if not isinstance(payload, dict):
@@ -477,7 +495,7 @@ def register_hallinto_issuer(app, db, settings: dict, *, state_db) -> None:
 
     @bp.post("/session")
     def owner_session():
-        payload, error = client_payload()
+        payload, error = client_payload(session_check=True)
         if error:
             return error
         return jsonify(active=bool(_live_marker(db, markers, payload.get("sid"), payload.get("sub"))))
