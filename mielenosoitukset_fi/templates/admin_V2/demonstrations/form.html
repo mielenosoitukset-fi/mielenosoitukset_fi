@@ -233,7 +233,7 @@
                     {% for tag in demo.tags %}
                     <span class="tag-pill">
                         {{ tag }}
-                        <button type="button" class="remove-tag-btn" aria-label="Remove tag">&times;</button>
+                        <button type="button" class="remove-tag-btn" aria-label="{{ _('Poista tagi') }}">&times;</button>
                         <input type="hidden" name="tags[]" value="{{ tag }}">
                     </span>
                     {% endfor %}
@@ -276,7 +276,7 @@
                     const removeBtn = document.createElement('button');
                     removeBtn.type = 'button';
                     removeBtn.className = 'remove-tag-btn';
-                    removeBtn.setAttribute('aria-label', 'Remove tag');
+                    removeBtn.setAttribute('aria-label', {{ _('Poista tagi')|tojson }});
                     removeBtn.innerHTML = '&times;';
                     removeBtn.addEventListener('click', onRemoveClick); // add listener here
 
@@ -472,7 +472,7 @@
                     {% if point_trimmed %}
                     <span class="tag-pill">
                         {{ point_trimmed }}
-                        <button type="button" class="remove-route-btn" aria-label="Remove route point">&times;</button>
+                        <button type="button" class="remove-route-btn" aria-label="{{ _('Poista reittipiste') }}">&times;</button>
                         <input type="hidden" name="route[]" value="{{ point_trimmed }}">
                     </span>
                     {% endif %}
@@ -514,7 +514,7 @@
                         const removeBtn = document.createElement('button');
                         removeBtn.type = 'button';
                         removeBtn.className = 'remove-route-btn';
-                        removeBtn.setAttribute('aria-label', 'Remove route point');
+                        removeBtn.setAttribute('aria-label', {{ _('Poista reittipiste')|tojson }});
                         removeBtn.innerHTML = '&times;';
                         removeBtn.addEventListener('click', onRemoveRouteClick);
 
