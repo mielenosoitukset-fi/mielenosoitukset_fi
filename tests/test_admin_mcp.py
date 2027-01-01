@@ -871,3 +871,68 @@ def test_mcp_invalid_update_is_atomic(app_factory, seeded_data, db, patch):
     })
     assert response.get_json()["error"]["code"] == -32602
     assert db.demonstrations.find_one({"_id": seeded["demo_id"]}) == before
+
+
+class _ReadOnlyJobManager:
+    """Has only ``list_jobs``, so any other call by the tool fails the test."""
+
+    def list_jobs(self):
+        return [
+            {
+                "key": "demo_sche",
+                "name": "Reminders",
+                "last_run_status": "success",
+                "last_run_started_at": datetime(2026, 1, 2, 3, 4, 5),
+                "last_message": "not for the answer",
+            }
+        ]
+
+
+def test_mcp_lists_background_job_tool(app_factory, seeded_data):
+    client, token, _ = _mcp_client(app_factory, seeded_data)
+
+    response = client.post("/api/admin/mcp", json=_rpc("tools/list"), headers=_mcp_headers(token))
+
+    tools = {tool["name"]: tool for tool in response.get_json()["result"]["tools"]}
+    assert tools["list_background_jobs"]["inputSchema"]["properties"] == {"key": {"type": "string"}}
+    assert "required" not in tools["list_background_jobs"]["inputSchema"]
+
+
+@pytest.mark.parametrize("arguments", [{}, {"key": "demo_sche"}])
+def test_mcp_shows_background_jobs_to_admin_scope(app_factory, seeded_data, arguments):
+    client, token, _ = _mcp_client(app_factory, seeded_data, scopes=["admin"])
+    client.application.extensions["job_manager"] = _ReadOnlyJobManager()
+
+    response = _call_tool(client, token, "list_background_jobs", arguments)
+
+    assert response.status_code == 200
+    answer = response.get_json()["result"]["structuredContent"]
+    job = answer if arguments else answer["items"][0]
+    assert job["key"] == "demo_sche"
+    assert job["last_run_started_at"] == "2026-01-02T03:04:05+00:00"
+    assert "last_message" not in job
+
+
+@pytest.mark.parametrize("scopes", [["read"], ["write"], ["read", "write"]])
+def test_mcp_background_jobs_require_admin_scope(app_factory, seeded_data, scopes):
+    client, token, _ = _mcp_client(app_factory, seeded_data, scopes=scopes)
+    client.application.extensions["job_manager"] = _ReadOnlyJobManager()
+
+    response = _call_tool(client, token, "list_background_jobs", {})
+
+    assert response.status_code == 403
+    assert response.get_json()["error"]["code"] == -32003
+
+
+@pytest.mark.parametrize("arguments,with_manager", [({}, False), ({"key": "missing"}, True)])
+def test_mcp_background_jobs_report_clear_lookup_errors(app_factory, seeded_data, arguments, with_manager):
+    client, token, _ = _mcp_client(app_factory, seeded_data, scopes=["admin"])
+    client.application.extensions.pop("job_manager", None)
+    if with_manager:
+        client.application.extensions["job_manager"] = _ReadOnlyJobManager()
+
+    response = _call_tool(client, token, "list_background_jobs", arguments)
+
+    assert response.status_code == 404
+    assert response.get_json()["error"]["code"] == -32004
+    assert "not " in response.get_json()["error"]["message"]
