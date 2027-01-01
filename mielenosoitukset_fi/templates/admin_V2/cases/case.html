@@ -66,6 +66,18 @@
         <div class="admin-section-card__body admin-stack">
           {% set support_ticket = case_data.support_ticket if case_data.support_ticket is defined else {} %}
           {% if case.case_type == "support_ticket" %}
+          <script defer src="{{ url_for('static', filename='js/admin/ticket-mailbox.js') }}"></script>
+          <template id="mailbox-file">
+            <li class="ticket-file">
+              <div><bdi></bdi><div class="muted" data-unit="{{ _('tavua') }}"></div></div>
+              <a class="btn btn-primary btn-sm">{{ _('Lataa liite') }}<span class="visually-hidden"></span></a>
+              <details>
+                <summary data-image="{{ _('Esikatsele') }}" data-pdf="{{ _('Esikatsele ensimmäistä sivua') }}"></summary>
+                <img loading="lazy" alt="">
+              </details>
+              <span data-unavailable>{{ _('Liite ei ole saatavilla.') }}</span>
+            </li>
+          </template>
           <div class="detail-grid">
             <div class="detail-item"><strong>{{ _('Ilmoittaja') }}</strong><span>{{ case_data.submitter_label }}</span></div>
             <div class="detail-item"><strong>{{ _('Vastaanotettu') }}</strong><span>{% if support_ticket.received_at %}{{ support_ticket.received_at|datetimeformat("%d.%m.%Y %H:%M") }}{% else %}-{% endif %}</span></div>
@@ -101,7 +113,7 @@
                 </div>
                 {% if followup.subject %}<div class="muted">{{ followup.subject }}</div>{% endif %}
                 <div class="admin-message-body">{{ followup.message }}</div>
-                {{ attachments(followup.attachments, case._id) }}
+                {{ attachments(followup.attachments, case._id, loop.index) }}
               </div>
               {% endfor %}
             </div>

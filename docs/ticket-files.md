@@ -57,3 +57,19 @@ Repeat the dry run to confirm the updated messages are skipped. Verify the
 admin and MCP downloads against the originals. To reverse a recovery, use
 the scoped export to restore only the added fields after checking for
 intervening edits. Retain backups and protect any unlinked bytes.
+
+## Checking one message in the admin view
+
+On an unchecked message, choose **Hae liitteet sähköpostista**. The browser
+requests that message only. The server checks the current case permissions,
+selects the support mailbox read-only over TLS and applies the same unique
+match rules as the recovery command. Incoming replies are numbered in display
+order, starting at one. Zero is the original message. The server resolves
+the search headers from the case, never from a supplied mailbox query.
+
+The lookup returns validated files and first-page previews for this page only.
+It does not update the case or the file collection. A reload requires another
+lookup. Normal admin access logging and request limits still apply. If the
+message cannot be verified or the mailbox times out, the control allows a
+retry. A verified email with no attachments has a separate empty state.
+Revert the change to remove the action without any data migration.

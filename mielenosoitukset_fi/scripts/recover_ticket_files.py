@@ -4,6 +4,7 @@ import hashlib
 import imaplib
 import re
 from collections import Counter
+from contextlib import contextmanager
 
 from config import Config
 from mielenosoitukset_fi.database_manager import DatabaseManager
@@ -66,17 +67,44 @@ def recover(db, client, number, *, apply=False):
     return dict(counts)
 
 
+@contextmanager
+def mailbox(timeout=30):
+    """Use only the configured support mailbox. Never mark mail read."""
+    with imaplib.IMAP4_SSL(Config.TICKET_IMAP_SERVER, Config.TICKET_IMAP_PORT, timeout=timeout) as client:
+        client.login(Config.TICKET_IMAP_USERNAME, Config.TICKET_IMAP_PASSWORD)
+        status, _ = client.select(Config.TICKET_IMAP_MAILBOX, readonly=True)
+        if status != "OK":
+            raise RuntimeError("Cannot open ticket mailbox")
+        yield client
+
+
+def lookup_message(doc, index):
+    """Resolve the same inbound ordinal shown in the case. Never accept client-supplied headers."""
+    messages = list(ticket_files.incoming(doc))
+    if not 0 <= index < len(messages):
+        raise LookupError
+    message = messages[index]
+    if "attachments" in message:
+        raise LookupError
+    if index == 0:
+        mid = ((doc.get("meta") or {}).get("ticket") or {}).get("message_id")
+        sender = (doc.get("submitter") or {}).get("submitter_email")
+    else:
+        mid = message.get("message_id")
+        sender = message.get("from_email")
+    if not mid or not sender:
+        return None
+    with mailbox(timeout=8) as client:
+        return _original(client, mid, sender, message)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("number", type=int)
     parser.add_argument("--apply", action="store_true")
     args = parser.parse_args()
     db = DatabaseManager().get_instance().get_db()
-    with imaplib.IMAP4_SSL(Config.TICKET_IMAP_SERVER, Config.TICKET_IMAP_PORT, timeout=30) as client:
-        client.login(Config.TICKET_IMAP_USERNAME, Config.TICKET_IMAP_PASSWORD)
-        status, _ = client.select(Config.TICKET_IMAP_MAILBOX, readonly=True)
-        if status != "OK":
-            raise RuntimeError("Cannot open ticket mailbox")
+    with mailbox() as client:
         print(recover(db, client, args.number, apply=args.apply))
 
 
