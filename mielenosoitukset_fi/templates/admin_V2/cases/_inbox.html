@@ -7,7 +7,7 @@
       {% elif is_admin_user %}
       <a class="btn btn-sm btn-outline-secondary" href="#overview">{{ _('Tilannekuva') }}</a>
       {% endif %}
-      <a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin_case.cases', tila='all') }}">{{ _('Kaikki tapaukset') }}</a>
+      <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin_case.cases', tila='all') }}">{{ _('Kaikki tapaukset') }}</a>
     </div>
   </header>
   {% if inbox.error %}
