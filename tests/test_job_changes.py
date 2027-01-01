@@ -1,6 +1,8 @@
 """Background job runs record what they changed, in full, without secrets."""
 
 from datetime import datetime, timezone
+import os
+import socket
 from types import SimpleNamespace
 
 from bson import ObjectId
@@ -266,7 +268,7 @@ def test_numbers_and_dates_under_personal_keys_are_hidden_and_long_lists_capped(
 
 
 def test_numeric_secrets_are_redacted_but_timestamps_and_counters_stay():
-    doc_id = ObjectId()
+    doc_id = ObjectId("abcdefabcdefabcdefabcdef")
     expires = datetime(2026, 12, 31, tzinfo=timezone.utc)
     store = _Store({
         "users": [{"_id": doc_id, "otp": 123456, "pin": 4242, "api_key": 99887766, "login_count": 3}],
@@ -298,9 +300,17 @@ def test_numeric_secrets_are_redacted_but_timestamps_and_counters_stay():
     assert links["tries"] == {"field": "tries", "before": 1, "after": 2}
     assert links["expires_at"]["before"] == expires  # timestamps stay in credential collections
     assert links["used"] == {"field": "used", "before": False, "after": True}
-    text = str(store.changes)
-    for leak in ("123456", "4242", "99887766", "777"):
-        assert leak not in text, leak
+    # Check runtime metadata separately. A timestamp's microseconds (e.g.
+    # 684242), hostname or process id can contain the sample PIN by chance.
+    assert len(store.changes) == len(store.events) == 2
+    for change, event in zip(store.changes, store.events):
+        payload = change.copy()
+        assert payload.pop("at") == event["at"]
+        assert payload.pop("host") == socket.gethostname()
+        assert payload.pop("pid") == os.getpid()
+        text = str(payload)
+        for leak in ("123456", "4242", "99887766", "777"):
+            assert leak not in text, leak
 
 
 def test_kill_switch_skips_the_reads_but_keeps_the_audit_event(monkeypatch):
