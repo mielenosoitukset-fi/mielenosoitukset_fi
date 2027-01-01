@@ -198,7 +198,7 @@
             </div>
         </section>
         <section id="recurrence-settings" class="form-section mb-8">
-            <h2 class="text-xl font-semibold mb-4">Toistuvuusasetukset</h2>
+            <h2 class="text-xl font-semibold mb-4">{{ _('Toistuvuusasetukset') }}</h2>
             {% if demo and demo.repeat_schedule %}
             <p class="current-schedule-summary">
                 <strong>{{ _('Nykyinen tallennettu toistuvuus:') }}</strong>
@@ -208,30 +208,30 @@
 
             <div class="form-group grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                    <label for="frequency_type" class="block font-medium mb-1">Toistuvuustyyppi</label>
+                    <label for="frequency_type" class="block font-medium mb-1">{{ _('Toistuvuustyyppi') }}</label>
                     <select id="frequency_type" name="frequency_type" class="form-control w-full">
                         {% set frequency = demo.repeat_schedule.frequency if demo and demo.repeat_schedule else 'none' %}
-                        <option value="none" {% if frequency == 'none' %}selected{% endif %}>Ei toistu</option>
-                        <option value="daily" {% if frequency == 'daily' %}selected{% endif %}>Päivittäin</option>
-                        <option value="weekly" {% if frequency == 'weekly' %}selected{% endif %}>Viikoittain</option>
-                        <option value="monthly" {% if frequency == 'monthly' %}selected{% endif %}>Kuukausittain</option>
-                        <option value="yearly" {% if frequency == 'yearly' %}selected{% endif %}>Vuosittain</option>
+                        <option value="none" {% if frequency == 'none' %}selected{% endif %}>{{ _('Ei toistu') }}</option>
+                        <option value="daily" {% if frequency == 'daily' %}selected{% endif %}>{{ _('Päivittäin') }}</option>
+                        <option value="weekly" {% if frequency == 'weekly' %}selected{% endif %}>{{ _('Viikoittain') }}</option>
+                        <option value="monthly" {% if frequency == 'monthly' %}selected{% endif %}>{{ _('Kuukausittain') }}</option>
+                        <option value="yearly" {% if frequency == 'yearly' %}selected{% endif %}>{{ _('Vuosittain') }}</option>
                     </select>
                 </div>
                 <div>
-                    <label for="frequency_interval" class="block font-medium mb-1">Toistuvuusväli</label>
+                    <label for="frequency_interval" class="block font-medium mb-1">{{ _('Toistuvuusväli') }}</label>
                     <input type="number" id="frequency_interval" name="frequency_interval" min="1"
                         class="form-control w-32" value="{{ demo.repeat_schedule.interval if demo and demo.repeat_schedule and demo.repeat_schedule.interval else 1 }}">
-                    <small class="text-muted">Kuinka monen päivän, viikon, kuukauden tai vuoden välein tapahtuma toistuu (esim. joka 2. viikko)</small>
+                    <small class="text-muted">{{ _('Kuinka monen päivän, viikon, kuukauden tai vuoden välein tapahtuma toistuu (esim. joka 2. viikko)') }}</small>
                 </div>
             </div>
 
             <!-- Weekly options -->
             <div id="weekly-options" class="form-group mt-4" hidden>
-                <label class="block font-medium mb-1">Valitse viikonpäivä</label>
+                <label class="block font-medium mb-1">{{ _('Valitse viikonpäivä') }}</label>
                 <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
                     {% set selected_weekday = demo.repeat_schedule.weekday if demo and demo.repeat_schedule else none %}
-                    {% for value, label in [('monday', 'Ma'), ('tuesday', 'Ti'), ('wednesday', 'Ke'), ('thursday', 'To'), ('friday', 'Pe'), ('saturday', 'La'), ('sunday', 'Su')] %}
+                    {% for value, label in [('monday', _('Ma')), ('tuesday', _('Ti')), ('wednesday', _('Ke')), ('thursday', _('To')), ('friday', _('Pe')), ('saturday', _('La')), ('sunday', _('Su'))] %}
                     <label><input type="radio" name="weekday" value="{{ value }}" {% if selected_weekday == value %}checked{% endif %}> {{ label }}</label>
                     {% endfor %}
                 </div>
@@ -239,28 +239,28 @@
 
             <!-- Monthly options -->
             <div id="monthly-options" class="form-group mt-4" hidden>
-                <label class="block font-medium mb-1">Kuukauden vaihtoehto</label>
+                <label class="block font-medium mb-1">{{ _('Kuukauden vaihtoehto') }}</label>
                 <select id="monthly_option" name="monthly_option" class="form-control w-full">
                     {% set monthly_option = demo.repeat_schedule.monthly_option if demo and demo.repeat_schedule else 'day_of_month' %}
-                    <option value="day_of_month" {% if monthly_option == 'day_of_month' %}selected{% endif %}>Päivä kuukaudessa</option>
-                    <option value="nth_weekday" {% if monthly_option == 'nth_weekday' %}selected{% endif %}>Kuukauden tietty viikonpäivä</option>
+                    <option value="day_of_month" {% if monthly_option == 'day_of_month' %}selected{% endif %}>{{ _('Päivä kuukaudessa') }}</option>
+                    <option value="nth_weekday" {% if monthly_option == 'nth_weekday' %}selected{% endif %}>{{ _('Kuukauden tietty viikonpäivä') }}</option>
                 </select>
                 <div class="mt-2">
                     <input type="number" id="day_of_month" name="day_of_month" min="1" max="31"
-                        class="form-control w-32" placeholder="Päivä"
+                        class="form-control w-32" placeholder="{{ _('Päivä') }}"
                         value="{{ demo.repeat_schedule.day_of_month|default('', true) if demo and demo.repeat_schedule else '' }}">
                 </div>
                 <div class="mt-2">
                     <select id="nth_weekday" name="nth_weekday" class="form-control w-32">
                         <option value="">--</option>
                         {% set selected_nth = demo.repeat_schedule.nth_weekday if demo and demo.repeat_schedule else none %}
-                        {% for value, label in [('first', '1.'), ('second', '2.'), ('third', '3.'), ('fourth', '4.'), ('last', 'viimeinen')] %}
+                        {% for value, label in [('first', _('1.')), ('second', _('2.')), ('third', _('3.')), ('fourth', _('4.')), ('last', _('viimeinen'))] %}
                         <option value="{{ value }}" {% if selected_nth == value %}selected{% endif %}>{{ label }}</option>
                         {% endfor %}
                     </select>
                     <select id="weekday_of_month" name="weekday_of_month" class="form-control w-32">
                         {% set selected_month_weekday = demo.repeat_schedule.weekday_of_month if demo and demo.repeat_schedule else none %}
-                        {% for value, label in [('monday', 'Ma'), ('tuesday', 'Ti'), ('wednesday', 'Ke'), ('thursday', 'To'), ('friday', 'Pe'), ('saturday', 'La'), ('sunday', 'Su')] %}
+                        {% for value, label in [('monday', _('Ma')), ('tuesday', _('Ti')), ('wednesday', _('Ke')), ('thursday', _('To')), ('friday', _('Pe')), ('saturday', _('La')), ('sunday', _('Su'))] %}
                         <option value="{{ value }}" {% if selected_month_weekday == value %}selected{% endif %}>{{ label }}</option>
                         {% endfor %}
                     </select>
@@ -268,7 +268,7 @@
             </div>
 
             <div class="form-group mt-4">
-                <label for="end_date" class="block font-medium mb-1">Toistuvuuden loppupäivä</label>
+                <label for="end_date" class="block font-medium mb-1">{{ _('Toistuvuuden loppupäivä') }}</label>
                 <input type="date" id="end_date" name="end_date" class="form-control w-full" autocomplete="off"
                     value="{{ demo.repeat_schedule.end_date|default('', true) if demo and demo.repeat_schedule else '' }}">
             </div>
@@ -391,7 +391,7 @@
                     {% for tag in demo.tags %}
                     <span class="tag-pill">
                         {{ tag }}
-                        <button type="button" class="remove-tag-btn" aria-label="Remove tag">&times;</button>
+                        <button type="button" class="remove-tag-btn" aria-label="{{ _('Poista tagi') }}">&times;</button>
                         <input type="hidden" name="tags[]" value="{{ tag }}">
                     </span>
                     {% endfor %}
@@ -434,7 +434,7 @@
                     const removeBtn = document.createElement('button');
                     removeBtn.type = 'button';
                     removeBtn.className = 'remove-tag-btn';
-                    removeBtn.setAttribute('aria-label', 'Remove tag');
+                    removeBtn.setAttribute('aria-label', {{ _('Poista tagi')|tojson }});
                     removeBtn.innerHTML = '&times;';
                     removeBtn.addEventListener('click', onRemoveClick); // add listener here
 
@@ -617,7 +617,7 @@
                     {% if point_trimmed %}
                     <span class="tag-pill">
                         {{ point_trimmed }}
-                        <button type="button" class="remove-route-btn" aria-label="Remove route point">&times;</button>
+                        <button type="button" class="remove-route-btn" aria-label="{{ _('Poista reittipiste') }}">&times;</button>
                         <input type="hidden" name="route[]" value="{{ point_trimmed }}">
                     </span>
                     {% endif %}
@@ -659,7 +659,7 @@
                         const removeBtn = document.createElement('button');
                         removeBtn.type = 'button';
                         removeBtn.className = 'remove-route-btn';
-                        removeBtn.setAttribute('aria-label', 'Remove route point');
+                        removeBtn.setAttribute('aria-label', {{ _('Poista reittipiste')|tojson }});
                         removeBtn.innerHTML = '&times;';
                         removeBtn.addEventListener('click', onRemoveRouteClick);
 

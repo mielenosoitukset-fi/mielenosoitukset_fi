@@ -13,6 +13,7 @@ from flask import (
     request,
     url_for,
 )
+from flask_babel import gettext
 from flask_login import login_required
 from werkzeug.utils import secure_filename
 from mielenosoitukset_fi.utils.flashing import flash_message
@@ -240,30 +241,35 @@ def _collect_break_dates(form):
     starts = form.getlist("break_start_dates")
     ends = form.getlist("break_end_dates")
     if len(starts) != len(ends):
-        raise ValueError("Täytä tauon alku- ja loppupäivä.")
+        raise ValueError(gettext("Täytä tauon alku- ja loppupäivä."))
     for start_value, end_value in zip(starts, ends):
         start_value = start_value.strip()
         end_value = end_value.strip()
         if not start_value and not end_value:
             continue
         if not start_value or not end_value:
-            raise ValueError("Täytä tauon alku- ja loppupäivä.")
+            raise ValueError(gettext("Täytä tauon alku- ja loppupäivä."))
         try:
             start_date = date.fromisoformat(start_value)
             end_date = date.fromisoformat(end_value)
             if start_date.isoformat() != start_value or end_date.isoformat() != end_value:
                 raise ValueError
         except ValueError:
-            raise ValueError("Anna tauon päivämäärät muodossa vvvv-kk-pp.") from None
+            raise ValueError(gettext("Anna tauon päivämäärät muodossa vvvv-kk-pp.")) from None
         day_count = (end_date - start_date).days + 1
         if day_count < 1:
-            raise ValueError("Tauon loppupäivä ei voi olla ennen alkupäivää.")
+            raise ValueError(gettext("Tauon loppupäivä ei voi olla ennen alkupäivää."))
         if day_count > 366:
-            raise ValueError("Tauko voi kestää enintään 366 päivää.")
+            raise ValueError(gettext("Tauko voi kestää enintään 366 päivää."))
         for offset in range(day_count):
             seen.add((start_date + timedelta(days=offset)).isoformat())
         if len(seen) > MAX_BREAK_DATES:
-            raise ValueError(f"Taukopäiviä voi olla yhteensä enintään {MAX_BREAK_DATES}.")
+            raise ValueError(
+                gettext(
+                    "Taukopäiviä voi olla yhteensä enintään %(count)s.",
+                    count=MAX_BREAK_DATES,
+                )
+            )
     return sorted(seen)
 
 
@@ -286,11 +292,11 @@ def preview_recurrence_dates():
         current_user.has_permission("CREATE_RECURRING_DEMO")
         or current_user.has_permission("EDIT_RECURRING_DEMO")
     ):
-        return jsonify({"message": "Käyttöoikeutesi eivät riitä esikatseluun."}), 403
+        return jsonify({"message": gettext("Käyttöoikeutesi eivät riitä esikatseluun.")}), 403
 
     start_date = _parse_recurrence_preview_date(request.args.get("date"))
     if not start_date:
-        return jsonify({"message": "Täytä ensin kelvollinen alkupäivä."}), 400
+        return jsonify({"message": gettext("Täytä ensin kelvollinen alkupäivä.")}), 400
 
     frequency = _get_repeat_frequency(request.args)
     interval = _get_repeat_interval(request.args, frequency)
@@ -319,7 +325,11 @@ def preview_recurrence_dates():
         )
     except (TypeError, ValueError):
         return jsonify(
-            {"message": "Tarkista, että kaikki toistuvuusasetukset ovat kelvollisia."}
+            {
+                "message": gettext(
+                    "Tarkista, että kaikki toistuvuusasetukset ovat kelvollisia."
+                )
+            }
         ), 400
 
     try:
