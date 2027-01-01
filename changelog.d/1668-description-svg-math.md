@@ -1,0 +1,1 @@
+- Event pages: a description containing SVG or MathML now drops that content when the browser prepares it, matching what the server does.

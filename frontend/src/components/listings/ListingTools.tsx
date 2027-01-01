@@ -1,9 +1,8 @@
-import { SearchFilters } from './SearchFilters';
 import type { ListingProps } from './types';
 import type { ReactNode } from 'react';
 import '../../../../mielenosoitukset_fi/static/css/public-detail.css';
 
-export function ListingTools({ props, filters }: { props: ListingProps; filters?: ReactNode }) {
+export function ListingTools({ props, filters }: { props: ListingProps; filters: ReactNode }) {
   const Heading = props.headingLevel === 2 ? 'h2' : 'h1';
   return <section className="public-list-tools" aria-labelledby="listing-title">
     <header className="public-list-heading">
@@ -14,6 +13,6 @@ export function ListingTools({ props, filters }: { props: ListingProps; filters?
         {Object.keys(props.fixed).length > 0 && <a className="detail-button public-list-all" href={props.allEventsUrl}><i className="fa-solid fa-arrow-left" aria-hidden="true" />{props.messages.allEvents}</a>}
       </div>
     </header>
-    {filters ?? <SearchFilters props={props} />}
+    {filters}
   </section>;
 }
