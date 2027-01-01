@@ -1,0 +1,1 @@
+- The edit form of a recurring demonstration shows consecutive saved break days as one removable start–end row instead of one row for every day. The saved break days do not change.

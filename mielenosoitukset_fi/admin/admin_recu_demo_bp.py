@@ -41,6 +41,7 @@ from mielenosoitukset_fi.utils.demo_slugs import (
 )
 from mielenosoitukset_fi.utils.s3 import upload_image_fileobj
 from mielenosoitukset_fi.utils.recurrence import collect_recurrence_preview_dates
+from mielenosoitukset_fi.utils.break_periods import MAX_RANGE_DAYS, group_break_dates
 from mielenosoitukset_fi.demonstrations.audit import log_demo_audit_entry, record_demo_change
 from .utils import mongo, _ADMIN_TEMPLATE_FOLDER
 from mielenosoitukset_fi.utils import public_cache
@@ -163,6 +164,7 @@ def _render_recu_demo_form(
     return render_template(
         f"{_ADMIN_TEMPLATE_FOLDER}recu_demonstrations/_form_v2.html",
         demo=demo,
+        break_periods=group_break_dates(demo.break_dates if demo else []),
         form_action=form_action,
         title=title,
         submit_button_text=submit_button_text,
@@ -220,7 +222,8 @@ def _get_route_points(form):
     return [point.strip() for point in legacy_route.split(",") if point.strip()]
 
 
-# The edit form renders every break day as its own multipart field, and
+# The edit form sends at most one multipart field per break day (a single day is
+# one field and a saved period of several days is two), and
 # Werkzeug rejects forms with more than 1,000 parts, so keep well below that.
 MAX_BREAK_DATES = 800
 
@@ -258,7 +261,7 @@ def _collect_break_dates(form):
         day_count = (end_date - start_date).days + 1
         if day_count < 1:
             raise ValueError("Tauon loppupäivä ei voi olla ennen alkupäivää.")
-        if day_count > 366:
+        if day_count > MAX_RANGE_DAYS:
             raise ValueError("Tauko voi kestää enintään 366 päivää.")
         for offset in range(day_count):
             seen.add((start_date + timedelta(days=offset)).isoformat())

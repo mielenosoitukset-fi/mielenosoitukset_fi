@@ -277,33 +277,38 @@
                 <label class="block font-medium mb-1">{{ _('Taukopäivät') }}</label>
                 <p class="text-muted">{{ _('Taukopäivälle osuvat jo luodut lapsimielenosoitukset merkitään perutuiksi, ja niihin ilmoittautuneet saavat peruutuksesta viestin. Uusia ei luoda kyseiselle päivälle. Jäädytetyt lapsimielenosoitukset eivät muutu.') }}</p>
                 <div id="break-date-list" class="child-demo-list">
-                    {% if demo and demo.break_dates %}
-                    {% for break_date in demo.break_dates %}
+                    {% for start, end in break_periods if start == end %}
                     <label class="child-demo-row">
-                        <input type="date" name="break_dates" value="{{ break_date }}" class="form-control">
-                        <span><strong>{{ break_date }}</strong><small>{{ _('Sarjan taukopäivä') }}</small></span>
+                        <input type="date" name="break_dates" value="{{ start }}" class="form-control">
+                        <span><strong>{{ start }}</strong><small>{{ _('Sarjan taukopäivä') }}</small></span>
                         <button type="button" class="btn btn-secondary btn-sm" data-remove-break-date>{{ _('Poista') }}</button>
                     </label>
                     {% endfor %}
-                    {% endif %}
                 </div>
                 <button type="button" class="btn btn-secondary btn-sm mt-2" id="add-break-date">{{ _('Lisää taukopäivä') }}</button>
                 <label class="block font-medium mb-1 mt-4">{{ _('Taukojaksot') }}</label>
-                <p class="text-muted">{{ _('Alku- ja loppupäivä kuuluvat taukoon. Enintään 366 päivää. Tallennetut jaksot näkyvät taukopäivinä.') }}</p>
-                <div id="break-range-list" class="child-demo-list"></div>
-                <button type="button" class="btn btn-secondary btn-sm mt-2" id="add-break-range">{{ _('Lisää taukojakso') }}</button>
-                <template id="break-range-template">
+                <p class="text-muted">{{ _('Alku- ja loppupäivä kuuluvat taukoon. Enintään 366 päivää.') }}</p>
+                {% macro break_range_row(start='', end='') %}
                     <div class="admin-panel-inset">
                         <div class="admin-form-grid">
                             <label class="admin-field">{{ _('Alkupäivä') }}
-                                <input type="date" name="break_start_dates" class="form-control" required>
+                                <input type="date" name="break_start_dates" value="{{ start }}" class="form-control" required>
                             </label>
                             <label class="admin-field">{{ _('Loppupäivä') }}
-                                <input type="date" name="break_end_dates" class="form-control" required>
+                                <input type="date" name="break_end_dates" value="{{ end }}" class="form-control" required>
                             </label>
                         </div>
                         <button type="button" class="btn btn-secondary btn-sm mt-2" data-remove-break-range>{{ _('Poista') }}</button>
                     </div>
+                {% endmacro %}
+                <div id="break-range-list" class="child-demo-list">
+                    {% for start, end in break_periods if start != end %}
+                    {{ break_range_row(start, end) }}
+                    {% endfor %}
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm mt-2" id="add-break-range">{{ _('Lisää taukojakso') }}</button>
+                <template id="break-range-template">
+                    {{ break_range_row() }}
                 </template>
             </div>
 
@@ -367,11 +372,15 @@
                     breakDateList.appendChild(row);
                     bindBreakDateRemove(row.querySelector('[data-remove-break-date]'));
                 });
+                const bindBreakRangeRemove = (button) => {
+                    button.addEventListener('click', () => {
+                        button.closest('.admin-panel-inset')?.remove();
+                    });
+                };
+                document.querySelectorAll('[data-remove-break-range]').forEach(bindBreakRangeRemove);
                 document.getElementById('add-break-range').addEventListener('click', () => {
                     const row = document.getElementById('break-range-template').content.cloneNode(true);
-                    row.querySelector('[data-remove-break-range]').addEventListener('click', (event) => {
-                        event.currentTarget.closest('.admin-panel-inset').remove();
-                    });
+                    bindBreakRangeRemove(row.querySelector('[data-remove-break-range]'));
                     const firstInput = row.querySelector('input');
                     document.getElementById('break-range-list').appendChild(row);
                     firstInput.focus();
