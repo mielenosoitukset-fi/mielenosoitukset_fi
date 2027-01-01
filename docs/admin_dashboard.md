@@ -36,11 +36,11 @@ Troubleshooting
   {
     "status": "OK",
     "submitter": {
-      "submitter_name": "Pihka",
-      "submitter_email": "pihka.pirinen@protonmail.com",
+      "submitter_name": "Testi",
+      "submitter_email": "testi.henkilo@example.test",
       "submitter_role": "järjestäjä",
       "accept_terms": true,
-      "submitted_at": "2025-08-13 17:19:27.688000"
+      "submitted_at": "2025-01-01 12:00:00.000000"
     }
   }
 
