@@ -44,3 +44,7 @@ fieldset.ar-extra { border: 0; padding: 0; min-width: 0; }
   .ar-submit { width: 100%; }
   .ar-extra { margin-left: 0; }
 }
+.ar-card a:not(.ar-submit) { color: var(--product-primary); text-decoration: underline; }
+.ar-card a:not(.ar-submit):hover { color: var(--product-primary-strong); }
+.ar-card a.ar-submit { color: var(--product-on-action); text-align: center; text-decoration: none; }
+.ar-card a:focus-visible { outline: 3px solid var(--product-primary); outline-offset: 3px; }

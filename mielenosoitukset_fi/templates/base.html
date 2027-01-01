@@ -589,7 +589,8 @@ body.banner-closed {
   {% include 'alarm.html' %}
   {% endif %}
 
-  {% if current_user.is_authenticated %}
+  {# The floating chat button would cover the review form on small screens. #}
+  {% if current_user.is_authenticated and request.blueprint != 'access_review_reply' %}
   <div class="message-cont">
     {% include 'users/profile/messages.html' %}
   </div>

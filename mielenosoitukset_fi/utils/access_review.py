@@ -4,13 +4,14 @@ Review rounds end on 1.1. and 1.7. (Helsinki midnight); the first is 1.1.2027.
 Every account with elevated rights gets ``access_review`` on its user document
 with the next round's deadline. A Hallinto decision confirms it (order kind
 ``access_review``, see ``admin/flask_orders``) and moves the deadline one round
-on. An account past its deadline is a plain user on every read, like an expired
-role bundle: no cron, nothing is deleted, and a later confirmation brings the
-rights back. Confirming is only possible in the 45 days before a deadline (or
+on. A timely reply keeps access available during processing. With enforcement
+enabled, missing the deadline pauses use until the holder answers and OT
+approves reactivation. Roles are never deleted by a deadline.
+Confirming is only possible in the 45 days before a deadline (or
 when never confirmed), so rounds cannot be skipped ahead. Re-running ``stamp``
 picks up accounts elevated since.
 
-Nothing here applies until ``ACCESS_REVIEW_ENFORCE`` is on. Olivia's account
+Pausing access requires ``ACCESS_REVIEW_ENFORCE``. Messages have separate switches. Olivia's account
 and the ids in ``ACCESS_REVIEW_PROTECTED`` never lapse, so the site cannot be
 locked out.
 """
@@ -85,14 +86,40 @@ def is_open(review: dict, now: datetime) -> bool:
     return not review.get("confirmed_at") or _deadline(review) - now <= timedelta(days=WINDOW_DAYS)
 
 
+# OT's stable Hallinto identity, also used in its authority imports.
+OT_GROUP_ID = "a02445e4-6729-4ff7-a726-87a129065050"
+
+
+def answered(review: dict) -> bool:
+    c = review.get("contact") or {}
+    if (c.get("round") != _deadline(review) or c.get("reply") not in ("keep", "drop")
+            or not isinstance(c.get("reply_at"), datetime)):
+        return False
+    # A legacy late hand entry must not hide the sign-in question.
+    return ((c.get("first_answer_at") or c["reply_at"]) < _deadline(review)
+            or c.get("via") in ("link", "login"))
+
+
+def _overdue(review: dict, now: datetime) -> bool:
+    if now < _deadline(review):
+        return False
+    if not answered(review):
+        return True
+    c = review["contact"]
+    return (c.get("first_answer_at") or c["reply_at"]) >= _deadline(review)
+
+
 def lapsed_doc(doc: dict, now: Optional[datetime] = None) -> bool:
-    """True when the stored account is stamped and past its deadline."""
+    """Pause only the use of unreviewed rights. No grants are deleted."""
     review = (doc or {}).get(FIELD) or {}
-    if not review.get("required") or not enforced():
-        return False
-    if str(doc.get("_id")) in protected_ids():
-        return False
-    return (now or utcnow()) >= _deadline(review)
+    return bool(review.get("required") and enforced() and str(doc.get("_id")) not in protected_ids()
+                and _overdue(review, now or utcnow()))
+
+
+def needs_reply(doc: dict, now: Optional[datetime] = None, *, db=None) -> bool:
+    """A real answer ends the sign-in prompt, independently of OT's decision."""
+    return (lapsed_doc(doc, now) and not answered(doc[FIELD])
+            and (db is None or bool(holds(db, doc))))
 
 
 def holds(db, doc: dict) -> list[str]:
@@ -215,7 +242,8 @@ def hallinto_list(db, now: Optional[datetime] = None) -> list[dict]:
         # no longer open: Hallinto closes its review case.
         state = ("removed" if not current
                  else "protected" if str(doc["_id"]) in protected and is_open(review, now)
-                 else "lapsed" if lapsed_doc(doc, now)
+                 else "awaiting_ot" if _overdue(review, now) and answered(review)
+                 else "awaiting_reply" if _overdue(review, now)
                  else "open" if is_open(review, now) else "confirmed")
         items.append({"id": str(doc["_id"]), "username": doc.get("username"),
                       "name": doc.get("displayname") or "", "holds": current or review.get("holds") or [],
@@ -225,25 +253,43 @@ def hallinto_list(db, now: Optional[datetime] = None) -> list[dict]:
     return items
 
 
-def confirm(db, accounts: list[str], *, decision_id: str, decision_revision: int, order_id: str, actor_id) -> bool:
-    """Record the decision on each stamped account and move its deadline one round on.
+def _eligible(db, doc, now, review_deadline, review_reply_at, reactivation_group_id):
+    review = (doc or {}).get(FIELD) or {}
+    if not review.get("required") or not is_open(review, now) or not answered(review):
+        return False
+    contact = contact_view(review)
+    if (contact["reply"] != "keep" or contact["situation"] == "partial"
+            or _iso(_deadline(review)) != review_deadline or contact["reply_at"] != review_reply_at):
+        return False
+    if _overdue(review, now) and str(doc["_id"]) not in protected_ids():
+        if reactivation_group_id != OT_GROUP_ID or contact["via"] not in ("login", "link"):
+            return False
+    elif reactivation_group_id is not None:
+        return False
+    return bool(holds(db, doc))
 
-    Safe to repeat with the same order: an account already confirmed by this order is left alone.
-    """
+
+def confirm(db, accounts: list[str], *, decision_id: str, decision_revision: int, order_id: str,
+            actor_id, review_deadline: str, review_reply_at: str, reactivation_group_id=None) -> bool:
+    """Advance exactly one reviewed round. Never let a stale order restore privileges."""
+    if len(accounts) != 1 or str(actor_id) in accounts:
+        return False
     now = utcnow()
-    for account in accounts:
-        doc = db.users.find_one({"_id": ObjectId(account), f"{FIELD}.required": True}) or {}
-        review = doc.get(FIELD) or {}
-        if not review or review.get("order_id") == order_id:
-            continue
-        # Never earlier than the round after now, so a lapsed account gets a full round.
-        deadline = next_round(max(_deadline(review), now))
-        db.users.update_one(
-            {"_id": doc["_id"]},
-            {"$set": {f"{FIELD}.deadline": deadline, f"{FIELD}.confirmed_at": now, f"{FIELD}.decision_id": decision_id,
-                      f"{FIELD}.decision_revision": decision_revision, f"{FIELD}.order_id": order_id,
-                      f"{FIELD}.confirmed_by": str(actor_id)}})
-    return confirmed_accounts(db, accounts, order_id) == sorted(accounts)
+    doc = db.users.find_one({"_id": ObjectId(accounts[0])})
+    review = (doc or {}).get(FIELD) or {}
+    if review.get("order_id") == order_id:
+        return True
+    if not _eligible(db, doc, now, review_deadline, review_reply_at, reactivation_group_id):
+        return False
+    changes = {"deadline": next_round(max(_deadline(review), now)), "confirmed_at": now,
+               "decision_id": decision_id, "decision_revision": decision_revision, "order_id": order_id,
+               "confirmed_by": str(actor_id), "reactivation_group_id": reactivation_group_id,
+               "confirmed_reply_at": review["contact"]["reply_at"]}
+    result = db.users.update_one(
+        {"_id": doc["_id"], f"{FIELD}.required": True, f"{FIELD}.deadline": review["deadline"],
+         f"{FIELD}.contact": review["contact"]},
+        {"$set": {f"{FIELD}.{key}": value for key, value in changes.items()}})
+    return result.matched_count == 1
 
 
 def confirmed_accounts(db, accounts: list[str], order_id: str) -> list[str]:
@@ -251,40 +297,107 @@ def confirmed_accounts(db, accounts: list[str], order_id: str) -> list[str]:
     return sorted(str(d["_id"]) for d in db.users.find({"_id": {"$in": ids}, f"{FIELD}.order_id": order_id}, {"_id": 1}))
 
 
-def confirmable(db, accounts: list[str], now: Optional[datetime] = None) -> bool:
-    """Every account is stamped and waiting for a decision (a repeat of a finished order is checked elsewhere)."""
-    now = now or utcnow()
-    docs = list(db.users.find({"_id": {"$in": [ObjectId(a) for a in accounts]}}))
-    return len(docs) == len(accounts) and all(
-        (d.get(FIELD) or {}).get("required") and is_open(d[FIELD], now) and holds(db, d) for d in docs)
+def confirmable(db, accounts: list[str], now: Optional[datetime] = None, *,
+                review_deadline=None, review_reply_at=None, reactivation_group_id=None) -> bool:
+    if len(accounts) != 1:
+        return False
+    doc = db.users.find_one({"_id": ObjectId(accounts[0])})
+    return _eligible(db, doc, now or utcnow(), review_deadline, review_reply_at, reactivation_group_id)
+
+
+def _local_day(moment: datetime):
+    return moment.replace(tzinfo=timezone.utc).astimezone(HELSINKI).date()
+
+
+def _reminder_slot(review: dict, now: datetime) -> Optional[int]:
+    """The latest milestone only. Use Helsinki dates even for runs late in the day."""
+    deadline = _deadline(review)
+    if not is_open(review, now) or answered(review):
+        return None
+    left = (_local_day(deadline) - _local_day(now)).days
+    if left > WINDOW_DAYS:
+        return None
+    slot = -(abs(left) // 7 * 7) if left <= 0 else min(n for n in (WINDOW_DAYS, *REMINDER_DAYS) if n >= left)
+    since = _local_day(deadline) - timedelta(days=slot)
+    contact = review.get("contact") or {}
+    last = review.get("reminder") or {}
+    for entry, field in ((contact, "at"), (contact, "followup_at"), (last, "at")):
+        if entry.get("round") == deadline and entry.get(field) and _local_day(entry[field]) >= since:
+            return None
+    return slot
+
+
+def _mail_enabled() -> bool:
+    key = _config("SECRET_KEY")
+    return contact_enabled() and bool(key) and key != "secret_key"
+
+
+def _queue_reminder(db, doc: dict, slot: Optional[int], now: datetime, labels: list[str], *,
+                    by: str = "automatic", followup: bool = False) -> bool:
+    """Claim the slot on the user. Successful delivery deletes the queue document."""
+    from mielenosoitukset_fi.emailer.EmailJob import EmailJob
+
+    review = doc[FIELD]
+    deadline = _deadline(review)
+    first = contact_view(review) is None
+    subject, body = contact_message(doc, reply_url(doc), now=now, reminder=not first, labels=labels, followup=followup)
+    job = EmailJob(subject, [doc["email"]], body=body, extra_headers={"Reply-To": reply_to()}).to_dict()
+    key = f"access-review:{deadline:%Y%m%d}:{slot}:{doc['_id']}"
+    if first:
+        # Share the first invitation's key with the manual Hallinto contact.
+        key = f"access-review-contact:{deadline:%Y%m%d}:{doc['_id']}"
+    reserved = {**review, "reminder": {"round": deadline, "slot": slot, "at": now}}
+    if first:
+        reserved["contact"] = {"round": deadline, "at": now, "by": by,
+                               "reply": "", "reply_at": None, "note": ""}
+    elif followup:
+        key = f"access-review-contact-link:{deadline:%Y%m%d}:{doc['_id']}"
+        reserved["contact"] = {**review["contact"], "followup_at": now}
+    # Don't overwrite a reply, manual contact, changed address or new round.
+    guard = {"_id": doc["_id"], "active": {"$ne": False}, "email": doc["email"], FIELD: review}
+    if not db.users.update_one(guard, {"$set": {FIELD: reserved}}).modified_count:
+        return False
+    try:
+        inserted = db.email_queue.update_one({"_id": key}, {"$setOnInsert": job}, upsert=True)
+    except Exception:
+        # Release only this reservation. Never undo an answer recorded meanwhile.
+        db.users.update_one({"_id": doc["_id"], FIELD: reserved}, {"$set": {FIELD: review}})
+        raise
+    return inserted.upserted_id is not None
 
 
 def send_reminders(db, now: Optional[datetime] = None, dry_run: bool = True) -> dict:
-    """Queue one mail per open holder on each reminder day before their deadline.
-
-    One mail per person, deadline and day (fixed queue id), so running daily is safe.
-    """
-    from mielenosoitukset_fi.emailer.EmailJob import EmailJob
-
+    """Invite at 45 days, remind before the deadline and weekly while unanswered."""
     now = now or utcnow()
-    queued = due = 0
-    for doc in db.users.find({f"{FIELD}.required": True}):
-        review = doc[FIELD]
-        left = (_deadline(review) - now).days
-        if left not in REMINDER_DAYS or not is_open(review, now) or str(doc["_id"]) in protected_ids():
+    protected = protected_ids()
+    enabled = _mail_enabled()
+    queued = due = no_address = 0
+    for doc in db.users.find({f"{FIELD}.required": True, "active": {"$ne": False}}):
+        if str(doc["_id"]) in protected:
+            continue
+        slot = _reminder_slot(doc[FIELD], now)
+        if slot is None:
+            continue
+        labels = holds(db, doc)
+        if not labels:
+            continue
+        if not doc.get("email"):
+            no_address += 1
             continue
         due += 1
-        if dry_run or not doc.get("email"):
-            continue
-        body = (f"Hei {doc.get('username')},\n\nYlläpito-oikeutesi Mielenosoitukset.fi-sivustolla on tarkistettava "
-                f"Hallinnossa ennen {_deadline(review).replace(tzinfo=timezone.utc).astimezone(HELSINKI):%-d.%-m.%Y}. "
-                f"Jos tarkistusta ei ole tehty, oikeutesi päättyvät silloin.\nAikaa on {left} vrk.\n\n"
-                "Käsittely: https://hallinto.mielenosoitukset.fi/\n")
-        job = EmailJob("Mielenosoitukset.fi: ylläpito-oikeuksien tarkistus", [doc["email"]], body=body).to_dict()
-        db.email_queue.update_one({"_id": f"access-review:{_deadline(review):%Y%m%d}:{left}:{doc['_id']}"},
-                                  {"$setOnInsert": job}, upsert=True)
-        queued += 1
-    return {"due": due, "queued": queued, "dry_run": dry_run}
+        if enabled and not dry_run and _queue_reminder(db, doc, slot, now, labels):
+            queued += 1
+    return {"due": due, "queued": queued, "dry_run": dry_run, "enabled": enabled, "no_address": no_address}
+
+
+def reminder_job():
+    """Only the scheduler has a second opt-in. The CLI requires explicit --send."""
+    from mielenosoitukset_fi.database_manager import DatabaseManager
+
+    value = _config("ACCESS_REVIEW_REMINDERS_ENABLED", False)
+    if str(value).lower() not in {"1", "true", "on", "yes"} or not _mail_enabled():
+        return
+    return send_reminders(DatabaseManager.get_instance().get_db(), dry_run=False)
 
 
 # --- "Ota yhteyttä": ask the holder whether they still need the rights -------------------------
@@ -314,6 +427,10 @@ def contact_enabled() -> bool:
     return value if isinstance(value, bool) else str(value).lower() in {"1", "true", "on", "yes"}
 
 
+def _reply_version(moment):
+    return moment.isoformat(timespec="milliseconds") + "Z" if moment else ""
+
+
 def contact_view(review: dict) -> Optional[dict]:
     """The contact made in the current round, or None. Older rounds do not count."""
     c = review.get("contact")
@@ -322,7 +439,7 @@ def contact_view(review: dict) -> Optional[dict]:
     fmt = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ") if t else ""
     return {"at": fmt(c.get("at")), "by": c.get("by") or "", "reply": c.get("reply") or "",
             "situation": c.get("situation") or "", "roles": list(c.get("roles") or []), "until": c.get("until") or "",
-            "reply_at": fmt(c.get("reply_at")), "note": c.get("note") or "", "via": c.get("via") or "",
+            "reply_at": _reply_version(c.get("reply_at")), "note": c.get("note") or "", "via": c.get("via") or "",
             "followup_at": fmt(c.get("followup_at"))}
 
 
@@ -352,6 +469,8 @@ def reply_token(doc: dict) -> str:
 def reply_doc(db, token, now: Optional[datetime] = None) -> Optional[dict]:
     """The account a link token belongs to, if the token is genuine, current and the review still open."""
     from itsdangerous import BadSignature
+    if not _config("SECRET_KEY") or _config("SECRET_KEY") == "secret_key":
+        return None
     if not isinstance(token, str) or not token or len(token) > 512:
         return None
     try:
@@ -367,23 +486,59 @@ def reply_url(doc: dict) -> str:
     return f"{base}/ylla-vastaus/{reply_token(doc)}"
 
 
-def contact_message(doc: dict, link: Optional[str] = None, followup: bool = False) -> tuple[str, str]:
-    review = doc[FIELD]
-    deadline = _deadline(review).replace(tzinfo=timezone.utc).astimezone(HELSINKI)
-    holds_text = ", ".join(holds_labels(doc)) or "ylläpito-oikeudet"
-    body = (f"Hei {doc.get('username')},\n\n"
-            f"Mielenosoitukset.fi:n ylläpito-oikeudet tarkistetaan kuuden kuukauden välein. Tililläsi on: {holds_text}.\n\n"
-            + ("Aiemmassa viestissä ei ollut vastauslinkkiä, joten tässä se on. Voit myös vastata suoraan tähän viestiin.\n\n"
-               if followup else "")
-            + "Tarvitsetko oikeuksia edelleen? Vastaa tästä linkistä, se vie vajaan minuutin eikä vaadi kirjautumista:\n"
-            + (link or "[henkilökohtainen vastauslinkki]") + "\n\n"
-            "Valittavana on:\n"
-            + "".join(f"- {text}\n" for key, (_, text) in SITUATIONS.items() if key not in {"no_answer", "unreachable"})
-            + "\nVoit myös vastata suoraan tähän viestiin.\n"
-            + f"\nJos oikeuksia ei vahvisteta ennen {deadline:%-d.%-m.%Y}, ne päättyvät silloin. "
-            "Mitään ei poisteta, ja oikeudet voi palauttaa myöhemmin.\n\n"
-            "Ystävällisin terveisin\nMielenosoitukset.fi:n ylläpito\n")
-    return "Mielenosoitukset.fi: tarvitsetko vielä ylläpito-oikeuksiasi?", body
+def contact_message(doc: dict, link: Optional[str] = None, followup: bool = False, *,
+                    now: Optional[datetime] = None, reminder: bool = False,
+                    labels: Optional[list[str]] = None) -> tuple[str, str]:
+    deadline = _deadline(doc[FIELD])
+    late = (now or utcnow()) >= deadline
+    last_day = _local_day(deadline - timedelta(seconds=1))
+    date = f"{last_day.day}.{last_day.month}.{last_day.year}"
+    subject = "Tarvitsetko edelleen Mielenosoitukset.fi-sivuston ylläpito-oikeuksia?"
+    if reminder or late:
+        subject = "Muistutus ylläpito-oikeuksistasi Mielenosoitukset.fi-sivustolla"
+    if late:
+        timing = f"Vastausaika päättyi {date}, mutta voit yhä vastata."
+        effect = ("Ylläpito-oikeutesi ovat nyt poissa käytöstä. Jos et vastaa nyt, sinun on vastattava "
+                  "seuraavan kirjautumisen yhteydessä. Vastauksesi jälkeen operatiivinen tiimi (OT) "
+                  "päättää, saatko oikeudet takaisin. Oikeudet palautuvat vasta, kun OT vahvistaa ne.")
+    else:
+        timing = f"Vastaa viimeistään {date} Suomen aikaa."
+        effect = ("Jos vastaat ajoissa, nykyiset oikeutesi pysyvät käytössä tarkistuksen ajan. "
+                  "Jos et vastaa ajoissa, ylläpito-oikeutesi menevät pois käytöstä ja sinun on vastattava "
+                  "seuraavan kirjautumisen yhteydessä. Myöhästyneen vastauksen jälkeen oikeudet palautuvat "
+                  "vasta, kun operatiivinen tiimi (OT) vahvistaa ne.")
+    if not enforced():
+        effect = "Määräajan ylittyminen ei tällä hetkellä keskeytä oikeuksiasi automaattisesti."
+    labels = holds_labels(doc) if labels is None else labels
+    display = {"Pääkäyttäjälippu": "Pääkäyttäjän oikeudet"}
+    rights = "\n".join(f"– {display.get(label, label)}" for label in labels) or "– Ylläpito-oikeudet"
+    intro = "Tässä on henkilökohtainen vastauslinkkisi. " if followup else ""
+    question = "Tarvitsetko edelleen ylläpito-oikeuksiasi?"
+    if followup and (doc[FIELD].get("contact") or {}).get("situation") == "partial":
+        subject = "Tarkista jäljellä olevat ylläpito-oikeutesi"
+        timing = "Aiempi vastauksesi on tallessa."
+        if not _overdue(doc[FIELD], now or utcnow()):
+            effect = "Jäljellä olevat oikeutesi pysyvät käytössä tarkistuksen ajan."
+        elif enforced():
+            effect = ("Ylläpito-oikeutesi pysyvät poissa käytöstä, kunnes operatiivinen tiimi (OT) "
+                      "vahvistaa niiden palauttamisen.")
+        question = ("Pyysit säilyttämään vain osan ylläpito-oikeuksistasi. Tarkista alla oleva luettelo. "
+                    "Jos tarvitset kaikki jäljellä olevat oikeudet, vahvista se lomakkeella. "
+                    "Jos luettelo on yhä väärä, ilmoita siitä vastaamalla tähän viestiin.")
+    body = (
+        "Hei!\n\n"
+        f"{question} {timing}\n\n"
+        f"{intro}Vastaa lomakkeella ilman kirjautumista. Älä jaa linkkiä muille.\n"
+        + (link or "[henkilökohtainen vastauslinkki]") + "\n\n"
+        "Tarkistamme ylläpito-oikeudet puolen vuoden välein.\n\n"
+        f"Tarkistettavat oikeudet\n{rights}\n\n"
+        "Kerro lomakkeella, mitä oikeuksia tarvitset tai haluatko luopua niistä. "
+        "Jos olet tilapäisesti poissa, kerro, milloin palaat.\n\n"
+        f"{effect} Tiliäsi tai oikeuksiasi ei poisteta automaattisesti.\n\n"
+        "Jos sinulla on kysyttävää, voit vastata tähän viestiin. Kirjaa varsinainen vastauksesi lomakkeella.\n\n"
+        "Ystävällisin terveisin\nMielenosoitukset.fi:n ylläpito\n"
+    )
+    return subject, body
 
 
 def holds_labels(doc: dict) -> list[str]:
@@ -397,69 +552,63 @@ def _open_doc(db, account: str, now: datetime) -> dict:
     review = (doc or {}).get(FIELD) or {}
     if not doc or not review.get("required"):
         raise ContactError("not_found", 404)
-    if not is_open(review, now) or not holds(db, doc):
+    if doc.get("active") is False or not is_open(review, now) or not holds(db, doc):
         raise ContactError("not_open")
     return doc
 
 
 def contact_preview(db, account: str, now: Optional[datetime] = None) -> dict:
-    subject, body = contact_message(_open_doc(db, account, now or utcnow()))
+    doc = _open_doc(db, account, now or utcnow())
+    subject, body = contact_message(doc, now=now, labels=holds(db, doc))
     return {"subject": subject, "body": body}
 
 
 def contact_send(db, account: str, by: str, now: Optional[datetime] = None) -> dict:
     """Queue one mail to the holder and record it. Off unless ACCESS_REVIEW_CONTACT_ENABLED."""
-    from mielenosoitukset_fi.emailer.EmailJob import EmailJob
-
-    if not contact_enabled():
+    if not _mail_enabled():
         raise ContactError("disabled")
     now = now or utcnow()
     doc = _open_doc(db, account, now)
-    review = doc[FIELD]
-    if contact_view(review):
+    if str(doc["_id"]) in protected_ids() or doc.get("active") is False:
+        raise ContactError("not_open")
+    if contact_view(doc[FIELD]):
         raise ContactError("already_contacted")
     if not doc.get("email"):
         raise ContactError("no_address", 422)
-    subject, body = contact_message(doc, reply_url(doc))
-    deadline = _deadline(review)
-    # Fixed queue id: a repeat can never mail twice for the same round.
-    job = EmailJob(subject, [doc["email"]], body=body, extra_headers={"Reply-To": reply_to()}).to_dict()
-    db.email_queue.update_one({"_id": f"access-review-contact:{deadline:%Y%m%d}:{doc['_id']}"},
-                              {"$setOnInsert": job}, upsert=True)
-    db.users.update_one({"_id": doc["_id"]}, {"$set": {f"{FIELD}.contact": {
-        "round": deadline, "at": now, "by": by, "reply": "", "reply_at": None, "note": ""}}})
+    if not _queue_reminder(db, doc, None, now, holds(db, doc), by=by):
+        raise ContactError("already_contacted")
     return contact_view(db.users.find_one({"_id": doc["_id"]})[FIELD])
 
 
 def contact_followup(db, account: str, by: str, now: Optional[datetime] = None) -> dict:
     """One more mail with the answer link, for a holder who was mailed before the link existed.
 
-    Only after a contact this round and before any answer; once per round (fixed queue id).
+    Allow a single manual link also when a partial answer needs reconfirmation.
     """
-    from mielenosoitukset_fi.emailer.EmailJob import EmailJob
-
-    if not contact_enabled():
+    if not _mail_enabled():
         raise ContactError("disabled")
     now = now or utcnow()
     doc = _open_doc(db, account, now)
+    if str(doc["_id"]) in protected_ids() or doc.get("active") is False:
+        raise ContactError("not_open")
     review = doc[FIELD]
     contact = contact_view(review)
     if not contact:
         raise ContactError("not_contacted")
-    if contact["reply"] or review["contact"].get("followup_at"):
-        raise ContactError("already_answered" if contact["reply"] else "already_followed_up")
+    if contact["reply"] and contact["situation"] != "partial":
+        raise ContactError("already_answered")
+    if review["contact"].get("followup_at"):
+        raise ContactError("already_followed_up")
     if not doc.get("email"):
         raise ContactError("no_address", 422)
-    subject, body = contact_message(doc, reply_url(doc), followup=True)
-    job = EmailJob(subject, [doc["email"]], body=body, extra_headers={"Reply-To": reply_to()}).to_dict()
-    db.email_queue.update_one({"_id": f"access-review-contact-link:{_deadline(review):%Y%m%d}:{doc['_id']}"},
-                              {"$setOnInsert": job}, upsert=True)
-    db.users.update_one({"_id": doc["_id"]}, {"$set": {f"{FIELD}.contact.followup_at": now}})
+    if not _queue_reminder(db, doc, None, now, holds(db, doc), by=by, followup=True):
+        raise ContactError("already_followed_up")
     return contact_view(db.users.find_one({"_id": doc["_id"]})[FIELD])
 
 
 def contact_reply(db, account: str, reply: Optional[str], by: str, note: str = "", now: Optional[datetime] = None,
-                  situation: str = "", roles: Optional[list] = None, until: str = "", via: str = "hand") -> dict:
+                  situation: str = "", roles: Optional[list] = None, until: str = "", via: str = "hand",
+                  expected_round=None, expected_reply_at=None, hand_deadline=None) -> dict:
     """Record the holder's answer by hand. Works without a sent mail (they may have been asked in person).
 
     Give a `situation` (preferred) or just a coarse `reply`; the coarse reply follows from the situation.
@@ -488,8 +637,29 @@ def contact_reply(db, account: str, reply: Optional[str], by: str, note: str = "
     doc = _open_doc(db, account, now)
     review = doc[FIELD]
     old = review.get("contact") if contact_view(review) else None
+    if hand_deadline is not None and (hand_deadline != _iso(_deadline(review)) or answered(review)):
+        raise ContactError("stale_reply")
+    if expected_round is not None and (expected_round != _deadline(review)
+                                       or expected_reply_at != (old or {}).get("reply_at")):
+        raise ContactError("stale_reply")
+    if via == "hand" and answered(review) and old.get("via") in ("login", "link"):
+        raise ContactError("already_answered")
+    if via == "hand" and _overdue(review, now) and (reply != "none" or answered(review)):
+        raise ContactError("holder_required")
+    if reply == "none" and answered(review):
+        raise ContactError("already_answered")
+    # Mongo stores milliseconds. A revised answer must get a different version
+    # even if submitted in the same millisecond.
+    previous = (old or {}).get("reply_at")
+    version = max(now, previous + timedelta(milliseconds=1)) if previous else now
     contact = {"round": _deadline(review), "at": (old or {}).get("at") or now, "by": (old or {}).get("by") or by,
                "reply": reply, "situation": situation, "roles": roles, "until": until,
-               "reply_at": now, "note": note.strip(), "via": via, "followup_at": (old or {}).get("followup_at")}
-    db.users.update_one({"_id": doc["_id"]}, {"$set": {f"{FIELD}.contact": contact}})
+               "reply_at": version, "note": note.strip(), "via": via, "followup_at": (old or {}).get("followup_at")}
+    if reply != "none":
+        contact["first_answer_at"] = (old.get("first_answer_at") or old["reply_at"]) if answered(review) else now
+    changed = db.users.update_one(
+        {"_id": doc["_id"], f"{FIELD}.required": True, f"{FIELD}.deadline": review["deadline"],
+         f"{FIELD}.contact": review.get("contact")}, {"$set": {f"{FIELD}.contact": contact}})
+    if not changed.matched_count:
+        raise ContactError("stale_reply")
     return contact_view({"deadline": contact["round"], "contact": contact})

@@ -88,7 +88,7 @@ def can_vote(db, user, candidate_id):
         return False
     if str(user.id) not in required_voters(appointment_roster(db, candidate_id)):
         return False
-    if user.role == "god":
+    if user.held_role == "god":
         from mielenosoitukset_fi.users.god_auth import valid_god_session
         return valid_god_session(db, db.users.find_one({"_id": user._id}), maximum_age=300)
     return True
@@ -237,7 +237,7 @@ def cast_appointment_vote(db, candidate_id, user, approve):
             "granted_by_id": voter, "granted_by": user.username, "timestamp": utcnow(), "request_id": state["id"],
             "roster": roster, "approval_count": len(state["votes"]), "required": state.get("required"),
             "approved": state["approved"], "phase": state["phase"], "vetoes": sorted(state["vetoes"]),
-            "god_receipt": session.get("god_login_receipt") is not None if user.role == "god" else False})
+            "god_receipt": session.get("god_login_receipt") is not None if user.held_role == "god" else False})
         if entered_window:
             _notify_window(db, candidate, state)
         if state["approved"] and state["phase"] != "window":

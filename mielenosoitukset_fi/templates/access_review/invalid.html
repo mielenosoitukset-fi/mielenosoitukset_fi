@@ -1,10 +1,12 @@
 {% extends 'base.html' %}
 {% block meta %}<meta name="robots" content="noindex, nofollow" />{% endblock %}
-{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/access_review_reply.css', v='20261123-card-1') }}">{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/access_review_reply.css', v='20261229-review-links') }}">{% endblock %}
 {% block title %}Linkki ei toimi{% endblock %}
 {% block content %}
 <main class="ar-page"><div class="ar-card">
   <h1>Linkki ei toimi</h1>
-  <p class="ar-lead">Linkki on vanhentunut, väärä tai tarkistus on jo käsitelty. Voit vastata suoraan saamaasi sähköpostiviestiin tai kirjoittaa osoitteeseen hallinto@mielenosoitukset.fi.</p>
+  <p class="ar-lead">Avaa uusimman tarkistusviestin linkki. Jos vastausaika päättyi etkä ole vielä vastannut, voit vastata kirjautumalla sisään.</p>
+  <p><a href="{{ url_for('users.auth.login', next=url_for('access_review_reply.holder_reply')) }}">Kirjaudu sisään ja tarkista tilanne</a></p>
+  <p class="ar-hint">Jos tarvitset apua, kirjoita osoitteeseen hallinto@mielenosoitukset.fi.</p>
 </div></main>
 {% endblock %}

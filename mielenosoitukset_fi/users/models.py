@@ -37,10 +37,18 @@ TRANSLATION_ONLY_PERMISSIONS = frozenset({
 
 class User(UserMixin):
     @property
+    def held_role(self):
+        """The stored role, for checks that ask more of an account. Never a source of rights."""
+        return self._stored_role if self.access_lapsed else self.role
+
+    @property
     def system_team_access(self):
+        return frozenset() if self.access_lapsed else self.held_system_team_access
+
+    @property
+    def held_system_team_access(self):
+        """Teams of the account also when it reads as lapsed: for judging it, never for its own rights."""
         if not self.active or self.banned or not self.confirmed:
-            return frozenset()
-        if self.access_lapsed:
             return frozenset()
         if self._system_team_access is None:
             from mielenosoitukset_fi.utils.system_teams import user_team_access
@@ -265,9 +273,9 @@ class User(UserMixin):
             The new password to set.
         """
         security = (_get_mongo().users.find_one({"_id": self._id}) or {}).get("god_security") or {}
-        if (self.role == "god" or security.get("policy") == 1) and len(new_password) < 32:
+        if (self.held_role == "god" or security.get("policy") == 1) and len(new_password) < 32:
             raise ValueError("God-tilin salasanan vähimmäispituus on 32 merkkiä.")
-        if self.role == "god" or security.get("policy") == 1:
+        if self.held_role == "god" or security.get("policy") == 1:
             if security.get("secret_hash") and check_password_hash(security["secret_hash"], new_password):
                 raise ValueError("Kirjautumissalasanan on oltava eri kuin erillinen vahvistussalasana.")
         self.password_hash = generate_password_hash(new_password)
@@ -312,9 +320,11 @@ class User(UserMixin):
         security_suspended: bool = False,
         auth_epoch: int = 0,
         access_lapsed: bool = False,
+        stored_role: str = None,
     ):
         # Stamped admin account not reviewed by the deadline (utils/access_review).
         self.access_lapsed = bool(access_lapsed)
+        self._stored_role = stored_role
         self.id                = str(user_id)  # flask‑login expects .id str
         self._id               = ObjectId(user_id)
         self.username          = username
@@ -366,10 +376,12 @@ class User(UserMixin):
 
         role, global_permissions = effective_role_permissions(doc, DEFAULT_ROLE)
         lapsed = lapsed_doc(doc)
+        stored_role = role
         if lapsed:
             role, global_permissions = DEFAULT_ROLE, []
         return cls(
             access_lapsed   = lapsed,
+            stored_role     = stored_role,
             user_id         = doc["_id"],
             username        = doc["username"],
             password_hash   = doc["password_hash"],
@@ -721,6 +733,11 @@ class User(UserMixin):
         doc = self.to_dict()
         doc.pop("_id", None)
         from mielenosoitukset_fi.utils.system_teams import SUPER_ROLES, clearance_approved
+        if self.access_lapsed:
+            # What from_db shows in place of the stored values is not written back.
+            for key, shown in (("role", DEFAULT_ROLE), ("global_permissions", []), ("global_admin", False)):
+                if doc.get(key) == shown:
+                    del doc[key]
         previous = _get_mongo().users.find_one({"_id": self._id}) or {}
         if doc.get("role") == "god" and previous.get("role") != "god":
             raise PermissionError("God-tili aktivoidaan vain vahvistetun käyttöönoton kautta.")

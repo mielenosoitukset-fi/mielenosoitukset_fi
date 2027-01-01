@@ -1,0 +1,1 @@
+- Saving an account keeps its stored fields, and edit rights are judged by the stored role.

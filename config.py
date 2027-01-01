@@ -379,6 +379,7 @@ class Config:
         cls.ACCESS_REVIEW_ENFORCE = config.get("ACCESS_REVIEW_ENFORCE", False)
         cls.ACCESS_REVIEW_PROTECTED = config.get("ACCESS_REVIEW_PROTECTED", "")
         cls.ACCESS_REVIEW_CONTACT_ENABLED = config.get("ACCESS_REVIEW_CONTACT_ENABLED", False)
+        cls.ACCESS_REVIEW_REMINDERS_ENABLED = config.get("ACCESS_REVIEW_REMINDERS_ENABLED", False)
         cls.ACCESS_REVIEW_REPLY_TO = config.get("ACCESS_REVIEW_REPLY_TO", "hallinto@mielenosoitukset.fi")
         cls.ACCESS_REVIEW_REPLY_BASE = config.get("ACCESS_REVIEW_REPLY_BASE", "https://mielenosoitukset.fi")
         # OT notice mail for escalated cases (admin/escalation_notices.py); off unless true.

@@ -42,7 +42,7 @@ LOCKDOWN_ACTIONS = {"close", "reopen"}
 LOCKDOWN_FENCE = "site-lockdown"
 COMMON_FIELDS = {"order_id", "kind", "decision_id", "decision_revision", "authority_attestation"}
 KIND_FIELDS = {KIND_ROLE_REMOVAL: {"account_id", "role"}, KIND_BOARD_ROSTER: {"roster"},
-               KIND_SITE_LOCKDOWN: {"action"}, KIND_ACCESS_REVIEW: {"roster"},
+               KIND_SITE_LOCKDOWN: {"action"}, KIND_ACCESS_REVIEW: {"roster", "review_deadline", "review_reply_at"},
                KIND_ACCOUNT_DELETION: {"account_id", "action"},
                KIND_ACCOUNT_LOCK: {"account_id"}}
 ROLE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
@@ -60,7 +60,16 @@ def validate_order(request: Any) -> Optional[dict]:
     if not isinstance(request, dict) or request.get("kind") not in KIND_FIELDS:
         return None
     kind = request["kind"]
-    if set(request) != COMMON_FIELDS | KIND_FIELDS[kind]:
+    fields = COMMON_FIELDS | KIND_FIELDS[kind]
+    if kind == KIND_ACCESS_REVIEW:
+        if "reactivation_group_id" in request:
+            fields.add("reactivation_group_id")
+            if not isinstance(request["reactivation_group_id"], str) or not request["reactivation_group_id"]:
+                return None
+        if not all(isinstance(request.get(k), str) and 1 <= len(request[k]) <= 32
+                   for k in ("review_deadline", "review_reply_at")):
+            return None
+    if set(request) != fields:
         return None
     revision = request["decision_revision"]
     attestation = request["authority_attestation"]
@@ -89,7 +98,9 @@ def validate_order(request: Any) -> Optional[dict]:
                 and all(isinstance(a, str) and cg.ACCOUNT_ID.match(a) for a in roster)
                 and roster == sorted(set(roster))):
             return None
-    return {key: request[key] for key in sorted((COMMON_FIELDS | KIND_FIELDS[kind]) - {"authority_attestation"})}
+    if kind == KIND_ACCESS_REVIEW and len(request["roster"]) != 1:
+        return None
+    return {key: request[key] for key in sorted(fields - {"authority_attestation"})}
 
 
 def order_digest(request: Any) -> Optional[str]:
@@ -294,7 +305,8 @@ def _plan_access_review(db, operation, intent, actor):
         return "denied"
     docs = list(db.users.find({"_id": {"$in": [ObjectId(a) for a in roster]}}))
     # An order that already confirmed these accounts replays; otherwise they must be waiting for a decision.
-    if not access_review.confirmable(db, roster) and access_review.confirmed_accounts(
+    binding = {key: intent.get(key) for key in ("review_deadline", "review_reply_at", "reactivation_group_id")}
+    if not access_review.confirmable(db, roster, **binding) and access_review.confirmed_accounts(
             db, roster, intent["order_id"]) != roster:
         return "unsupported_scope"
     if any(ROLE_RANK.get(d.get("role"), 0) > _actor_rank(actor) for d in docs):
@@ -303,7 +315,7 @@ def _plan_access_review(db, operation, intent, actor):
     def write(acting):
         access_review.confirm(db, roster, decision_id=intent["decision_id"],
                               decision_revision=intent["decision_revision"], order_id=intent["order_id"],
-                              actor_id=acting._id)
+                              actor_id=acting._id, **binding)
 
     def verify():
         done = access_review.confirmed_accounts(db, roster, intent["order_id"])
@@ -488,7 +500,7 @@ def held_removable_roles(db, doc, max_rank: int = 5) -> list[str]:
     role = doc.get("role")
     if role in REMOVABLE_ROLES:
         held.add(role)
-    if (doc.get("global_admin") is True or "national" in User.from_db(doc).system_team_access) and role not in {"superuser", "god"}:
+    if (doc.get("global_admin") is True or "national" in User.from_db(doc).held_system_team_access) and role not in {"superuser", "god"}:
         held.add("global_admin")
     if cg._active_grants(db, doc["_id"]):
         held.add("city_admin")
@@ -524,7 +536,7 @@ def _plan_role_removal(db, operation, intent, actor):
         if role == "global_admin":
             # The stored flag, the role, or the national team. A super role is a different role.
             return (document.get("role") == "global_admin" or document.get("global_admin") is True
-                    or "national" in User.from_db(document).system_team_access)
+                    or "national" in User.from_db(document).held_system_team_access)
         return document.get("role") == role
 
     def write(acting):

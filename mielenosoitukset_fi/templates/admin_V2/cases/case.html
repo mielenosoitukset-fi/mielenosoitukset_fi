@@ -1,4 +1,5 @@
 {% extends "admin_base.html" %}
+{% from 'admin_V2/cases/_attachments.html' import attachments %}
 {% from 'admin_V2/macros.html' import admin_page_hero %}
 {% from 'admin_V2/demonstrations/_decision_modal.html' import demo_decision_modal %}
 {% block title %}{{ _('Tapaus') }} #{{ case.running_num }}{% endblock %}
@@ -87,6 +88,7 @@
             <div class="note-box">{{ support_ticket.message or _('(ei viestia)') }}</div>
             {% endif %}
           </div>
+          {{ attachments(support_ticket.attachments, case._id) }}
           {% if support_ticket.followups %}
           <div class="detail-item">
             <strong>{{ _('Jatkoviestit') }}</strong>
@@ -99,6 +101,7 @@
                 </div>
                 {% if followup.subject %}<div class="muted">{{ followup.subject }}</div>{% endif %}
                 <div class="admin-message-body">{{ followup.message }}</div>
+                {{ attachments(followup.attachments, case._id) }}
               </div>
               {% endfor %}
             </div>

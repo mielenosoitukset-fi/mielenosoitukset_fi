@@ -118,7 +118,7 @@
     ]
   },
   "background_jobs": {
-    "count": 44,
+    "count": 45,
     "coverage": [
       "jobs",
       "tests/test_urgent_review_delivery.py",
@@ -141,18 +141,20 @@
       "tests/test_demo_auto_translate.py",
       "tests/test_touch_cancelled_demos.py",
       "tests/test_demo_ai_precheck.py",
-      "tests/test_image_variants.py"
+      "tests/test_image_variants.py",
+      "tests/test_renewal_mail.py"
     ],
-    "sha256": "931224a33aed967239a2347623e5f104249f27e888662f4ca8326b30d83953ca"
+    "sha256": "79e4886a6d29d54b5e449256917a7af46e5ecb00607e669f92d0bb765ff2c843"
   },
   "routes": {
     "mielenosoitukset_fi/access_review_reply_bp.py": {
-      "count": 1,
+      "count": 2,
       "coverage": [
         "integration",
-        "tests/test_access_review.py"
+        "tests/test_access_review.py",
+        "tests/test_access_review_gate.py"
       ],
-      "sha256": "156e2df53a6480d891ad29dc745a41cfcaad8c4e19ef6b4d3e600ac415740c59"
+      "sha256": "39d841f698026d3ba8728f2a4ec704acfb5d0ce26eeec6c23ce6a2d340b34ea8"
     },
     "mielenosoitukset_fi/admin/admin_bp.py": {
       "count": 38,

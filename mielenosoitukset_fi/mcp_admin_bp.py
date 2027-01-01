@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+from mielenosoitukset_fi.utils import ticket_files
 import binascii
 import hashlib
 import hmac
@@ -976,7 +977,25 @@ def _get_case(arguments: dict[str, Any], token_entry: dict[str, Any]) -> dict[st
     doc = _mongo().cases.find_one({"_id": ObjectId(case_id)})
     if not doc:
         raise LookupError("Case not found")
+    ticket_files.annotate(_mongo(), doc)
     return _serialize_result(doc)
+
+
+def _get_case_attachment(arguments, token_entry):
+    _require_scope(token_entry, "read")
+    case_id = arguments.get("case_id")
+    offset = arguments.get("offset", 0)
+    if not isinstance(case_id, str) or not ObjectId.is_valid(case_id):
+        raise ValueError("Invalid case_id")
+    db = _mongo()
+    doc = db.cases.find_one({"_id": ObjectId(case_id)})
+    item, data = ticket_files.retrieve(db, doc, arguments.get("attachment_id"))
+    if type(offset) is not int or not 0 <= offset < len(data):
+        raise ValueError("Invalid offset")
+    chunk = data[offset:offset + 48 * 1024]
+    end = offset + len(chunk)
+    return _serialize_result({**item, "offset": offset, "next_offset": end if end < len(data) else None,
+                              "base64": base64.b64encode(chunk).decode("ascii")})
 
 
 def _add_case_note(arguments: dict[str, Any], token_entry: dict[str, Any]) -> dict[str, Any]:
@@ -1302,6 +1321,16 @@ TOOLS: dict[str, dict[str, Any]] = {
             "properties": {"case_id": {"type": "string"}},
         },
         "handler": _get_case,
+    },
+    "get_case_attachment": {
+        "description": "Read one private attachment from get_case in base64 chunks. Repeat with next_offset until null.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["case_id", "attachment_id"],
+            "properties": {"case_id": {"type": "string"}, "attachment_id": {"type": "string"},
+                           "offset": {"type": "integer", "minimum": 0}},
+        },
+        "handler": _get_case_attachment,
     },
     "add_case_note": {
         "description": "Add an internal note/action log entry to a support case.",

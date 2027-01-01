@@ -697,7 +697,8 @@ ORDER_APPROVAL_FIELDS = {
     flask_orders.KIND_ROLE_REMOVAL: {"order_id", "kind", "decision_id", "decision_revision", "account_id", "role"},
     flask_orders.KIND_BOARD_ROSTER: {"order_id", "kind", "decision_id", "decision_revision", "roster"},
     flask_orders.KIND_SITE_LOCKDOWN: {"order_id", "kind", "decision_id", "decision_revision", "action"},
-    flask_orders.KIND_ACCESS_REVIEW: {"order_id", "kind", "decision_id", "decision_revision", "roster"},
+    flask_orders.KIND_ACCESS_REVIEW: {"order_id", "kind", "decision_id", "decision_revision", "roster",
+                                     "review_deadline", "review_reply_at"},
     flask_orders.KIND_ACCOUNT_DELETION: {"order_id", "kind", "decision_id", "decision_revision", "account_id", "action"},
     flask_orders.KIND_ACCOUNT_LOCK: {"order_id", "kind", "decision_id", "decision_revision", "account_id"},
 }
@@ -731,7 +732,10 @@ def _decode_fields(raw: str):
     if "order_id" in fields:
         if fields.get("kind") in LOCKDOWN_KINDS and not _lockdown_orders_on():
             return None
-        return fields if set(fields) == ORDER_APPROVAL_FIELDS.get(fields.get("kind")) else None
+        expected = ORDER_APPROVAL_FIELDS.get(fields.get("kind"))
+        if fields.get("kind") == flask_orders.KIND_ACCESS_REVIEW and "reactivation_group_id" in fields:
+            expected = expected | {"reactivation_group_id"}
+        return fields if set(fields) == expected else None
     if org_admin_grants.is_org_admin_fields(fields):
         if current_app.config.get("ORG_ADMIN_HALLINTO_ENABLED") is not True:
             return None
@@ -876,6 +880,12 @@ def build_approval_blueprint(db) -> Blueprint:
             if digest is None or (fields.get("account_id") and db.users.find_one(
                     {"_id": ObjectId(fields["account_id"])}, {"_id": 1}) is None):
                 abort(400)
+            if fields.get("kind") == flask_orders.KIND_ACCESS_REVIEW:
+                from mielenosoitukset_fi.utils import access_review
+                if not access_review.confirmable(db, fields["roster"], review_deadline=fields["review_deadline"],
+                                                 review_reply_at=fields["review_reply_at"],
+                                                 reactivation_group_id=fields.get("reactivation_group_id")):
+                    abort(409)
             return fields, state_param, {"eligible": True}, digest
         if _is_elevated(fields):
             state = elevated_grants.read_elevated_state(db, str(fields.get("account_id", "")))

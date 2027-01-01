@@ -331,6 +331,9 @@ def create_app(config_overrides=None) -> Flask:
     #app.register_blueprint(admin_case_bp)
     
     app.register_blueprint(user_bp, url_prefix="/users/")
+    # Let forced password and identity changes run before the review question.
+    from mielenosoitukset_fi.access_review_reply_bp import require_holder_reply
+    app.before_request(require_holder_reply)
     app.register_blueprint(api_bp, url_prefix="/api/")
     app.register_blueprint(mcp_admin_bp)
     from mielenosoitukset_fi.users.hallinto_issuer_config import configure_hallinto_issuer

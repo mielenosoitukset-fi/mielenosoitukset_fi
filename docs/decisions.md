@@ -117,6 +117,8 @@ Related standing rules live in [AGENTS.md](../AGENTS.md),
 
 ## Authentication and sessions
 
+- **Admin access renewal (2026-12-29, Olivia).** Replace the 22 November automatic lapse rule. A timely reply preserves use during review. An unanswered deadline pauses use without deleting any role. The next sign-in requires a reply unless the holder already used the personal link. A late reply goes to the operational team (OT) alone, including for accounts normally reviewed by JoRy. Only a verified OT order bound to the current round and answer may reactivate access. Declining, requesting a subset or reporting absence never restores all rights. See [renewal operations](access-renewal.md).
+
 - **Isolated Hallinto issuer and browser revocation (2026-11-19).** Approved
   to build and test with synthetic accounts. Keep the issuer under the
   existing Flask account origin so sign-in and passkey ceremonies stay there.
@@ -508,3 +510,5 @@ Related standing rules live in [AGENTS.md](../AGENTS.md),
   - Still off. Turning it on needs the maintainer, in this order: the purge token and `EDGE_HTML_PURGE: true`, then `EDGE_HTML_CACHE=on`, then enabling `deploy/cloudflare/public-html-cache-rule.json` in the zone.
   - Revert: disable the rule, unset `EDGE_HTML_CACHE`, wait 60 s, unset the purge settings.
 - **Edge HTML lifetime raised from 60 s to 5 minutes (2026-12-20, maintainer: "do it do it doit", VELOCITY lead).** `EDGE_TTL_MAX_SECONDS` and the default are now 300 s; pages still stop at Helsinki midnight. Why: in the three hours before the change, Cloudflare reported 2070 expired HTML answers (an edge copy older than 60 s, refetched from the origin) against 1905 hits, so most expirations become hits. Every change still purges at once (urgent purge for explicit changes and a repeat purge 65 s later). The backstop if every purge fails grows from about 2 minutes to about 6 minutes (edge 300 s plus the host's 60 s). Revert: set `EDGE_HTML_TTL=60` in `/etc/mielenosoitukset-public/environment` and reload the host, or revert the PR.
+
+- **Support ticket files (#1771, maintainer approval, 30 December 2026).** To keep inbound attachments available alongside their messages, approve the private MongoDB ticket_files collection and per-message metadata after checks and review. Recovery approval covers only the single reported case, subject to a unique verified mailbox match and the backup procedure in [ticket-files.md](ticket-files.md). No bulk backfill.

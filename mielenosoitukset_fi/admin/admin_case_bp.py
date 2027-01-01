@@ -1,3 +1,6 @@
+from io import BytesIO
+from flask import send_file
+from mielenosoitukset_fi.utils import ticket_files
 import re
 import sys
 from functools import wraps
@@ -720,6 +723,30 @@ def blocklist_remove(block_id):
     return redirect(url_for("admin_case.blocklist"))
 
 
+@admin_case_bp.get("/<case_id>/attachments/<file_id>")
+@login_required
+@case_permission("VIEW_CASE", allow_city=True)
+def ticket_attachment(case_id, file_id):
+    if getattr(g, "case_link", None):
+        abort(403)
+    doc = mongo.cases.find_one({"_id": ObjectId(case_id)})
+    try:
+        item, data = ticket_files.retrieve(mongo, doc, file_id, preview=request.args.get("preview") == "1")
+    except LookupError:
+        abort(404)
+    preview = request.args.get("preview") == "1" and item["type"].startswith("image/")
+    response = send_file(BytesIO(data), mimetype=item["type"], download_name=item["filename"],
+                         as_attachment=not preview, conditional=True)
+    response.headers.update({
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+        "X-Frame-Options": "DENY",
+        "Cross-Origin-Resource-Policy": "same-origin",
+    })
+    return response
+
+
 @admin_case_bp.route("/<case_id>/")
 @login_required
 @case_permission("VIEW_CASE", allow_city=True, approver=True)
@@ -831,12 +858,15 @@ def single_case(case_id):
         }
 
     elif case.case_type == "support_ticket":
-        suggestion = case.suggestion or {}
+        from copy import deepcopy
+        suggestion = deepcopy(case.suggestion or {})
+        ticket_files.annotate(mongo, {"type": case.case_type, "meta": case.meta, "suggestion": suggestion})
         ticket_meta = (case.meta or {}).get("ticket", {})
         messages = suggestion.get("messages") or []
         case_data["support_ticket"] = {
             "subject": ticket_meta.get("subject") or suggestion.get("subject") or _("(ei aihetta)"),
             "message": suggestion.get("message") or _("(ei viestiä)"),
+            "attachments": suggestion.get("attachments", []),
             "html_message": suggestion.get("html_message") or "",
             "received_at": case.created_at,
             "source": ticket_meta.get("source", "email"),

@@ -70,6 +70,7 @@ function formatAssertionCredential(publicKeyCredential) {
 
 async function signInWithPasskey(username, credentialOptions = {}) {
   const optionsRes = await fetch("/users/auth/api/v2/passkeys/login/options", {
+    signal: credentialOptions.signal,
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ username: username || "" })
@@ -88,6 +89,7 @@ async function signInWithPasskey(username, credentialOptions = {}) {
   const credential = formatAssertionCredential(assertion);
 
   const verifyRes = await fetch("/users/auth/api/v2/passkeys/login/verify", {
+    signal: credentialOptions.signal,
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(credentialOptions.next
