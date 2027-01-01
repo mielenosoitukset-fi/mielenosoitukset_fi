@@ -1042,6 +1042,9 @@ def load_user(user_id):
 @login_required
 def admin_dashboard():
     """Render the admin dashboard (role-filtered for all authenticated users)."""
+    from mielenosoitukset_fi.utils.moderation_inbox import moderation_inbox
+
+    inbox = moderation_inbox(mongo, current_user, request.args, utcnow(), logger)
     if _is_limited_city_admin(current_user):
         from datetime import timezone
         from mielenosoitukset_fi.utils.city_review_dashboard import city_review_queue
@@ -1050,7 +1053,7 @@ def admin_dashboard():
         queue = city_review_queue(mongo, current_user, request.args.get("page", 1), now)
         return render_template(
             f"{_ADMIN_TEMPLATE_FOLDER}cities/review_dashboard.html",
-            queue=queue, server_now=now.isoformat(),
+            inbox=inbox, queue=queue, server_now=now.isoformat(),
             can_list_demos=bool(current_user.scoped_city_keys_for("LIST_DEMOS")),
         )
     # Load current panic mode
@@ -1060,7 +1063,7 @@ def admin_dashboard():
         _log_admin_event("dashboard_view", panic_mode=panic_mode)
     return render_template(
         f"{_ADMIN_TEMPLATE_FOLDER}dashboard.html",
-        panic_mode=panic_mode,
+        inbox=inbox, panic_mode=panic_mode,
         is_admin_user=is_admin_user,
         can_open_security=_can_open_security_cases(),
     )

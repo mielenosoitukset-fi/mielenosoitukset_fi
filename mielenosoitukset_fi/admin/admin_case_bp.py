@@ -1417,8 +1417,9 @@ def close_case(case_id):
     except case_reasons.ReasonError as error:
         return jsonify({"success": False, "error": str(error)}), 400
 
+    closed_at = utcnow()
     case._add_history_entry({
-        "timestamp": utcnow(),
+        "timestamp": closed_at,
         "action": "Tapaus suljettu",
         "user": current_user.username,
         "mech_action": "close_case",
@@ -1428,7 +1429,8 @@ def close_case(case_id):
 
     mongo.cases.update_one(
         {"_id": ObjectId(case_id)},
-        {"$set": {"meta.closed": True, "meta.closed_reason": metadata["reason"], "updated_at": utcnow()}}
+        {"$set": {"meta.closed": True, "meta.closed_reason": metadata["reason"],
+                  "meta.closed_at": closed_at, "updated_at": closed_at}}
     )
 
     flash_message(_("Tapaus suljettu."), "success")
@@ -1465,7 +1467,7 @@ def reopen_case(case_id):
 
     mongo.cases.update_one(
         {"_id": ObjectId(case_id)},
-        {"$set": {"meta.closed": False, "updated_at": utcnow()}, "$unset": {"meta.closed_reason": ""}}
+        {"$set": {"meta.closed": False, "updated_at": utcnow()}, "$unset": {"meta.closed_reason": "", "meta.closed_at": ""}}
     )
 
     flash_message(_("Tapaus avattu uudelleen."), "success")
@@ -1757,6 +1759,7 @@ def approve_cancellation(case_id):
             "$set": {
                 "meta.closed": True,
                 "meta.cancellation_status": "accepted",
+                "meta.closed_at": timestamp,
                 "meta.resolved_by": current_user.username,
                 "updated_at": timestamp,
             },

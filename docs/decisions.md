@@ -266,6 +266,16 @@ Related standing rules live in [AGENTS.md](../AGENTS.md),
 
 ## Operations
 
+- **Hallinto tasks on the moderation homepage (2027-01-01, Olivia).** Full
+  admins need to see their pending work across services. Show personal and
+  shared tasks separately using the matching Hallinto browser session.
+  Case details and all decisions stay in Hallinto.
+
+- **Moderation inbox as admin home (2027-01-01, Olivia).** Put actionable cases
+  before statistics on the dashboard so recent replies to older cases and overdue
+  reviews surface together. Keep the existing city review queue and tools.
+  See `utils/moderation_inbox.py` and `templates/admin_V2/cases/_inbox.html`.
+
 - **Recover page identity from available Apache logs (2026-11-16).** The maintainer
   requested a historical recount after generic pages had been combined into
   "Muu sivu". Known fixed routes now get distinct page IDs. Because origin

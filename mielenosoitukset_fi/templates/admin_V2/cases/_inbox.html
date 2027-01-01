@@ -1,0 +1,65 @@
+<section id="moderation" class="case-shell admin-stack" aria-labelledby="inbox-heading">
+  <header class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <h2 class="h4 mb-0" id="inbox-heading">{{ _('Tapaukset') }}</h2>
+    <div class="admin-row-actions">
+      {% if queue is defined %}
+      <a class="btn btn-sm btn-outline-secondary" href="#city-reviews">{{ _('Kaupunkien määräajat') }}</a>
+      {% elif is_admin_user %}
+      <a class="btn btn-sm btn-outline-secondary" href="#overview">{{ _('Tilannekuva') }}</a>
+      {% endif %}
+      <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin_case.cases', tila='all') }}">{{ _('Kaikki tapaukset') }}</a>
+    </div>
+  </header>
+  {% if inbox.error %}
+  <div class="alert alert-warning" role="alert">{{ _('Käsittelyjonoa ei voitu ladata.') }}
+    <a href="{{ url_for('admin.admin_dashboard') }}">{{ _('Yritä uudelleen') }}</a>
+  </div>
+  {% else %}
+  <nav class="d-flex flex-wrap gap-2" aria-label="{{ _('Suodata tapauksia') }}">
+    {% for key, label in [
+      ('work', _('Käsiteltävät')), ('overdue', _('Myöhässä')), ('answered', _('Ilmoittaja vastasi')),
+      ('awaiting', _('Odottaa vastausta')), ('escalated', _('Eskaloinnit')), ('closed', _('Suljetut 7 vrk'))
+    ] %}
+    <a class="btn btn-sm {{ 'btn-primary' if inbox.state == key else 'btn-outline-secondary' }}"
+       href="{{ url_for('admin.admin_dashboard', inbox=key, _anchor='moderation') }}"
+       {% if inbox.state == key %}aria-current="page"{% endif %}>{{ label }} <strong class="ms-1">{{ inbox.counts[key] }}</strong></a>
+    {% endfor %}
+  </nav>
+  <div class="case-list">
+    {% for row in inbox.rows %}
+    <a class="case-card" href="{{ url_for('admin_case.single_case', case_id=row._id) }}">
+      <div class="text-break">
+        <div class="case-meta align-items-center">
+          <span class="small">#{{ row.running_num }} · {{ row.label }}</span>
+          {% if row.overdue %}<span class="admin-status-badge admin-status-badge--danger">{{ _('Myöhässä') }}</span>{% endif %}
+          {% if row.urgent %}<span class="admin-status-badge admin-status-badge--danger">{{ _('Kiireellinen') }}</span>{% endif %}
+          {% if row.answered %}<span class="admin-status-badge admin-status-badge--success">{{ _('Ilmoittaja on vastannut') }}</span>
+          {% elif row.awaiting %}<span class="admin-status-badge admin-status-badge--warning">{{ _('Odottaa ilmoittajan vastausta') }}</span>
+          {% elif row.closed %}<span class="admin-status-badge">{{ _('Suljettu') }}</span>{% endif %}
+          {% if row.escalated %}<span class="admin-status-badge admin-status-badge--info">{{ _('Eskalointi') }} · {{ row.team }}</span>{% endif %}
+        </div>
+        {% if row.title %}<p class="case-title">{{ row.title|truncate(150) }}</p>{% endif %}
+        <div class="case-footer">
+          {% if row.city %}<span>{{ row.city }}</span>{% endif %}
+          {% if not row.closed and not row.escalated and row.type == 'new_demo' %}
+          <span>{{ _('Kaupunkiadminit') if row.city_owned else _('Kansallinen tiimi') }}</span>
+          {% endif %}
+          {% if row.deadline %}<strong>{{ _('Määräaika') }} {{ row.deadline }}</strong>{% endif %}
+          {% if row.activity %}<span>{{ _('Suljettu') if row.closed else _('Vastaus saapui') if row.answered else _('Päivitetty') }} {{ row.activity }}</span>{% endif %}
+        </div>
+      </div>
+      <strong class="small">{{ _('Lue vastaus') if row.answered else _('Avaa tapaus') }} <i class="fas fa-angle-right ms-1" aria-hidden="true"></i></strong>
+    </a>
+    {% else %}
+    <div class="admin-empty-state">{{ _('Tässä näkymässä ei ole tapauksia.') }}</div>
+    {% endfor %}
+  </div>
+  {% if inbox.pages > 1 or inbox.page > 1 %}
+  <nav class="admin-pagination" aria-label="{{ _('Tapausten sivutus') }}">
+    {% if inbox.page > 1 %}<a class="btn btn-outline-secondary" href="{{ url_for('admin.admin_dashboard', inbox=inbox.state, inbox_page=[inbox.page - 1, inbox.pages]|min, _anchor='moderation') }}">{{ _('Edellinen') }}</a>{% endif %}
+    {% if inbox.rows %}<span>{{ _('Sivu %(page)s / %(pages)s', page=inbox.page, pages=inbox.pages) }}</span>{% endif %}
+    {% if inbox.page < inbox.pages %}<a class="btn btn-outline-secondary" href="{{ url_for('admin.admin_dashboard', inbox=inbox.state, inbox_page=inbox.page + 1, _anchor='moderation') }}">{{ _('Seuraava') }}</a>{% endif %}
+  </nav>
+  {% endif %}
+  {% endif %}
+</section>

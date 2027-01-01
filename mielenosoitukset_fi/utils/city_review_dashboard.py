@@ -10,6 +10,22 @@ from mielenosoitukset_fi.utils.city_assignment import city_review_deadline, city
 PAGE_SIZE = 20
 
 
+def review_deadline_expression(hours):
+    # Mirror the shared reader: explicit null/malformed stored deadlines do not
+    # fall back; only truly absent legacy fields use assigned_at + current hours.
+    return {"$cond": [
+        {"$eq": [{"$type": "$city_assignment.review_deadline_at"}, "missing"]},
+        {"$cond": [
+            {"$eq": [{"$type": "$city_assignment.assigned_at"}, "date"]},
+            {"$add": ["$city_assignment.assigned_at", hours * 3600000]}, None,
+        ]},
+        {"$cond": [
+            {"$eq": [{"$type": "$city_assignment.review_deadline_at"}, "date"]},
+            "$city_assignment.review_deadline_at", None,
+        ]},
+    ]}
+
+
 def city_review_queue(db, user, page, now):
     keys = set()
     for permission in ("LIST_DEMOS", "VIEW_DEMO", "ACCEPT_DEMO"):
@@ -34,19 +50,7 @@ def city_review_queue(db, user, page, now):
     except (ValueError, TypeError):
         page = 1
     hours = city_review_hours()
-    # Mirror the shared reader: explicit null/malformed stored deadlines do not
-    # fall back; only truly absent legacy fields use assigned_at + current hours.
-    deadline = {"$cond": [
-        {"$eq": [{"$type": "$city_assignment.review_deadline_at"}, "missing"]},
-        {"$cond": [
-            {"$eq": [{"$type": "$city_assignment.assigned_at"}, "date"]},
-            {"$add": ["$city_assignment.assigned_at", hours * 3600000]}, None,
-        ]},
-        {"$cond": [
-            {"$eq": [{"$type": "$city_assignment.review_deadline_at"}, "date"]},
-            "$city_assignment.review_deadline_at", None,
-        ]},
-    ]}
+    deadline = review_deadline_expression(hours)
     pipeline = [
         {"$match": query}, {"$addFields": {"_review_deadline": deadline}},
         {"$addFields": {"_review_unknown": {"$eq": ["$_review_deadline", None]}}},

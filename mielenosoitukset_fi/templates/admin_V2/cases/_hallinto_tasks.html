@@ -1,0 +1,24 @@
+<section id="hallinto-tasks" class="admin-panel" aria-labelledby="hallinto-heading"
+         data-account="{{ current_user.id }}" data-loading="{{ _('Haetaan tehtäviä…') }}"
+         data-empty="{{ _('Ei avoimia tehtäviä Hallinnossa.') }}"
+         data-signin="{{ _('Kirjaudu Hallintoon samalla tilillä, jotta näet tehtäväsi.') }}"
+         data-partial="{{ _('Osa tehtävistä puuttuu. Tarkista tilanne Hallinnosta.') }}"
+         data-error="{{ _('Tehtäviä ei voitu hakea. Voit tarkistaa ne Hallinnosta.') }}"
+         data-urgent="{{ _('Kiireellinen') }}">
+  <header class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
+    <h2 class="h5 mb-0" id="hallinto-heading">{{ _('Hallinnon tehtävät') }}</h2>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ config.HALLINTO_URL.rstrip('/') }}/notifications" rel="noreferrer">
+      {{ _('Avaa Hallinto') }} <i class="fas fa-arrow-up-right-from-square ms-1" aria-hidden="true"></i>
+    </a>
+  </header>
+  <div class="row" data-groups hidden>
+    {% for label in [_('Omat tehtävät'), _('Ryhmän yhteiset tehtävät')] %}
+    <div class="col-md-6 mt-2">
+      <h3 class="h6 mb-1">{{ label }} <span class="admin-status-badge"></span></h3>
+      <ul class="list-unstyled mb-0 small"></ul>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="small mt-2 mb-0" role="status" hidden></p>
+</section>
+<script defer src="{{ url_for('static', filename='js/admin_hallinto_tasks.js', v='1') }}"></script>
