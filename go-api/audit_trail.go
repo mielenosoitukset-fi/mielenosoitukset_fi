@@ -76,12 +76,17 @@ var (
 	auditObjectID    = regexp.MustCompile(`^[0-9a-f]{24}$`)
 )
 
+// An organiser entry of a demonstration, and a field addressed inside one.
+var auditOrganiserEntry = regexp.MustCompile(`(^|\.)organizers(\.(\d+|\$(\[\w*\])?))?$`)
+var auditOrganiserField = regexp.MustCompile(`(^|\.)organizers\.`)
+
 var auditWriteCommands = map[string]bool{"insert": true, "update": true, "delete": true, "findAndModify": true, "findandmodify": true}
 var auditDDLCommands = map[string]bool{"create": true, "drop": true, "dropDatabase": true, "renameCollection": true, "createIndexes": true, "dropIndexes": true, "collMod": true}
 
 type auditRedactMode struct {
 	secretCollection bool
 	filter           bool
+	hidden           bool
 }
 
 func auditHarmless(value any) bool {
@@ -114,6 +119,24 @@ func auditScalar(value any) any {
 	return text
 }
 
+// auditHidden reports whether the text in an object must be hidden. Organiser
+// details stay readable only for an organiser that is linked to an organisation
+// and not private.
+func auditHidden(mode auditRedactMode, key string, fields map[string]any) bool {
+	if mode.hidden || fields["is_private"] == true {
+		return true
+	}
+	if !auditOrganiserEntry.MatchString(key) || fields["organization_id"] != nil && fields["organization_id"] != "" {
+		return false
+	}
+	for k := range fields {
+		if !strings.HasPrefix(k, "$") {
+			return true
+		}
+	}
+	return false
+}
+
 // auditRedact copies value for the trail without secrets. key is the field the
 // value belongs to; operators ($set, $in ...) pass it on to their operands.
 func auditRedact(value any, mode auditRedactMode, key string, depth int) any {
@@ -128,10 +151,8 @@ func auditRedact(value any, mode auditRedactMode, key string, depth int) any {
 	secretKey := key != "" && auditSecretKey.MatchString(key) && !idKey
 	redactField := func(k string, v any, private bool) (string, any) {
 		var child string
-		if text, isString := v.(string); private && isString && !auditIDKey.MatchString(k) && text != auditRedacted {
-			// A private organizer (is_private: true): name, e-mail and link are hidden.
-			return k, auditPrivateMask
-		}
+		inner := mode
+		inner.hidden = private || auditOrganiserField.MatchString(k)
 		switch {
 		case k == "$or" || k == "$and" || k == "$nor":
 			child = ""
@@ -145,17 +166,16 @@ func auditRedact(value any, mode auditRedactMode, key string, depth int) any {
 		default:
 			child = k
 		}
-		return k, auditRedact(v, mode, child, depth+1)
+		return k, auditRedact(v, inner, child, depth+1)
 	}
 	switch v := value.(type) {
 	case bson.D:
 		out := bson.D{}
-		private := false
+		fields := map[string]any{}
 		for _, e := range v {
-			if e.Key == "is_private" && e.Value == true {
-				private = true
-			}
+			fields[e.Key] = e.Value
 		}
+		private := auditHidden(mode, key, fields)
 		for _, e := range v {
 			k, r := redactField(e.Key, e.Value, private)
 			out = append(out, bson.E{Key: k, Value: r})
@@ -163,7 +183,7 @@ func auditRedact(value any, mode auditRedactMode, key string, depth int) any {
 		return out
 	case bson.M:
 		out := bson.M{}
-		private := v["is_private"] == true
+		private := auditHidden(mode, key, v)
 		for k, item := range v {
 			k, r := redactField(k, item, private)
 			out[k] = r
@@ -171,7 +191,7 @@ func auditRedact(value any, mode auditRedactMode, key string, depth int) any {
 		return out
 	case map[string]any:
 		out := map[string]any{}
-		private := v["is_private"] == true
+		private := auditHidden(mode, key, v)
 		for k, item := range v {
 			k, r := redactField(k, item, private)
 			out[k] = r
@@ -184,6 +204,9 @@ func auditRedact(value any, mode auditRedactMode, key string, depth int) any {
 	}
 	if auditHarmless(value) {
 		return value
+	}
+	if text, isString := value.(string); isString && (mode.hidden || auditOrganiserEntry.MatchString(key)) && !mode.filter && !idKey && text != auditRedacted {
+		return auditPrivateMask
 	}
 	if secretKey || (mode.secretCollection && !idKey) {
 		return auditRedacted
