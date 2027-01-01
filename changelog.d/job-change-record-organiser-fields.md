@@ -1,0 +1,1 @@
+- Job change records apply the personal data rule to every organiser field, also nested ones.
