@@ -246,6 +246,19 @@ def _organizers(value) -> list[dict]:
     return organizers
 
 
+def public_translations(doc: dict) -> dict:
+    """The translated title, description and tags of each published language."""
+    translations = _object(doc.get("translations"))
+    result = {}
+    for language in LANGUAGES:
+        values = _object(translations.get(language))
+        entry = {field: _text(values.get(field)) for field in ("title", "description")}
+        entry["tags"] = _strings_only(values.get("tags"))
+        if any(entry.values()):
+            result[language] = entry
+    return result
+
+
 def public_payload(doc: dict, lang: str = "") -> dict:
     """Return what ``GET /api/demonstrations/<id>?lang=<lang>`` would return.
 

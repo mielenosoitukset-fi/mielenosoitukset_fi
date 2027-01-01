@@ -224,6 +224,10 @@ def convert_to_jpg(image_path: str, output_path: str) -> str:
         return None
 
 
+# Upload pixel limit; 50 million covers a 48 megapixel phone photo.
+MAX_UPLOAD_PIXELS = 50_000_000
+
+
 def convert_image_fileobj_to_jpeg_bytes(fileobj) -> bytes:
     """
     Convert an image file-like object to JPEG bytes in-memory.
@@ -241,6 +245,9 @@ def convert_image_fileobj_to_jpeg_bytes(fileobj) -> bytes:
     try:
         fileobj.seek(0)
         with Image.open(fileobj) as img:
+            if img.width * img.height > MAX_UPLOAD_PIXELS:  # checked before decoding
+                logger.warning(f"Refused image of {img.width}x{img.height} pixels")
+                return None
             img = ImageOps.exif_transpose(img)
             img = img.convert("RGB")
             out = io.BytesIO()

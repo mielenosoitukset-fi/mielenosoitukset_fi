@@ -218,6 +218,8 @@ class Config:
         # staging deployments must configure the real RP ID and origin(s).
         cls.WEBAUTHN_RP_ID = config.get("WEBAUTHN_RP_ID", "localhost")
         cls.WEBAUTHN_RP_NAME = config.get("WEBAUTHN_RP_NAME", "Mielenosoitukset.fi")
+        # Scheme and host of links in emails. See utils/mail_links.py.
+        cls.PUBLIC_ORIGIN = config.get("PUBLIC_ORIGIN") or None
         cls.WEBAUTHN_ORIGIN = config.get("WEBAUTHN_ORIGIN", "http://localhost:8000")
         allowed_origins = config.get("WEBAUTHN_ALLOWED_ORIGINS")
         cls.WEBAUTHN_ALLOWED_ORIGINS = (
@@ -257,6 +259,13 @@ class Config:
         # Off by default: lets /api/session answer the Go/React auth bridge's
         # read-only permission and anonymous flash scopes. See docs/auth-bridge.md.
         cls.AUTH_BRIDGE_SCOPES = bool(config.get("AUTH_BRIDGE_SCOPES", False))
+        # Suggestion forms: per visitor, and for both forms together.
+        cls.SUGGESTION_PER_IP_LIMIT = config.get(
+            "SUGGESTION_PER_IP_LIMIT", "3 per minute; 10 per hour"
+        )
+        cls.SUGGESTION_GLOBAL_LIMIT = config.get(
+            "SUGGESTION_GLOBAL_LIMIT", "30 per 10 minutes; 200 per day"
+        )
         cls.CONTACT_PER_IP_LIMIT = config.get(
             "CONTACT_PER_IP_LIMIT",
             "3 per 10 minutes; 10 per day",

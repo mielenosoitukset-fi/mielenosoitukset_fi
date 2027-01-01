@@ -20,6 +20,7 @@ from bson import ObjectId
 from flask import g, has_app_context, url_for
 
 from mielenosoitukset_fi.utils.database import DEMO_FILTER
+from mielenosoitukset_fi.utils.mail_links import mail_url_for
 
 # The public API's identifier rule (go-api validIdentifier): a slug outside it
 # is never used as an occurrence key, the id is.
@@ -56,11 +57,13 @@ def occurrence_page_url(demo: dict, db, *, external: bool = False) -> str | None
 
     None means the demonstration is not an occurrence of a public series, and
     its own detail page is the right link. Needs an app context (``url_for``).
+    ``external`` gives the absolute link for an email.
     """
     parent_id = demo.get("parent")
     if not parent_id or not parent_series_publicly_visible(parent_id, db):
         return None
-    return url_for("siblings_meeting", parent=str(parent_id), occurrence=_occurrence_key(demo), _external=external)
+    build = mail_url_for if external else url_for
+    return build("siblings_meeting", parent=str(parent_id), occurrence=_occurrence_key(demo))
 
 
 def public_demo_path(demo: dict, db) -> str:

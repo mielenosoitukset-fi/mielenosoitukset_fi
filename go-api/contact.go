@@ -413,10 +413,19 @@ func contactUUID() string {
 	return h[0:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:]
 }
 
-// contactClientKey is Flask's get_client_ip as a limiter identifier.
-func contactClientKey(r *http.Request) string {
+// campaignClientKey is the client identifier of the campaign signup, the same
+// as in Flask.
+func campaignClientKey(r *http.Request) string {
 	if address, err := netip.ParseAddr(submissionClientAddress(r)); err == nil {
 		return address.String()
+	}
+	return "0.0.0.0"
+}
+
+// contactClientKey is Flask's get_rate_limit_address as a limiter identifier.
+func contactClientKey(r *http.Request) string {
+	if address, err := netip.ParseAddr(submissionClientAddress(r)); err == nil {
+		return rateLimitAddress(address.String())
 	}
 	return "0.0.0.0"
 }
@@ -607,33 +616,27 @@ func contactHandler(next http.Handler, config contactConfig, deps contactHandler
 		// The outer public gate already refuses every request while a global or
 		// security panic record is active, as Flask's before_request hook does.
 
-		// Quotas first, as Flask-Limiter runs before the view. Same order: shorter
-		// windows first, global before per-address within one window size, and
-		// the first breach stops the check.
-		type counter struct {
-			key   string
-			limit contactLimit
-		}
-		var counters []counter
-		for _, limit := range config.Global {
-			counters = append(counters, counter{"LIMITER/global/public-contact-ingress/" + limit.suffix(), limit})
-		}
-		client := contactClientKey(r)
-		for _, limit := range config.PerIP {
-			counters = append(counters, counter{"LIMITER/" + client + "/contact/" + limit.suffix(), limit})
-		}
-		sort.SliceStable(counters, func(i, j int) bool { return counters[i].limit.Seconds < counters[j].limit.Seconds })
-		for _, c := range counters {
-			count, err := deps.store.Hit(ctx, c.key, c.limit.window())
-			if err != nil {
-				log.Print("Contact rate limit storage unavailable")
-				writeError(w, http.StatusServiceUnavailable, "service unavailable")
-				return
+		// The per-address quota counts every request, shorter windows first. The
+		// global quota counts messages that are about to be queued.
+		within := func(prefix string, limits []contactLimit) bool {
+			ordered := append([]contactLimit(nil), limits...)
+			sort.SliceStable(ordered, func(i, j int) bool { return ordered[i].Seconds < ordered[j].Seconds })
+			for _, limit := range ordered {
+				count, err := deps.store.Hit(ctx, prefix+limit.suffix(), limit.window())
+				if err != nil {
+					log.Print("Contact rate limit storage unavailable")
+					writeError(w, http.StatusServiceUnavailable, "service unavailable")
+					return false
+				}
+				if count > limit.Amount {
+					writeContactRateLimited(w, r)
+					return false
+				}
 			}
-			if count > c.limit.Amount {
-				writeContactRateLimited(w, r)
-				return
-			}
+			return true
+		}
+		if !within("LIMITER/"+contactClientKey(r)+"/contact/", config.PerIP) {
+			return
 		}
 
 		requestID := deps.requests()
@@ -696,6 +699,9 @@ func contactHandler(next http.Handler, config contactConfig, deps contactHandler
 		case contactInvalid:
 			log.Printf("Rejected invalid contact form request_id=%s", requestID)
 			contactRedirect(w, "invalid", requestID)
+			return
+		}
+		if !within("LIMITER/global/public-contact-ingress/", config.Global) {
 			return
 		}
 		mail.RequestID = requestID

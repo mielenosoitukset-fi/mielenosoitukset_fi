@@ -238,15 +238,16 @@ def verify_confirmation_token(token: str) -> Optional[str]:
 def reset_invalidation_enabled() -> bool:
     """Whether a password reset also ends sessions and older reset links.
 
-    Off unless ``INVALIDATE_ON_PASSWORD_RESET`` is set in the app config or the
-    environment. Turning it off again (unset, restart) is the whole revert.
+    On unless ``INVALIDATE_ON_PASSWORD_RESET`` is set to a false value in the app
+    config or the environment. Setting it to ``off`` (and a restart) is the whole
+    revert.
     """
     import os
 
     value = current_app.config.get("INVALIDATE_ON_PASSWORD_RESET")
     if value is None:
         value = os.environ.get("INVALIDATE_ON_PASSWORD_RESET", "")
-    return str(value).strip().lower() in {"1", "true", "yes", "on"}
+    return str(value).strip().lower() not in {"0", "false", "no", "off"}
 
 
 def token_issued_before(token: str, moment) -> bool:

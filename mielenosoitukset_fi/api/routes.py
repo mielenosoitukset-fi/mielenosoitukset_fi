@@ -15,7 +15,6 @@ from flask_login import current_user, login_required
 
 from mielenosoitukset_fi.database_manager import DatabaseManager
 from mielenosoitukset_fi.users.BPs.chat_ws import serialize_message
-from mielenosoitukset_fi.utils.classes import Demonstration
 from mielenosoitukset_fi.utils.database import stringify_object_ids
 from mielenosoitukset_fi.utils.public_pagination import (
     PUBLIC_DEMONSTRATION_ORDER, public_page_args, public_page_metadata,
@@ -40,6 +39,7 @@ from mielenosoitukset_fi.api.exceptions import ApiException, Message
 from mielenosoitukset_fi.utils.cache import cache, should_skip_cache
 from mielenosoitukset_fi.utils.request_ip import get_client_ip
 from mielenosoitukset_fi.utils.public_links import public_demo_path
+from mielenosoitukset_fi.utils.public_payload import LANGUAGES, public_payload, public_translations
 from mielenosoitukset_fi.utils.site_analytics import record_event_for_request
 
 mongo = DatabaseManager().get_instance().get_db()
@@ -133,19 +133,37 @@ def token_required(required_scopes=None, auto_renew=True):
 # -------------------------
 # HELPER: UPDATE LIKES
 # -------------------------
-def _update_likes(demo_id, delta=1):
+def _update_likes(demo_id, user_id, delta=1):
+    """Add or remove one account's like. Returns (total, whether it changed)."""
     demo = mongo.demonstrations.find_one({"_id": ObjectId(demo_id)})
     if not demo:
         raise ApiException(Message("Demonstration not found", "demo_not_found"), 404)
     
-    mongo.demo_likes.update_one(
-        {"demo_id": ObjectId(demo_id)},
-        {"$inc": {"likes": delta}},
-        upsert=True
-    )
-    
-    likes_doc = mongo.demo_likes.find_one({"demo_id": ObjectId(demo_id)})
-    return likes_doc.get("likes", 0) if likes_doc else 0
+    query = {"demo_id": ObjectId(demo_id)}
+    mongo.demo_likes.update_one(query, {"$setOnInsert": {"likes": 0}}, upsert=True)
+    user_id = str(user_id)
+    if delta > 0:
+        result = mongo.demo_likes.update_one(
+            {**query, "liked_by": {"$ne": user_id}},
+            {"$addToSet": {"liked_by": user_id}, "$inc": {"likes": 1}},
+        )
+    else:
+        result = mongo.demo_likes.update_one(
+            {**query, "liked_by": user_id},
+            {"$pull": {"liked_by": user_id}, "$inc": {"likes": -1}},
+        )
+
+    likes_doc = mongo.demo_likes.find_one(query)
+    return (likes_doc.get("likes", 0) if likes_doc else 0), bool(result.modified_count)
+
+
+def _liking_user_id():
+    """The account behind the request: the token's owner, else the session user."""
+    record = getattr(request, "token_record", None)
+    user_id = record.get("user_id") if record else current_user.id
+    if not user_id:
+        raise ApiException(Message("Authentication required", "auth_required"), 401)
+    return user_id
 
 # -------------------------
 # DEMONSTRATIONS
@@ -185,6 +203,15 @@ def _parse_iso_date_arg(value):
         return raw
     return None
 
+
+# What the public API serves on its detail endpoint: cancelled events stay readable.
+PUBLIC_DETAIL_FILTER = {
+    "approved": True,
+    "$and": [
+        {"$or": [{"hide": {"$exists": False}}, {"hide": False}]},
+        {"$or": [{"rejected": {"$exists": False}}, {"rejected": False}]},
+    ],
+}
 
 PUBLIC_DEMONSTRATION_LIST_PROJECTION = {
     "_id": 1,
@@ -491,10 +518,10 @@ def list_demonstrations():
 @api_bp.route("/demonstrations/<demo_id>", methods=["GET"])
 @token_required(required_scopes=["read"])
 def get_demonstration(demo_id):
-    demo = mongo.demonstrations.find_one({"_id": ObjectId(demo_id), "approved": True})
+    demo = mongo.demonstrations.find_one({"_id": ObjectId(demo_id), **PUBLIC_DETAIL_FILTER})
     if not demo:
         raise ApiException(Message("Demonstration not found", "demo_not_found"), 404)
-    
+
     requested_language = (request.args.get("lang") or "").strip().lower() or None
     if not requested_language:
         try:
@@ -507,13 +534,11 @@ def get_demonstration(demo_id):
         request.args.get("include_translations", "").strip().lower() == "true"
     )
 
-    demo_obj = Demonstration.from_dict(demo)
-    payload = demo_obj.to_localized_dict(
-        language=requested_language,
-        include_translations=include_translations,
-        json=False,
-    )
-    return jsonify(stringify_object_ids(payload)), 200
+    # The same fields and organizer consent rules as the public API.
+    payload = public_payload(demo, requested_language if requested_language in LANGUAGES else "")
+    if include_translations:
+        payload["translations"] = public_translations(demo)
+    return jsonify(payload), 200
 
 # -------------------------
 # DEMO STATS
@@ -521,6 +546,8 @@ def get_demonstration(demo_id):
 @api_bp.route("/demonstrations/<demo_id>/stats", methods=["GET"])
 @token_required(required_scopes=["read"])
 def get_demo_stats(demo_id):
+    if not mongo.demonstrations.find_one({"_id": ObjectId(demo_id), **PUBLIC_DETAIL_FILTER}, {"_id": 1}):
+        raise ApiException(Message("Demonstration not found", "demo_not_found"), 404)
     stats = get_prepped_data(ObjectId(demo_id))
     if not stats:
         raise ApiException(Message("Demonstration not found", "demo_not_found"), 404)
@@ -580,8 +607,9 @@ def _token_or_session_required(required_perms=None, required_scopes=None):
 @api_bp.route("/demonstrations/<demo_id>/like", methods=["POST"])
 @_token_or_session_required(required_scopes=["write"])
 def like_demo(demo_id):
-    likes = _update_likes(demo_id, delta=1)
-    demo_attending(demo_id) # A temporary solution
+    likes, changed = _update_likes(demo_id, _liking_user_id(), delta=1)
+    if changed:  # attendance follows real changes
+        demo_attending(demo_id) # A temporary solution
     return jsonify({"likes": likes}), 200
 
 @api_bp.route("/demonstrations/<demo_id>/attending", methods=["GET", "POST"])
@@ -631,8 +659,9 @@ def demo_attending(demo_id):
 @api_bp.route("/demonstrations/<demo_id>/unlike", methods=["POST"])
 @_token_or_session_required(required_scopes=["write"])
 def unlike_demo(demo_id):
-    likes = _update_likes(demo_id, delta=-1)
-    demo_attending(demo_id) # A temporary solution
+    likes, changed = _update_likes(demo_id, _liking_user_id(), delta=-1)
+    if changed:  # attendance follows real changes
+        demo_attending(demo_id) # A temporary solution
         
     return jsonify({"likes": likes}), 200
 
@@ -840,6 +869,14 @@ def invite_friends(demo_id):
         friend_ids = data.get("friend_ids", [])
         if not friend_ids:
             return jsonify({"error": "No friends provided"}), 400
+
+        # Invitations go to friends; check every recipient before writing.
+        if not isinstance(friend_ids, list) or not all(
+            isinstance(fid, str) and ObjectId.is_valid(fid)
+            and current_user.is_friends_with(ObjectId(fid))
+            for fid in friend_ids
+        ):
+            return jsonify({"error": "You can only invite friends"}), 403
 
         demo_obj_id = ObjectId(demo_id)
         demo_doc    = mongo.demonstrations.find_one({"_id": demo_obj_id}) or {}

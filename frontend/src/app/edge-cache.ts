@@ -7,7 +7,8 @@
  * enabled. Both must agree: the host marks a response with
  * Cloudflare-CDN-Cache-Control and Cache-Tag only when it is provably the same
  * for every anonymous visitor, and the rule caches only responses so marked.
- * Browsers keep `Cache-Control: no-store`.
+ * Browsers keep `Cache-Control: no-store`. Pages that are not marked still carry
+ * the general Cache-Tag values (frontend/server.mjs), so purges reach every page.
  */
 import type { AppRoute } from './routes';
 import type { SessionSummary } from './session';
