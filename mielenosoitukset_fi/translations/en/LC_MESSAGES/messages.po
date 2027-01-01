@@ -165,6 +165,34 @@ msgstr "Only administrators can recommend demonstrations."
 msgid "Mielenosoitusta ei löytynyt."
 msgstr "Demonstration not found."
 
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Mielenosoitusta ei löytynyt"
+msgstr ""
+
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Kirjoita syy. Se näytetään mielenosoituksen sivulla ja lähetetään ilmoittajalle."
+msgstr ""
+
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Vain julkaistun mielenosoituksen voi poistaa julkaisusta."
+msgstr ""
+
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Mielenosoituksella on jo avoin poistopyyntö."
+msgstr ""
+
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Toisen ylläpitäjän pitää vahvistaa poisto. Et voi vahvistaa omaa pyyntöäsi."
+msgstr ""
+
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Vahvistettavaa poistopyyntöä ei ole."
+msgstr ""
+
+#: mielenosoitukset_fi/admin/admin_demo_bp.py
+msgid "Toimintoa ei voitu tehdä."
+msgstr ""
+
 #: mielenosoitukset_fi/admin/admin_demo_bp.py:84
 msgid "Mielenosoituksen päivämäärä puuttuu."
 msgstr "The demonstration date is missing."
