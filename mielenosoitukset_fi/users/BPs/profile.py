@@ -637,6 +637,8 @@ def send_message():
     recipient = User.from_db(recipient_data)
     if not recipient:
         return {"error": "Recipient not found"}, 404
+    if not current_user.is_friends_with(recipient):
+        return {"error": "Can only message friends"}, 403
 
     message = {
         "sender_id": current_user._id,

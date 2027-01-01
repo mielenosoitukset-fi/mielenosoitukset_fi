@@ -1,0 +1,1 @@
+- Every public page now carries the general cache tags, so emptying the page cache at Cloudflare reaches all copies of a page, whatever its address parameters.

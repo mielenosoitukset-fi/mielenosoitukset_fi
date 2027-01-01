@@ -36,6 +36,7 @@ const (
 	suggestionMaxMarkdown = 50_000
 	suggestionRecipient   = "tuki@mielenosoitukset.fi"
 	caseStartingNumber    = 100_001
+	suggestionCapRoute    = "suggestions"
 )
 
 var (
@@ -63,6 +64,9 @@ type suggestionWrites struct {
 	actor    func(*http.Request) (bson.ObjectID, error)
 	now      func() time.Time
 	instance string
+	// admit counts one valid suggestion against the site-wide cap of the forms,
+	// just before it is stored.
+	admit func(context.Context) (bool, error)
 }
 
 type mongoSuggestionStore struct{ db *mongo.Database }
@@ -150,6 +154,9 @@ func suggestionHandler(next http.Handler, db *mongo.Database, config submissionC
 			defer cancel()
 			return submissionActor(ctx, r, config)
 		},
+		admit: func(ctx context.Context) (bool, error) {
+			return signupMailCapAllowed(ctx, db, suggestionCapRoute, signupMailCapAdminLog(db))
+		},
 	}
 	var inflight = make(chan struct{}, 8)
 	var once sync.Once
@@ -183,8 +190,8 @@ func suggestionHandler(next http.Handler, db *mongo.Database, config submissionC
 			writeError(w, http.StatusServiceUnavailable, "service unavailable")
 			return
 		}
-		// Flask's shared defaults: 10 per second, 3600 per hour, per client.
-		allowed, err := windowedRate(ctx, db, "suggestion:"+submissionClient(r, config.Secret), 600, 3600)
+		// The same per-client allowance as an organization request.
+		allowed, err := windowedRate(ctx, db, "suggestion:"+submissionClient(r, config.Secret), 3, 10)
 		if err != nil {
 			writeError(w, http.StatusServiceUnavailable, "service unavailable")
 			return
@@ -277,6 +284,24 @@ func (s *suggestionWrites) mailJob(subject, html string) bson.D {
 	}
 }
 
+// admitted reports whether the suggestion may be stored, and answers the
+// visitor when it may not.
+func (s *suggestionWrites) admitted(ctx context.Context, w http.ResponseWriter) bool {
+	if s.admit == nil {
+		return true
+	}
+	allowed, err := s.admit(ctx)
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, "service unavailable")
+		return false
+	}
+	if !allowed {
+		w.Header().Set("Retry-After", "600")
+		writeError(w, http.StatusTooManyRequests, "too many requests")
+	}
+	return allowed
+}
+
 func userAgentValue(r *http.Request) any {
 	values := r.Header.Values("User-Agent")
 	if len(values) == 0 {
@@ -341,6 +366,9 @@ func (s *suggestionWrites) saveOrganization(ctx context.Context, w http.Response
 			writeError(w, http.StatusServiceUnavailable, "session unavailable")
 			return
 		}
+	}
+	if !s.admitted(ctx, w) {
+		return
 	}
 	now := s.now().UTC().Truncate(time.Millisecond)
 	suggestionID := bson.NewObjectID()
@@ -501,6 +529,9 @@ func (s *suggestionWrites) saveDemonstration(ctx context.Context, w http.Respons
 	comment, reporterMail := analyticsTrim(formValue(r, "reporter_comment")), analyticsTrim(formValue(r, "reporter_email"))
 	if len(suggested) == 0 && comment == "" {
 		redirectTo(w, s.formURL(rawID, "empty"))
+		return
+	}
+	if !s.admitted(ctx, w) {
 		return
 	}
 	now := s.now().UTC().Truncate(time.Millisecond)

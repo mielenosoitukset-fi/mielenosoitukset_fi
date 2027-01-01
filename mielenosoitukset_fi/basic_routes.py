@@ -95,7 +95,7 @@ from mielenosoitukset_fi.utils.wrappers import (
 )
 from mielenosoitukset_fi.utils.media_helpers import get_demo_cover_image
 from werkzeug.utils import secure_filename
-from mielenosoitukset_fi.utils.request_ip import get_client_ip
+from mielenosoitukset_fi.utils.request_ip import get_client_ip, get_rate_limit_address
 from mielenosoitukset_fi.utils.validators import normalize_email, valid_email
 from mielenosoitukset_fi.a import generate_demo_sentence
 from pymongo.errors import DuplicateKeyError
@@ -109,6 +109,7 @@ from mielenosoitukset_fi.utils.cache import (
 from mielenosoitukset_fi.utils import VERSION
 from mielenosoitukset_fi.utils import public_cache as _public_cache
 from mielenosoitukset_fi.utils.logger import logger
+from mielenosoitukset_fi.utils.mail_links import mail_url_for
 from mielenosoitukset_fi.utils.demo_localization import (
     demo_has_tag,
     demo_matches_conflict_candidate,
@@ -3682,6 +3683,20 @@ def init_routes(app):
         return response
 
     @app.route('/suggest_change/<demo_id>', methods=['GET', 'POST'])
+    @_optional_shared_limit(
+        app.config.get("SUGGESTION_PER_IP_LIMIT", "3 per minute; 10 per hour"),
+        scope="suggestion-visitor",
+        key_func=get_rate_limit_address,
+        methods=["POST"],
+    )
+    @_optional_shared_limit(
+        app.config.get("SUGGESTION_GLOBAL_LIMIT", "30 per 10 minutes; 200 per day"),
+        scope="public-suggestions",
+        key_func=lambda: "global",
+        methods=["POST"],
+        # The shared limit counts stored suggestions.
+        deduct_when=lambda _response: g.get("suggestion_stored", False),
+    )
     def suggest_change(demo_id):
         """
         Allow users to suggest changes to an existing demonstration.
@@ -3798,6 +3813,7 @@ def init_routes(app):
             }
             try:
                 mongo.demo_suggestions.insert_one(doc)
+                g.suggestion_stored = True
                 flash_message('Ehdotuksesi on vastaanotettu. Kiitos!', 'success')
                 # queue an email to admins with details
                 try:
@@ -4235,6 +4251,7 @@ def init_routes(app):
     @app.route("/contact", methods=["GET", "POST"])
     @_optional_limit(
         app.config.get("CONTACT_PER_IP_LIMIT", "3 per 10 minutes; 10 per day"),
+        key_func=get_rate_limit_address,
         methods=["POST"],
     )
     @_optional_shared_limit(
@@ -4242,6 +4259,8 @@ def init_routes(app):
         scope="public-contact-ingress",
         key_func=lambda: "global",
         methods=["POST"],
+        # The shared quota counts queued messages.
+        deduct_when=lambda _response: g.get("contact_queued", False),
     )
     def contact():
         if request.method == "POST":
@@ -4354,6 +4373,7 @@ def init_routes(app):
                 },
                 extra_headers={"X-MF-Request-ID": request_id},
             )
+            g.contact_queued = True
 
             logger.info("Accepted contact form request_id=%s", request_id)
             record_event_for_request("contact_message")
@@ -4499,6 +4519,20 @@ def init_routes(app):
         )
         
     @app.route("/organization/<org_id>/save_suggestion", methods=["POST"])
+    @_optional_shared_limit(
+        app.config.get("SUGGESTION_PER_IP_LIMIT", "3 per minute; 10 per hour"),
+        scope="suggestion-visitor",
+        key_func=get_rate_limit_address,
+        methods=["POST"],
+    )
+    @_optional_shared_limit(
+        app.config.get("SUGGESTION_GLOBAL_LIMIT", "30 per 10 minutes; 200 per day"),
+        scope="public-suggestions",
+        key_func=lambda: "global",
+        methods=["POST"],
+        # The shared limit counts stored suggestions.
+        deduct_when=lambda _response: g.get("suggestion_stored", False),
+    )
     def save_suggestion(org_id):
         _org = mongo.organizations.find_one({"_id": ObjectId(org_id)})
         if _org is None:
@@ -4549,6 +4583,7 @@ def init_routes(app):
 
         # Save to DB
         result = mongo.org_edit_suggestions.insert_one(suggestion)
+        g.suggestion_stored = True
         suggestion_id = str(result.inserted_id)
         
         
@@ -4566,10 +4601,9 @@ def init_routes(app):
         # --- 💌 Email notifications ---
         # Others' requests are decided inside the case; the case links on to
         # the field-by-field review.
-        review_link = url_for(
+        review_link = mail_url_for(
             "admin_case.single_case",
             case_id=str(org_suggestion_case._id),
-            _external=True
         )
 
         ctx_admin = {

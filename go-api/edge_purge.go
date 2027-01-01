@@ -55,9 +55,16 @@ const (
 	edgeBroadPurgeSpacing = 30 * time.Second
 	// Longer than the React host's longest in-process cache (60 s), so the
 	// repeat cannot be refilled from a copy that predates the change.
-	edgeRepurgeAfter    = 65 * time.Second
-	edgePurgeTagsPerAPI = 30
-	edgePurgeTimeout    = 10 * time.Second
+	edgeRepurgeAfter = 65 * time.Second
+	// A purge that still fails after its quick retries is tried again this
+	// often, with one round per try, until edgePurgeGiveUpAfter has passed since
+	// the change: by then every copy from before it has expired by itself
+	// (EDGE_TTL_MAX_SECONDS in frontend/src/app/edge-cache.ts plus the host's
+	// 60 s, and a margin). The interval keeps the retries within the budget.
+	edgeFailedPurgeRetryAfter = time.Minute
+	edgePurgeGiveUpAfter      = 7 * time.Minute
+	edgePurgeTagsPerAPI       = 30
+	edgePurgeTimeout          = 10 * time.Second
 	// Just longer than listsChangedDelay, so the invalidate route's list
 	// reload has started before the purge lets the edge refill.
 	edgeUrgentDebounce = 1500 * time.Millisecond
@@ -123,6 +130,8 @@ type edgePurgeBatch struct {
 	tags   map[string]bool
 	files  map[string]bool
 	urgent bool
+	// giveUp is when a failing purge of this batch stops being retried.
+	giveUp time.Time
 }
 
 type edgePurger struct {
@@ -249,6 +258,9 @@ func (b edgePurgeBatch) broad() bool {
 
 func mergeBatch(into *edgePurgeBatch, from edgePurgeBatch) {
 	into.urgent = into.urgent || from.urgent
+	if from.giveUp.After(into.giveUp) {
+		into.giveUp = from.giveUp
+	}
 	if into.tags == nil {
 		into.tags = map[string]bool{}
 	}
@@ -273,6 +285,7 @@ func (p *edgePurger) enqueue(batch edgePurgeBatch, repeat bool) {
 		batch.urgent = false
 		mergeBatch(&p.repeats, batch)
 	} else {
+		batch.giveUp = p.now().Add(edgePurgeGiveUpAfter)
 		mergeBatch(&p.pending, batch)
 	}
 	debounce := edgePurgeDebounce
@@ -411,7 +424,12 @@ func (p *edgePurger) flush() {
 		p.enqueue(batch, true)
 	case err != nil:
 		// The page lifetimes still bound staleness; see the design document.
-		slog.Error("edge purge failed; edge copies expire with their lifetime", "consecutive_failures", failures, "tags", len(batch.tags), "files", len(batch.files))
+		// Until they have passed, keep trying: a recovered purge ends it sooner.
+		retry := p.now().Add(edgeFailedPurgeRetryAfter).Before(batch.giveUp)
+		slog.Error("edge purge failed; edge copies expire with their lifetime", "consecutive_failures", failures, "tags", len(batch.tags), "files", len(batch.files), "retry", retry)
+		if retry {
+			p.after(edgeFailedPurgeRetryAfter, func() { p.enqueue(batch, true) })
+		}
 	}
 	if !fresh.empty() {
 		p.after(edgeRepurgeAfter, func() { p.enqueue(fresh, true) })

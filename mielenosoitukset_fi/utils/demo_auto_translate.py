@@ -13,8 +13,11 @@ The result is published as ``translations.<lang>`` with a visible machine
 translation note at the top of the description and is also queued as a pending
 proposal (``translation_proposals.<lang>``, ``machine: true``) so a human can
 review it in the translation queue. Approving or replacing it through the normal
-flow overwrites the text (and with it the note). Every write leaves a demo audit
-entry and an edit-history row. A daily cap bounds the cost.
+flow overwrites the text (and with it the note). A result that does not match its
+source (``review_reason``: new links, addresses or numbers, extra tags, a very
+different length) is only queued as the proposal and is published when a human
+approves it. Every write leaves a demo audit entry and an edit-history row. A
+daily cap bounds the cost.
 """
 
 from __future__ import annotations
@@ -160,6 +163,67 @@ def translate_with_claude(source: Dict[str, Any], source_language: str, target_l
     return {"title": title, "description": description, "tags": _clean_tags(data.get("tags"))}
 
 
+_LINK = re.compile(r"(?:https?://|www\.)[^\s<>\"]+", re.IGNORECASE)
+_EMAIL = re.compile(r"[\w.+-]{1,64}@[\w-]+(?:\.[\w-]+)+")
+# A bare domain. The ending is all lower or all upper case, so a missing space
+# after a full stop ("ohi.Tule") is not taken for one.
+_DOMAIN = re.compile(r"(?<![\w.-])(?:[\w-]+\.)+(?:[a-z]{2,24}|[A-Z]{2,24})(?![\w-])")
+_LONG_NUMBER = re.compile(r"\d(?:[\s().\-/]{0,3}\d){6,}")
+_HREF = re.compile(r'<a href="([^"]*)"')
+_INLINE_TAG = re.compile(r"</?(?:a|b|code|em|i|strong)(?:\s[^>]*)?>")
+
+
+def _plain_text(description: str) -> str:
+    # Inline formatting does not separate words, other tags do.
+    return html.unescape(re.sub(r"<[^>]*>", " ", _INLINE_TAG.sub("", description)))
+
+
+def _contacts(text: str) -> set:
+    """Links, domains and e-mail addresses of a text in a comparable form."""
+    found = set()
+    for pattern in (_LINK, _EMAIL, _DOMAIN):
+        for match in pattern.findall(text):
+            value = re.sub(r"^(?:mailto:|https?://)?(?:www\.)?", "", match.strip().lower())
+            found.add(value.rstrip("/.,;:!?)'"))
+    return found
+
+
+def review_reason(source: Dict[str, Any], translated: Dict[str, Any]) -> Optional[str]:
+    """Why a translation needs a human before it is published, or ``None``.
+
+    The listing text is public input, so the result is compared with its source
+    without relying on the model: it may not bring in links, addresses, long
+    numbers or tags of its own, nor be far longer or shorter. It cannot
+    tell whether the wording itself is faithful; the note on the page and the
+    review queue cover that.
+    """
+    from mielenosoitukset_fi.utils.content_formatting import sanitize_stored_html
+
+    def parts(value: Dict[str, Any]):
+        description = sanitize_stored_html(str(value.get("description") or ""))
+        tags = value.get("tags") if isinstance(value.get("tags"), list) else []
+        text = " \n ".join([str(value.get("title") or ""), _plain_text(description), *map(str, tags)])
+        links = {html.unescape(link) for link in _HREF.findall(description)}
+        return text, links, tags
+
+    source_text, source_links, source_tags = parts(source)
+    text, links, tags = parts(translated)
+    # A link target must be one of the source's own, unchanged.
+    if links - source_links:
+        return "new_contact"
+    if _contacts(text) - _contacts(" \n ".join([source_text, *source_links])):
+        return "new_contact"
+    source_digits = re.sub(r"\D", "", source_text)
+    if any(re.sub(r"\D", "", number) not in source_digits for number in _LONG_NUMBER.findall(text)):
+        return "new_number"
+    if len(tags) > len(source_tags):
+        return "new_tags"
+    source_length, length = len(" ".join(source_text.split())), len(" ".join(text.split()))
+    if length > source_length * 2 + 200 or length * 3 < source_length - 200:
+        return "length"
+    return None
+
+
 def _with_machine_note(description: str, language: str) -> str:
     note = MACHINE_NOTES.get(language)
     if not note:
@@ -204,11 +268,13 @@ def _used_today(db, now: datetime) -> int:
     return db.demo_audit_logs.count_documents({"action": AUDIT_ACTION, "timestamp": {"$gte": start}})
 
 
-def _apply(db, collection_name: str, doc: Dict[str, Any], language: str, translated: Dict[str, Any], now: datetime) -> None:
+def _apply(db, collection_name: str, doc: Dict[str, Any], language: str, translated: Dict[str, Any], now: datetime) -> str:
+    """Store the result; return its count key: translated, held or skipped."""
     from mielenosoitukset_fi.demonstrations.audit import record_demo_change
 
     collection = getattr(db, collection_name)
     model = _setting("DEMO_AUTO_TRANSLATE_MODEL", "claude-sonnet-5-5")
+    reason = review_reason(doc, translated)
     published = {
         "title": translated["title"],
         "description": _with_machine_note(translated["description"], language),
@@ -233,14 +299,17 @@ def _apply(db, collection_name: str, doc: Dict[str, Any], language: str, transla
         "_meta": {"provider": "claude", "model": model, "auto_generated": True},
     }
     meta = {"status": "done", "provider": "claude", "model": model, "at": now, "attempts": 1}
+    if reason:
+        meta.update(status="held", reason=reason)
     old = {k: deepcopy(doc.get(k)) for k in ("translations", "translation_proposals", "auto_translation")}
     changes = {
-        f"translations.{language}": published,
         f"translation_proposals.{language}": proposal,
         f"auto_translation.{language}": meta,
         "default_language": doc.get("default_language") or "fi",
     }
-    if collection_name == "demonstrations":
+    if not reason:
+        changes[f"translations.{language}"] = published
+    if collection_name == "demonstrations" and not reason:
         # The published text shows on the public page: version it for the Go cache watch.
         changes["updated_at"] = now
     result = collection.update_one(
@@ -248,11 +317,12 @@ def _apply(db, collection_name: str, doc: Dict[str, Any], language: str, transla
         {"$set": changes},
     )
     if not result.modified_count:
-        return  # a human got there first
-    if collection_name == "demonstrations":
+        return "skipped"  # a human got there first
+    if collection_name == "demonstrations" and not reason:
         public_cache.invalidate_public_demo(doc["_id"])
     new = deepcopy(old)
-    new["translations"] = {**(old.get("translations") or {}), language: published}
+    if not reason:
+        new["translations"] = {**(old.get("translations") or {}), language: published}
     new["translation_proposals"] = {**(old.get("translation_proposals") or {}), language: proposal}
     new["auto_translation"] = {**(old.get("auto_translation") or {}), language: meta}
     record_demo_change(
@@ -261,10 +331,12 @@ def _apply(db, collection_name: str, doc: Dict[str, Any], language: str, transla
         new,
         AUDIT_ACTION,
         message=f"Konekäännös ({language}) luotiin automaattisesti ja jätettiin käännöstyöjonoon tarkistettavaksi.",
-        extra_details={"language": language, "provider": "claude", "model": model, "collection": collection_name},
+        extra_details={"language": language, "provider": "claude", "model": model, "collection": collection_name,
+                       "published": not reason, **({"held_reason": reason} if reason else {})},
         actor=SYSTEM_ACTOR,
         automatic=True,
     )
+    return "held" if reason else "translated"
 
 
 def _record_failure(db, collection_name: str, doc: Dict[str, Any], language: str, error: str, now: datetime) -> None:
@@ -306,7 +378,7 @@ def reset_workspace_failures(db) -> int:
 
 
 def run_once(db, *, now: Optional[datetime] = None, client=None) -> Dict[str, int]:
-    counts = {"translated": 0, "failed": 0, "skipped": 0, "capped": 0}
+    counts = {"translated": 0, "held": 0, "failed": 0, "skipped": 0, "capped": 0}
     now = now or datetime.utcnow()
     daily_limit = _int_setting("DEMO_AUTO_TRANSLATE_DAILY_LIMIT", 100)
     batch = _int_setting("DEMO_AUTO_TRANSLATE_BATCH", 5)
@@ -338,8 +410,7 @@ def run_once(db, *, now: Optional[datetime] = None, client=None) -> Dict[str, in
                 budget -= 1
                 try:
                     translated = translate_with_claude(source, source_language, language, client=client)
-                    _apply(db, collection_name, doc, language, translated, now)
-                    counts["translated"] += 1
+                    counts[_apply(db, collection_name, doc, language, translated, now)] += 1
                 except Exception as exc:  # network, refusal, bad JSON: retry later, max MAX_ATTEMPTS
                     logger.warning("Auto translate failed for demo %s (%s): %s", doc.get("_id"), language, exc)
                     _record_failure(db, collection_name, doc, language, f"{type(exc).__name__}: {exc}", now)
@@ -356,7 +427,7 @@ def main() -> Dict[str, int]:
     db = DatabaseManager().get_instance().get_db()
     reset_workspace_failures(db)
     counts = run_once(db)
-    if counts.get("failed") and not counts.get("translated"):
+    if counts.get("failed") and not counts.get("translated") and not counts.get("held"):
         # Make the job run show as an error instead of a silent success.
         raise RuntimeError(f"demo auto translation failed for every demonstration tried: {counts}")
     return counts

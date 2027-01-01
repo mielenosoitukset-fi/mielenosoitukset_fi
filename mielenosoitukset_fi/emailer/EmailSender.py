@@ -114,14 +114,22 @@ class EmailSender:
     def _claim_next_job(self):
         """Atomically claim the next eligible job (pending or retryable).
 
-        Returns the claimed document dict or ``None``.
+        Bulk jobs (``queue_email(bulk=True)``) are claimed only when no other
+        job is eligible, so a large batch never delays password resets,
+        confirmations or moderation mail. Returns the claimed document dict or
+        ``None``.
         """
+        return self._claim_eligible_job({"bulk": {"$ne": True}}) or self._claim_eligible_job({})
+
+    def _claim_eligible_job(self, lane):
+        """Claim the oldest eligible job that also matches ``lane``."""
         now = datetime.now(timezone.utc)
         cooldown_cutoff = now - timedelta(seconds=EMAIL_RETRY_COOLDOWN_SECONDS)
 
         return self._queue_collection.find_one_and_update(
             {
                 "$and": [
+                    lane,
                     {"status": {"$in": [None, "pending", "failed"]}},
                     {
                         "$or": [
@@ -479,9 +487,12 @@ class EmailSender:
     def queue_email(
         self, template_name, subject, recipients, context,
         sender=None, attachments=None, extra_headers=None, plain_body=None,
-        require_acknowledged=False, track=None, locale=None,
+        require_acknowledged=False, track=None, locale=None, bulk=False,
     ):
-        """Queue an email; strict callers require an insert receipt without retries."""
+        """Queue an email; strict callers require an insert receipt without retries.
+
+        ``bulk`` marks one message of a large batch: it is sent after all other mail.
+        """
         locale = self._resolve_locale(recipients, locale)
         html_body, text_body = render_email(self._env, getattr(self, "_db", None), template_name, context, track, locale=locale)
         email_job = EmailJob(
@@ -494,8 +505,12 @@ class EmailSender:
             extra_headers=extra_headers,
             instance_id=self._instance_id,
         )
+
+        def queue_document():
+            return {**email_job.to_dict(), **({"bulk": True} if bulk else {})}
+
         if require_acknowledged:
-            result = self._queue_collection.insert_one(email_job.to_dict())
+            result = self._queue_collection.insert_one(queue_document())
             if not result.acknowledged:
                 raise RuntimeError("Email queue insert was not acknowledged")
             return result.inserted_id
@@ -504,7 +519,7 @@ class EmailSender:
 
         def attempt_insert(attempt):
             try:
-                self._queue_collection.insert_one(email_job.to_dict())
+                self._queue_collection.insert_one(queue_document())
             except Exception as e:
                 self._logger.error(f"Failed to queue email: {str(e)}")
                 if attempt < retry_attempts - 1:

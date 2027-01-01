@@ -340,6 +340,16 @@ def reserve_call(db, now: datetime) -> Optional[str]:
     return None
 
 
+def other_cases_capped(db, now: datetime) -> bool:
+    """Whether half of today's model calls are used.
+
+    Suggestions and reports then wait, so the rest stays for new demonstrations.
+    """
+    limit = _int_setting("DEMO_AI_PRECHECK_DAILY_LIMIT", 80)
+    row = db[USAGE].find_one({"_id": _day_key(now)}) or {}
+    return int(row.get("calls") or 0) >= max(1, limit // 2)
+
+
 def release_call(db, now: datetime) -> None:
     """Give a reserved call back when nothing was sent to the model."""
     db[USAGE].update_one({"_id": _day_key(now), "calls": {"$gt": 0}}, {"$inc": {"calls": -1}})
@@ -824,6 +834,8 @@ def run_once(db, *, now: Optional[datetime] = None, email_sender=None, client=No
             break
     if not capped:
         for case in candidate_cases(db, now):
+            if other_cases_capped(db, now):
+                break
             outcome = process_other_case(db, case, now=now, client=client)
             counts[outcome] = counts.get(outcome, 0) + 1
             if outcome in ("monthly_cap", "daily_cap"):

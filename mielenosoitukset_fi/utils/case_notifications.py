@@ -25,7 +25,7 @@ Both switches are on by default (maintainer go, 20 Nov 2026). Setting
 ``0``/``false``/``no``/``off`` in the Flask environment switches that part off.
 """
 import os
-from datetime import timedelta
+from datetime import timedelta, timezone
 
 from bson import ObjectId
 
@@ -197,17 +197,22 @@ def wants_email(doc, user):
     return global_case_permission(user, "VIEW_CASE") or doc.get("case_notice_emails") is True
 
 
-def notify_case(db, case, users=None, email_sender=None):
+def notify_case(db, case, users=None, email_sender=None, wait_for_review_mail=False):
     """Upsert one inbox notice per recipient, and e-mail newly notified ones.
 
     Returns one ``{"user_id", "username", "emailed"}`` row per recipient. Pass
     ``email_sender`` to send e-mail; without it only inbox notices are written.
+    With ``wait_for_review_mail``, an address that a queued review mail has yet
+    to reach gets no case mail now; its row says ``deferred`` and a later call
+    decides from the job's outcome.
     """
     recipients = case_recipients(db, case["_id"], users=users)
     payload = _payload(db, case)
-    covered = set()
+    covered, queued = set(), set()
     if email_sender is not None and case.get("type") == "new_demo" and case.get("demo_id"):
         covered = moderation_mail.initial_recipients(db, case["demo_id"])
+        if wait_for_review_mail:
+            queued = moderation_mail.queued_recipients(db, case["demo_id"])
     notified = []
     for doc, user in recipients:
         user_id = doc["_id"]
@@ -220,14 +225,22 @@ def notify_case(db, case, users=None, email_sender=None):
             }},
             upsert=True,
         )
-        # Only a newly created notice mails, so reruns never mail twice.
+        # Only a new or deferred notice mails, so reruns never mail twice.
         email = (doc.get("email") or "").strip()
-        if email_sender is not None and result.upserted_id is not None and email and wants_email(doc, user):
+        notice_id = f"case:{case['_id']}:{user_id}"
+        due = result.upserted_id is not None or db.notifications.find_one(
+            {"_id": notice_id, "mail_deferred": True}, {"_id": 1}) is not None
+        deferred = False
+        if email_sender is not None and due and email and wants_email(doc, user) and email.casefold() in queued:
+            db.notifications.update_one({"_id": notice_id}, {"$set": {"mail_deferred": True}})
+            deferred = True
+        elif email_sender is not None and due and email and wants_email(doc, user):
             try:
                 if email.casefold() not in covered:
                     _queue_email(email_sender, email, case, payload, user_id=user_id)
                 # As for case mail, emailed means queued, not SMTP confirmation.
-                db.notifications.update_one({"_id": f"case:{case['_id']}:{user_id}"}, {"$set": {"emailed": True}})
+                db.notifications.update_one(
+                    {"_id": notice_id}, {"$set": {"emailed": True}, "$unset": {"mail_deferred": ""}})
             except Exception:
                 logger.exception("Failed to queue case notice mail for case %s", case.get("_id"))
         # Bark push (opt-in, off until its own switch): once, with the new notice.
@@ -244,7 +257,8 @@ def notify_case(db, case, users=None, email_sender=None):
         notice = db.notifications.find_one({"_id": f"case:{case['_id']}:{user_id}"}, {"emailed": 1, "barked_at": 1}) or {}
         emailed = bool(notice.get("emailed"))
         notified.append({"user_id": user_id, "username": doc.get("username") or "", "emailed": emailed,
-                         "bark": bool(notice.get("barked_at"))})
+                         "bark": bool(notice.get("barked_at")),
+                         **({"deferred": True} if deferred else {})})
     return notified
 
 
@@ -290,6 +304,21 @@ def notify_answer(db, case, email_sender=None, now=None):
     return count
 
 
+# Longest a case mail waits for the review mail.
+MODERATION_MAIL_WAIT = timedelta(hours=1)
+
+
+def _recent(case, now, age):
+    created = case.get("created_at")
+    if created is None:
+        return False
+    if created.tzinfo is None:
+        created = created.replace(tzinfo=timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    return now - created < age
+
+
 def deliver_pending(db, now=None, limit=100, email_sender=None):
     """Notify about open cases created recently that have not been notified yet."""
     now = now or utcnow()
@@ -313,10 +342,13 @@ def deliver_pending(db, now=None, limit=100, email_sender=None):
                 continue
             known = {doc["_id"] for doc in users}
             case_users = users + [doc for doc in _org_admin_candidates(db, case["_id"]) if doc["_id"] not in known]
-            notified = notify_case(db, case, users=case_users, email_sender=email_sender)
+            notified = notify_case(db, case, users=case_users, email_sender=email_sender,
+                                   wait_for_review_mail=_recent(case, now, MODERATION_MAIL_WAIT))
         except Exception:
             logger.exception("Failed to notify admins about case %s", case.get("_id"))
             continue
+        if any(row.get("deferred") for row in notified):
+            continue  # stays unclaimed, so a later pass settles the mail
         db.cases.update_one({"_id": case["_id"]}, {"$set": {
             "notified_at": utcnow(), "notified_count": len(notified), "notified_users": notified,
         }})

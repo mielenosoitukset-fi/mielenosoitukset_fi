@@ -62,3 +62,17 @@ def get_client_ip(default="0.0.0.0", request=None):
     if cloudflare_ip and _is_cloudflare_ip(proxy_ip):
         return cloudflare_ip
     return proxy_ip or default
+
+
+def get_rate_limit_address():
+    """The visitor's address for counting requests, as in Go's ``rateLimitAddress``.
+
+    IPv6 visitors are counted by /64, because one connection normally has a whole
+    /64. An IPv4-mapped IPv6 address counts as IPv4.
+    """
+    address = ip_address(get_client_ip())
+    if address.version == 4:
+        return str(address)
+    if address.ipv4_mapped:
+        return str(address.ipv4_mapped)
+    return str(ip_network((int(address), 64), strict=False))

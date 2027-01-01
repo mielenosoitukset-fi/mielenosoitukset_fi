@@ -196,8 +196,82 @@ func TestEdgePurgerRetriesAndReportsFailure(t *testing.T) {
 	if tp.failures != 1 || len(tp.slept) != len(edgePurgeRetries) {
 		t.Fatalf("exhausted retries: failures=%d slept=%v", tp.failures, tp.slept)
 	}
-	if len(tp.scheduled) != 1 || tp.scheduled[0].delay != edgeRepurgeAfter {
-		t.Fatal("a failed purge must still be repeated")
+	if len(tp.scheduled) != 2 || tp.scheduled[0].delay != edgeFailedPurgeRetryAfter || tp.scheduled[1].delay != edgeRepurgeAfter {
+		t.Fatalf("a failed purge must be tried again and still be repeated: %+v", tp.scheduled)
+	}
+}
+
+// runDue runs every timer in time order until none is left or the clock has
+// passed limit, and returns how many purge requests were sent.
+func (tp *testPurger) runDue(t *testing.T, limit time.Duration) int {
+	t.Helper()
+	type timer struct {
+		at  time.Time
+		run func()
+	}
+	end := tp.clock.Add(limit)
+	timers := []timer{}
+	collect := func() {
+		for _, call := range tp.scheduled {
+			timers = append(timers, timer{tp.clock.Add(call.delay), call.run})
+		}
+		tp.scheduled = nil
+	}
+	before := len(tp.recorder.list())
+	for collect(); len(timers) > 0; collect() {
+		first := 0
+		for i := range timers {
+			if timers[i].at.Before(timers[first].at) {
+				first = i
+			}
+		}
+		next := timers[first]
+		timers = append(timers[:first], timers[first+1:]...)
+		if next.at.After(end) {
+			break
+		}
+		if next.at.After(tp.clock) {
+			tp.clock = next.at
+		}
+		next.run()
+	}
+	sent := 0
+	for _, event := range tp.recorder.list()[before:] {
+		if strings.HasPrefix(event, "purge ") {
+			sent++
+		}
+	}
+	return sent
+}
+
+// An outage longer than the quick retries and the 65 s repeat: the purge goes
+// out once Cloudflare answers again, not only when the edge lifetime ends.
+func TestFailedPurgeIsRetriedUntilItRecovers(t *testing.T) {
+	tp := newTestPurger(t)
+	tp.recorder.fail = 9 // the first round and the next (4 each), and one more
+	start := tp.clock
+	tp.purgeUrgent("html-demo-1", "html-events")
+	tp.runDue(t, 30*time.Minute)
+	if tp.failures != 0 || tp.lastOK.IsZero() {
+		t.Fatalf("the purge never recovered: failures=%d", tp.failures)
+	}
+	if waited := tp.lastOK.Sub(start); waited > 4*time.Minute {
+		t.Fatalf("recovered only after %v", waited)
+	}
+}
+
+// Retries stop once every copy from before the change has expired by itself.
+func TestFailedPurgeRetriesStop(t *testing.T) {
+	tp := newTestPurger(t)
+	tp.recorder.fail = 1_000_000
+	start := tp.clock
+	tp.purgeUrgent("html-demo-1", "html-events")
+	sent := tp.runDue(t, 2*time.Hour)
+	if len(tp.scheduled) != 0 || tp.clock.Sub(start) > edgePurgeGiveUpAfter+2*time.Minute {
+		t.Fatalf("still retrying after %v: %+v", tp.clock.Sub(start), tp.scheduled)
+	}
+	if limit := edgeBudgetBurst + int(edgePurgeGiveUpAfter/edgeBudgetRefill) + 8; sent > limit {
+		t.Fatalf("%d requests exceed the purge budget (%d)", sent, limit)
 	}
 }
 

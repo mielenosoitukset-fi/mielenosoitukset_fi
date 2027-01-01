@@ -48,7 +48,8 @@ def _stamp(path: str) -> str | None:
     return stamp
 
 
-def cache_control_for(static_folder: str, filename: str, version: str | None) -> str | None:
+def cache_control_for(static_folder: str, filename: str, version: str | None,
+                      body: bytes | None = None) -> str | None:
     """Return the Cache-Control value for one static file, or None to keep Flask's default."""
     root = os.path.realpath(static_folder)
     path = os.path.realpath(os.path.join(root, filename))
@@ -57,7 +58,9 @@ def cache_control_for(static_folder: str, filename: str, version: str | None) ->
     if filename.replace("\\", "/").startswith("frontend/assets/"):
         return IMMUTABLE
     if version and HASH_STAMP.fullmatch(version):
-        return IMMUTABLE if version == _stamp(path) else None
+        # Compare the stamp with ``body``, the bytes of this response, when given.
+        served = hashlib.sha256(body).hexdigest()[:10] if body is not None else _stamp(path)
+        return IMMUTABLE if version == served else None
     return SHORT
 
 
@@ -69,7 +72,15 @@ def init_static_cache(app) -> None:
         if request.endpoint != "static" or response.status_code not in (200, 206, 304):
             return response
         filename = (request.view_args or {}).get("filename") or ""
-        value = cache_control_for(app.static_folder, filename, request.args.get("v"))
+        version = request.args.get("v")
+        body = None
+        if version and HASH_STAMP.fullmatch(version):
+            if response.status_code == 206:  # the stamp covers the whole file
+                return response
+            if response.status_code == 200 and request.method == "GET":
+                response.direct_passthrough = False
+                body = response.get_data()
+        value = cache_control_for(app.static_folder, filename, version, body)
         if value:
             response.headers["Cache-Control"] = value
         return response

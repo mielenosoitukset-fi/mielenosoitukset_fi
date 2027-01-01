@@ -456,10 +456,10 @@ func TestContactQuotaKeysOrderAndLimits(t *testing.T) {
 	rig := newContactRig(t)
 	rig.post(validForm())
 	want := []string{
-		"LIMITER/global/public-contact-ingress/25/10/minute",
 		"LIMITER/203.0.113.9/contact/3/10/minute",
-		"LIMITER/global/public-contact-ingress/100/1/day",
 		"LIMITER/203.0.113.9/contact/10/1/day",
+		"LIMITER/global/public-contact-ingress/25/10/minute",
+		"LIMITER/global/public-contact-ingress/100/1/day",
 	}
 	if strings.Join(rig.store.hits, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("quota keys\n got %v\nwant %v", rig.store.hits, want)
@@ -491,7 +491,7 @@ func TestContactQuotaKeysOrderAndLimits(t *testing.T) {
 func TestContactClientAddressFollowsTheTrustedProxyRules(t *testing.T) {
 	rig := newContactRig(t)
 	rig.post(validForm(), "X-Forwarded-For", "198.51.100.55")
-	if rig.store.hits[1] != "LIMITER/203.0.113.9/contact/3/10/minute" {
+	if rig.store.hits[0] != "LIMITER/203.0.113.9/contact/3/10/minute" {
 		t.Fatalf("a client header from an untrusted peer must not pick the quota key: %v", rig.store.hits)
 	}
 	rig = newContactRig(t)
@@ -500,7 +500,7 @@ func TestContactClientAddressFollowsTheTrustedProxyRules(t *testing.T) {
 	request.Header.Set("X-Forwarded-For", "10.9.9.9, 198.51.100.55")
 	request.RemoteAddr = "127.0.0.1:5555"
 	rig.handler.ServeHTTP(httptest.NewRecorder(), request)
-	if rig.store.hits[1] != "LIMITER/198.51.100.55/contact/3/10/minute" {
+	if rig.store.hits[0] != "LIMITER/198.51.100.55/contact/3/10/minute" {
 		t.Fatalf("loopback proxy should supply the last forwarded address: %v", rig.store.hits)
 	}
 	// An IPv6 visitor is keyed by Python's canonical text form.
@@ -510,7 +510,7 @@ func TestContactClientAddressFollowsTheTrustedProxyRules(t *testing.T) {
 	request.Header.Set("X-Forwarded-For", "2001:DB8:0:0:0:0:0:1")
 	request.RemoteAddr = "[::1]:5555"
 	rig.handler.ServeHTTP(httptest.NewRecorder(), request)
-	if rig.store.hits[1] != "LIMITER/2001:db8::1/contact/3/10/minute" {
+	if rig.store.hits[0] != "LIMITER/2001:db8::/64/contact/3/10/minute" {
 		t.Fatalf("ipv6 key: %v", rig.store.hits)
 	}
 }

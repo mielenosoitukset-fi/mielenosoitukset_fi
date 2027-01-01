@@ -142,9 +142,13 @@ node scripts/perf/remote-lab.mjs --harness <ref> \
   except its `node_modules`), and its modules are installed afresh with
   install scripts off before each run.
 - Each target commit is unpacked (`git archive`, no history) and built once
-  by a separate build user that may not write the harness, so a target's
-  install scripts cannot change it. The runner's user runs commands as the
-  build user only (a sudo rule for that user alone).
+  by a separate build user. The runner's user runs commands as the build user
+  only (a sudo rule for that user alone).
+- While a target is timed, its host runs as the build user as well
+  (`bench.mjs --target-user`). The harness stops the host by closing its
+  supervisor's stdin (`fixtures/host-supervisor.mjs`). If the build user cannot
+  start the runner's Node, the run stops. A harness without the option is
+  refused.
 - The runner must resolve no name of the live site. Before the builds and
   again right before timing, the runner script checks the site's names, a
   name made up for the run under the site's domain and the canary
@@ -155,6 +159,8 @@ node scripts/perf/remote-lab.mjs --harness <ref> \
   canary lets anyone check the block without contacting the site. The
   harness's safety nets (mirror, resolver rules, Fetch net) still apply on
   top.
+- The build directory holds builds only, each named by its commit; anything
+  else in it is removed.
 - Builds and harness copies unused for three days are removed, and the build
   cache stays under 5 GB with room for one more build as large as the largest
   it holds: past that, the least recently used builds go first, never one
@@ -163,7 +169,7 @@ node scripts/perf/remote-lab.mjs --harness <ref> \
   through the lab queue and check again when their turn comes. After each
   pruning the runner appends its cache size and free share to
   `~/lab/disk.log` and reports them on stderr.
-- The options after `--` go to `bench.mjs`. `--target`, `--lock`, `--lane`,
+- The options after `--` go to `bench.mjs`. `--target`, `--target-user`, `--lock`, `--lane`,
   `--out-dir` and the live-site options are set by `remote-lab.mjs` or refused:
   the runner never loads the live site.
 - Builds and the harness install go through `lab-queue.mjs` and timing chunks

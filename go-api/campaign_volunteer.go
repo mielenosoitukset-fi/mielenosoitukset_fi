@@ -436,7 +436,7 @@ func campaignVolunteerHandler(next http.Handler, config campaignVolunteerConfig,
 			recent, err := deps.store.Attempt(ctx, kind+":"+campaignDigest(strings.ToLower(value)), now, window)
 			return recent >= limit, err
 		}
-		limited, err := over("ip", contactClientKey(r), campaignLimitPerIP, time.Hour)
+		limited, err := over("ip", campaignClientKey(r), campaignLimitPerIP, time.Hour)
 		if err != nil {
 			unavailable("rate limit storage", err)
 			return

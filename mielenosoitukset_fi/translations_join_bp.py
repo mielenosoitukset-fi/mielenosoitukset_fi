@@ -13,6 +13,7 @@ from flask import Blueprint, abort, redirect, request, session, url_for
 from flask_login import current_user, login_required
 
 from mielenosoitukset_fi.utils.flashing import flash_message
+from mielenosoitukset_fi.utils.mail_links import mail_url_for
 from mielenosoitukset_fi.emailer.EmailSender import EmailSender
 from mielenosoitukset_fi.database_manager import DatabaseManager
 from flask_babel import _
@@ -83,9 +84,7 @@ def join():
                 recipients=[recipient_email],
                 context={
                     "user_name": current_user.displayname or current_user.username,
-                    "translations_url": url_for(
-                        "upcoming_translations", _external=True
-                    ),
+                    "translations_url": mail_url_for("upcoming_translations"),
                 },
             )
 

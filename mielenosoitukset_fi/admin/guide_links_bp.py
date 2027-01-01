@@ -18,6 +18,7 @@ from mielenosoitukset_fi.emailer.EmailSender import EmailSender
 from mielenosoitukset_fi.users.models import User
 from mielenosoitukset_fi.utils import guide_links
 from mielenosoitukset_fi.utils.logger import logger
+from mielenosoitukset_fi.utils.mail_links import mail_url_for
 
 from .board_compliance import governance_csrf_token
 from .utils import _ADMIN_TEMPLATE_FOLDER, mongo
@@ -52,7 +53,7 @@ def _private(response):
 
 
 def link_url(token):
-    return url_for("guide_links.personal_page", token=token, _external=True)
+    return mail_url_for("guide_links.personal_page", token=token)
 
 
 def send_link(db, account_doc, actor):

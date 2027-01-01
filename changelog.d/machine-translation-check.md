@@ -1,0 +1,1 @@
+- A machine translation of a demonstration is compared with its source before it is published. If it has links, addresses, long numbers or tags that the source does not have, or its length is very different, it waits in the translation queue (Käännöstyöjono) until a human approves it.

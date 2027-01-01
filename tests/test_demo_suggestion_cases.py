@@ -415,4 +415,7 @@ def test_case_worker_waits_for_go_city_mail_and_keeps_inbox_notice(db, seeded_da
     db.demo_notifications_queue.update_one({"_id": parent}, {"$set": {"status": "completed"}})
     deliver_case_notices.main(db=db, environ=EMAILS_ON, email_sender=sender)
     assert not any(f"/admin/case/{case_id}/" in m["context"]["case_link"] for m in sender.sent)
-    assert db.notifications.find_one({"_id": f"case:{case_id}:{admin_id}"})["emailed"]
+    # A queued job defers the case mail.
+    notice = db.notifications.find_one({"_id": f"case:{case_id}:{admin_id}"})
+    assert notice["mail_deferred"] and not notice.get("emailed")
+    assert "notified_at" not in db.cases.find_one({"_id": case_id})
