@@ -63,6 +63,7 @@ auditing them would double the database load:
 - `audit_events`: the trail itself.
 - `analytics`, `d_analytics`, `prepped_analytics`: demonstration view counters and their roll-ups.
 - `site_analytics`, `site_analytics_visitors`, `web_vitals_daily`: page view and performance counters.
+- `render_signal_daily`: counts by day, kind of page and signal, with nothing about a visitor; auditing them would tie a count to an account.
 - `api_usage`: per-request API counters.
 - `background_job_leader`: the job leader lock, refreshed every few seconds.
 

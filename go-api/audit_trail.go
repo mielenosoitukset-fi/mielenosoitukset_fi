@@ -51,8 +51,11 @@ var auditSkippedCollections = map[string]bool{
 	"site_analytics":          true,
 	"site_analytics_visitors": true,
 	"web_vitals_daily":        true,
-	"api_usage":               true,
-	"background_job_leader":   true,
+	// counts by day, page kind and signal, nothing about a visitor;
+	// auditing them would tie a count to an account
+	"render_signal_daily":   true,
+	"api_usage":             true,
+	"background_job_leader": true,
 }
 
 var auditAppendOnlyLogs = map[string]bool{

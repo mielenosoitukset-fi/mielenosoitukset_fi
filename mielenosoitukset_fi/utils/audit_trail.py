@@ -62,6 +62,9 @@ SKIPPED_COLLECTIONS = frozenset(
         "site_analytics",  # page view counters
         "site_analytics_visitors",
         "web_vitals_daily",
+        # counts by day, page kind and signal, nothing about a visitor;
+        # auditing them would tie a count to an account
+        "render_signal_daily",
         "api_usage",  # per-request API counters
         "background_job_leader",  # leader lock heartbeat every few seconds
     }
